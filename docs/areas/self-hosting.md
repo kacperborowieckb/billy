@@ -44,7 +44,7 @@ An Instance has a name, `billy` by default, and `--name` gives a different one. 
 
 After the last screen, setup gives Billy his own Chrome: the [Owner Computer](browser.md#the-owner-computer) with the engine `computer`. The person can chat in this time.
 
-- **The steps.** Setup builds the image with Docker, sends it to the registry of the account, and deploys the Worker with the container. Then a second deploy changes `BROWSER_ENGINE` to `computer`. Until this last step Billy works on `browser-run`.
+- **The steps.** Setup builds the image with Docker, sends it to the registry of the account, and deploys the Worker with the container. Then a second deploy changes `BROWSER_ENGINE` to `computer` and keeps the tag of the image in `SETUP_RECORD`. Until this last step Billy works on `browser-run`, or on his earlier image.
 - **No Docker.** Setup says that Docker is missing and ends with success. The next `./billy setup` adds Chrome. When the image is already in the registry, no Docker is necessary.
 - **A failure.** The last screen came already, and Billy works. Setup says that only the Chrome step did not finish, gives the command for the next run, and exits with 1. That run goes on from what is done.
 - **On the computer of the Operator.** The build runs in Docker and stops with setup, also after Ctrl+C. Setup removes the image after the push. The build cache of Docker and the login of `wrangler` to the registry, which is valid for 15 minutes, stay.
@@ -56,7 +56,7 @@ After the last screen, setup gives Billy his own Chrome: the [Owner Computer](br
 
 `git pull` and `./billy setup` again. The words of the last screen are "Billy is updated" or "Billy is up to date".
 
-- **What stays.** The Owners and their data, the daily cost limits, all secrets, the engine, the container, the names of the bucket and of the database, and these settings of the Worker: logs, Logpush, tail Workers, limits, placement, cache, and preview URLs.
+- **What stays.** The Owners and their data, the daily cost limits, all secrets, the engine (after the first [Chrome step](#chrome)), the container, the names of the bucket and of the database, and these settings of the Worker: logs, Logpush, tail Workers, limits, placement, cache, and preview URLs.
 - **The variables.** Setup keeps a variable that the Operator changed and names it. All others get the value of the new version. When the Operator and the version both changed one, the value of the Operator stays, and setup says how to get the other one: delete the variable in the dashboard and run the command again. `MODEL_ROUTES` follows this rule for each route and each task. A variable that Billy does not know stays too. When a version ships the same value that the Operator set, the setting counts as unchanged again, and later versions can change it.
 - **How setup knows.** The variable `SETUP_RECORD` of the Worker has the commit and a short hash of each value that the last setup shipped. An Instance with no record keeps each value that differs.
 - **What the Instance decides alone.** `BROWSER_ENGINE`, `EDGE_PUBLIC_URL`, `MODEL_PATH`, `MODEL_BILLING`, `WEB_SEARCH_PROVIDER`, `AI_GATEWAY_URL`, and `AI_GATEWAY_ID` never take a new shipped value.

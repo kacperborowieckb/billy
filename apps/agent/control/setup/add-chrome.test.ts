@@ -285,6 +285,24 @@ describe("An update of an Instance with Chrome", () => {
     expect(engineOf(world)).toBe("computer");
   });
 
+  it("records a changed image only after its container is deployed", async () => {
+    const world = await worldWithChrome();
+    const earlierTag = world.workerOf(instance)?.container?.image.tag;
+
+    await world.setUp({ folder, release: releaseWithImage(2, "start") });
+
+    const recordedTags = deploysOf(world)
+      .slice(-2)
+      .map(({ config: { vars, containers } }) => [
+        containers !== undefined,
+        (vars["SETUP_RECORD"] as { readonly chromeImage: string }).chromeImage,
+      ]);
+    expect(recordedTags).toEqual([
+      [true, earlierTag],
+      [false, world.workerOf(instance)?.container?.image.tag],
+    ]);
+  });
+
   it("keeps browser-run when the Operator went back to it", async () => {
     const world = await worldWithChrome();
     setEngine(world, "browser-run");

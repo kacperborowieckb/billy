@@ -4,7 +4,7 @@ import type { AccountApi } from "./cloudflare-api.ts";
 import { CloudflareRefused } from "./cloudflare-refused.ts";
 import { decodeAnswerText, fetchText } from "./cloudflare-request.ts";
 
-export const registryHost = "registry.cloudflare.com";
+const registryHost = "registry.cloudflare.com";
 
 const registryUrl = `https://${registryHost}`;
 
@@ -65,6 +65,12 @@ const isGone = (status: number) => status === 404;
 const manifestUrlOf = (api: AccountApi, { repository, tag }: RegistryImage) =>
   new URL(`/v2/${api.account.id}/${repository}/manifests/${tag}`, registryUrl);
 
+const imageNameOf = (api: AccountApi, { repository }: RegistryImage) =>
+  `${registryHost}/${api.account.id}/${repository}`;
+
+export const taggedReferenceOf = (api: AccountApi, image: RegistryImage) =>
+  `${imageNameOf(api, image)}:${image.tag}`;
+
 const manifestTypes = [
   "application/vnd.oci.image.manifest.v1+json",
   "application/vnd.oci.image.index.v1+json",
@@ -72,8 +78,8 @@ const manifestTypes = [
   "application/vnd.docker.distribution.manifest.list.v2+json",
 ].join(", ");
 
-export const findImageReference = Effect.fnUntraced(
-  function* findImageReference(api: AccountApi, image: RegistryImage) {
+export const findPinnedReference = Effect.fnUntraced(
+  function* findPinnedReference(api: AccountApi, image: RegistryImage) {
     const login = yield* logInToRegistry(api, "pull");
     const { status, headers } = yield* fetchText(manifestUrlOf(api, image), {
       method: "HEAD",
@@ -86,7 +92,7 @@ export const findImageReference = Effect.fnUntraced(
     if (status !== 200 || digest === null) {
       return yield* refusalOf(status, "the digest of the image");
     }
-    return `${registryHost}/${api.account.id}/${image.repository}@${digest}`;
+    return `${imageNameOf(api, image)}@${digest}`;
   }
 );
 

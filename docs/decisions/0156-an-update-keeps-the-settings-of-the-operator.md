@@ -31,7 +31,7 @@ The Worker itself keeps what the last setup shipped, in the variable `SETUP_RECO
 ## Consequences
 
 - `MODEL_ROUTES` is compared for each route and each task, so one changed route does not stop the others.
-- An update never changes the engine of the Owner Computer. It can bring a new image ([0157](0157-setup-adds-the-real-chrome-after-the-first-message.md)).
+- An update changes the engine only one time, when it adds the first Chrome. Later it can bring a new image ([0157](0157-setup-adds-the-real-chrome-after-the-first-message.md)).
 
 ## Revisit if
 

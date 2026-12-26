@@ -1,11 +1,14 @@
 import { Clock, Console, Effect, Option } from "effect";
 
 import type { AccountApi } from "../cloudflare/cloudflare-api.ts";
-import { findImageReference } from "../cloudflare/container-registry.ts";
+import {
+  findPinnedReference,
+  taggedReferenceOf,
+} from "../cloudflare/container-registry.ts";
 import { isLinkedToContainer } from "../instance/container-application.ts";
 import { instanceNamesOf } from "../instance/instance-names.ts";
 import { readInstanceWorker } from "../instance/instance-worker.ts";
-import { readChromeImage, taggedImageOf } from "./chrome-image.ts";
+import { readChromeImage } from "./chrome-image.ts";
 import type { ChromeImage } from "./chrome-image.ts";
 import { adviseOnFailure, deployWorker, pushImage } from "./deploy-instance.ts";
 import { buildImage, isDockerRunning, removeLocalImage } from "./docker.ts";
@@ -43,38 +46,38 @@ const readDeployedInstance = Effect.fnUntraced(function* readDeployedInstance({
   return { api, names, release, worker: worker.value };
 });
 
-const chromeImageOf = ({ worker }: DeployedInstance) =>
+const deployedTagOf = ({ worker }: DeployedInstance) =>
   readSetupRecord(worker.vars)?.chromeImage;
 
 const needsChrome = Effect.fnUntraced(function* needsChrome(
   deployed: DeployedInstance,
   { tag }: ChromeImage
 ) {
-  const deployedImage = chromeImageOf(deployed);
+  const deployedTag = deployedTagOf(deployed);
   if (!usesOwnChrome(deployed.worker.vars)) {
-    return deployedImage === undefined;
+    const operatorWentBack = deployedTag !== undefined;
+    return !operatorWentBack;
   }
   return (
-    deployedImage !== tag ||
+    deployedTag !== tag ||
     !(yield* isLinkedToContainer(deployed.api, deployed.names))
   );
 });
 
-const findPushedImage = (
-  { api, names }: DeployedInstance,
+const registryImageOf = (
+  { names }: DeployedInstance,
   { tag }: ChromeImage
-) => findImageReference(api, { repository: names.imageRepository, tag });
+) => ({ repository: names.imageRepository, tag });
+
+const findPushedImage = (deployed: DeployedInstance, image: ChromeImage) =>
+  findPinnedReference(deployed.api, registryImageOf(deployed, image));
 
 const buildAndPush = Effect.fnUntraced(function* buildAndPush(
   deployed: DeployedInstance,
   image: ChromeImage
 ) {
-  const { api, names, worker } = deployed;
-  const taggedImage = taggedImageOf(
-    api.account.id,
-    names.imageRepository,
-    image.tag
-  );
+  const { api, worker } = deployed;
+  const taggedImage = taggedReferenceOf(api, registryImageOf(deployed, image));
   yield* Console.log("Building the image. This can take 5 minutes...");
   const config = yield* configOfWorker(deployed, { vars: worker.vars });
   yield* buildImage(image.folder, taggedImage).pipe(
@@ -93,29 +96,25 @@ const buildAndPush = Effect.fnUntraced(function* buildAndPush(
 
 const deployChrome = Effect.fnUntraced(function* deployChrome(
   step: ChromeStep,
-  tag: string,
-  chromeImage: string
+  { tag }: ChromeImage,
+  pinnedReference: string
 ) {
   yield* Console.log(
     "Deploying Billy with his Chrome. This can take 5 minutes..."
   );
   const deployed = yield* readDeployedInstance(step);
   const { vars } = deployed.worker;
-  const ready = withOwnChrome(vars, tag);
-  const hasEngine = usesOwnChrome(vars);
   yield* deployWorker({
     config: yield* configOfWorker(deployed, {
-      vars: hasEngine ? ready : vars,
-      chromeImage,
+      vars,
+      chromeImage: pinnedReference,
     }),
     secrets: {},
   });
-  if (!hasEngine) {
-    yield* deployWorker({
-      config: yield* configOfWorker(deployed, { vars: ready }),
-      secrets: {},
-    });
-  }
+  yield* deployWorker({
+    config: yield* configOfWorker(deployed, { vars: withOwnChrome(vars, tag) }),
+    secrets: {},
+  });
 });
 
 const asSetupFailed = ({ message }: { readonly message: string }) =>
@@ -132,7 +131,7 @@ export const addChrome = Effect.fnUntraced(
     const pushedImage = yield* findPushedImage(deployed, image);
     if (pushedImage === undefined && !(yield* isDockerRunning)) {
       yield* Console.log(
-        dockerMissingText(instance, chromeImageOf(deployed) !== undefined)
+        dockerMissingText(instance, deployedTagOf(deployed) !== undefined)
       );
       return;
     }
@@ -140,7 +139,7 @@ export const addChrome = Effect.fnUntraced(
     yield* Console.log(chromeStartsText);
     yield* deployChrome(
       step,
-      image.tag,
+      image,
       pushedImage ?? (yield* buildAndPush(deployed, image))
     );
     yield* Console.log(

@@ -4,7 +4,6 @@ import nodePath from "node:path";
 
 import { Effect } from "effect";
 
-import { registryHost } from "../cloudflare/container-registry.ts";
 import { agentRoot } from "../workspace.ts";
 import type { ShippedConfig } from "./release.ts";
 import { SetupFailed } from "./setup-failed.ts";
@@ -43,11 +42,12 @@ export const readChromeImage = Effect.fnUntraced(function* readChromeImage(
     });
   }
   const folder = nodePath.dirname(nodePath.resolve(agentRoot, dockerfile));
-  return { folder, tag: tagOf(folder) } satisfies ChromeImage;
+  const tag = yield* Effect.try({
+    try: () => tagOf(folder),
+    catch: () =>
+      new SetupFailed({
+        message: `Setup cannot read the files of the image in ${folder}.`,
+      }),
+  });
+  return { folder, tag } satisfies ChromeImage;
 });
-
-export const taggedImageOf = (
-  accountId: string,
-  repository: string,
-  tag: string
-) => `${registryHost}/${accountId}/${repository}:${tag}`;
