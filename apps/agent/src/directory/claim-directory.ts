@@ -102,6 +102,11 @@ export const claimDirectory = (database: D1Database) => {
 
   const claimStatus = Effect.fnUntraced(function* claimStatus(now: string) {
     const db = yield* primary();
+    const ownersBeforeClaimRead = yield* db
+      .select({ ownerId: owners.ownerId })
+      .from(owners)
+      .limit(1)
+      .pipe(Effect.mapError(unavailable));
     const [claim] = yield* db
       .select({
         ownerId: firstOwnerClaim.ownerId,
@@ -115,12 +120,7 @@ export const claimDirectory = (database: D1Database) => {
         ownerId: claim.ownerId,
       } satisfies ClaimStatus;
     }
-    const someOwner = yield* db
-      .select({ ownerId: owners.ownerId })
-      .from(owners)
-      .limit(1)
-      .pipe(Effect.mapError(unavailable));
-    if (someOwner.length > 0) {
+    if (ownersBeforeClaimRead.length > 0) {
       return { state: "owned_without_claim" } satisfies ClaimStatus;
     }
     if (claim === undefined) {

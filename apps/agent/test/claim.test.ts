@@ -3,6 +3,7 @@ import { DateTime, Effect } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { telegramIdentity } from "../src/channels/telegram/telegram-identity.ts";
+import { claimDirectory } from "../src/directory/claim-directory.ts";
 import { Directory } from "../src/directory/directory.ts";
 import type {
   AddInviteResponse,
@@ -141,6 +142,49 @@ const claimWithNoStart = (telegramUserId: number, code: string) =>
         now: DateTime.formatIso(yield* DateTime.now),
       });
     }).pipe(Effect.provide(Directory.layer(env.DIRECTORY)))
+  );
+
+const afterFirstRead = (
+  database: D1Database,
+  act: () => Promise<unknown>
+): D1Database => {
+  let isFirstRead = true;
+  const actOnce = async () => {
+    if (isFirstRead) {
+      isFirstRead = false;
+      await act();
+    }
+  };
+  const watched = <Target extends object>(target: Target): Target =>
+    new Proxy(target, {
+      get: (object, name) => {
+        const member: unknown = Reflect.get(object, name);
+        if (typeof member !== "function") {
+          return member;
+        }
+        return (...given: unknown[]) => {
+          const result: unknown = Reflect.apply(member, object, given);
+          if (result instanceof Promise) {
+            return result.then(async (rows: unknown) => {
+              await actOnce();
+              return rows;
+            });
+          }
+          return watched(result as object);
+        };
+      },
+    });
+  return watched(database);
+};
+
+const claimStatusWhileActing = (act: () => Promise<unknown>) =>
+  Effect.runPromise(
+    Effect.gen(function* claimStatusWhileActingEffect() {
+      const now = DateTime.formatIso(yield* DateTime.now);
+      return yield* claimDirectory(
+        afterFirstRead(env.DIRECTORY, act)
+      ).claimStatus(now);
+    })
   );
 
 const emptyTheDirectory = () =>
@@ -315,6 +359,19 @@ describe("A person opens the claim link", () => {
       firstQuestion,
       refusedText,
     ]);
+  });
+});
+
+describe("The state of the claim", () => {
+  it("never names an Owner without a claim when the tap comes during the read", async () => {
+    const { code } = await claimLink();
+
+    const status = await claimStatusWhileActing(() =>
+      claimWithNoStart(202_030, code)
+    );
+
+    expect(await ownerCount()).toEqual(oneOwner);
+    expect(status).toMatchObject({ state: "claimed" });
   });
 });
 
