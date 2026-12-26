@@ -1,6 +1,7 @@
 import { Console, Effect, Option } from "effect";
 
 import type { AccountApi } from "../cloudflare/cloudflare-api.ts";
+import { hasContainerApplication } from "../instance/container-application.ts";
 import type { InstanceNames } from "../instance/instance-names.ts";
 import {
   newOperatorToken,
@@ -11,8 +12,11 @@ import {
   askForModel,
   waitUntilAccountIsReady,
 } from "./ask-for-values.ts";
-import { applyDirectoryMigrations, deployWorker } from "./deploy-instance.ts";
-import { commitOfCleanCheckout } from "./deployed-commit.ts";
+import {
+  adviseOnFailure,
+  applyDirectoryMigrations,
+  deployWorker,
+} from "./deploy-instance.ts";
 import { instanceConfigOf } from "./instance-config.ts";
 import { newInstanceSecrets } from "./instance-secrets.ts";
 import {
@@ -21,11 +25,16 @@ import {
   makeBucketWhenMissing,
   makeDatabaseWhenMissing,
 } from "./instance-stores.ts";
-import { modelVarsOf } from "./model-choice.ts";
+import { firstVarsOf, withReleaseVars } from "./instance-vars.ts";
+import { shippedVar } from "./release.ts";
+import type { Release } from "./release.ts";
 import { SetupFailed } from "./setup-failed.ts";
 import type { SetupQuestions } from "./setup-questions.ts";
-import { commandsOf, halfDeletedText } from "./setup-texts.ts";
-import { readShippedConfig, shippedVar } from "./shipped-config.ts";
+import {
+  commandsOf,
+  halfDeletedText,
+  oldContainerText,
+} from "./setup-texts.ts";
 
 const stopWhenHalfDeleted = Effect.fnUntraced(function* stopWhenHalfDeleted(
   api: AccountApi,
@@ -38,6 +47,11 @@ const stopWhenHalfDeleted = Effect.fnUntraced(function* stopWhenHalfDeleted(
   ) {
     return yield* new SetupFailed({ message: halfDeletedText(names.instance) });
   }
+  if (yield* hasContainerApplication(api, names)) {
+    return yield* new SetupFailed({
+      message: oldContainerText(names.instance),
+    });
+  }
 });
 
 export interface NewInstance {
@@ -45,6 +59,7 @@ export interface NewInstance {
   readonly names: InstanceNames;
   readonly folder: string;
   readonly questions: SetupQuestions;
+  readonly release: Release;
   readonly readWorkerUrl: Effect.Effect<string, SetupFailed>;
 }
 
@@ -53,11 +68,14 @@ export const deployNewInstance = Effect.fnUntraced(function* deployNewInstance({
   names,
   folder,
   questions,
+  release,
   readWorkerUrl,
 }: NewInstance) {
-  const shipped = yield* readShippedConfig;
+  const { shipped } = release;
   const accountId = api.account.id;
-  const advice = `Run ${commandsOf(names.instance).setup} again.`;
+  const withAdvice = adviseOnFailure(
+    Effect.succeed(`Run ${commandsOf(names.instance).setup} again.`)
+  );
 
   yield* stopWhenHalfDeleted(api, names);
   yield* waitUntilAccountIsReady(api, questions);
@@ -82,13 +100,12 @@ export const deployNewInstance = Effect.fnUntraced(function* deployNewInstance({
     names,
     accountId,
     databaseId,
-    vars: {
-      ...modelVarsOf(model.path, accountId),
-      EDGE_PUBLIC_URL: workerUrl,
-      DEPLOYED_COMMIT: yield* commitOfCleanCheckout,
-    },
+    vars: withReleaseVars(
+      firstVarsOf({ release, modelPath: model.path, accountId, workerUrl }),
+      release
+    ),
   });
-  yield* applyDirectoryMigrations(config, advice);
+  yield* applyDirectoryMigrations(config).pipe(withAdvice);
 
   yield* Console.log("Deploying Billy...");
   const operatorToken = yield* newOperatorToken;
@@ -98,6 +115,6 @@ export const deployNewInstance = Effect.fnUntraced(function* deployNewInstance({
     operatorToken,
     model,
   });
-  yield* deployWorker({ config, secrets }, advice);
+  yield* deployWorker({ config, secrets }).pipe(withAdvice);
   return { operatorToken, mayMoveBot: bot.mayMove };
 });

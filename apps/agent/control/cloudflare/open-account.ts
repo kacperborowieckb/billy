@@ -37,7 +37,8 @@ export const openAccount = Effect.fnUntraced(function* openAccount<E, R>(
   const [onlyAccount] = accounts;
   if (onlyAccount === undefined) {
     return yield* new NoCloudflareAccount({
-      message: "This Cloudflare login has no account.",
+      message:
+        "This Cloudflare login has no account. Run pnpm exec wrangler login in the folder apps/agent, log in as the person who has the account, and then run the command again.",
     });
   }
   const account =

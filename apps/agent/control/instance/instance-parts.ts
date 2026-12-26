@@ -7,6 +7,7 @@ import type {
 } from "../cloudflare/cloudflare-api.ts";
 import { deleteImage, listImages } from "../cloudflare/container-registry.ts";
 import { countBucketFiles, deleteBucketWithFiles } from "./bucket-files.ts";
+import { listContainerApplications } from "./container-application.ts";
 import type { InstanceNames } from "./instance-names.ts";
 import type { InstanceWorker } from "./instance-worker.ts";
 import { counted, sizeText } from "./part-text.ts";
@@ -102,24 +103,13 @@ const durableObjectParts = Effect.fnUntraced(function* durableObjectParts(
       ];
 });
 
-const ContainerApplicationSchema = Schema.Struct({
-  id: Schema.String,
-  name: Schema.String,
-  durable_objects: Schema.optionalKey(
-    Schema.NullOr(Schema.Struct({ namespace_id: Schema.String }))
-  ),
-});
-
 const containerApplicationParts = Effect.fnUntraced(
   function* containerApplicationParts(
     api: AccountApi,
     { containerApplication }: InstanceNames,
     { computerNamespaceIds }: PartReferences
   ) {
-    const applications = yield* api.read(
-      "containers/applications",
-      Schema.Array(ContainerApplicationSchema)
-    );
+    const applications = yield* listContainerApplications(api);
     return applications
       .filter(
         ({ name, durable_objects: durableObjects }) =>

@@ -41,15 +41,20 @@ const askForTap = Effect.fnUntraced(function* askForTap(
   yield* whileAddressIsNew(waitForClaim({ ...instance, timeout: timeToTap }));
 });
 
+export type ClaimResult =
+  | "claimed-before"
+  | "claimed-now"
+  | "owned-without-claim";
+
 export const claimInstance = Effect.fnUntraced(function* claimInstance(
   instance: OperatorInstance,
   setupCommand: string
-) {
+): Effect.fn.Return<ClaimResult, SetupFailed> {
   const { state } = yield* whileAddressIsNew(readClaim(instance)).pipe(
     Effect.mapError(failedWith(`Run ${setupCommand} again.`))
   );
   if (state === "owned_without_claim") {
-    return false;
+    return "owned-without-claim";
   }
   if (state !== "claimed") {
     yield* askForTap(instance).pipe(
@@ -70,5 +75,5 @@ export const claimInstance = Effect.fnUntraced(function* claimInstance(
       )
     )
   );
-  return true;
+  return state === "claimed" ? "claimed-before" : "claimed-now";
 });

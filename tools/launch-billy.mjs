@@ -11,7 +11,7 @@ const agentRoot = nodePath.join(repository, "apps", "agent");
 
 const commands = {
   setup:
-    "Set Billy up in your Cloudflare account. Add --name <name> to give it a different name than billy, for example for a second one.",
+    "Set Billy up in your Cloudflare account, or update him to the version of this clone. Your settings stay. Add --name <name> to give it a different name than billy, for example for a second one. Add --change-model to change the model choice or its key.",
   delete:
     "Delete Billy from your Cloudflare account with all its resources. Add --name <name> when it does not have the name billy.",
 };

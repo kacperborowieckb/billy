@@ -1,5 +1,14 @@
-import { Console, Data, Effect, Option, Redacted, Schedule } from "effect";
+import {
+  Console,
+  Data,
+  Effect,
+  Option,
+  Redacted,
+  Schedule,
+  Schema,
+} from "effect";
 
+import { RunningVersionSchema } from "../../src/edge/operator-contract.ts";
 import type { AccountApi } from "../cloudflare/cloudflare-api.ts";
 import { fetchText } from "../cloudflare/cloudflare-request.ts";
 import {
@@ -22,14 +31,24 @@ const untilNewAddressAnswers = everyTwoSeconds(90);
 
 export const untilRequestSucceeds = everyTwoSeconds(30);
 
+const decodeRunningVersion = Schema.decodeUnknownOption(
+  Schema.fromJsonString(RunningVersionSchema)
+);
+
+const askRunningVersion = Effect.fnUntraced(function* askRunningVersion({
+  workerUrl,
+  token,
+}: OperatorInstance) {
+  return yield* fetchText(new URL("/operator/running-version", workerUrl), {
+    headers: { Authorization: `Bearer ${token}` },
+  }).pipe(Effect.mapError(() => new WorkerNotReady({ status: undefined })));
+});
+
 const checkWorker = Effect.fnUntraced(function* checkWorker(
-  { workerUrl, token }: OperatorInstance,
+  instance: OperatorInstance,
   expected: ReadonlySet<number>
 ) {
-  const { status } = yield* fetchText(
-    new URL("/operator/running-version", workerUrl),
-    { headers: { Authorization: `Bearer ${token}` } }
-  ).pipe(Effect.mapError(() => new WorkerNotReady({ status: undefined })));
+  const { status } = yield* askRunningVersion(instance);
   return expected.has(status) ? status : yield* new WorkerNotReady({ status });
 });
 
@@ -56,6 +75,27 @@ export const waitUntilWorkerAnswers = (
   instance: OperatorInstance,
   advice: string
 ) => waitForAnswer(instance, accepted, advice).pipe(Effect.asVoid);
+
+const runsCommit = (text: string, commit: string) =>
+  Option.exists(
+    decodeRunningVersion(text),
+    (running) => running.commit === commit
+  );
+
+export const waitUntilCommitRuns = (
+  instance: OperatorInstance,
+  commit: string,
+  failureText: string
+) =>
+  askRunningVersion(instance).pipe(
+    Effect.flatMap(({ status, text }) =>
+      runsCommit(text, commit)
+        ? Effect.void
+        : Effect.fail(new WorkerNotReady({ status }))
+    ),
+    Effect.retry(untilNewAddressAnswers),
+    Effect.mapError(() => new SetupFailed({ message: failureText }))
+  );
 
 export interface ExistingWorker {
   readonly api: AccountApi;

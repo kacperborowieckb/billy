@@ -26,6 +26,11 @@ export interface FakeWorker {
   readonly durableClasses: readonly FakeDurableClass[];
   readonly container?: FakeWorkerContainer;
   readonly hasTriggers?: boolean;
+  readonly hasPreviewUrls?: boolean;
+  readonly crons?: readonly string[];
+  readonly runtimeSettings?: Readonly<Record<string, unknown>>;
+  readonly deployments?: number;
+  readonly undeployedVersions?: number;
 }
 
 export interface FakeWorkflow {

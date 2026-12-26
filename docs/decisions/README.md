@@ -93,3 +93,4 @@ A record gives the reason for a choice. The current rules of an area are in [doc
 - [0153: A second model path: Anthropic direct, with the key as a Worker secret](0153-a-second-model-path-with-an-anthropic-key.md)
 - [0154: Self-hosting is a clone and one command](0154-self-hosting-is-a-clone-and-one-command.md)
 - [0155: The person makes the Telegram bot in BotFather](0155-the-person-makes-the-telegram-bot-in-botfather.md)
+- [0156: An update keeps the settings of the Operator](0156-an-update-keeps-the-settings-of-the-operator.md)

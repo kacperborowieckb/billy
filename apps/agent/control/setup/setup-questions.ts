@@ -3,6 +3,7 @@ import { Prompt } from "effect/cli";
 
 import type { ModelPath } from "../../src/model-gateway/model-access.ts";
 import type { Requirement } from "./account-readiness.ts";
+import { shortCommit } from "./setup-texts.ts";
 
 type Answer<A> = Effect.Effect<A, Terminal.QuitError, Prompt.Environment>;
 
@@ -12,6 +13,7 @@ export interface SetupQuestions {
   readonly askAfterMissing: (requirement: Requirement) => Answer<AfterMissing>;
   readonly askForBotToken: Answer<Redacted.Redacted>;
   readonly confirmBotMove: (address: string) => Answer<boolean>;
+  readonly confirmUnknownVersion: (commit: string) => Answer<boolean>;
   readonly askForModelPath: Answer<ModelPath>;
   readonly askForModelSecret: (path: ModelPath) => Answer<Redacted.Redacted>;
 }
@@ -52,6 +54,12 @@ export const terminalQuestions: SetupQuestions = {
     Prompt.run(
       Prompt.Confirm({
         message: `This bot works for ${address} now. Move it to this Billy? It then stops there.`,
+      })
+    ),
+  confirmUnknownVersion: (commit) =>
+    Prompt.run(
+      Prompt.Confirm({
+        message: `Billy runs the version ${shortCommit(commit)}, and this clone does not contain it. The clone can be older, and an older version can damage his data. Is this clone the version that you want?`,
       })
     ),
   askForModelPath: Prompt.run(

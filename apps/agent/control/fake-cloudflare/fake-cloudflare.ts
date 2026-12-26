@@ -1,5 +1,4 @@
-import { contentsTogether } from "./account-contents.ts";
-import type { AccountContents } from "./account-contents.ts";
+import type { FakeWorker, FakeWorkflow } from "./account-contents.ts";
 import { fakeAccountOf, resourceLines } from "./account.ts";
 import type { FakeAccount, FakeAccountShape } from "./account.ts";
 import { accept, decline, refusals } from "./answers.ts";
@@ -186,22 +185,34 @@ export const createFakeCloudflare = (
     changes: changes as readonly string[],
     accountIdOf: (name: string) => accountNamed(name).id,
     resourcesOf: (name: string) => resourceLines(accountNamed(name)),
-    addTo: (name: string, added: Partial<AccountContents>) => {
+    workerOf: (name: string, workerName: string) =>
+      accountNamed(name).contents.workers.find(
+        (worker) => worker.name === workerName
+      ),
+    putWorker: (name: string, worker: FakeWorker) => {
       const account = accountNamed(name);
-      account.contents = contentsTogether([account.contents, added]);
+      account.contents = {
+        ...account.contents,
+        workers: [
+          ...account.contents.workers.filter(
+            (other) => other.name !== worker.name
+          ),
+          worker,
+        ],
+      };
     },
-    addTriggers: (name: string, added: Partial<AccountContents>) => {
+    putWorkflows: (name: string, workflows: readonly FakeWorkflow[]) => {
       const account = accountNamed(name);
-      account.contents = contentsTogether([
-        {
-          ...account.contents,
-          workers: account.contents.workers.map((worker) => ({
-            ...worker,
-            hasTriggers: true,
-          })),
-        },
-        added,
-      ]);
+      const names = new Set(workflows.map((workflow) => workflow.name));
+      account.contents = {
+        ...account.contents,
+        workflows: [
+          ...account.contents.workflows.filter(
+            (workflow) => !names.has(workflow.name)
+          ),
+          ...workflows,
+        ],
+      };
     },
     migrateDatabase: (name: string, databaseId: string) => {
       const account = accountNamed(name);

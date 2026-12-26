@@ -1,7 +1,7 @@
-import type { FakeWorkerContainer } from "./account-contents.ts";
+import type { FakeWorker, FakeWorkerContainer } from "./account-contents.ts";
 import type { FakeAccount } from "./account.ts";
 import { accept, decline, pageOf, refusals } from "./answers.ts";
-import { fakeId } from "./fake-ids.ts";
+import { fakeId, fakeUuid } from "./fake-ids.ts";
 import { digestOf } from "./image-reference.ts";
 import { whenFound } from "./route.ts";
 import type { ChangeCall, Route } from "./route.ts";
@@ -47,10 +47,24 @@ const deleteWorker = withWorker(({ name }, { account, change }: ChangeCall) => {
 const secretNameIn = (body: unknown) =>
   (body as { readonly name: string }).name;
 
+const withNewSecret = (worker: FakeWorker, secret: string): FakeWorker => ({
+  ...worker,
+  bindings: [
+    ...worker.bindings.filter(({ name }) => name !== secret),
+    { name: secret, type: "secret_text" },
+  ],
+  deployments: (worker.deployments ?? 1) + 1,
+});
+
 const setSecret = withWorker(
   ({ name }, { account, body, change }: ChangeCall) => {
     const secret = secretNameIn(body);
-    change(`${secret} of ${name}`, account.contents);
+    change(`${secret} of ${name}`, {
+      ...account.contents,
+      workers: account.contents.workers.map((worker) =>
+        worker.name === name ? withNewSecret(worker, secret) : worker
+      ),
+    });
     return accept({ name: secret, type: "secret_text" });
   }
 );
@@ -92,20 +106,58 @@ export const workerRoutes: readonly Route[] = [
   {
     method: "GET",
     path: /^workers\/scripts\/(?<reference>[^/]+)\/settings$/u,
-    answer: withWorker(({ bindings }) => accept({ bindings })),
+    answer: withWorker(({ bindings, runtimeSettings = {} }) =>
+      accept({
+        bindings,
+        logpush: false,
+        placement: {},
+        tail_consumers: null,
+        ...runtimeSettings,
+      })
+    ),
+  },
+  {
+    method: "GET",
+    path: /^workers\/scripts\/(?<reference>[^/]+)\/versions$/u,
+    answer: withWorker(({ name, deployments = 1, undeployedVersions = 0 }) => {
+      const uploaded = deployments + undeployedVersions;
+      return accept({
+        items: Array.from({ length: uploaded }, (_, index) => ({
+          id: fakeUuid(`${name} version ${uploaded - index}`),
+          number: uploaded - index,
+        })),
+      });
+    }),
+  },
+  {
+    method: "GET",
+    path: /^workers\/scripts\/(?<reference>[^/]+)\/deployments$/u,
+    answer: withWorker(({ name, deployments = 1 }) =>
+      accept({
+        deployments: Array.from({ length: deployments }, (_, index) => ({
+          id: fakeId(`${name} deployment ${deployments - index}`),
+          versions: [
+            {
+              version_id: fakeUuid(`${name} version ${deployments - index}`),
+              percentage: 100,
+            },
+          ],
+        })),
+      })
+    ),
   },
   {
     method: "GET",
     path: /^workers\/scripts\/(?<reference>[^/]+)\/subdomain$/u,
-    answer: withWorker(({ hasTriggers = true }) =>
-      accept({ enabled: hasTriggers, previews_enabled: false })
+    answer: withWorker(({ hasTriggers = true, hasPreviewUrls = false }) =>
+      accept({ enabled: hasTriggers, previews_enabled: hasPreviewUrls })
     ),
   },
   {
     method: "GET",
     path: /^workers\/scripts\/(?<reference>[^/]+)\/schedules$/u,
-    answer: withWorker(({ hasTriggers = true }) =>
-      accept({ schedules: hasTriggers ? [{ cron: "23 * * * *" }] : [] })
+    answer: withWorker(({ hasTriggers = true, crons = ["23 * * * *"] }) =>
+      accept({ schedules: hasTriggers ? crons.map((cron) => ({ cron })) : [] })
     ),
   },
   {
