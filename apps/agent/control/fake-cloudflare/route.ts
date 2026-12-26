@@ -5,6 +5,7 @@ export type ChangeKind =
   | "worker-secret"
   | "workflow"
   | "container-application"
+  | "machine-snapshot"
   | "image"
   | "d1-database"
   | "r2-files"

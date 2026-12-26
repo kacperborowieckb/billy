@@ -1,6 +1,12 @@
 import type { FakeContainerApplication } from "./account-contents.ts";
 import type { FakeAccount } from "./account.ts";
-import { accept, answerJson, decline, refusals } from "./answers.ts";
+import {
+  accept,
+  answerJson,
+  decline,
+  numberParameter,
+  refusals,
+} from "./answers.ts";
 import { registryPasswordOf } from "./registry-password.ts";
 import { whenFound } from "./route.ts";
 import type { ChangeCall, Route, RouteCall } from "./route.ts";
@@ -23,6 +29,32 @@ const withApplication = whenFound(
     account.contents.containerApplications.find(({ id }) => id === reference),
   () => decline(refusals.applicationMissing)
 );
+
+const withSnapshot = whenFound(
+  ({ account, reference }) =>
+    account.contents.machineSnapshots.find(({ id }) => id === reference),
+  () => decline(refusals.snapshotMissing)
+);
+
+const listSnapshots = ({ account, url }: RouteCall) => {
+  const { machineSnapshots } = account.contents;
+  const perPage = numberParameter(url, "per_page", 100);
+  const start = numberParameter(url, "page_token", 0);
+  const end = start + perPage;
+  return accept(
+    machineSnapshots.slice(start, end).map(({ id, applicationId }) => ({
+      id,
+      application_id: applicationId,
+      snapshot_type: "rootfs",
+    })),
+    {
+      per_page: perPage,
+      ...(end < machineSnapshots.length
+        ? { next_page_token: String(end) }
+        : {}),
+    }
+  );
+};
 
 const permissionsIn = (body: unknown): readonly string[] =>
   (body as { readonly permissions: readonly string[] }).permissions;
@@ -61,6 +93,27 @@ export const containerRoutes: readonly Route[] = [
         return accept({
           message: `Application ${id} has been deleted. It might take a while for all the app instances to completely shutdown.`,
         });
+      }
+    ),
+  },
+  {
+    method: "GET",
+    path: /^containers\/snapshots$/u,
+    answer: listSnapshots,
+  },
+  {
+    method: "DELETE",
+    path: /^containers\/snapshots\/(?<reference>[^/]+)$/u,
+    changes: "machine-snapshot",
+    answer: withSnapshot(
+      ({ id }, { account: { contents }, change }: ChangeCall) => {
+        change(id, {
+          ...contents,
+          machineSnapshots: contents.machineSnapshots.filter(
+            (snapshot) => snapshot.id !== id
+          ),
+        });
+        return accept({ id, bytes_reclaimed: 610_228_586 });
       }
     ),
   },

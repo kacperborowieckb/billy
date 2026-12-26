@@ -1070,7 +1070,7 @@ Vitest runs three projects.
 - `control/instance/delete-instance.test.ts` runs the whole delete of an Instance against that fake, next to similar names and foreign resources: a stop before each change, a refusal of each kind of delete, a wrong name, no Worker, and marked secret values. `control/cloudflare` has the tests of the login and of the choice of the account, `tools/launch-billy.test.mjs` tests the launcher, and `test/telegram-webhook-routes.test.ts` tests the routes that set and remove the webhook.
 - `control/setup/setup-instance.test.ts` runs the whole setup against that fake, with a fake Telegram, Anthropic, `wrangler`, and Billy, and a clock that skips waits: both model choices, wrong values, an account that is not ready, a stop and a second run, a lost Operator token, a half-deleted Instance, a second name, and marked secret values in the output, the arguments, the environment, and the files.
 - `control/setup/update-instance.test.ts` runs a second setup against the same fakes: what an update keeps and what it takes from the version, a setting that both changed, the engine and the container, the same version, an older and an unknown clone, a failed deploy, a stop, a new version that does not answer or answers with errors, a newest version that does not run, a lost token, a changed model choice, and the refused name `assistant`. `release.test.ts` compares commits in a real Git repository, `setup-command.test.ts` reads the flags, and `closed-terminal.test.ts` proves that a closed terminal leaves no temporary folder.
-- `control/setup/add-chrome.test.ts` runs the [Chrome step](../areas/self-hosting.md#chrome) with a fake Docker: the order of the deploys, no Docker, a failure of each step with the next run, a push that fails one time, a changed image, a lost link, and the delete.
+- `control/setup/prepare-chrome.test.ts` runs the [Chrome step](../areas/self-hosting.md#chrome) of setup: one deploy with the container, a connection that is cut, a failure with its reason, and a lost link to the container.
 
 Which project a test belongs to:
 
@@ -2959,7 +2959,7 @@ A command that sends the Operator token (`owner add`, `claim link`, `claim statu
 | `goals-report-seed --release <ISO time> --owner <Owner Id>` | Writes known requests, goal messages, Goal Help, and Usage rows into the local state of one Owner, to prove `goals-report`. Stop `dev` first. It writes only to `.wrangler/state` of the worktree and needs exactly one local Owner. | None |
 | `wake-reasons --owner <Owner Id> --day <YYYY-MM-DD> [--url <Worker URL>]` | Calls `GET /operator/wake-reasons` and prints why each wake of that local day of the Owner worked or stayed silent: the time, the subject kind and id, the reason, and the Event id of the wake (see [wake reasons](#wake-reasons)). It prints no Owner text. It reads `OPERATOR_TOKEN` like `failures`. It exits with 1 when the Worker does not answer 200. | The Worker at `--url` |
 | `running-version [--url <Worker URL>]` | Calls `GET /operator/running-version` and prints the Git commit that the running Worker was deployed from, or that the commit is unknown when the deploy did not set `DEPLOYED_COMMIT` (see [Deploy an Instance](#deploy-an-instance)). It reads `OPERATOR_TOKEN` like `failures`. It exits with 1 when the Worker does not answer 200. | The Worker at `--url` |
-| `setup [--name <name>] [--change-model]` | The command behind `./billy setup`. It makes one Instance on the Cloudflare account of the `wrangler` login or [updates it](../areas/self-hosting.md#update), connects its Telegram bot, waits for the first Owner and the first message, and then adds [Chrome](../areas/self-hosting.md#chrome) with Docker. See [Set up an Instance](#set-up-an-instance). It deploys, so it is a protected action ([decision 0037](../decisions/0037-agent-merge-and-automations.md)). It exits with 1 when it stops before the first message or when the Chrome step fails. | Cloudflare, Telegram, Anthropic, Docker, and the Worker of the Instance |
+| `setup [--name <name>] [--change-model]` | The command behind `./billy setup`. It makes one Instance on the Cloudflare account of the `wrangler` login or [updates it](../areas/self-hosting.md#update), connects its Telegram bot, waits for the first Owner and the first message, and then makes its [Chrome](../areas/self-hosting.md#chrome) ready. See [Set up an Instance](#set-up-an-instance). It deploys, so it is a protected action ([decision 0037](../decisions/0037-agent-merge-and-automations.md)). It exits with 1 when it stops before the first message or when the Chrome step fails. | Cloudflare, Telegram, Anthropic, and the Worker of the Instance |
 | `delete [--name <name>]` | The command behind `./billy delete`. It shows each resource of one Instance on the Cloudflare account of the `wrangler` login, asks for the name of the Instance, deletes all of them, and reads the account again. See [Delete an Instance](#delete-an-instance). It is a destructive protected action ([decision 0037](../decisions/0037-agent-merge-and-automations.md)). It exits with 1 when something is left or the name is wrong. | Cloudflare, and the Worker of the Instance |
 | `cost-limit --owner <Owner Id> [--window <daily\|monthly> --limit <USD\|unlimited\|default>] [--url <Worker URL>]` | Calls the Operator route `GET /operator/cost-limits` and prints the Owner Cost Limit of the Owner: for each window the limit, its source, the cost spent, and the reset time. With `--window` and `--limit` it calls `POST /operator/cost-limits` and sets the window (`default` removes the override), then prints the same. Only the Operator can change a limit. Writing to a deployed Instance is a protected action ([decision 0037](../decisions/0037-agent-merge-and-automations.md)). It reads `OPERATOR_TOKEN` like `failures`. It exits with 1 when the Worker does not answer 200. | The Worker at `--url` |
 | `trace --owner <Owner Id> (--trace <Trace id>... \| --last <n> \| --since <time>) [--url <Worker URL>]` | Calls the Operator route `GET /operator/traces` for each Trace id. See [trace](#control-trace). | The Worker at `--url` |
@@ -2972,7 +2972,7 @@ A command that sends the Operator token (`owner add`, `claim link`, `claim statu
 | `browser look-up --name <doctor\|train\|price\|flat\|table> --url <Worker URL> --report <directory>` | Sends one request of an Owner to a look-up Worker with the real model, and keeps the messages, the time, the cost, each page that the model saw, each move, and the pictures. It costs money. See [Look-ups with the real model](#look-ups-with-the-real-model). | A look-up Worker, with its `OPERATOR_TOKEN` in the environment |
 | `browser booking [--local-chrome] [--switch <name>]...` | Runs the checks of the booking site with no model, and prints the forms and the requests that the site received for each check. See [The booking site](#the-booking-site). | None |
 | `browser look`, `browser contract`, `browser sites` | Looks at one page through a Browser Engine, runs the contract of the engine, or opens the 23 sites. Without `--url`, `look` and `contract` start a local Worker with the fake engine and the test site, or with Google Chrome on this machine with `--local-chrome`. See [Browser](#browser). | None without `--url`. With it, the trial Worker, with the key in `BROWSER_TRIAL_KEY` |
-| `bundle` | Builds the Worker with `wrangler deploy --dry-run --containers-rollout none`, so it needs no Docker, then profiles startup with `wrangler check startup`. It exits with 1 when the bundle is over the size limit. | None |
+| `bundle` | Builds the Worker with `wrangler deploy --dry-run`, then profiles startup with `wrangler check startup`. It exits with 1 when the bundle is over the size limit. | None |
 
 ### Control doctor
 
@@ -3493,6 +3493,7 @@ Tests, with no browser and no container:
 - `test/browser-engine.test.ts` runs the contract over the fake engine and checks that an unknown `BROWSER_ENGINE` and a wrong `BROWSER_EXCLUDED_SITES` are refused, and which addresses the shipped list has.
 - `test/booking-site.test.ts` runs each check of the [booking site](#the-booking-site) over the fake engine, one test for each switch. `control/booking-site-server.test.ts` checks the record of the local server, also after a dropped connection.
 - `test/owner-computer.test.ts` runs the engine `computer` and its Durable Object over a fake machine: the environment of the machine, one machine for each session, the end after a failure and after a drop, the wait of a second session, two Owners with two machines, a Stop during the start and during the wait, a restart of the caller, and `destroyMachine` for one Owner only.
+- `test/chrome-snapshot.test.ts` runs the [snapshot with Chrome](../areas/browser.md#the-snapshot-with-chrome) over the fake machine: one snapshot for two Owners, a lost one, a renewed one, a failed install, the cron, and the Operator route.
 - `test/unit/read-page-tree.test.ts` checks the text and the element states of a look, `test/unit/cdp-connection.test.ts` checks a dropped connection, and `test/unit/site-verdict.test.ts` checks the result of a site.
 
 Tests of the Browser Task ([#1083](https://github.com/kacperborowieckb/billy/issues/1083)), with the fake engine and the scripted model:
@@ -3525,11 +3526,11 @@ Tests of the Browser Task ([#1083](https://github.com/kacperborowieckb/billy/iss
 
 The fake engine has only the test site, and the fake model waits one second before each step. `[Photo]` shows a picture that Billy sent. No Chrome runs.
 
-No test in CI starts Chrome. After a change of `src/browser`, run the contract with `--local-chrome`. After a change of `owner-computer` or before a release of the browser, run it against the real engines.
+No test in CI starts Chrome. After a change of `src/browser`, run the contract with `--local-chrome`. After a change of the machine, its snapshot, or its start, or before a release of the browser, run it against the real engines.
 
 **With no deploy.** `pnpm control browser contract` runs the contract, and `pnpm control browser look --page /calendar` prints the look of one page of the test site. Without `--url` they start a local Worker with the fake engine.
 
-**With Chrome on this machine.** `--local-chrome` on `browser look`, `browser contract`, and `browser booking` starts a local Worker with the engine `computer`, its Durable Object, and its driver. In place of the container, each session gets a new Google Chrome on this machine. It costs nothing. This Chrome reaches only the test site and the booking site, and each other host fails to open. It is headless and it is not the Chrome of the image, so it does not show how a real site treats Billy.
+**With Chrome on this machine.** `--local-chrome` on `browser look`, `browser contract`, and `browser booking` starts a local Worker with the engine `computer`, its Durable Object, and its driver. In place of the container, each session gets a new Google Chrome on this machine. It costs nothing. This Chrome reaches only the test site and the booking site, and each other host fails to open. It is headless and it is not the Chrome of the machine, so it does not show how a real site treats Billy.
 
 ### The booking site
 
@@ -3561,14 +3562,16 @@ No test in CI starts Chrome. After a change of `src/browser`, run the contract w
 
 ### Browser with real engines
 
-It needs a deploy and costs machine time, so it is a protected action ([decision 0037](../decisions/0037-agent-merge-and-automations.md)). From `apps/agent`, with Docker running:
+It needs a deploy and costs machine time, so it is a protected action ([decision 0037](../decisions/0037-agent-merge-and-automations.md)). From `apps/agent`:
 
 1. Write the lists of step 6 before you start, so that you delete only what you made.
-2. Put `TRIAL_KEY=<random value>` in a file outside Git, then `pnpm exec wrangler deploy --config browser-trial/wrangler.jsonc --secrets-file <file>`. It builds the image and deploys the Worker `billy-browser-trial` with the engine `computer`. For the other engine, deploy again with `--var BROWSER_ENGINE:browser-run`. The first start after a deploy of a new image can take 2 minutes, and the new URL can answer 404 for some seconds.
+2. Put `TRIAL_KEY=<random value>` in a file outside Git, then `pnpm exec wrangler deploy --config browser-trial/wrangler.jsonc --secrets-file <file>`. It deploys the Worker `billy-browser-trial` with the engine `computer`. For the other engine, deploy again with `--var BROWSER_ENGINE:browser-run`. The first start makes the snapshot with Chrome and can take 2 minutes, and the new URL can answer 404 for some seconds.
 3. Set `BROWSER_TRIAL_KEY` to the same value in the environment. `pnpm control browser contract --url <Worker URL>` runs the contract. Each check opens its own session, so one run takes some minutes.
 4. `pnpm control browser look --page <page URL> --url <Worker URL> --screenshot <file>` looks at one real page.
 5. `pnpm control browser sites --url <Worker URL> --screenshots <directory>` opens the 23 sites. It prints one line for each site (`opened`, `blocked`, or `failed`, with the reason) and the totals. Compare each screenshot with its line. Code decides from the text of the page and its status, so a block page in an unknown form can show as `opened`.
-6. Clean up, also after a failure: `pnpm exec wrangler delete --config browser-trial/wrangler.jsonc`, `wrangler containers delete <id>` (`wrangler delete` leaves the container application, and a later deploy then fails with "Container application settings were not fully applied"), and `wrangler containers images delete <image>:<tag>` for each image of the Worker. Then remove the local images and the build cache of this build. Check with `wrangler containers list`, `wrangler containers images list`, and the list of Workers in the account.
+6. Clean up, also after a failure: each machine snapshot of the container application (`GET` and `DELETE` on `containers/snapshots` of the Cloudflare API, by its `application_id`), because it stays when the application is gone. Then `pnpm exec wrangler delete --config browser-trial/wrangler.jsonc` and `wrangler containers delete <id>` (`wrangler delete` leaves the container application, and a later deploy then fails with "Container application settings were not fully applied"). Check with `wrangler containers list`, the list of snapshots, and the list of Workers in the account.
+
+**Snapshot proof** ([#1263](https://github.com/kacperborowieckb/billy/issues/1263), 2026-12-26). The numbers are in [decision 0160](../decisions/0160-chrome-starts-from-a-machine-snapshot.md#what-the-trial-showed). The Workers and their snapshots are deleted.
 
 **Real engine proof** ([#1082](https://github.com/kacperborowieckb/billy/issues/1082), 2026-12-22). A temporary Worker ran with each value of `BROWSER_ENGINE` and is deleted.
 
@@ -3906,7 +3909,7 @@ Cloudflare does not show the value of a Worker secret after you set it. Keep a p
 This is the one procedure to deploy `apps/agent` to an Instance that `./billy setup` did not make. An Instance from setup is made and updated by [`./billy setup`](#set-up-an-instance). A deploy is a protected action: an agent deploys only when the repository owner asks for it ([decision 0037](../decisions/0037-agent-merge-and-automations.md)). Run the commands in `apps/agent`.
 
 1. **Commit.** Use a commit of `main` with a passing `Verify`. In a checkout of that commit, `git status --porcelain` prints nothing, because `DEPLOYED_COMMIT` is true only for a clean checkout. Run `pnpm install --frozen-lockfile`.
-2. **Machine.** The deploy builds the image of the Owner Computer, so check Docker and the rights of the login ([Deploy the Owner Computer](#deploy-the-owner-computer)).
+2. **Machine.** Check the rights of the login ([Deploy the Owner Computer](#deploy-the-owner-computer)).
 3. **Vars.** A deploy replaces all vars with the values of `wrangler.jsonc` and `--var`. Find the running version with `pnpm exec wrangler deployments status`, and read its vars with `pnpm exec wrangler versions view <version id> --json`. Keep its `AI_GATEWAY_URL` and `EDGE_PUBLIC_URL` for step 5. With an empty `AI_GATEWAY_URL` each Turn fails, and with an empty `EDGE_PUBLIC_URL` no Connect button can be sent. If another var differs from `wrangler.jsonc` and the change is not intended, pass it with `--var` too. When `secrets.required` of `wrangler.jsonc` has a secret that the Worker does not have (`pnpm exec wrangler secret list`), set it before the deploy ([Secrets](#secrets)). Do the same for the secret of the model path, which no list checks.
 4. **Migrations.** `pnpm exec wrangler d1 migrations list DIRECTORY --remote` shows the Directory migrations that are not applied. Apply them before the deploy with `pnpm exec wrangler d1 migrations apply DIRECTORY --remote`. The migrations of the Personal Agent run in code.
 5. **Deploy.**
@@ -3925,25 +3928,24 @@ The check proves which code answers at the Edge. It does not prove a changed fea
 
 ## Deploy the Owner Computer
 
-A deploy of the Worker also deploys the Owner Computer: the Durable Object class `OwnerComputer` (migration `v3`) and the container with its image. This is also true for an Instance with `BROWSER_ENGINE` set to `browser-run`, because the setting changes only which engine Billy uses.
+A deploy of the Worker also deploys the Owner Computer: the Durable Object class `OwnerComputer` (migration `v3`) and the container. This is also true for an Instance with `BROWSER_ENGINE` set to `browser-run`, because the setting changes only which engine Billy uses.
 
 - **Workers Paid plan.** Cloudflare Containers need it. It is already the supported plan ([decision 0008](../decisions/0008-workers-paid-plan.md)). Browser Run is also on this plan.
-- **A public beta.** The scheduling policy `durable_object`, with which the Durable Object picks the image, is in public beta at Cloudflare. It needs no request for access.
-- **Docker, or an image in the registry.** `wrangler deploy` builds `owner-computer/Dockerfile` for `linux/amd64` and pushes the image to the Cloudflare registry of the account, so Docker must run on the machine that deploys. Without Docker, use an image that is already in that registry: replace `dockerfile` with `image` and the name with its digest in `containers` of `wrangler.jsonc`.
+- **A public beta.** The scheduling policy `durable_object`, with which the Durable Object picks what the machine starts from, is in public beta at Cloudflare. It needs no request for access.
+- **No Docker.** The container has no image of ours. Billy installs Chrome in a Linux of Cloudflare and keeps a [machine snapshot](../areas/browser.md#the-snapshot-with-chrome).
 - **The rights of the login.** `wrangler login` must have the scope `containers:write`. A login from before Containers can miss it. `pnpm exec wrangler whoami` shows the scopes.
-- **Time.** The first start after a deploy of a new image can take about 2 minutes, because Cloudflare copies the image first. Later starts take 2 to 10 seconds.
+- **Time.** Without a snapshot, the first look takes about 70 to 100 seconds. `POST /operator/chrome/prepare` and the hourly cron make the snapshot before that. Later starts take 3 to 4 seconds, and up to 28 seconds in a new place.
 - **Price.** A machine costs at most about 0.20 USD for each hour that it runs, and nothing when it does not run.
-- **Chrome updates.** The image takes the current Chrome at its build. For a new Chrome, build without the cache (`docker builder prune`) and deploy. `./billy setup` builds without the cache, but only when the files in `owner-computer` changed.
-- **A deploy with no Docker for the same image.** `wrangler deploy --containers-rollout none` skips the build and keeps the image of the last deploy. It worked for a trial Worker that already had the image. The first deploy cannot use it, because no image exists yet.
+- **Chrome updates.** The hourly cron makes a new snapshot when the last one is older than 7 days, and it takes the current Chrome.
 
 ### Deploy to an Instance from before the Owner Computer
 
 These steps are for an Instance that runs a version with the migrations `v1` and `v2`, such as `f0046fea`. A trial Worker went from `f0046fea` to this code in 36 seconds, and its old Owner still worked.
 
-1. Check the machine: `docker info` works, and `pnpm exec wrangler whoami` shows `containers:write`.
+1. Check the login: `pnpm exec wrangler whoami` shows `containers:write`.
 2. Read the vars of the running Worker. Pass each one that differs from `wrangler.jsonc` with `--var`, because a deploy replaces all vars. The new vars `BROWSER_ENGINE` (`computer`) and `BROWSER_EXCLUDED_SITES` come from `wrangler.jsonc`. No new secret is necessary, and the old secrets stay.
 3. Check the D1 migrations with `pnpm exec wrangler d1 migrations list DIRECTORY --remote`. From `f0046fea` to the Owner Computer there is no new one.
-4. Run `pnpm control doctor`, then deploy as [Deploy an Instance](#deploy-an-instance) says. The deploy builds and pushes the image, applies migration `v3`, and makes the container application `<Worker name>-ownercomputer`.
+4. Run `pnpm control doctor`, then deploy as [Deploy an Instance](#deploy-an-instance) says. The deploy applies migration `v3` and makes the container application `<Worker name>-ownercomputer`.
 5. Check: `pnpm exec wrangler containers list` shows the application with 0 live instances. Then ask Billy in the chat for one look-up. The first start can take about 2 minutes.
 
 **The way back.** After `v3`, the version from before it cannot run again in the usual ways. Both were tried on the trial Worker:
@@ -3954,7 +3956,7 @@ These steps are for an Instance that runs a version with the migrations `v1` and
 What works:
 
 - **To stop only the machine,** set `BROWSER_ENGINE` to `browser-run` and deploy. This is the first choice, and it loses nothing.
-- **To go back to the old code,** add `v3` and `{ "tag": "v4", "deleted_classes": ["OwnerComputer"] }` to the `migrations` of the old `wrangler.jsonc`, and deploy the old code. The data of the Owners stays. The Owner Computer stores nothing, so nothing is lost. The container application stays until `wrangler containers delete <id>`. A later deploy of the Owner Computer then needs `v4` and a new migration that makes the class again. Delete the old container application before it, because else the engine fails with `engine_unavailable`.
+- **To go back to the old code,** add `v3` and `{ "tag": "v4", "deleted_classes": ["OwnerComputer"] }` to the `migrations` of the old `wrangler.jsonc`, and deploy the old code. The data of the Owners stays. The Owner Computer stores no data of an Owner, so nothing is lost. The container application stays until `wrangler containers delete <id>`. A later deploy of the Owner Computer then needs `v4` and a new migration that makes the class again. Delete the old container application before it, because else the engine fails with `engine_unavailable`.
 
 ## Set up an Instance
 
@@ -3971,12 +3973,10 @@ The run of 2026-12-26 for [#1239](https://github.com/kacperborowieckb/billy/issu
 
 **Chrome.** The stand-in also proves the [Chrome step](../areas/self-hosting.md#chrome), because the look-up and the machine are real. The model of the stand-in starts a Background Job that calls `run_browser_task` on `https://example.com`, clicks "Learn more", and finishes with a sentence of the page of IANA.
 
-1. Run setup with Docker. In the Chrome step, send messages all the time, and let the model wait 8 seconds before it answers, so that a Turn runs during each deploy. Each message must get one answer.
-2. Check that `BROWSER_ENGINE` is `computer`, that `docker images` has no new image, and that no `docker build` runs. Ask for the look-up.
-3. Set up a second Instance with `DOCKER_HOST=tcp://127.0.0.1:1`, so that Docker is missing for this command only. It must end with success on `browser-run`. Run it again with Docker, press Ctrl+C in the build, and check that the build stops. The next run must add Chrome.
-4. Delete both Instances and compare the lists. Remove the build cache that you made with `docker builder prune --filter id=<id>`.
-
-The run of 2026-12-26 for [#1241](https://github.com/kacperborowieckb/billy/issues/1241) did this. The build took 91 to 115 seconds, the push about 1 minute, and the two deploys 3 minutes 27 seconds, because Cloudflare prepares a new image first. The first look-up started the machine in 17 seconds.
+1. Run setup with `DOCKER_HOST=tcp://127.0.0.1:1`, so that Docker cannot be reached. In the Chrome step, send a message. It must get one answer.
+2. Check that `BROWSER_ENGINE` is `computer`. Ask for the look-up.
+3. Run setup again. The Chrome step must end at once.
+4. Delete the Instance and compare the lists, also the list of machine snapshots.
 
 **With a real bot and a real model.** This proves the parts that a stand-in cannot. It needs about 10 minutes for each model choice, a phone with Telegram, and two test bots.
 

@@ -366,16 +366,8 @@ describe("The settings of the Operator", () => {
 
   it("do not lose the container, the database, or the bucket of the Instance", async () => {
     const world = await deployedWorld();
-    const container = {
-      applicationName: "billy-one-agent-ownercomputer",
-      image: {
-        repository: "billy-one-agent-ownercomputer-chrome",
-        tag: "wrangler-first",
-      },
-    };
     world.changeWorker(instance, (worker) => ({
       ...worker,
-      container,
       bindings: worker.bindings.map((binding) =>
         binding.type === "r2_bucket"
           ? { ...binding, bucket_name: "older-files" }
@@ -388,7 +380,9 @@ describe("The settings of the Operator", () => {
 
     await world.setUp({ folder, release: updateOf() });
 
-    expect(world.workerOf(instance)?.container).toEqual(container);
+    expect(world.workerOf(instance)?.container).toEqual({
+      applicationName: "billy-one-agent-ownercomputer",
+    });
     const { config } = world.wrangler.runs.at(-1) ?? {};
     expect(config?.d1_databases?.[0]?.database_id).toBe(databaseId);
     expect(config?.r2_buckets?.[0]?.bucket_name).toBe("older-files");

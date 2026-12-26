@@ -103,6 +103,11 @@ const durableObjectParts = Effect.fnUntraced(function* durableObjectParts(
       ];
 });
 
+const SnapshotSchema = Schema.Struct({
+  id: Schema.String,
+  application_id: Schema.String,
+});
+
 const containerApplicationParts = Effect.fnUntraced(
   function* containerApplicationParts(
     api: AccountApi,
@@ -110,6 +115,10 @@ const containerApplicationParts = Effect.fnUntraced(
     { computerNamespaceIds }: PartReferences
   ) {
     const applications = yield* listContainerApplications(api);
+    const snapshots = yield* api.readTokenPages(
+      "containers/snapshots",
+      SnapshotSchema
+    );
     return applications
       .filter(
         ({ name, durable_objects: durableObjects }) =>
@@ -117,12 +126,19 @@ const containerApplicationParts = Effect.fnUntraced(
           (durableObjects?.namespace_id !== undefined &&
             computerNamespaceIds.includes(durableObjects.namespace_id))
       )
-      .map(({ id, name }) => ({
-        label: `Container application ${name}`,
-        details: "with its machines",
-        namedOnlyByWorker: name !== containerApplication,
-        remove: deleted(api, "containers/applications", id),
-      }));
+      .map(({ id, name }) => {
+        const ownSnapshots = snapshots.filter(
+          ({ application_id: application }) => application === id
+        );
+        return {
+          label: `Container application ${name}`,
+          details: `with its machines and ${counted(ownSnapshots.length, "machine snapshot")}`,
+          namedOnlyByWorker: name !== containerApplication,
+          remove: Effect.forEach(ownSnapshots, (snapshot) =>
+            deleted(api, "containers/snapshots", snapshot.id)
+          ).pipe(Effect.andThen(deleted(api, "containers/applications", id))),
+        };
+      });
   }
 );
 

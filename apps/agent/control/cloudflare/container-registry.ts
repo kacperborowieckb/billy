@@ -65,37 +65,6 @@ const isGone = (status: number) => status === 404;
 const manifestUrlOf = (api: AccountApi, { repository, tag }: RegistryImage) =>
   new URL(`/v2/${api.account.id}/${repository}/manifests/${tag}`, registryUrl);
 
-const imageNameOf = (api: AccountApi, { repository }: RegistryImage) =>
-  `${registryHost}/${api.account.id}/${repository}`;
-
-export const taggedReferenceOf = (api: AccountApi, image: RegistryImage) =>
-  `${imageNameOf(api, image)}:${image.tag}`;
-
-const manifestTypes = [
-  "application/vnd.oci.image.manifest.v1+json",
-  "application/vnd.oci.image.index.v1+json",
-  "application/vnd.docker.distribution.manifest.v2+json",
-  "application/vnd.docker.distribution.manifest.list.v2+json",
-].join(", ");
-
-export const findPinnedReference = Effect.fnUntraced(
-  function* findPinnedReference(api: AccountApi, image: RegistryImage) {
-    const login = yield* logInToRegistry(api, "pull");
-    const { status, headers } = yield* fetchText(manifestUrlOf(api, image), {
-      method: "HEAD",
-      headers: { ...login, Accept: manifestTypes },
-    });
-    if (isGone(status)) {
-      return;
-    }
-    const digest = headers.get("Docker-Content-Digest");
-    if (status !== 200 || digest === null) {
-      return yield* refusalOf(status, "the digest of the image");
-    }
-    return `${imageNameOf(api, image)}@${digest}`;
-  }
-);
-
 export const listImages = Effect.fnUntraced(function* listImages(
   api: AccountApi,
   repository: string

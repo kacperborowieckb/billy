@@ -149,6 +149,7 @@ describe("the fake Cloudflare API", () => {
 
     await call("DELETE", "workers/scripts/billy-agent");
     await call("DELETE", "workflows/billy-background-job");
+    await call("DELETE", "containers/snapshots/billy-snapshot-0");
     await call(
       "DELETE",
       `containers/applications/${billy.containerApplications[0]?.id}`
@@ -166,6 +167,7 @@ describe("the fake Cloudflare API", () => {
     expect(cloudflare.changes).toEqual([
       "worker billy-agent",
       "workflow billy-background-job",
+      "machine-snapshot billy-snapshot-0",
       "container-application billy-agent-ownercomputer",
       "image billy-agent-ownercomputer-chrome:wrangler-first",
       "image billy-agent-ownercomputer-chrome:wrangler-second",
@@ -186,6 +188,7 @@ describe("the fake Cloudflare API", () => {
     ["workers/scripts/none", 10_007],
     ["workflows/none", 10_200],
     ["containers/applications/none", 1609],
+    ["containers/snapshots/none", 1000],
     ["d1/database/none", 7404],
     ["r2/buckets/none", 10_006],
   ])("answers 404 to a delete of the missing %s", async (path, code) => {

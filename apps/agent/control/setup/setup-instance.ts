@@ -9,7 +9,6 @@ import { readInstanceWorker } from "../instance/instance-worker.ts";
 import type { InstanceWorker } from "../instance/instance-worker.ts";
 import { operatorTokenFileIn } from "../instance/operator-token.ts";
 import { readSubdomain, workerUrlOf } from "../instance/worker-address.ts";
-import { addChrome } from "./add-chrome.ts";
 import { claimInstance } from "./claim-instance.ts";
 import type { ClaimResult } from "./claim-instance.ts";
 import { connectTelegram } from "./connect-telegram.ts";
@@ -20,6 +19,7 @@ import {
   waitUntilWorkerAnswers,
 } from "./instance-connection.ts";
 import { cloudflareFailuresWithNextStep } from "./next-step.ts";
+import { prepareChrome } from "./prepare-chrome.ts";
 import { deployedCommitOf } from "./release.ts";
 import type { Release } from "./release.ts";
 import { SetupFailed } from "./setup-failed.ts";
@@ -175,7 +175,7 @@ export const setupInstance = Effect.fnUntraced(
         tookMilliseconds: (yield* Clock.currentTimeMillis) - startedAt,
       })
     );
-    yield* addChrome(setup);
+    yield* prepareChrome(running, commands.setup);
   },
   (effect, { instance }) =>
     effect.pipe(Effect.catchTags(cloudflareFailuresWithNextStep(instance)))
