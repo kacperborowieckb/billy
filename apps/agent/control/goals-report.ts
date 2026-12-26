@@ -11,6 +11,8 @@ import type {
   SelfStartedHelp,
   SelfStartedHelpCounts,
   SelfStartedWork,
+  WaitingResult,
+  WayToOwner,
 } from "../src/goals-report/goals-report-schema.ts";
 import { operatorGet } from "./operator-request.ts";
 
@@ -153,6 +155,24 @@ const messageVerdicts: Readonly<Record<MessagesADay["result"], string>> = {
     "no verdict: the two weeks before the release are not complete",
 };
 
+const wayTexts: Readonly<Record<WayToOwner, string>> = {
+  brief: "waits for the next Brief",
+  quiet_look: "the Brief is off, so it waits for a Quiet Look that may send",
+  paused: "no way: the Owner paused all own work",
+  muted: "no way: the Brief is off and the goal is muted",
+  goal_not_active: "no way: the goal is paused or ended",
+  dropped: "no way: it waited 7 days, so it was dropped",
+  none: "no way: the Brief is off and there is no Quiet Look",
+};
+
+const renderWaitingResult = ({
+  helpId,
+  goalPlanId,
+  readyAt,
+  way,
+}: WaitingResult) =>
+  `  ${helpId} of goal ${goalPlanId}, ready ${readyAt.slice(0, 16)} UTC: ${wayTexts[way]}`;
+
 export const renderGoalsReport = (
   ownerId: string,
   {
@@ -163,6 +183,7 @@ export const renderGoalsReport = (
     comparison,
     goalMessages,
     helpInBriefs,
+    waitingResults,
     selfStartedHelp,
     messagesADay,
     cost,
@@ -178,8 +199,12 @@ export const renderGoalsReport = (
     goalMessages.usefulPercent === null
       ? `  ${goalMessages.sent} sent, no label yet`
       : `  ${goalMessages.sent} sent, ${goalMessages.usefulPercent}% useful: ${goalMessages.useful} useful, ${goalMessages.notUseful} not useful, ${goalMessages.unclear} unclear, ${goalMessages.notLabelled} with no label yet`,
-    "Goal Help in Briefs (not in the share above):",
-    `  ${helpInBriefs.results} results, ${helpInBriefs.questions} questions, ${helpInBriefs.webSearchQuestions} Web Search questions, and ${helpInBriefs.suggestedWatches} suggested watches in ${helpInBriefs.briefs} Briefs: ${helpInBriefs.accepted} accepted, ${helpInBriefs.declined} declined, ${helpInBriefs.notAnswered} with no tap`,
+    "Finished results that the Owner did not get in one day:",
+    ...(waitingResults.length === 0
+      ? ["  none"]
+      : waitingResults.map(renderWaitingResult)),
+    "Goal Help in Briefs, and in the messages that replace a Brief that is off:",
+    `  ${helpInBriefs.results} results, ${helpInBriefs.questions} questions, ${helpInBriefs.webSearchQuestions} Web Search questions, and ${helpInBriefs.suggestedWatches} suggested watches in ${helpInBriefs.briefs} messages: ${helpInBriefs.accepted} accepted, ${helpInBriefs.declined} declined, ${helpInBriefs.notAnswered} with no tap`,
     "Help that Billy started alone, told in a Brief or in its own message:",
     ...selfStartedHelp.byKind.map(({ kind, ...counts }) =>
       renderHelp(kind, counts)

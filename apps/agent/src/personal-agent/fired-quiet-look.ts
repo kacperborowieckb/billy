@@ -5,15 +5,11 @@ import { startJob } from "../background-job/start-job.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import type { GoalPlan } from "../goal-plan/goal-plan.ts";
 import { GoalPlans } from "../goal-plan/goal-plans.ts";
-import { trustLevelOfParts } from "../notes/note.ts";
-import { isRunHeld } from "../own-work/own-work-state.ts";
-import type { OwnerId } from "../owner-id.ts";
 import { planJobInLook } from "../planned-job/plan-next-job.ts";
 import { OwnerPreferences } from "../preferences/owner-preferences.ts";
 import { decideCheckIn, quietHoursEnd } from "../proactive/proactive-gate.ts";
-import { ProactiveMessages } from "../proactive/proactive-messages.ts";
 import { isOwnMessage } from "../quiet-look/goal-help.ts";
-import type { GoalHelp, NewGoalHelp } from "../quiet-look/goal-help.ts";
+import type { NewGoalHelp } from "../quiet-look/goal-help.ts";
 import { GoalHelps } from "../quiet-look/goal-helps.ts";
 import type { QuietLookRun } from "../quiet-look/look-model.ts";
 import type {
@@ -30,8 +26,6 @@ import { lookForHelp, subjectsSeen } from "../quiet-look/look-work.ts";
 import { quietLookSlots } from "../quiet-look/quiet-look-values.ts";
 import { QuietLooks } from "../quiet-look/quiet-looks.ts";
 import { settleGoalHelps } from "../quiet-look/settle-goal-helps.ts";
-import { factsOfScheduleAction } from "../run-tools/facts-of-run.ts";
-import { runFacts } from "../run-tools/run-facts.ts";
 import type { Schedule } from "../schedule/schedule.ts";
 import { Schedules } from "../schedule/schedules.ts";
 import { ownerTimeZone } from "../time/owner-current-time.ts";
@@ -41,22 +35,21 @@ import type { WakeReason } from "../wake-reason/wake-reason-values.ts";
 import { WakeReasons } from "../wake-reason/wake-reasons.ts";
 import { trustOfOwnerWords } from "../work-log/work-log-entry.ts";
 import { AgentStorage } from "./agent-storage.ts";
-import { deliveryStateOf, mayHaveReachedOwner, send } from "./delivery.ts";
-import { recordProactiveMessageSent } from "./fired-proactive.ts";
+import { deliveryStateOf, mayHaveReachedOwner } from "./delivery.ts";
+import {
+  mayGoalMessageGo,
+  rememberGoalMessage,
+  sendGoalMessage,
+} from "./goal-message.ts";
+import type { FiredQuietLook } from "./goal-message.ts";
+import {
+  settleSentGoalNews,
+  tellGoalNewsWithoutBrief,
+} from "./goal-news-without-brief.ts";
 import { Inbox } from "./inbox.ts";
 import type { ScheduleFiredEvent } from "./inbox.ts";
 import { recordDeliveredProactiveMessage } from "./proactive-delivery.ts";
-import { sideSessionToolsOf } from "./side-session-tools.ts";
-import { replied } from "./stored-turn.ts";
 import { TurnProgress } from "./turn-progress.ts";
-import { sideSession } from "./turn-session.ts";
-import { writeBackMarkerOf } from "./write-back.ts";
-
-export interface FiredQuietLook {
-  readonly ownerId: OwnerId;
-  readonly behavior: BehaviorConfig;
-  readonly event: ScheduleFiredEvent;
-}
 
 const isLastOfLateLooks = Effect.fnUntraced(function* isLastOfLateLooks({
   event,
@@ -255,45 +248,6 @@ const lookOnce = Effect.fnUntraced(function* lookOnce(run: QuietLookRun) {
   );
 });
 
-const sendOwnMessage = Effect.fnUntraced(function* sendOwnMessage(
-  { ownerId, behavior, event }: FiredQuietLook,
-  text: string
-) {
-  yield* (yield* ProactiveMessages).plan(event.eventId, []);
-  const delivery = yield* send(event, text);
-  if (delivery._tag === "Confirmed") {
-    yield* recordDeliveredProactiveMessage({
-      eventId: event.eventId,
-      responseWindowMillis: behavior.proactiveResponseWindowMillis,
-    });
-    yield* recordProactiveMessageSent(ownerId, event.eventId, 0);
-  }
-});
-
-const rememberOwnMessage = Effect.fnUntraced(function* rememberOwnMessage(
-  { behavior, event }: FiredQuietLook,
-  schedule: Schedule,
-  help: GoalHelp
-) {
-  const progress = yield* TurnProgress;
-  const session = sideSession({
-    toolsFor: sideSessionToolsOf(behavior, runFacts.messageAfterLook),
-    marker: yield* progress.keepWriteBackMarker(
-      event.eventId,
-      yield* writeBackMarkerOf(behavior, event, Option.some(schedule))
-    ),
-    promptTrustLevel: "owner",
-  });
-  yield* session.commit({
-    eventId: event.eventId,
-    inputs: [],
-    steps: [],
-    ending: replied(help.text),
-    trustLevel: trustLevelOfParts([help]),
-    ownTrustLevel: trustLevelOfParts([help]),
-  });
-});
-
 const deliverOwnMessage = Effect.fnUntraced(function* deliverOwnMessage(
   fired: FiredQuietLook,
   schedule: Schedule
@@ -306,10 +260,9 @@ const deliverOwnMessage = Effect.fnUntraced(function* deliverOwnMessage(
   }
   if (
     (yield* deliveryStateOf(eventId))._tag === "Unsent" &&
-    (yield* decideCheckIn(fired.behavior))._tag === "Send" &&
-    !(yield* isRunHeld(factsOfScheduleAction.QuietLook.startedBy))
+    (yield* mayGoalMessageGo(fired.behavior))
   ) {
-    yield* sendOwnMessage(fired, help.text);
+    yield* sendGoalMessage(fired, help.text);
   }
   if (!mayHaveReachedOwner(yield* deliveryStateOf(eventId))) {
     yield* helps.leaveForBrief(eventId);
@@ -320,7 +273,7 @@ const deliverOwnMessage = Effect.fnUntraced(function* deliverOwnMessage(
     responseWindowMillis: fired.behavior.proactiveResponseWindowMillis,
   });
   yield* helps.recordTold(eventId);
-  yield* rememberOwnMessage(fired, schedule, help);
+  yield* rememberGoalMessage(fired, schedule, help);
 });
 
 export const settleLook = Effect.fnUntraced(function* settleLook(
@@ -359,17 +312,31 @@ export const recordPausedLook = Effect.fnUntraced(function* recordPausedLook(
   yield* (yield* WakeReasons).end(eventId, yield* activeGoalSubjects, "paused");
 });
 
+const tellNewsOrLook = Effect.fnUntraced(function* tellNewsOrLook(
+  fired: FiredQuietLook,
+  schedule: Schedule,
+  timeZone: DateTime.TimeZone.Named
+) {
+  if (!(yield* tellGoalNewsWithoutBrief(fired, schedule))) {
+    yield* lookOnce({ ...fired, timeZone });
+  }
+});
+
 const lookUnlessBarred = Effect.fnUntraced(function* lookUnlessBarred(
   fired: FiredQuietLook,
+  schedule: Schedule,
   timeZone: DateTime.TimeZone.Named
 ) {
   const { behavior, event } = fired;
   const reasons = yield* WakeReasons;
   yield* settleGoalHelps(behavior, event.eventId);
   yield* reasons.open(event.eventId, yield* activeGoalSubjects);
+  if (yield* settleSentGoalNews(fired, schedule)) {
+    return;
+  }
   const reason = yield* reasonForNoLook(fired, timeZone);
   yield* Option.match(reason, {
-    onNone: () => lookOnce({ behavior, event, timeZone }),
+    onNone: () => tellNewsOrLook(fired, schedule, timeZone),
     onSome: (barred) => reasons.endUnfinished(event.eventId, barred),
   });
 });
@@ -388,7 +355,7 @@ export const runQuietLook = Effect.fnUntraced(function* runQuietLook(
     yield* reasons.endUnfinished(event.eventId, "interrupted");
     yield* beginJobOfLook(event.eventId);
   } else if (Option.isSome(timeZone)) {
-    yield* lookUnlessBarred(fired, timeZone.value);
+    yield* lookUnlessBarred(fired, schedule, timeZone.value);
   } else {
     yield* reasons.end(
       event.eventId,

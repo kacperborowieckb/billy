@@ -53,6 +53,7 @@ const ownerDataChanges: ReadonlySet<JournalRecord["_tag"]> = new Set([
   "ScheduleChanged",
   "ScheduleCancelled",
   "BriefCreated",
+  "ExtraBriefSet",
   "OwnerPreferenceChanged",
   "ProactiveMuteChanged",
 ]);

@@ -369,7 +369,7 @@ What repeated work did and found is built for a Scheduled Task and a watch ([Wor
 - `test/quiet-looks.test.ts` proves the looks through the Edge, the Durable Object, the scripted model, the fake MCP server, and the fake Telegram API:
   - three looks outside Quiet Hours, and no extra one after a late or repeated alarm or a restart
   - a look with nothing new makes no model call, writes no Usage row, and sends nothing
-  - a plan of the Night Review gets no look before a Brief told it
+  - a plan of the Night Review gets no look before a message told it
   - a near birthday from the calendar becomes help, and a calendar that fails leaves the goals and tasks with no message
   - an event that says "send this" causes no send, no plan change, no Approval, and no Schedule
   - Show me sends the stored result once, and the same help never comes twice
@@ -478,6 +478,7 @@ The rules are in the [area doc](../areas/own-work.md#one-reason-for-each-wake).
 The report answers if the goals help the Owner and what they cost. The rules of the counts are in the [area doc](../areas/goals.md#the-measure).
 
 - `test/goals-report.test.ts` proves the report through the Edge and the Durable Object on rows with known numbers.
+- `test/waiting-goal-results.test.ts` proves the list of finished results that wait more than one day, with each way to the Owner and with no Owner text.
 - Control CLI proof, from `apps/agent`. The seed needs the tables and one local Owner, so run the report once before it. `R` is a release time more than 28 days ago:
 
 ```sh
@@ -494,6 +495,10 @@ The last report must show 5 requests a week before and 3.5 after, a drop of 30% 
 
 The report never ran on production rows. The Operator reads them only after a deploy of this code, so do the first step below before you trust the baseline.
 
+### The period starts again
+
+In production no Brief was active from 2026-11-21, so the results of goals could not reach the Owner in a Brief ([#1230](https://github.com/kacperborowieckb/billy/issues/1230)). The reports with the release times of #1003 and #1004 measure such a time. Use the deploy time of decision [0152](../decisions/0152-the-brief-is-permanent.md) as the new `--release`, and read the 28 days after it.
+
 ### On the day of the release
 
 1. Write down the time of the deploy in UTC. It is the value of `--release` each time.
@@ -508,10 +513,11 @@ Run the same command again with the same `--release`.
 2. **Is the drop real?** Compare the totals (`in all`) of the weeks. When the answers go up by as much as the requests go down, the Owner writes as much as before, only after a message of Billy. With few requests a week, one busy day changes the result, so read the weeks and not only the average.
 3. **Goal messages.** Read the useful share together with `unclear`. Many `unclear` messages mean that the share is not known, and not that the messages are bad. Messages of the last one or two days have no label yet. So read the report 2 or 3 days after day 28.
 4. **Goal Help in Briefs.** Read accepted against declined. `no tap` is not a no, because the Owner can read the help and not press.
-5. **Help that Billy started alone.** Read the line `all`: the target is that half or more was used. The exact rule for "used" is in the [area doc](../areas/goals.md#the-measure). A piece with no answer is not used and stays in the divisor, so the share is a lower bound. Then read each kind. Many `unclear` labels with a low share mean that the Owner did not tap, and not that the help was bad. A kind with few pieces can be stopped for a goal ([what Billy learns](#what-billy-learns)).
-6. **Proactive Messages a day.** All kinds count, with the Brief. The target is no more a day than before. `no verdict` has its reason on the same line.
-7. **The jobs next to the Budget.** `goal jobs next to the Budget` is a part of the 0.5 USD a day and no extra amount.
-8. **Cost.** Compare each part with the estimate below. `days at the Budget` counts the local days on which the work of Billy reached 0.5 USD. On these days the later looks, Reminder checks, and follow-ups did not run. Many such days mean that the Budget, and not the goals, decided how much help came.
+5. **Results that wait.** Each line is a finished result older than one day that the Owner did not get, with its way now. `no way: the Brief is off and there is no Quiet Look` is a fault: find out why no Schedule is active. A muted or ended goal and a pause of own work are choices of the Owner. `it waited 7 days, so it was dropped` means that it waited 7 days in vain.
+6. **Help that Billy started alone.** Read the line `all`: the target is that half or more was used. The exact rule for "used" is in the [area doc](../areas/goals.md#the-measure). A piece with no answer is not used and stays in the divisor, so the share is a lower bound. Then read each kind. Many `unclear` labels with a low share mean that the Owner did not tap, and not that the help was bad. A kind with few pieces can be stopped for a goal ([what Billy learns](#what-billy-learns)).
+7. **Proactive Messages a day.** All kinds count, with the Brief. The target is no more a day than before. `no verdict` has its reason on the same line.
+8. **The jobs next to the Budget.** `goal jobs next to the Budget` is a part of the 0.5 USD a day and no extra amount.
+9. **Cost.** Compare each part with the estimate below. `days at the Budget` counts the local days on which the work of Billy reached 0.5 USD. On these days the later looks, Reminder checks, and follow-ups did not run. Many such days mean that the Budget, and not the goals, decided how much help came.
 
 The Usage rows and the Inbox rows have no end date, so the report can also be read later. A Forget of a goal or a Note takes rows out of it.
 
@@ -1235,7 +1241,14 @@ What the tests prove now:
   - The migration adds the columns with `ALTER TABLE` (a rebuild of `notes` would delete `note_links` rows through the cascade). Known limit: no real-model Eval measures whether the model gives a task an Open Loop and a fact none (parent issue #97 names this as a temporary path).
 - Default Brief (`test/default-brief.test.ts`, decision [0019](../decisions/archive/0019-proactivity.md)): a scripted call of `settings` with op `time_zone` creates one active Daily `RunPrompt` Schedule with `setBy: agent` at 08:00 local in the time zone of the Owner and one `BriefCreated` Journal Entry.
 - A second time zone change creates no second Brief and moves the first to the new zone.
-- After `cancel_schedule` on the Brief, a time zone change does not create it again.
+- After the Owner turned the Brief off, a time zone change does not turn it on again.
+- The permanent Brief (`test/permanent-brief.test.ts`, decision [0152](../decisions/0152-the-brief-is-permanent.md)):
+  - The Schedule tools refuse a single time and a cancel for the daily Brief.
+  - An extra Brief at a time, with the clock two days later, gives the extra one and both daily ones. An extra Brief now also works.
+  - Off and on keeps the time, and the next daily Brief arrives. A Brief that is `done` can be turned on again. An undo in words takes back the turn off.
+  - The wish of the Owner is in the prompt of the next Briefs until they take it back. Code refuses a wish that the Owner did not write.
+- Goal news with no Brief (`test/goal-news-without-brief.test.ts`): a Quiet Look sends the Goal Help that waits once with its buttons, a new plan line of the night, and a goal question. It waits in Quiet Hours, over the send Budget, and for a muted goal. "Less of this" mutes the goal. With the Brief on, the help waits for it.
+- No real-model Eval proves that the model changes the Brief when the Owner asks for a morning summary.
 - When the Brief fires, the scripted model gets a proactive Turn whose Turn Context Block says that the Owner is not present and lists the open Open Loops, with exactly `search_notes`, `list_linked_notes`, `list_open_loops`, `close_open_loop`, `list_schedules`, `set_schedule`, `search_web`, `find_mcp_tools`, `call_mcp_tool`, and `make_proposal`, and one message goes to the Owner Channel Conversation with no message to reply to.
 - The test checks that the instructions ask the Brief to point out the events of today that overlap.
 - The test reads the `proactive_messages` row (sent message id, Open Loop ids, no Outcome), the `proactive_message_sent` Trace, the Usage under the Model Task `proactive`, the `proactive_message` metric with the Event id in `blob5`, and the move of the Brief to the next day.
@@ -3174,10 +3187,19 @@ This command proves Open Loops on the real Worker: two tasks and a fact, a list 
 pnpm control request --message "todo: buy a gift for Ana" --message "todo: renew the passport" --message "keep: Tom likes Osteria" --message "what is open?" --message "done: gift" --message "what is open?" --contains "Open (1): renew the passport" --wait-for-later-message=false
 ```
 
-This command proves the Brief on the real Worker: the time zone creates the Brief, `brief soon` moves it to the next minute with `list_schedules` and `change_schedule`, and the fake model answers its proactive Turn with the number of open Open Loops in reach.
+This command proves the Brief on the real Worker: the time zone creates the Brief, `brief soon` moves it to the next minute with `settings` op `brief`, and the fake model answers its proactive Turn with the number of open Open Loops in reach.
 
 ```sh
 pnpm control request --message "zone: Europe/Warsaw" --message "todo: buy a gift for Ana" --message "brief soon" --contains "Brief: 1 open Open Loops" --wait-for-later-message
+```
+
+These commands prove an extra Brief, the Brief off and on, and the goal news with no Brief on the real Worker:
+
+```sh
+pnpm control request --message "zone: Europe/Warsaw" --message "brief now" --contains "Brief: 0 open Open Loops" --wait-for-later-message
+pnpm control request --message "zone: Europe/Warsaw" --message "brief off" --message "brief on" --contains "Brief moved to"
+pnpm control request --message "zone: Europe/Warsaw" --message "onboarding skip: rhythm" --message "onboarding skip: goals_habits" --message "onboarding skip: services" --message "brief off" --message "fact: I want to run a marathon" --after-press "night after days: 1" --after-press look --after-press "wait-message: I made a plan for your goal"
+pnpm control request --message "zone: Europe/Warsaw" --message "onboarding skip: rhythm" --message "onboarding skip: goals_habits" --message "onboarding skip: services" --message "goal: find a swim club" --message "brief off" --after-press look --after-press look --after-press "wait-message: i found one"
 ```
 
 This command proves that the Brief names an expired Approval on the real Worker (decision [0074](../decisions/archive/0074-brief-names-expired-approvals.md)): the destructive call waits for Approval, expires before the next message, and the fake Telegram records the "Expired" edit before the Brief.

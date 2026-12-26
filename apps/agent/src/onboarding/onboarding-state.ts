@@ -2,7 +2,7 @@ import { Effect, Option } from "effect";
 
 import type { Journal } from "../journal/journal.ts";
 import type { OwnerPreferences } from "../preferences/owner-preferences.ts";
-import { briefScheduleIdOf } from "../schedule/brief.ts";
+import { activeBriefScheduleId } from "../schedule/brief.ts";
 import type { Schedules } from "../schedule/schedules.ts";
 import type { QuietHours } from "../time/quiet-hours.ts";
 import { briefTopics, conversationTopics } from "./onboarding-topics.ts";
@@ -50,18 +50,6 @@ export interface OnboardingServices {
   readonly defaultQuietHours: QuietHours;
 }
 
-const hasActiveBriefOf = Effect.fnUntraced(function* hasActiveBriefOf({
-  journal,
-  schedules,
-}: Pick<OnboardingServices, "journal" | "schedules">) {
-  const briefId = yield* briefScheduleIdOf({ journal });
-  if (Option.isNone(briefId)) {
-    return false;
-  }
-  const brief = yield* schedules.byId(briefId.value);
-  return Option.isSome(brief) && brief.value.state === "active";
-});
-
 export const readOnboardingFacts = Effect.fnUntraced(
   function* readOnboardingFacts(services: OnboardingServices) {
     const { journal, preferences, defaultQuietHours } = services;
@@ -82,7 +70,7 @@ export const readOnboardingFacts = Effect.fnUntraced(
       ),
       hasStoredTimeZone: Option.isSome(timeZone),
       hasStoredQuietHours: quietHours.source !== "default",
-      hasActiveBrief: yield* hasActiveBriefOf(services),
+      hasActiveBrief: Option.isSome(yield* activeBriefScheduleId(services)),
     } satisfies OnboardingFacts;
   }
 );

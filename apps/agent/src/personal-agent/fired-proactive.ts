@@ -13,7 +13,7 @@ import {
   asksOwnerAboutGoal,
   briefGoalsSection,
   noBriefGoals,
-  planGoalsForBrief,
+  planGoalNews,
 } from "../goal-plan/brief-goals.ts";
 import type { BriefGoals } from "../goal-plan/brief-goals.ts";
 import { profileQuestionSection } from "../night-review/profile-question-section.ts";
@@ -31,8 +31,12 @@ import {
   briefSkippedRemindersSection,
   planSkippedRemindersForBrief,
 } from "../reminder-check/brief-skipped-reminders.ts";
-import { briefRunPrompt } from "../schedule/brief-prompt.ts";
-import { briefScheduleIdOf } from "../schedule/brief.ts";
+import { briefRunPromptWith } from "../schedule/brief-prompt.ts";
+import {
+  dailyBriefOf,
+  everyBriefScheduleIdOf,
+  ownerContentOf,
+} from "../schedule/brief.ts";
 import { lateProactiveMessageText } from "../schedule/lateness.ts";
 import { trustLevelOfPrompts } from "../schedule/prompt-origin.ts";
 import type { RunPrompt } from "../schedule/schedule-action.ts";
@@ -273,6 +277,14 @@ interface ProactiveRun {
   readonly session: SideSession;
 }
 
+const briefLeadPrompt = Effect.gen(function* briefLeadPromptEffect() {
+  const { journal } = yield* agentToolServices;
+  const daily = yield* dailyBriefOf({ schedules: yield* Schedules, journal });
+  return briefRunPromptWith(
+    Option.getOrUndefined(Option.map(daily, ownerContentOf))
+  );
+});
+
 export const runProactiveMessage = Effect.fnUntraced(
   function* runProactiveMessage({
     ownerId,
@@ -295,22 +307,24 @@ export const runProactiveMessage = Effect.fnUntraced(
       },
       schedule.scheduleId
     );
-    const briefId = yield* briefScheduleIdOf({ journal: toolServices.journal });
-    const isBrief = Option.contains(briefId, schedule.scheduleId);
+    const briefIds = yield* everyBriefScheduleIdOf({
+      journal: toolServices.journal,
+    });
+    const isBrief = briefIds.has(schedule.scheduleId);
     const hasJobChanges =
       isBrief && (yield* planJobChangesForBrief(event.eventId));
     if (isBrief) {
       yield* settleGoalHelps(behavior, event.eventId);
     }
     const goals = isBrief
-      ? yield* planGoalsForBrief(event.eventId, {
+      ? yield* planGoalNews(event.eventId, {
           hasAnotherQuestion: followUpTopic !== undefined,
         })
       : noBriefGoals;
     const skippedReminderCount = isBrief
       ? yield* planSkippedRemindersForBrief(event.eventId)
       : 0;
-    const leadPrompt = isBrief ? briefRunPrompt : action.prompt;
+    const leadPrompt = isBrief ? yield* briefLeadPrompt : action.prompt;
     const budget = yield* selfStartedBudgetToday(behavior);
 
     const result = yield* runModelTurn({

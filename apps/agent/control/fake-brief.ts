@@ -1,5 +1,6 @@
 import { Option, Schema } from "effect";
 
+import { settingsToolName } from "../src/settings/settings-names.ts";
 import { fakeNextCheck, fakeNextCheckPrefix } from "./fake-follow-up.ts";
 import { fakeOfferMessage, fakeOfferPrefix } from "./fake-offer.ts";
 import { fakeProposalMessage, fakeProposalPrefix } from "./fake-proposal.ts";
@@ -9,25 +10,28 @@ export const fakeBriefMoveMessageText = "brief soon";
 
 export const fakeBriefPrefix = "Brief: ";
 
-const ListedSchedulesSchema = Schema.fromJsonString(
-  Schema.Struct({
-    schedules: Schema.Array(
-      Schema.Struct({
-        scheduleId: Schema.String,
-        setBy: Schema.String,
-        openLoopIds: Schema.Array(Schema.String),
-        action: Schema.Struct({ prompt: Schema.optionalKey(Schema.String) }),
-      })
-    ),
-  })
+const briefSettings: Readonly<Record<string, Record<string, unknown>>> = {
+  "brief off": { brief: "off" },
+  "brief on": { brief: "on" },
+  "brief now": { extraBriefAt: "now" },
+};
+
+const ShownBriefSchema = Schema.Struct({
+  brief: Schema.Literals(["on", "off"]),
+  next: Schema.optionalKey(Schema.String),
+});
+
+const BriefSettingResultSchema = Schema.fromJsonString(
+  Schema.Union([
+    ShownBriefSchema,
+    Schema.Struct({
+      extraBrief: Schema.String,
+      dailyBrief: ShownBriefSchema,
+    }),
+  ])
 );
 
-const MovedScheduleSchema = Schema.fromJsonString(
-  Schema.Struct({ due: Schema.String })
-);
-
-const decodeListed = Schema.decodeUnknownOption(ListedSchedulesSchema);
-const decodeMoved = Schema.decodeUnknownOption(MovedScheduleSchema);
+const decodeBriefSetting = Schema.decodeUnknownOption(BriefSettingResultSchema);
 
 const toolCall = (id: string, name: string, input: unknown) => ({
   role: "assistant",
@@ -42,36 +46,38 @@ const toolCall = (id: string, name: string, input: unknown) => ({
 });
 
 export const isFakeBriefMove = (ownerText: string) =>
-  ownerText === fakeBriefMoveMessageText;
+  ownerText === fakeBriefMoveMessageText || ownerText in briefSettings;
+
+const shownBriefText = ({ brief, next }: typeof ShownBriefSchema.Type) =>
+  next === undefined ? `Brief is ${brief}` : `Brief moved to ${next}`;
+
+const nextMinuteRepeat = (systemText: string) => ({
+  briefRepeat: {
+    _tag: "Daily",
+    time: Option.getOrElse(nextLocalMinute(systemText), () => "").slice(-5),
+  },
+});
 
 export const fakeBriefMoveMessage = (
+  ownerText: string,
   toolResult: string | undefined,
   systemText: string
 ) => {
   if (toolResult === undefined) {
-    return toolCall("call-brief-list-1", "list_schedules", {});
-  }
-  const brief = decodeListed(toolResult).pipe(
-    Option.flatMapNullishOr(({ schedules }) =>
-      schedules.find(
-        ({ setBy, openLoopIds }) =>
-          setBy === "agent" && openLoopIds.length === 0
-      )
-    )
-  );
-  if (Option.isSome(brief)) {
-    const time = Option.getOrElse(nextLocalMinute(systemText), () => "");
-    return toolCall("call-brief-change-1", "change_schedule", {
-      scheduleId: brief.value.scheduleId,
-      repeat: { _tag: "Daily", time: time.slice(-5) },
+    return toolCall("call-brief-change-1", settingsToolName, {
+      op: "brief",
+      ...(briefSettings[ownerText] ?? nextMinuteRepeat(systemText)),
     });
   }
-  const moved = decodeMoved(toolResult);
   return {
     role: "assistant",
-    content: Option.isSome(moved)
-      ? `Brief moved to ${moved.value.due}`
-      : "Sorry, I could not move the Brief.",
+    content: Option.match(decodeBriefSetting(toolResult), {
+      onNone: () => "Sorry, I could not change the Brief.",
+      onSome: (result) =>
+        "extraBrief" in result
+          ? `Extra Brief at ${result.extraBrief}. ${shownBriefText(result.dailyBrief)}`
+          : shownBriefText(result),
+    }),
   };
 };
 

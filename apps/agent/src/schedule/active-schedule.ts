@@ -2,12 +2,13 @@ import { Effect, Option } from "effect";
 
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import { plannedJobsToolName } from "../planned-job/planned-job-values.ts";
+import { settingsWith } from "../settings/settings-names.ts";
 import {
   noActiveScheduleMessage,
   noActiveScheduleReasonForOwner,
 } from "./schedule-presentation.ts";
+import type { ScheduleToolServices } from "./schedule-tool-services.ts";
 import type { Schedule } from "./schedule.ts";
-import type { Schedules } from "./schedules.ts";
 
 export const noActiveScheduleFailure = (...scheduleIds: readonly string[]) =>
   new ToolFailed({
@@ -62,6 +63,13 @@ const plannedJobScheduleFailure = new ToolFailed({
   reasonForOwner: "This is a planned job for a goal",
 });
 
+export const briefScheduleMessage = `This Schedule is the Brief, which is a fixed part of you, so the Schedule tools do not change or cancel it, and nothing changed. Use ${settingsWith("brief")}: it changes the time or the content, turns the Brief off or on, and sends one extra Brief.`;
+
+const briefScheduleFailure = new ToolFailed({
+  message: briefScheduleMessage,
+  reasonForOwner: "This is your morning Brief",
+});
+
 const codeScheduleFailures = {
   CheckIn: checkInScheduleFailure,
   Coach: coachScheduleFailure,
@@ -90,48 +98,67 @@ const codeScheduleFailureOf = ({ action: { _tag } }: Schedule) =>
 
 const isActive = ({ state }: Schedule) => state === "active";
 
-export const activeScheduleOf = (
-  schedules: Schedules["Service"],
+type ActiveScheduleServices = Pick<
+  ScheduleToolServices,
+  "schedules" | "dailyBriefId"
+>;
+
+const readFailing =
+  (message: string) =>
+  <A, E, R>(read: Effect.Effect<A, E, R>) =>
+    read.pipe(Effect.mapError(() => new ToolFailed({ message })));
+
+const refusalOf = (schedule: Schedule, briefId: Option.Option<string>) =>
+  Option.contains(briefId, schedule.scheduleId)
+    ? briefScheduleFailure
+    : codeScheduleFailureOf(schedule);
+
+export const activeScheduleOf = Effect.fnUntraced(function* activeScheduleOf(
+  { schedules, dailyBriefId }: ActiveScheduleServices,
   scheduleId: string,
   readFailedMessage: string
-) =>
-  schedules.byId(scheduleId).pipe(
-    Effect.mapError(() => new ToolFailed({ message: readFailedMessage })),
-    Effect.flatMap((stored) => {
-      if (Option.isNone(stored) || !isActive(stored.value)) {
-        return Effect.fail(noActiveScheduleFailure(scheduleId));
-      }
-      const refusal = codeScheduleFailureOf(stored.value);
-      return refusal === undefined
-        ? Effect.succeed(stored.value)
-        : Effect.fail(refusal);
-    })
-  );
+) {
+  const failing = readFailing(readFailedMessage);
+  const briefId = yield* dailyBriefId.pipe(failing);
+  if (Option.contains(briefId, scheduleId)) {
+    return yield* briefScheduleFailure;
+  }
+  const stored = yield* schedules.byId(scheduleId).pipe(failing);
+  if (Option.isNone(stored) || !isActive(stored.value)) {
+    return yield* noActiveScheduleFailure(scheduleId);
+  }
+  const refusal = codeScheduleFailureOf(stored.value);
+  return refusal === undefined ? stored.value : yield* refusal;
+});
 
 export const activeSchedulesOf = Effect.fnUntraced(function* activeSchedulesOf(
-  schedules: Schedules["Service"],
+  { schedules, dailyBriefId }: ActiveScheduleServices,
   scheduleIds: readonly string[],
   readFailedMessage: string
 ) {
-  const active = (yield* Effect.forEach(scheduleIds, schedules.byId).pipe(
-    Effect.mapError(() => new ToolFailed({ message: readFailedMessage }))
-  ))
-    .flatMap(Option.toArray)
-    .filter(isActive);
+  const failing = readFailing(readFailedMessage);
+  const briefId = yield* dailyBriefId.pipe(failing);
+  const stored = (yield* Effect.forEach(scheduleIds, schedules.byId).pipe(
+    failing
+  )).flatMap(Option.toArray);
+  const found = stored.filter(
+    (schedule) =>
+      isActive(schedule) || Option.contains(briefId, schedule.scheduleId)
+  );
   const missing = scheduleIds.filter(
     (scheduleId) =>
-      !active.some((schedule) => schedule.scheduleId === scheduleId)
+      !found.some((schedule) => schedule.scheduleId === scheduleId)
   );
   if (missing.length > 0) {
     return yield* noActiveScheduleFailure(...missing);
   }
-  for (const schedule of active) {
-    const refusal = codeScheduleFailureOf(schedule);
+  for (const schedule of found) {
+    const refusal = refusalOf(schedule, briefId);
     if (refusal !== undefined) {
       return yield* scheduleIds.length === 1
         ? refusal
         : refusedInSet(schedule, refusal);
     }
   }
-  return active;
+  return found;
 });

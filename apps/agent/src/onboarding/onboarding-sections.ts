@@ -1,12 +1,11 @@
 import { updateProfileToolName } from "../profile/update-profile-tool.ts";
 import { changeRoutineToolName } from "../routine/routine-tool-names.ts";
-import { changeScheduleToolName } from "../schedule/change-schedule-tool.ts";
 import { settingsWith } from "../settings/settings-names.ts";
 import { endOnboardingTopicToolName } from "./end-onboarding-topic-tool.ts";
 import type { OnboardingTopic } from "./onboarding-topics.ts";
 
 const topicQuestions: Record<OnboardingTopic, string> = {
-  rhythm: `the daily rhythm of the Owner: the time zone (${settingsWith("time_zone")}), the Quiet Hours (${settingsWith("quiet_hours")}), and and, only when the Owner wants another time, the time of the Brief (${changeScheduleToolName} on the Brief). The Brief runs at the end of the Quiet Hours, so the Quiet Hours set its time. Wake time and work hours are optional: save them as Profile facts (${updateProfileToolName}) when the Owner gives them.`,
+  rhythm: `the daily rhythm of the Owner: the time zone (${settingsWith("time_zone")}), the Quiet Hours (${settingsWith("quiet_hours")}), and, only when the Owner wants another time, the time of the Brief (${settingsWith("brief")}). The Brief runs at the end of the Quiet Hours, so the Quiet Hours set its time. Wake time and work hours are optional: save them as Profile facts (${updateProfileToolName}) when the Owner gives them.`,
   goals_habits: `the goals of the Owner, the habits to start or stop, and how strict you should be. Save goals and habits as Profile facts (${updateProfileToolName}). When the Owner names a habit to do each day, also set it up as a Routine (${changeRoutineToolName}), so that code checks in each day. Strict means more messages: save it with ${settingsWith("message_budget")} and as a Profile fact that states the wish.`,
   services:
     "the services to connect: Google Calendar, Gmail, and Notion. Offer the connect link of each that the Owner wants.",

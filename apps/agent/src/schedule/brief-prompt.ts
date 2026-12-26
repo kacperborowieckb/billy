@@ -4,4 +4,9 @@ export const briefPrompt = [
   "Say nothing about a part that has nothing in it. Keep the whole message short.",
 ].join(" ");
 
-export const briefRunPrompt = `${briefPrompt} When the last messages of the chat give a reason to offer a page, make that offer the suggestion.`;
+const usualBriefRunPrompt = `${briefPrompt} When the last messages of the chat give a reason to offer a page, make that offer the suggestion.`;
+
+export const briefRunPromptWith = (ownerContent: string | undefined) =>
+  ownerContent === undefined
+    ? usualBriefRunPrompt
+    : `${usualBriefRunPrompt} The Owner said in their own words what they want in the Brief: ${JSON.stringify(ownerContent)}. Where their words differ from the text above, do what the Owner said.`;

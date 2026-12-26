@@ -6,7 +6,7 @@ import { Notes } from "../notes/notes.ts";
 import { OwnerPreferences } from "../preferences/owner-preferences.ts";
 import { agentSchedulesDueWithinMergeWindow } from "../proactive/merge-window.ts";
 import { openLoopsWithMutes } from "../proactive/muted-open-loops.ts";
-import { briefScheduleIdOf } from "../schedule/brief.ts";
+import { everyBriefScheduleIdOf } from "../schedule/brief.ts";
 import type { Schedule } from "../schedule/schedule.ts";
 import { Schedules } from "../schedule/schedules.ts";
 import type { ScheduleFiredEvent } from "./inbox.ts";
@@ -33,11 +33,11 @@ const candidatesFor = Effect.fnUntraced(function* candidatesFor(
   behavior: Pick<BehaviorConfig, "proactiveMergeWindowMillis">,
   lead: Schedule
 ) {
-  const briefId = yield* briefScheduleIdOf({ journal: yield* Journal });
+  const briefIds = yield* everyBriefScheduleIdOf({ journal: yield* Journal });
   const due = yield* agentSchedulesDueWithinMergeWindow(behavior);
   const others = due.filter(
     ({ scheduleId }) =>
-      scheduleId !== lead.scheduleId && !Option.contains(briefId, scheduleId)
+      scheduleId !== lead.scheduleId && !briefIds.has(scheduleId)
   );
   const verdicts = yield* Effect.all(others.map((other) => isMergeable(other)));
   const mergeable = others.filter((_, index) => verdicts[index]);

@@ -18,7 +18,6 @@ import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import type { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
 import { ProactiveMessages } from "../src/proactive/proactive-messages.ts";
 import { briefPrompt } from "../src/schedule/brief-prompt.ts";
-import { cancelScheduleToolName } from "../src/schedule/cancel-schedule-tool.ts";
 import type { Schedules } from "../src/schedule/schedules.ts";
 import { settingsToolName } from "../src/settings/settings-names.ts";
 import { TurnTraces } from "../src/tracing/turn-trace.ts";
@@ -218,13 +217,12 @@ describe("creating the Brief", () => {
     expect(rows[0]?.recurrence_time_zone).toBe("America/New_York");
   });
 
-  it("does not create the Brief again after it was cancelled", async () => {
+  it("does not create the Brief again after the Owner turned it off", async () => {
     const ownerId = await ownerWithBrief(100_023);
-    const [brief] = await schedulesOf(ownerId);
     scriptModel([
       {
-        callTool: cancelScheduleToolName,
-        input: { scheduleId: brief?.schedule_id },
+        callTool: settingsToolName,
+        input: { op: "brief", brief: "off" },
       },
       { say: "Cancelled" },
     ]);

@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull } from "drizzle-orm";
+import { and, asc, eq, isNull, notInArray } from "drizzle-orm";
 import { DateTime, Effect, Option } from "effect";
 
 import type { Journal } from "../journal/journal.ts";
@@ -69,7 +69,8 @@ export const makeGoalQuestions = ({
   });
 
   const planForBrief = Effect.fnUntraced(function* planForBrief(
-    briefEventId: string
+    briefEventId: string,
+    exceptGoalPlanIds: readonly string[]
   ) {
     const [next] = yield* database
       .select({ questionId: goalPlanQuestions.questionId })
@@ -79,7 +80,11 @@ export const makeGoalQuestions = ({
         eq(goalPlans.goalPlanId, goalPlanQuestions.goalPlanId)
       )
       .where(
-        and(isNull(goalPlanQuestions.askedAt), eq(goalPlans.state, "active"))
+        and(
+          isNull(goalPlanQuestions.askedAt),
+          eq(goalPlans.state, "active"),
+          notInArray(goalPlans.goalPlanId, [...exceptGoalPlanIds])
+        )
       )
       .orderBy(asc(goalPlanQuestions.openedAt))
       .limit(1);

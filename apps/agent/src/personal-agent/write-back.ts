@@ -15,7 +15,7 @@ import { closeOpenLoopToolName } from "../notes/close-open-loop-tool.ts";
 import { holdsUntrustedContent } from "../notes/note.ts";
 import { receiptTextForModel } from "../receipt/receipt.ts";
 import type { Receipt } from "../receipt/receipt.ts";
-import { briefScheduleIdOf } from "../schedule/brief.ts";
+import { everyBriefScheduleIdOf } from "../schedule/brief.ts";
 import type { Schedule } from "../schedule/schedule.ts";
 import { setScheduleToolName } from "../schedule/set-schedule-tool.ts";
 import { callNameOf } from "../settings/settings-names.ts";
@@ -39,7 +39,7 @@ export interface WriteBackMarker {
 
 export const writeBackKindOf = (
   schedule: Option.Option<Schedule>,
-  briefId: Option.Option<string>
+  briefIds: ReadonlySet<string>
 ): WriteBackKind => {
   if (Option.isNone(schedule)) {
     return "Schedule";
@@ -63,9 +63,7 @@ export const writeBackKindOf = (
   if (setBy === "owner") {
     return "Scheduled Task";
   }
-  return Option.contains(briefId, schedule.value.scheduleId)
-    ? "Brief"
-    : "Follow-up";
+  return briefIds.has(schedule.value.scheduleId) ? "Brief" : "Follow-up";
 };
 
 export const writeBackMarkerOf = Effect.fnUntraced(function* writeBackMarkerOf(
@@ -75,9 +73,9 @@ export const writeBackMarkerOf = Effect.fnUntraced(function* writeBackMarkerOf(
 ) {
   const dueAt = DateTime.makeUnsafe(event.dueAt);
   const timeZone = yield* ownerTimeZone(behavior);
-  const briefId = yield* briefScheduleIdOf({ journal: yield* Journal });
+  const briefIds = yield* everyBriefScheduleIdOf({ journal: yield* Journal });
   return {
-    kind: writeBackKindOf(schedule, briefId),
+    kind: writeBackKindOf(schedule, briefIds),
     localTime: Option.isSome(timeZone)
       ? localTimeOf(dueAt, timeZone.value)
       : `${DateTime.formatIso(dueAt)} UTC`,

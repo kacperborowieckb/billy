@@ -100,6 +100,7 @@ A failed call gets no `not_done` item when a later call of the same run fixed it
 | `update_profile` | The action, and the text or the entry id, or "several" for a set |
 | `set_schedule` | The Action (kind, and text or prompt), the Note, and the set of Open Loops |
 | `settings` with op `mutes` | The whole input: op, action, scope, kind, the set of Open Loops, and the set of Goal Plans |
+| `settings` with op `brief` | The op and the kind of change (off, on or a new time, content, or an extra Brief) |
 | `settings` with each other op | The op, because each has a single stored value |
 | `change_routine`, `goal_plan` | It creates something new, so any later success fixes a failed try |
 | `call_mcp_tool` | The Connection and the tool |
@@ -217,7 +218,7 @@ The Owner undoes a change in words, for example "undo that". A message has no Un
 | Change | Inverse | What was put back | Journal Entry of the undo |
 | --- | --- | --- | --- |
 | A new Schedule (`set_schedule`) | `CancelSchedule`: Schedule id, `changedAt` | "Schedule cancelled" | `ScheduleCancelled` |
-| A cancelled Schedule (`cancel_schedule`) | `RestoreSchedule`: Schedule id, `cancelledAt`, kind (`Reminder` for a `SendText` Action, else `Scheduled Task`), and `more` for the others of a set | "Reminder put back", "Scheduled Task put back", and for a set "Reminders put back", "Scheduled Tasks put back", or "Schedules put back" | `ScheduleChanged` |
+| A cancelled Schedule (`cancel_schedule`), or the Brief turned off (`settings` op `brief`) | `RestoreSchedule`: Schedule id, `cancelledAt`, kind (`Brief` for the Brief, `Reminder` for a `SendText` Action, else `Scheduled Task`), and `more` for the others of a set | "Reminder put back", "Scheduled Task put back", "Brief put back", and for a set "Reminders put back", "Scheduled Tasks put back", or "Schedules put back" | `ScheduleChanged` |
 | A changed Schedule (`change_schedule`) | `RestoreScheduleEdit`: Schedule id, the Action, Prompt Origin, due time, and repeat rule before and after the change, and `changedAt` | "Schedule put back" | `ScheduleChanged` |
 | The time zone (`settings` with op `time_zone`) | `RestoreTimeZone`: the earlier stored value with its source (absent when no value was stored), the stored value after the change with its `changedAt` time, the new zone, and for each repeating Schedule that the change moved its id, rule, earlier zone, earlier due time, and `changedAt` | "Time zone put back" | `OwnerPreferenceChanged` with the value `restored`, `ScheduleChanged` for each Schedule that moves back |
 | A Profile fact, added or removed (`update_profile`) | `RestoreProfileEntry`: the entry (id, source, text, `addedAt`, source Event id) and whether the call added or removed it, and `more` for the others of a set | "Profile put back" | `ProfileEntryRemoved`, `ProfileEntryAdded` |

@@ -10,7 +10,10 @@ import type {
   proactiveHoldReasons,
 } from "../personal-agent/storage-values.ts";
 import { OwnerPreferences } from "../preferences/owner-preferences.ts";
-import { briefScheduleIdOf } from "../schedule/brief.ts";
+import {
+  briefScheduleIdOf,
+  extraBriefScheduleIdsOf,
+} from "../schedule/brief.ts";
 import type { Schedule } from "../schedule/schedule.ts";
 import { ownerTimeZone } from "../time/owner-current-time.ts";
 import { endOfQuietHours } from "../time/quiet-hours.ts";
@@ -237,6 +240,12 @@ export const decideProactiveMessage = Effect.fnUntraced(
         openLoopIds: open.map(({ noteId }) => noteId),
         reason: "muted",
       } satisfies ProactiveGateDecision;
+    }
+    const extraBriefIds = yield* extraBriefScheduleIdsOf({
+      journal: yield* Journal,
+    });
+    if (extraBriefIds.has(schedule.scheduleId)) {
+      return { _tag: "Send" } satisfies ProactiveGateDecision;
     }
     const timeZone = yield* ownerTimeZone(behavior);
     const hold = yield* quietHoursHold(behavior);

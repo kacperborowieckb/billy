@@ -100,6 +100,7 @@ export const ownerTools: readonly ToolDeclaration[] = [
       settingsTool({
         ...services,
         eventId,
+        ownerTimeZone: ownerTimeZoneOf(services),
         defaultQuietHours: services.behavior.quietHours,
         defaultSends: services.behavior.proactiveMessageBudget,
         ownerMessageEventIds: Option.match(burst, {

@@ -108,6 +108,9 @@ const localTable: Readonly<Record<string, readonly Row[]>> = {
     row("Read", { op: "own_work" }),
     row("Undoable", { op: "own_work", ownWork: "paused" }),
     row("Undoable", { op: "own_work", ownWork: "on" }),
+    row("Read", { op: "brief" }),
+    row("Undoable", { op: "brief", brief: "off" }),
+    row("Undoable", { op: "brief", extraBriefAt: "now" }),
   ],
   goal_plan: [
     row("Read", { op: "list" }),

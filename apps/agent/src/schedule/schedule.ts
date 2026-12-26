@@ -51,10 +51,18 @@ export interface ScheduleSet {
 export interface ScheduleChangeRequest {
   readonly scheduleId: string;
   readonly action?: ScheduleAction | undefined;
+  readonly promptOrigin?: Schedule["promptOrigin"] | undefined;
   readonly dueAt?: DateTime.Utc | undefined;
   readonly repeat?: Repeat | undefined;
   readonly eventId: string;
   readonly activeScheduledTaskLimit?: number | undefined;
+}
+
+export interface ScheduleStartAgainRequest {
+  readonly scheduleId: string;
+  readonly dueAt: DateTime.Utc;
+  readonly repeat: Repeat;
+  readonly eventId: string;
 }
 
 export interface ScheduleCancelRequest {

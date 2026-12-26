@@ -8,6 +8,7 @@ import { ownerRequestsOf } from "./owner-requests.ts";
 import { measuredPeriodOf } from "./report-period.ts";
 import { selfStartedCostIn } from "./self-started-cost.ts";
 import { selfStartedHelpIn } from "./self-started-help.ts";
+import { waitingResultsSince } from "./waiting-results.ts";
 
 export const goalsReportOf = Effect.fnUntraced(function* goalsReportOf(
   releaseTime: string,
@@ -22,6 +23,7 @@ export const goalsReportOf = Effect.fnUntraced(function* goalsReportOf(
     ...requests,
     goalMessages: yield* goalMessagesIn(measured),
     helpInBriefs: yield* helpInBriefsIn(measured),
+    waitingResults: yield* waitingResultsSince(release),
     selfStartedHelp: yield* selfStartedHelpIn(measured),
     messagesADay: yield* messagesADayOf(release, { isBaselineComplete }),
     cost: yield* selfStartedCostIn(measured, behavior),

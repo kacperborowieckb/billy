@@ -32,7 +32,7 @@ import {
 import type { WorkLogEntry } from "../work-log/work-log-entry.ts";
 import { agentToolServices } from "./agent-tool-services.ts";
 import { deliverMessageAfterLook, settleLook } from "./fired-quiet-look.ts";
-import type { FiredQuietLook } from "./fired-quiet-look.ts";
+import type { FiredQuietLook } from "./goal-message.ts";
 import { Inbox } from "./inbox.ts";
 import { reachedCostLimit } from "./owner-cost-limit-gate.ts";
 import type { OwnerMessageToolServices } from "./owner-message-tool-services.ts";

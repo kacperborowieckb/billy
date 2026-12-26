@@ -31,6 +31,7 @@ import type {
   Schedule,
   ScheduleCancelRequest,
   ScheduleChangeRequest,
+  ScheduleStartAgainRequest,
   SetScheduleRequest,
 } from "./schedule.ts";
 
@@ -148,6 +149,7 @@ const makeSchedules = Effect.fnUntraced(function* makeSchedules(
   const actionValuesOf = Effect.fnUntraced(function* actionValuesOf({
     scheduleId,
     action,
+    promptOrigin,
     activeScheduledTaskLimit,
   }: ScheduleChangeRequest) {
     if (action === undefined) {
@@ -165,7 +167,8 @@ const makeSchedules = Effect.fnUntraced(function* makeSchedules(
     }
     return {
       ...columnsOfAction(action),
-      promptOrigin: promptOriginOf({ ...current.value, action }),
+      promptOrigin:
+        promptOrigin ?? promptOriginOf({ ...current.value, action }),
     };
   });
 
@@ -294,6 +297,27 @@ const makeSchedules = Effect.fnUntraced(function* makeSchedules(
   const restoreIfUnchanged = (request: ScheduleRestoreRequest) =>
     rearmedTransaction(restoreCancelled(request));
 
+  const startInactiveAgain = Effect.fnUntraced(function* startInactiveAgain({
+    scheduleId,
+    dueAt,
+    repeat,
+    eventId,
+  }: ScheduleStartAgainRequest) {
+    const started = yield* queries.updateInactive(scheduleId, {
+      state: "active",
+      nextDueAt: DateTime.formatIso(dueAt),
+      ...recurrenceValuesOf(repeat),
+      changedAt: DateTime.formatIso(yield* DateTime.now),
+    });
+    if (Option.isSome(started)) {
+      yield* journal.append({ _tag: "ScheduleChanged", eventId, scheduleId });
+    }
+    return yield* withLinks(started);
+  });
+
+  const startAgain = (request: ScheduleStartAgainRequest) =>
+    rearmedTransaction(startInactiveAgain(request));
+
   const completeDue = Effect.fnUntraced(function* completeDue(
     scheduleId: string,
     dueAt: string,
@@ -365,6 +389,7 @@ const makeSchedules = Effect.fnUntraced(function* makeSchedules(
     isUnchangedSinceSet,
     isUnchangedSinceCancel,
     restoreIfUnchanged,
+    startAgain,
     complete,
     hold,
     moveRepeatingToTimeZone,

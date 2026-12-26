@@ -8,7 +8,7 @@ import type { OutcomeLabel } from "../personal-agent/storage-values.ts";
 import { kindOfFiredSchedule } from "../proactive/kind-of-fired-schedule.ts";
 import { proactiveMessages } from "../proactive/proactive-schema.ts";
 import { goalHelps } from "../quiet-look/quiet-look-schema.ts";
-import { briefScheduleIdOf } from "../schedule/brief.ts";
+import { everyBriefScheduleIdOf } from "../schedule/brief.ts";
 import type {
   BriefHelpCounts,
   GoalMessageCounts,
@@ -20,7 +20,7 @@ export const goalMessagesIn = Effect.fnUntraced(function* goalMessagesIn({
   before,
 }: ReportPeriod) {
   const { database } = yield* AgentStorage;
-  const briefId = yield* briefScheduleIdOf({ journal: yield* Journal });
+  const briefIds = yield* everyBriefScheduleIdOf({ journal: yield* Journal });
   const sent = yield* database
     .select({
       scheduleId: inboxEvents.scheduleId,
@@ -38,7 +38,7 @@ export const goalMessagesIn = Effect.fnUntraced(function* goalMessagesIn({
   const labels: (OutcomeLabel | null)[] = [];
   for (const { scheduleId, storedKind, label } of sent) {
     const kind =
-      storedKind ?? (yield* kindOfFiredSchedule(scheduleId, briefId));
+      storedKind ?? (yield* kindOfFiredSchedule(scheduleId, briefIds));
     if (kind === "goal") {
       labels.push(label);
     }

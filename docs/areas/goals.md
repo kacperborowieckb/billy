@@ -49,10 +49,22 @@ The Night Review has the step `goals` with the Model Task `goal_planning`. It fo
 ## In the Brief
 
 - **New plans.** Code adds to the next Brief one plain sentence for each plan of the Night Review that no Brief told, with no button: `I made a plan for your goal "run a marathon", and the next step is: <text>` ([0146](../decisions/0146-messages-show-no-receipt-lines-and-no-control-buttons.md)). A plan that the Owner started in the chat gets none, because the reply said it. A plan that ended before the Brief gets none.
-- **Before any work.** Until a Brief told a plan of the night, no Quiet Look works on it and no Planned Job starts for it.
+- **Before any work.** Until a Brief, or the message that [takes its place](#with-no-brief), told a plan of the night, no Quiet Look works on it and no Planned Job starts for it.
 - **Once.** A plan counts as shown only after that Brief is sent. A Brief that fails leaves the lines for the next one. An unconfirmed send leaves them too, so the Owner can see a line twice but never zero times.
 - **A stop in words** ends that plan only, and so does a Stop button of an earlier Brief. The same fact or the same goal starts no new plan at night. The Owner can continue it in words.
 - The Run block gives the model only the counts. When the model writes no text, the message is the code lines alone.
+
+### With no Brief
+
+The news about goals does not need the Brief ([0152](../decisions/0152-the-brief-is-permanent.md)). When no daily Brief is active, a [Quiet Look](#the-quiet-looks) sends it before it looks for new help:
+
+- **What.** The lines about new plans, at most one question, and the Goal Help that waits, with their buttons, in one message. The order and the texts are those of the Brief, and code writes them with no model call.
+- **When.** Only when the rules for a Check-in give `Send`: no Quiet Hours now, and room in the send Budget. Else the news waits for a later look. The message counts toward the send Budget and records an Outcome.
+- **Then the look ends.** So one look sends at most one message.
+- **A muted goal stays silent.** Its help waits, because a message of its own is what the Owner did not want.
+- **Once.** The rules of the Brief hold: news counts as told only after a send that may have reached the Owner, and a reset after the send does not send again.
+- When the Owner turns the Brief on again, the news that waits comes in the Brief.
+- The other sections of this doc say "the next Brief". With no active Brief, this message takes its place.
 
 ### The question about a reached goal
 
@@ -111,7 +123,7 @@ Help in a Brief counts with the Outcome of that Brief. A message counts once, al
 
 ### Less of this goal
 
-"Less of this" after a goal message mutes the goal ([less of this](schedules-and-proactivity.md#less-of-this)). Its help then comes only in the Brief. The Owner can take the Mute back in words.
+"Less of this" after a goal message mutes the goal ([less of this](schedules-and-proactivity.md#less-of-this)). Its help then comes only in the Brief, and with no Brief it waits. After a [message with news about several goals](#with-no-brief), it mutes each of them. The Owner can take the Mute back in words.
 
 ### The question before a Web Search
 
@@ -238,7 +250,9 @@ The goal step, the Quiet Looks, the Goal Job, and the labels of its help are wor
   - A tap is not a message and never counts.
 - **The weeks.** Weeks of 7 days that start at the release time: two before it and four after it. The target is met when the average of the four weeks is at least 25% lower than the average of the two.
 - **The useful share.** The goal messages with the Outcome Label `useful`, divided by all goal messages that have a label. `unclear` messages are in the divisor, and the report shows their number.
-- **Goal Help in a Brief** has its own counts, because the Outcome belongs to the whole Brief.
+- **Goal Help in a Brief** has its own counts, because the Outcome belongs to the whole Brief. The message that [takes the place of the Brief](#with-no-brief) counts here too.
+- **Results that wait.** The report lists each finished result that waits more than one day, with the time when it was ready and its way to the Owner now: the Brief, a Quiet Look, or none because own work is paused, the goal is muted, the goal is not active, or no Schedule can bring it. It also lists a result that code dropped after 7 days with no message since the release. It holds ids and no text.
+- **The period starts again** at the release of [0152](../decisions/0152-the-brief-is-permanent.md). In production no Brief was active from 2026-11-21, so no result in a Brief could arrive. A report with an earlier release time measures a time with no way to the Owner, and its verdicts say nothing about the help.
 - **Used.** The share of self-started help that the Owner used, by kind, in the 28 days after the release. The divisor is each piece that a Brief or a message told. A piece is used when its label is `useful`, or when the Owner tapped Show me, Add to calendar, or Start and its label is not `not_useful`. A piece with no answer is not used and stays in the divisor. The target is half or more.
 - **Messages a day.** All Proactive Messages of the 14 days before the release and of the 28 days after it, for each day. The target is no more than before. When the 14 days before are not complete, there is no verdict.
 - **The jobs next to the Budget.** The cost a day of the Goal Jobs with their Parts, next to the 0.5 USD for all work that Billy starts.

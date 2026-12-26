@@ -4,6 +4,8 @@ Status: accepted
 
 Date: 2026-12-16
 
+Partly superseded: [0152](0152-the-brief-is-permanent.md): Goal Help that is not urgent waits for the Brief only while a daily Brief is active. Else a Quiet Look sends it.
+
 [0121](0121-goal-job.md) lets a look start one small research job a day in place of its own work. The question of section 5 holds for that job too. [0122](0122-suggested-watch.md) adds the suggested watch as a kind of Goal Help, and the back-off of section 4 counts messages: help that came in one message counts once. [0123](0123-lessons-from-self-started-help.md) lets the help of a job be a message of its own after one useful result, and stops a kind of job for a goal after three results that did not help.
 
 [0136](0136-a-goal-uses-the-normal-job.md): a look starts a job of the normal engine for the goal whose last job is the oldest, not only one a day. [0137](0137-planned-jobs.md): a look that started no job can plan one for later.

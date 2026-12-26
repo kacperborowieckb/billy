@@ -99,9 +99,17 @@ const makeGoalHelps = Effect.gen(function* makeGoalHelpsEffect() {
 
   const planForBrief = Effect.fnUntraced(function* planForBrief(
     briefEventId: string,
-    { mayAsk }: { readonly mayAsk: boolean }
+    {
+      mayAsk,
+      exceptGoalPlanIds,
+    }: {
+      readonly mayAsk: boolean;
+      readonly exceptGoalPlanIds: readonly string[];
+    }
   ) {
-    const waiting = yield* waitingForBrief;
+    const waiting = (yield* waitingForBrief).filter(
+      ({ goalPlanId }) => !exceptGoalPlanIds.includes(goalPlanId)
+    );
     const questions = waiting.filter(asksOwner);
     const question = mayAsk
       ? (questions.find(
