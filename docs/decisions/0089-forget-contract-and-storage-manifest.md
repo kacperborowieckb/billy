@@ -44,12 +44,12 @@ This record has no code. It fixes the design, so that the first Tracker table is
 
 | Treatment | Meaning | Used for |
 | --- | --- | --- |
-| `delete` | The row or value is removed for good. | Content that has no meaning without the content: Notes, Profile entries, links, Schedules tied to a forgotten Note, Turn progress, stored inputs, Receipt text, undo records, Traces, Summary |
-| `redact` | The row stays. Its content fields change to a Stub that names no content. | A row that other rows point to, or that keeps ids and times: Conversation rows, Events of the inbox, Journal Entries, Pending Approvals |
+| `delete` | The row or value is removed for good. | Content that has no meaning without the content: Notes, Profile entries, links, Schedules tied to a forgotten Note, stored inputs, Receipt text, undo records, Traces, Summary |
+| `redact` | The row stays. Its content fields change to a Stub that names no content. | A row that other rows point to, or that keeps ids and times: Conversation rows, Turn progress, Events of the inbox, Journal Entries, Pending Approvals |
 | `cancel` | Work stops, then the row gets `delete` or `redact`. | An open Pending Approval, a pending Event, a Schedule that is due |
 | `keep` | Nothing changes. The entry says why. | A store with no Owner content |
 
-A `redact` writes a Stub that code writes from the row kind and the fixed text "Forgotten". It never keeps part of the old text. The Journal row keeps its kind, ids, and times, and its fields that the Journal record schema marks as content change to the fixed text. A field of a Journal record that holds Owner text, model text, or text of a service is marked `content` in its Effect schema, and a test fails for an unmarked string field that is not an id, a code, or a time.
+A `redact` writes a Stub that code writes from the row kind and the fixed text "Forgotten". It never keeps part of the old text. A Conversation row or a row of the Turn progress that is one half of a tool call pair keeps the name and the call id of the tool, so that no call stays without its result ([#1225](https://github.com/kacperborowieckb/billy/issues/1225)). The Journal row keeps its kind, ids, and times, and its fields that the Journal record schema marks as content change to the fixed text. A field of a Journal record that holds Owner text, model text, or text of a service is marked `content` in its Effect schema, and a test fails for an unmarked string field that is not an id, a code, or a time.
 
 ### 4. A Forget Plan freezes what the Forget deletes
 

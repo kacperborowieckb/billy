@@ -12,6 +12,7 @@ import {
   stubbedServerAnswer,
   stubbedServerQuestion,
 } from "./forget-stub.ts";
+import { forgottenStoredMessageOf } from "./forgotten-message.ts";
 
 export interface TreatedRows {
   readonly rowIds: readonly number[];
@@ -66,14 +67,18 @@ const redactJournal = Effect.fnUntraced(function* redactJournalEffect({
   }
 });
 
-const redactConversation = Effect.fnUntraced(
-  function* redactConversationEffect({ rowIds }: TreatedRows) {
+const redactMessagesOf = (store: "conversation_messages" | "turn_progress") =>
+  Effect.fnUntraced(function* redactMessages({ rowIds }: TreatedRows) {
     const { database } = yield* AgentStorage;
-    yield* database.run(
-      sql`UPDATE conversation_messages SET message = json_object('role', CASE WHEN json_extract(message, '$.role') = 'user' THEN 'user' ELSE 'assistant' END, 'content', ${forgottenText}) WHERE ${inRows(rowIds)}`
+    const rows = yield* database.all<{ rowId: number; message: string }>(
+      sql`SELECT rowid AS rowId, message FROM ${sql.raw(store)} WHERE ${inRows(rowIds)}`
     );
-  }
-);
+    for (const { rowId, message } of rows) {
+      yield* database.run(
+        sql`UPDATE ${sql.raw(store)} SET message = ${forgottenStoredMessageOf(message)} WHERE rowid = ${rowId}`
+      );
+    }
+  });
 
 const redactInboxEvents = Effect.fnUntraced(function* redactInboxEventsEffect({
   rowIds,
@@ -138,7 +143,8 @@ type StoreTreatment = (
 
 const specialTreatments: Readonly<Record<string, StoreTreatment>> = {
   journal_entries: redactJournal,
-  conversation_messages: redactConversation,
+  conversation_messages: redactMessagesOf("conversation_messages"),
+  turn_progress: redactMessagesOf("turn_progress"),
   inbox_events: redactInboxEvents,
   pending_approvals: redactApprovals,
   proposal_action_runs: redactActionRuns,

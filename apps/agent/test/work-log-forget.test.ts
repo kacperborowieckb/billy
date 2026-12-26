@@ -6,6 +6,7 @@ import { readFileToolName } from "../src/file/file-tool-names.ts";
 import { Files } from "../src/file/files.ts";
 import { goalPlanToolName } from "../src/goal-plan/goal-plan-tool-name.ts";
 import { searchNotesToolName } from "../src/notes/search-notes-tool.ts";
+import { workLogToolName } from "../src/work-log/work-log-values.ts";
 import type { WorkLogSubject } from "../src/work-log/work-log-values.ts";
 import {
   fakeJobModel,
@@ -269,5 +270,52 @@ describe("A Forget", slow, () => {
 
     expect(await settledJobsOf(ownerId)).toEqual(["done"]);
     expect(await runEndsOf(ownerId)).toHaveLength(1);
+  });
+
+  it("of a Note behind an entry that the Owner listed leaves each tool call with its result, and the next message gets a reply", async () => {
+    const userId = 1_113_107;
+    const ownerId = await ownerWhoWrote(userId);
+    const record = await keepsNote(ownerId);
+    const subject = await laterTask(ownerId, "Look at my papers");
+    const entryId = await seedEntry(ownerId, subject, {
+      kind: "found",
+      text: `Paraphrase of the ${secret}`,
+      recordIds: [record.id],
+    });
+    scriptModel([
+      { callTool: workLogToolName, input: { op: "list" } },
+      { say: "One entry is there." },
+    ]);
+    await say(userId, "What did you find?", fakeTelegram.sent.length);
+    const runningTurn = "turn-that-runs";
+    await execute(ownerId, [
+      `INSERT INTO turn_progress (event_id, message, recorded_at) SELECT '${runningTurn}', message, recorded_at FROM conversation_messages WHERE instr(message, '"${workLogToolName}"') > 0 ORDER BY sequence`,
+    ]);
+
+    const card = await askToForget(userId, ownerId, record.pick);
+    await approveForget(userId, card);
+
+    const stored = await everyStoreText(ownerId);
+    expect(
+      stored.filter((row) => row.includes(entryId) || row.includes(secret))
+    ).toEqual([]);
+    const progress = await rowsOf<{ message: string }>(
+      ownerId,
+      `SELECT message FROM turn_progress WHERE event_id = '${runningTurn}' ORDER BY sequence`
+    );
+    expect(
+      progress.map(({ message }) => JSON.parse(message) as unknown)
+    ).toMatchObject([
+      { role: "assistant", content: [{ type: "tool-call" }] },
+      {
+        role: "tool",
+        content: [
+          { type: "tool-result", output: { type: "text", value: "Forgotten" } },
+        ],
+      },
+    ]);
+    scriptModel([{ say: "It is sunny." }]);
+    await say(userId, "How is the weather today?", fakeTelegram.sent.length);
+    expect(sentTexts().at(-1)).toContain("It is sunny.");
   });
 });

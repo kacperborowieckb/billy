@@ -407,6 +407,7 @@ describe("the Forget executor", () => {
     const { ownerId, falcon } = await seedFalcon(300_006);
     await execute(ownerId, [
       `INSERT INTO inbox_events (event_id, kind, channel, channel_update_id, conversation_id, channel_message_id, text, sent_at, received_at, state) VALUES ('late-message', 'OwnerMessage', 'telegram', 'u-late', '300006', 'm-late', 'also forget ${falcon}', '2026-12-04T10:00:00.000Z', '2026-12-04T10:00:00.000Z', 'pending')`,
+      `INSERT INTO turn_progress (event_id, message, recorded_at) VALUES ('late-message', '{"role":"assistant","content":"Read ${falcon}"}', '2026-12-04T10:00:00.000Z')`,
     ]);
 
     const result = await runInDurableObject(
@@ -449,6 +450,12 @@ describe("the Forget executor", () => {
       "SELECT state, text FROM inbox_events WHERE event_id = 'late-message'"
     );
     expect(late).toEqual({ state: "done", text: "Forgotten" });
+    expect(
+      await rowsOf(
+        ownerId,
+        "SELECT * FROM turn_progress WHERE event_id = 'late-message'"
+      )
+    ).toEqual([]);
   });
 
   it("redacts a Journal Entry with a fixed text and keeps its kind, ids, and times", async () => {
