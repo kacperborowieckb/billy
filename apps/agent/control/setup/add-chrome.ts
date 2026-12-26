@@ -96,7 +96,9 @@ const deployChrome = Effect.fnUntraced(function* deployChrome(
   tag: string,
   chromeImage: string
 ) {
-  yield* Console.log("Deploying Billy with his Chrome...");
+  yield* Console.log(
+    "Deploying Billy with his Chrome. This can take 5 minutes..."
+  );
   const deployed = yield* readDeployedInstance(step);
   const { vars } = deployed.worker;
   const ready = withOwnChrome(vars, tag);
