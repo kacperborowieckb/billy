@@ -8,7 +8,7 @@ import { Directory } from "../directory/directory.ts";
 import type { OwnerId } from "../owner-id.ts";
 import { personalAgentFor } from "../personal-agent/personal-agent.ts";
 import { sha256Hex } from "../sha256-hex.ts";
-import type { Claim, ClaimLink } from "./operator-contract.ts";
+import type { Claim, ClaimLink, FirstMessage } from "./operator-contract.ts";
 import { newOwnerLinkCode, ownerLinkExpiryAfter } from "./owner-link-code.ts";
 import { bearerToken, matchesSecret } from "./secret.ts";
 
@@ -58,7 +58,7 @@ const firstMessageTo = (env: Env, ownerId: OwnerId) =>
     return await reports.firstMessage();
   }).pipe(
     Effect.tapError(() => Effect.logError("The first message was not read")),
-    Effect.option
+    Effect.orElseSucceed(() => ({ state: "waiting" }) satisfies FirstMessage)
   );
 
 export const handleReadClaim = Effect.fnUntraced(function* handleReadClaim(
@@ -75,11 +75,8 @@ export const handleReadClaim = Effect.fnUntraced(function* handleReadClaim(
   if (status.state !== "claimed") {
     return json(200, status satisfies Claim);
   }
-  const firstMessage = yield* firstMessageTo(env, status.ownerId);
-  return Option.isNone(firstMessage)
-    ? json(502, { error: "The Personal Agent did not answer." })
-    : json(200, {
-        ...status,
-        firstMessage: firstMessage.value,
-      } satisfies Claim);
+  return json(200, {
+    ...status,
+    firstMessage: yield* firstMessageTo(env, status.ownerId),
+  } satisfies Claim);
 });

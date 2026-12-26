@@ -2,7 +2,12 @@ import { Effect } from "effect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Claim } from "../src/edge/operator-contract.ts";
-import { makeClaimLink, waitForClaim, waitForFirstMessage } from "./claim.ts";
+import {
+  makeClaimLink,
+  readClaim,
+  waitForClaim,
+  waitForFirstMessage,
+} from "./claim.ts";
 
 const wait = {
   workerUrl: "https://billy.test",
@@ -90,6 +95,17 @@ describe("The wait for the first Owner", () => {
     expect(await settled<unknown, unknown>(waitFor(wait))).toMatchObject({
       failure: { _tag: "ClaimFailed", reason },
     });
+  });
+
+  it("fails with a reason for an unknown answer and for a URL that is not https", async () => {
+    answerInTurn([{ status: 200 }]);
+
+    expect(await settled(readClaim(wait))).toMatchObject({
+      failure: { reason: "unknown_answer" },
+    });
+    expect(
+      await settled(readClaim({ ...wait, workerUrl: "http://billy.test" }))
+    ).toMatchObject({ failure: { reason: "refused" } });
   });
 
   it("says that an Instance with an Owner takes no link", async () => {

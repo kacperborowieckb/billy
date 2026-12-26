@@ -8,7 +8,10 @@ import type {
   FailedTurn,
 } from "../src/edge/operator-contract.ts";
 import { operatorGet, operatorPost } from "./operator-request.ts";
-import type { OperatorInstance } from "./operator-request.ts";
+import type {
+  OperatorInstance,
+  OperatorUrlRefused,
+} from "./operator-request.ts";
 
 const claimPath = "/operator/claim";
 
@@ -33,6 +36,7 @@ type ClaimFailureReason =
   | "has_owner"
   | "refused"
   | "unavailable"
+  | "unknown_answer"
   | "link_not_usable"
   | "first_message_failed"
   | "timed_out";
@@ -62,29 +66,44 @@ const unreachable = (cause: unknown) =>
     message: `The Worker did not answer the claim request: ${String(cause)}`,
   });
 
-const claimBodyOf = <Failure>(
-  request: Effect.Effect<Response, Failure>
-): Effect.Effect<string, Failure | ClaimFailed> =>
+const unknownAnswer = () =>
+  new ClaimFailed({
+    reason: "unknown_answer",
+    message:
+      "The Worker gave an answer that this control CLI does not know. Deploy the commit of this checkout.",
+  });
+
+const askForClaim = <Answer>(
+  request: Effect.Effect<Response, OperatorUrlRefused>,
+  answerSchema: Schema.Codec<Answer, string>
+) =>
   request.pipe(
     Effect.flatMap((response) =>
       Effect.promise(async () => ({ response, body: await response.text() }))
     ),
+    Effect.mapError(
+      ({ message }) => new ClaimFailed({ reason: "refused", message })
+    ),
     Effect.catchDefect((cause) => Effect.fail(unreachable(cause))),
     Effect.flatMap(({ response, body }) =>
       response.ok
-        ? Effect.succeed(body)
+        ? Schema.decodeUnknownEffect(answerSchema)(body).pipe(
+            Effect.mapError(unknownAnswer)
+          )
         : Effect.fail(claimFailureOfStatus(response.status, body))
     )
   );
 
 export const makeClaimLink = (instance: OperatorInstance) =>
-  claimBodyOf(operatorPost({ ...instance, path: claimPath, body: {} })).pipe(
-    Effect.map(Schema.decodeUnknownSync(Schema.fromJsonString(ClaimLinkSchema)))
+  askForClaim(
+    operatorPost({ ...instance, path: claimPath, body: {} }),
+    Schema.fromJsonString(ClaimLinkSchema)
   );
 
 export const readClaim = (instance: OperatorInstance) =>
-  claimBodyOf(operatorGet({ ...instance, path: claimPath, query: {} })).pipe(
-    Effect.map(Schema.decodeUnknownSync(Schema.fromJsonString(ClaimSchema)))
+  askForClaim(
+    operatorGet({ ...instance, path: claimPath, query: {} }),
+    Schema.fromJsonString(ClaimSchema)
   );
 
 const readClaimWhenAnswered = (instance: OperatorInstance) =>

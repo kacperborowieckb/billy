@@ -11,7 +11,7 @@ It is the record that [0089](0089-forget-contract-and-storage-manifest.md) asks 
 ## Decision
 
 - **Only the Operator removes and undoes**, with the control CLI and the Operator token. Billy's chat has no tool for it.
-- **A removal names an invite, not an Owner.** Only an Owner who joined with an invite can be removed. The Operator's own Owner comes from `owner add` and has no invite, so no command can remove it.
+- **A removal names an invite, not an Owner.** Only an Owner who joined with an invite can be removed. The Operator's own Owner comes from a [claim link](../areas/invites.md#the-first-owner) or `owner add` and has no invite, so no command can remove it.
 - **The removal ends the access at once and deletes nothing.** The Directory suspends the Owner, so the Edge refuses each message and each Device. The Personal Agent also gets its own stop mark, because its alarm does not read the Directory. With the mark it runs no Turn, fires no Schedule, and has only silent Channels. Code aborts the work that runs at that time.
 - **The friend gets one fixed text**, and an undo sends none.
 - **The undo period is 30 days.** Until the deletion starts, an undo gives the same data, sign-ins, and paired Devices back.

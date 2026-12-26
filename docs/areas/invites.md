@@ -8,6 +8,7 @@ Built: make, open, join, list, and cancel ([#1000](https://github.com/kacperboro
 
 - A friend shares the Instance of the Operator, so only the Operator can add one ([decision 0116](../decisions/0116-invited-friends-share-the-instance.md)). Billy's chat gets no such power.
 - The Operator pays for each new Owner, so each one starts with the default [Owner Cost Limit](../decisions/0090-owner-cost-limit.md).
+- The first Owner is not a friend, so the claim is not a flag on an invite. The removal finds an Owner only through an invite, and thus no removal can reach the first Owner.
 - A stranger can find the bot, so a person with no link gets no answer, and a link costs no model request before the tap.
 
 ## The first Owner
@@ -19,7 +20,7 @@ Built: make, open, join, list, and cancel ([#1000](https://github.com/kacperboro
 - **Only with no Owner.** The Operator route answers 409 when the Instance has an Owner. An unused link adds nobody after an Owner came another way (`owner add` or an invite). The check and the join are one D1 batch, so two people who tap at the same time give one Owner.
 - **The rest is the same as for a friend**: the answers to a link that does not work, to an Owner, and to a person with no link, the rate limit, and [the start](#the-friend) of the onboarding, which a repeated update does not start again.
 - **The state.** `GET /operator/claim` and `claim status` give one state. `no_link`: no Owner and no link. `waiting` and `expired`: the state of the link. `claimed`: the Owner Id and the state of the first message. `owned_without_claim`: an Owner came another way.
-- **The first message** is `waiting`, `sent`, or `failed`. `sent` means that Billy sent this Owner a text that is not a failure notice. A reaction does not count. `failed` gives the failed Turn as `failures` shows it. After the Operator fixes the cause, the Owner writes to Billy, and the answer changes the state to `sent`.
+- **The first message** is `waiting`, `sent`, or `failed`. `waiting` is also the answer when the Personal Agent cannot be read, so the claim itself is never hidden. `sent` means that Billy sent this Owner a text that is not a failure notice. A reaction does not count. `failed` gives the failed Turn as `failures` shows it. After the Operator fixes the cause, the Owner writes to Billy, and the answer changes the state to `sent`.
 - **For setup code.** `control/claim.ts` has `makeClaimLink`, `readClaim`, `waitForClaim`, and `waitForFirstMessage`. A wait goes on while the Worker does not answer, and each failure is a `ClaimFailed` with a closed `reason`. `claim wait` runs both waits.
 
 ## The Operator
