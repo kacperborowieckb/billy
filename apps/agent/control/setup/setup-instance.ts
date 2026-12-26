@@ -62,9 +62,10 @@ const updateAndConnect = Effect.fnUntraced(function* updateAndConnect(
 ) {
   yield* Console.log(existingInstanceText(instance));
   const workerUrl = yield* readWorkerUrlOf(api, worker.name);
-  const change = yield* updateInstance({
+  const names = instanceNamesOf(instance);
+  const update = yield* updateInstance({
     api,
-    names: instanceNamesOf(instance),
+    names,
     worker,
     workerUrl,
     release,
@@ -80,14 +81,14 @@ const updateAndConnect = Effect.fnUntraced(function* updateAndConnect(
   });
   const running = { workerUrl, token: Redacted.value(token) };
   const commit = deployedCommitOf(release);
-  if (change === "updated" && commit !== "") {
+  if (update.change === "updated" && commit !== "") {
     yield* waitUntilCommitRuns(
       running,
       commit,
-      newVersionSilentText(instance, worker.name)
+      newVersionSilentText(names, update.earlierVersionId)
     );
   }
-  return { running, mayMoveBot: false, change };
+  return { running, mayMoveBot: false, change: update.change };
 });
 
 const deployFirst = Effect.fnUntraced(function* deployFirst({

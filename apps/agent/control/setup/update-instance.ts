@@ -39,7 +39,7 @@ import type { ModelChoice } from "./model-choice.ts";
 import type { Release } from "./release.ts";
 import {
   adviceAfterFailedUpdate,
-  readDeploymentId,
+  readDeployment,
 } from "./running-deployment.ts";
 import { SetupFailed } from "./setup-failed.ts";
 import type { SetupQuestions } from "./setup-questions.ts";
@@ -192,7 +192,7 @@ export const updateInstance = Effect.fnUntraced(function* updateInstance(
       config,
       `Run ${commandsOf(instance).setup} again.`
     );
-    return "up-to-date" as const;
+    return { change: "up-to-date" } as const;
   }
 
   if (!release.isClean) {
@@ -203,16 +203,13 @@ export const updateInstance = Effect.fnUntraced(function* updateInstance(
   if (kept.length > 0) {
     yield* Console.log(keptSettingsText(kept));
   }
+  const earlier = yield* readDeployment(api, worker.name);
   const withAdvice = adviseOnFailure(
-    adviceAfterFailedUpdate(
-      api,
-      names,
-      yield* readDeploymentId(api, worker.name)
-    )
+    adviceAfterFailedUpdate(api, names, earlier)
   );
   yield* Console.log("Updating the database...");
   yield* applyDirectoryMigrations(config).pipe(withAdvice);
   yield* Console.log("Deploying the new version of Billy...");
   yield* deployWorker({ config, secrets }).pipe(withAdvice);
-  return "updated" as const;
+  return { change: "updated", earlierVersionId: earlier.versionId } as const;
 });

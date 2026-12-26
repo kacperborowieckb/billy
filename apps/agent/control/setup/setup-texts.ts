@@ -75,14 +75,14 @@ export const keptSettingsText = (kept: readonly KeptSetting[]) => {
     ...(changedByBoth.length === 0
       ? []
       : [
-          `The new version also changed ${namesOf(changedByBoth)}, and your value stays. To get the value of the version, delete the variable here and run the command again:`,
+          `The new version also changed ${namesOf(changedByBoth)}, and your value stays. To get the value of the version, delete the variable here and run the command again. A name with a dot is a part of the variable before the dot.`,
           `  ${dashboardSettings}`,
         ]),
   ].join("\n");
 };
 
 export const earlierVersionRunsText = (instance: string) =>
-  `The update did not start. The earlier version of Billy still runs with all its data and settings. Run ${commandsOf(instance).setup} again.`;
+  `The new version did not start. The earlier version of Billy still runs with all its data and settings. Run ${commandsOf(instance).setup} again.`;
 
 export const unfinishedUpdateText = (instance: string) =>
   `The new version of Billy runs, but the deploy did not finish. Run ${commandsOf(instance).setup} again. It finishes the rest.`;
@@ -90,11 +90,14 @@ export const unfinishedUpdateText = (instance: string) =>
 export const unknownStateText = (instance: string) =>
   `Cloudflare did not say which version runs now. Run ${commandsOf(instance).setup} again. It goes on from what it finds.`;
 
-export const newVersionSilentText = (instance: string, worker: string) =>
+export const newVersionSilentText = (
+  { instance, worker }: { readonly instance: string; readonly worker: string },
+  earlierVersionId: string
+) =>
   [
     `The new version is deployed, but Billy does not answer with it. Wait a minute, and then run ${commandsOf(instance).setup} again.`,
     "If it fails again, go back to the earlier version. The data stays:",
-    `  cd apps/agent && pnpm exec wrangler rollback --name ${worker}`,
+    `  cd apps/agent && pnpm exec wrangler rollback ${earlierVersionId} --name ${worker}`,
   ].join("\n");
 
 export const oldContainerText = (instance: string) =>
@@ -115,7 +118,7 @@ const headlines: Readonly<Record<SetupResult, string>> = {
   owned:
     "Billy is deployed and has an Owner. Setup did not wait for a message from him.",
   updated: "Billy is updated.",
-  "up-to-date": "Billy is up to date. Setup changed nothing.",
+  "up-to-date": "Billy is up to date.",
 };
 
 export interface FinishedSetup {
@@ -142,7 +145,7 @@ export const finishedText = ({
     "",
     `  Chat:    https://t.me/${botUsername}`,
     "  Cost:    5 USD per month for the Workers Paid plan, plus the use of the model.",
-    `  Update:  git pull, and then ${commands.setup}.`,
+    `  Update:  git pull, and then ${commands.setup}`,
     `  Model:   ${commands.setup} --change-model changes the model choice or its key.`,
     `  Delete:  ${commands.delete}`,
     `  Token:   ${tokenFile} is the Operator token of this Instance. Keep it private.`,

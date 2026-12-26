@@ -1,7 +1,7 @@
 import type { FakeWorker, FakeWorkerContainer } from "./account-contents.ts";
 import type { FakeAccount } from "./account.ts";
 import { accept, decline, pageOf, refusals } from "./answers.ts";
-import { fakeId } from "./fake-ids.ts";
+import { fakeId, fakeUuid } from "./fake-ids.ts";
 import { digestOf } from "./image-reference.ts";
 import { whenFound } from "./route.ts";
 import type { ChangeCall, Route } from "./route.ts";
@@ -123,6 +123,12 @@ export const workerRoutes: readonly Route[] = [
       accept({
         deployments: Array.from({ length: deployments }, (_, index) => ({
           id: fakeId(`${name} deployment ${deployments - index}`),
+          versions: [
+            {
+              version_id: fakeUuid(`${name} version ${deployments - index}`),
+              percentage: 100,
+            },
+          ],
         })),
       })
     ),

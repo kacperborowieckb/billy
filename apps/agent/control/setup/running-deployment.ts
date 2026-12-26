@@ -8,26 +8,41 @@ import {
 } from "./setup-texts.ts";
 
 const DeploymentsSchema = Schema.Struct({
-  deployments: Schema.NonEmptyArray(Schema.Struct({ id: Schema.String })),
+  deployments: Schema.NonEmptyArray(
+    Schema.Struct({
+      id: Schema.String,
+      versions: Schema.NonEmptyArray(
+        Schema.Struct({ version_id: Schema.String })
+      ),
+    })
+  ),
 });
 
-export const readDeploymentId = (api: AccountApi, worker: string) =>
-  api
-    .read(`workers/scripts/${worker}/deployments`, DeploymentsSchema)
-    .pipe(Effect.map(({ deployments: [newest] }) => newest.id));
+export interface RunningDeployment {
+  readonly id: string;
+  readonly versionId: string;
+}
+
+export const readDeployment = (api: AccountApi, worker: string) =>
+  api.read(`workers/scripts/${worker}/deployments`, DeploymentsSchema).pipe(
+    Effect.map(({ deployments: [{ id, versions }] }): RunningDeployment => ({
+      id,
+      versionId: versions[0].version_id,
+    }))
+  );
 
 export const adviceAfterFailedUpdate = (
   api: AccountApi,
   { worker, instance }: { readonly worker: string; readonly instance: string },
-  earlierDeploymentId: string
+  earlier: RunningDeployment
 ) =>
-  readDeploymentId(api, worker).pipe(
+  readDeployment(api, worker).pipe(
     Effect.option,
     Effect.map(
       Option.match({
         onNone: () => unknownStateText(instance),
-        onSome: (deploymentId) =>
-          deploymentId === earlierDeploymentId
+        onSome: ({ id }) =>
+          id === earlier.id
             ? earlierVersionRunsText(instance)
             : unfinishedUpdateText(instance),
       })

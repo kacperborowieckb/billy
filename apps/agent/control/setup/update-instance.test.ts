@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { instanceContents } from "../fake-cloudflare/account-contents.ts";
 import type { FakeWorker } from "../fake-cloudflare/account-contents.ts";
+import { fakeUuid } from "../fake-cloudflare/fake-ids.ts";
 import { operatorTokenFileIn } from "../instance/operator-token.ts";
 import { commitOf, fakeRelease, shippedWith } from "./fake-release.ts";
 import type { Values } from "./instance-settings.ts";
@@ -118,7 +119,7 @@ describe("An update", () => {
 
     expect(failure).toBeUndefined();
     expect(asked).toEqual([]);
-    expect(output).toContain("Billy is up to date. Setup changed nothing.");
+    expect(output).toContain("Billy is up to date.");
     expect(commandsRun(world)).toEqual(["d1", "deploy"]);
     expect(world.cloudflare.changes).toEqual(changes);
   });
@@ -391,7 +392,9 @@ describe("An update that fails", () => {
 
     const { failure } = await world.setUp({ folder, release: updateOf() });
 
-    expect(failure).toContain("wrangler rollback --name billy-one-agent");
+    expect(failure).toContain(
+      `wrangler rollback ${fakeUuid("billy-one-agent version 1")} --name billy-one-agent`
+    );
   });
 });
 
