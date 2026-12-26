@@ -14,7 +14,7 @@ Issue [#1081](https://github.com/kacperborowieckb/billy/issues/1081), part 1 of 
    - It never says that it is a person. When a site asks, the task ends.
    - It solves no CAPTCHA, and it does not change its address, its headers, or its fingerprint to pass a block. A block ends the task as `blocked`.
    - It opens no site on the Instance list of sites that forbid automated use. Amazon is the first entry.
-4. **Before Billy uses logins or makes purchases, the repository owner decides again** if Billy signs. An action in the name of the Owner has more weight for a site than a look-up.
+4. **Before Billy uses logins or makes purchases, the repository owner decides again** if Billy signs. An action in the name of the Owner has more weight for a site than a look-up. [0158](0158-form-actions-of-the-browser.md) decides it for forms with no login: Billy still does not sign.
 
 ## The risk that we accept
 

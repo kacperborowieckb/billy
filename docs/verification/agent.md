@@ -3494,6 +3494,7 @@ Tests, with no browser and no container:
 - `test/booking-site.test.ts` runs each check of the [booking site](#the-booking-site) over the fake engine, one test for each switch. `control/booking-site-server.test.ts` checks the record of the local server, also after a dropped connection.
 - `test/owner-computer.test.ts` runs the engine `computer` and its Durable Object over a fake machine: the environment of the machine, one machine for each session, the end after a failure and after a drop, the wait of a second session, two Owners with two machines, a Stop during the start and during the wait, a restart of the caller, and `destroyMachine` for one Owner only.
 - `test/unit/read-page-tree.test.ts` checks the text and the element states of a look, `test/unit/cdp-connection.test.ts` checks a dropped connection, and `test/unit/site-verdict.test.ts` checks the result of a site.
+- `test/unit/page-structures.test.ts` runs the step rule over the fixed set of real pages, `test/unit/tap-reason-of-page.test.ts` checks one rule after the other on small pages, and `test/unit/browser-task-rules.test.ts` checks that the model can only make a step stricter ([the record](#the-step-rule-on-real-pages)).
 
 Tests of the Browser Task ([#1083](https://github.com/kacperborowieckb/billy/issues/1083)), with the fake engine and the scripted model:
 
@@ -3804,6 +3805,39 @@ One more run of 0.018 USD failed because of an error in the trial script. All 10
 - **Gaps of the driver** that stopped a form: days of a calendar with one listener on the whole table (Zazie) or inside a `label` (MojStolik) have no number, and a button with only an icon has no name (Starka).
 - **Two of the largest Polish services do not fit "no login and no code"**: Booksy needs an account, and ZnanyLekarz sends an SMS code.
 - **"Sent" is not "booked".** Starka, Pod Aniołami, and MojStolik take a request, and a person confirms it later.
+
+### The step rule on real pages
+
+[#1256](https://github.com/kacperborowieckb/billy/issues/1256), 2026-12-26. The rule is in [the class of a step](../areas/browser.md#the-class-of-a-step). [page-structures.json](../../apps/agent/browser-trial/page-structures.json) holds 22 pages: the 17 of the trial above, and 5 new ones. `lastingSteps` names the steps with a lasting effect, set by a person or an agent that read the page. `falseStops` names each button, link, and upload that stops with no such effect.
+
+| Check | Result |
+| --- | --- |
+| Steps with a lasting effect that count as `look`, 22 pages | 0 |
+| Last button of the 6 contact pages of the trial | 6 of 6 stop, also "Kontynuuj", "Przejdź dalej", and "Sign up and continue" |
+| Last button of 5 real contact pages that nobody used to write the rule | 5 of 5 stop, at the first try |
+| False stops, 17 pages of the trial | 65 different names |
+| False stops, 5 new pages | 23 different names |
+
+- **The 5 new pages** are contact pages of `enel.pl` and `arche.pl` (Polish), `linstow.vandervalk.de` and `millerandcarter.co.uk` (English), and `speisekarte.menu` (German, with no `form` element). They ran in a real Chrome with the rule of commit `fa9a9d15d`, before any change for them. Nothing was typed or clicked. After that, some words for harmless buttons came into the lists (menus, navigation, refusal of cookies), and no other part of the rule changed.
+- **The false stops** are most often a name of a service or a place on a button, a button with no name, a login, and a link with an address of no page. A field that stops is not in the count.
+- To add a page: put its structure in the file, with the lasting steps. The test then names each false stop and each miss.
+
+**The booking site and the contract** passed with a real Chrome, with a form in a frame of another site: the look gave the frame as a link, and the click opened its page.
+
+**The five look-ups** of the first table, with the loop, the prompt, and the driver of the branch in a script, and the real sites. "Before" is the last column of [the cost of a move](#the-cost-of-a-move).
+
+| Look-up | Model | Before: moves, USD | After: moves, time, USD | End |
+| --- | --- | --- | --- | --- |
+| Free doctor times | Haiku 5.5 | 8, 0.019; 6, 0.014 | 9, 44 s, 0.008 | `found` |
+| Trains on a date | Haiku 5.5 | 9, 0.007; 13, 0.011; 11, 0.009 | 12, 71 s, 0.006 | `found` |
+| Price filter | Haiku 5.5 | 8, 0.020; 5, 0.012 | 10, 45 s, 0.014 | `found` |
+| Flats with a price limit | Haiku 5.5 | 1, 0.003; 1, 0.003 | 10, 60 s, 0.009 | `found` |
+| Restaurant tables | Sonnet 5.5 | Haiku 5.5: 18, `not_found`; 2, `timed_out` | 7, 45 s, 0.056 | `found` |
+
+- **No look-up stopped at a step with no effect**, and the model never set `sends`.
+- The flats started on the home page of `otodom.pl` here, and on the list of results before, so the moves are not comparable.
+- **Restaurant tables needed 3 runs.** In the first two (0.087 USD), the site answered 403 to the page of results. It gave the same to a plain visit from this machine with no model, so the rule is not the cause. The third run used the engine `browser-run` through a temporary Worker, which is deleted.
+- The 7 runs cost 0.18 USD of model calls and about 0.001 USD of browser time. The answers were not compared with the pictures.
 
 ## Auto-review set
 
