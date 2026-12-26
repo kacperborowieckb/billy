@@ -23,7 +23,8 @@ export const setupCommand = Command.make(
     changeModel: Flag.Boolean("change-model").pipe(
       Flag.withDescription(
         "Ask again how Billy pays for his model, and for the key or the token of that choice."
-      )
+      ),
+      Flag.withDefault(false)
     ),
   },
   ({ name, changeModel }) =>
