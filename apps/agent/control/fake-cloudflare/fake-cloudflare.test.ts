@@ -256,7 +256,6 @@ describe("the fake Cloudflare API", () => {
                   { name: "BILLY", type: "service", service: "billy-agent" },
                 ],
                 durableClasses: [],
-                containers: [],
               },
             ],
           },

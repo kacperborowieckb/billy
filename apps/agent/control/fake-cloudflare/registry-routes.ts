@@ -1,10 +1,11 @@
 import type { FakeImage } from "./account-contents.ts";
 import type { FakeAccount } from "./account.ts";
 import { answerJson, numberParameter } from "./answers.ts";
-import { fakeId } from "./fake-ids.ts";
-import type { Route, RouteCall } from "./route.ts";
+import { digestOf, referenceOf } from "./image-reference.ts";
+import { whenFound } from "./route.ts";
+import type { ChangeCall, Route, RouteCall } from "./route.ts";
 
-const manifestPath = /^(?<name>[^/]+\/[^/]+)$/u;
+const manifestPath = /^(?<reference>[^/]+\/[^/]+)$/u;
 
 const declineRegistry = (
   status: number,
@@ -18,22 +19,16 @@ export const declineRegistryLogin = () =>
     detail: null,
   });
 
-const referenceOf = ({ repository, tag }: FakeImage) => `${repository}/${tag}`;
-
-const withImage =
-  (answer: (image: FakeImage, call: RouteCall) => Response) =>
-  (call: RouteCall) => {
-    const image = call.account.contents.images.find(
-      (candidate) => referenceOf(candidate) === call.name
-    );
-    return image === undefined
-      ? declineRegistry(404, {
-          code: "MANIFEST_UNKNOWN",
-          message: "manifest unknown",
-          detail: { Tag: call.name.split("/").at(-1) },
-        })
-      : answer(image, call);
-  };
+const withImage = whenFound(
+  ({ account, reference }) =>
+    account.contents.images.find((image) => referenceOf(image) === reference),
+  ({ reference }) =>
+    declineRegistry(404, {
+      code: "MANIFEST_UNKNOWN",
+      message: "manifest unknown",
+      detail: { Tag: reference.split("/").at(-1) },
+    })
+);
 
 const repositoriesOf = (account: FakeAccount, images: readonly FakeImage[]) =>
   Object.fromEntries(
@@ -78,7 +73,7 @@ export const manifestRoutes: readonly Route[] = [
       (image) =>
         new Response(null, {
           headers: {
-            "Docker-Content-Digest": `sha256:${fakeId(referenceOf(image))}`,
+            "Docker-Content-Digest": digestOf(image),
           },
         })
     ),
@@ -87,12 +82,14 @@ export const manifestRoutes: readonly Route[] = [
     method: "DELETE",
     path: manifestPath,
     changes: "image",
-    answer: withImage((image, { account: { contents }, change }) => {
-      change(`${image.repository}:${image.tag}`, {
-        ...contents,
-        images: contents.images.filter((candidate) => candidate !== image),
-      });
-      return new Response(null, { status: 204 });
-    }),
+    answer: withImage(
+      (image, { account: { contents }, change }: ChangeCall) => {
+        change(`${image.repository}:${image.tag}`, {
+          ...contents,
+          images: contents.images.filter((candidate) => candidate !== image),
+        });
+        return new Response(null, { status: 204 });
+      }
+    ),
   },
 ];

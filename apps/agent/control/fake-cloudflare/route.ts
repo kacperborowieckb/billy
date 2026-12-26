@@ -12,14 +12,39 @@ export type ChangeKind =
 export interface RouteCall {
   readonly account: FakeAccount;
   readonly url: URL;
-  readonly name: string;
+  readonly reference: string;
   readonly body: unknown;
-  readonly change: (step: string, contents: FakeAccount["contents"]) => void;
 }
 
-export interface Route {
-  readonly method: "DELETE" | "GET" | "HEAD" | "POST";
+export interface ChangeCall extends RouteCall {
+  readonly change: (
+    resource: string,
+    contents: FakeAccount["contents"]
+  ) => void;
+}
+
+interface ReadRoute {
+  readonly method: "GET" | "HEAD" | "POST";
   readonly path: RegExp;
-  readonly changes?: ChangeKind;
   readonly answer: (call: RouteCall) => Response;
 }
+
+interface ChangeRoute {
+  readonly method: "DELETE";
+  readonly path: RegExp;
+  readonly changes: ChangeKind;
+  readonly answer: (call: ChangeCall) => Response;
+}
+
+export type Route = ReadRoute | ChangeRoute;
+
+export const whenFound =
+  <Item>(
+    find: (call: RouteCall) => Item | undefined,
+    answerMissing: (call: RouteCall) => Response
+  ) =>
+  <Call extends RouteCall>(answer: (item: Item, call: Call) => Response) =>
+  (call: Call) => {
+    const item = find(call);
+    return item === undefined ? answerMissing(call) : answer(item, call);
+  };

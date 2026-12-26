@@ -2,7 +2,8 @@ import type { FakeContainerApplication } from "./account-contents.ts";
 import type { FakeAccount } from "./account.ts";
 import { accept, answerJson, decline, refusals } from "./answers.ts";
 import { registryPasswordOf } from "./registry-password.ts";
-import type { Route, RouteCall } from "./route.ts";
+import { whenFound } from "./route.ts";
+import type { ChangeCall, Route } from "./route.ts";
 
 const shownApplication = (
   account: FakeAccount,
@@ -17,18 +18,11 @@ const shownApplication = (
   health: { instances: { active: runningMachines, starting: 0 } },
 });
 
-const withApplication =
-  (
-    answer: (application: FakeContainerApplication, call: RouteCall) => Response
-  ) =>
-  (call: RouteCall) => {
-    const application = call.account.contents.containerApplications.find(
-      ({ id }) => id === call.name
-    );
-    return application === undefined
-      ? decline(refusals.applicationMissing)
-      : answer(application, call);
-  };
+const withApplication = whenFound(
+  ({ account, reference }) =>
+    account.contents.containerApplications.find(({ id }) => id === reference),
+  () => decline(refusals.applicationMissing)
+);
 
 const permissionsIn = (body: unknown): readonly string[] =>
   (body as { readonly permissions: readonly string[] }).permissions;
@@ -47,17 +41,17 @@ export const containerRoutes: readonly Route[] = [
   },
   {
     method: "GET",
-    path: /^containers\/applications\/(?<name>[^/]+)$/u,
+    path: /^containers\/applications\/(?<reference>[^/]+)$/u,
     answer: withApplication((application, { account }) =>
       accept(shownApplication(account, application))
     ),
   },
   {
     method: "DELETE",
-    path: /^containers\/applications\/(?<name>[^/]+)$/u,
+    path: /^containers\/applications\/(?<reference>[^/]+)$/u,
     changes: "container-application",
     answer: withApplication(
-      ({ id, name }, { account: { contents }, change }) => {
+      ({ id, name }, { account: { contents }, change }: ChangeCall) => {
         change(name, {
           ...contents,
           containerApplications: contents.containerApplications.filter(

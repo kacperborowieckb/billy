@@ -2158,7 +2158,8 @@
       "id": "fake-cloudflare",
       "purpose": [
         "A fake Cloudflare API and container registry with no network, for tests of the commands that set up and delete an Instance (createFakeCloudflare).",
-        "It answers with the shapes and codes that a real account gave on 2026-12-26 (docs/research/2026-12-26-cloudflare-instance-delete.md). unproven-answers.ts holds the answers that no real account gave.",
+        "It answers with the shapes and codes that a real account gave on 2026-12-26 (docs/research/2026-12-26-cloudflare-instance-delete.md).",
+        "The answers of an account with no paid plan, no R2, or no subdomain, and of a refused change, are not proven: no real account gave them.",
         "instanceContents makes the parts of one Instance, so an account can hold Instances with similar names and foreign resources.",
         "stopAfterChanges ends the network after a number of changes, refuse refuses one kind of change, resourcesOf lists what is in an account, and changes lists each change."
       ],

@@ -10,11 +10,21 @@ export interface FakeDurableClass {
   readonly namespaceId: string;
 }
 
+export interface FakeImage {
+  readonly repository: string;
+  readonly tag: string;
+}
+
+export interface FakeWorkerContainer {
+  readonly applicationName: string;
+  readonly image: FakeImage;
+}
+
 export interface FakeWorker {
   readonly name: string;
   readonly bindings: readonly WorkerBinding[];
   readonly durableClasses: readonly FakeDurableClass[];
-  readonly containers: readonly unknown[];
+  readonly container?: FakeWorkerContainer;
 }
 
 export interface FakeWorkflow {
@@ -29,11 +39,6 @@ export interface FakeContainerApplication {
   readonly id: string;
   readonly name: string;
   readonly runningMachines: number;
-}
-
-export interface FakeImage {
-  readonly repository: string;
-  readonly tag: string;
 }
 
 export interface FakeDatabase {
@@ -120,6 +125,8 @@ export const instanceContents = ({
   const bucket = `${name}-files`;
   const applicationName = `${workerName}-ownercomputer`;
   const repository = `${applicationName}-chrome`;
+  const images = imageTags.map((tag) => ({ repository, tag }));
+  const deployedImage = images.at(-1);
   const namespaceIdOf = (className: string) =>
     fakeId(`${workerName}_${className}`);
   return {
@@ -156,15 +163,9 @@ export const instanceContents = ({
           className,
           namespaceId: namespaceIdOf(className),
         })),
-        containers: [
-          {
-            class_name: "OwnerComputer",
-            name: applicationName,
-            images: {
-              chrome: `registry.cloudflare.com/<account>/${repository}@sha256:${fakeId(`${repository}/${imageTags.at(-1)}`)}`,
-            },
-          },
-        ],
+        ...(deployedImage === undefined
+          ? {}
+          : { container: { applicationName, image: deployedImage } }),
       },
     ],
     workflows: [
@@ -183,7 +184,7 @@ export const instanceContents = ({
         runningMachines,
       },
     ],
-    images: imageTags.map((tag) => ({ repository, tag })),
+    images,
     databases: [{ id: databaseId, name: databaseName, sizeBytes: 131_072 }],
     buckets: [bucket],
     files: Array.from({ length: files }, (_, index) => ({

@@ -1,20 +1,17 @@
-import type { FakeWorker } from "./account-contents.ts";
+import type { FakeWorkerContainer } from "./account-contents.ts";
 import type { FakeAccount } from "./account.ts";
 import { accept, decline, pageOf, refusals } from "./answers.ts";
 import { fakeId } from "./fake-ids.ts";
-import type { Route, RouteCall } from "./route.ts";
+import { digestOf } from "./image-reference.ts";
+import { whenFound } from "./route.ts";
+import type { ChangeCall, Route } from "./route.ts";
 import { unprovenRefusals } from "./unproven-answers.ts";
 
-const withWorker =
-  (answer: (worker: FakeWorker, call: RouteCall) => Response) =>
-  (call: RouteCall) => {
-    const worker = call.account.contents.workers.find(
-      ({ name }) => name === call.name
-    );
-    return worker === undefined
-      ? decline(refusals.workerMissing)
-      : answer(worker, call);
-  };
+const withWorker = whenFound(
+  ({ account, reference }) =>
+    account.contents.workers.find(({ name }) => name === reference),
+  () => decline(refusals.workerMissing)
+);
 
 const workersThatUse = (account: FakeAccount, workerName: string) =>
   account.contents.workers
@@ -25,7 +22,7 @@ const workersThatUse = (account: FakeAccount, workerName: string) =>
     )
     .map(({ name }) => `'${name}'`);
 
-const deleteWorker = withWorker(({ name }, { account, change }) => {
+const deleteWorker = withWorker(({ name }, { account, change }: ChangeCall) => {
   const users = workersThatUse(account, name);
   if (users.length > 0) {
     return decline({
@@ -58,10 +55,16 @@ const namespacesOf = ({ contents }: FakeAccount) =>
     }))
   );
 
-const containersIn = (account: FakeAccount, worker: FakeWorker) =>
-  JSON.parse(
-    JSON.stringify(worker.containers).replaceAll("<account>", account.id)
-  ) as unknown;
+const shownContainer = (
+  account: FakeAccount,
+  { applicationName, image }: FakeWorkerContainer
+) => ({
+  class_name: "OwnerComputer",
+  name: applicationName,
+  images: {
+    chrome: `registry.cloudflare.com/${account.id}/${image.repository}@${digestOf(image)}`,
+  },
+});
 
 const entitlement = (id: string, value: boolean) => ({
   id,
@@ -77,12 +80,12 @@ export const workerRoutes: readonly Route[] = [
   },
   {
     method: "GET",
-    path: /^workers\/scripts\/(?<name>[^/]+)\/settings$/u,
+    path: /^workers\/scripts\/(?<reference>[^/]+)\/settings$/u,
     answer: withWorker(({ bindings }) => accept({ bindings })),
   },
   {
     method: "GET",
-    path: /^workers\/services\/(?<name>[^/]+)$/u,
+    path: /^workers\/services\/(?<reference>[^/]+)$/u,
     answer: withWorker((worker, { account }) =>
       accept({
         id: worker.name,
@@ -92,9 +95,9 @@ export const workerRoutes: readonly Route[] = [
             id: worker.name,
             tag: fakeId(worker.name),
             last_deployed_from: "wrangler",
-            ...(worker.containers.length === 0
+            ...(worker.container === undefined
               ? {}
-              : { containers: containersIn(account, worker) }),
+              : { containers: [shownContainer(account, worker.container)] }),
           },
         },
       })
@@ -102,7 +105,7 @@ export const workerRoutes: readonly Route[] = [
   },
   {
     method: "DELETE",
-    path: /^workers\/scripts\/(?<name>[^/]+)$/u,
+    path: /^workers\/scripts\/(?<reference>[^/]+)$/u,
     changes: "worker",
     answer: deleteWorker,
   },

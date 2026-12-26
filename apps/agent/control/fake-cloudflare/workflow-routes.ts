@@ -7,7 +7,8 @@ import {
   refusals,
 } from "./answers.ts";
 import { fakeUuid } from "./fake-ids.ts";
-import type { Route, RouteCall } from "./route.ts";
+import { whenFound } from "./route.ts";
+import type { ChangeCall, Route } from "./route.ts";
 
 const largestPage = 100;
 
@@ -20,16 +21,11 @@ const shownWorkflow = (workflow: FakeWorkflow) => ({
   instances: { queued: 0, running: workflow.runningJobs, terminated: 0 },
 });
 
-const withWorkflow =
-  (answer: (workflow: FakeWorkflow, call: RouteCall) => Response) =>
-  (call: RouteCall) => {
-    const workflow = call.account.contents.workflows.find(
-      ({ name }) => name === call.name
-    );
-    return workflow === undefined
-      ? decline(refusals.workflowMissing)
-      : answer(workflow, call);
-  };
+const withWorkflow = whenFound(
+  ({ account, reference }) =>
+    account.contents.workflows.find(({ name }) => name === reference),
+  () => decline(refusals.workflowMissing)
+);
 
 export const workflowRoutes: readonly Route[] = [
   {
@@ -45,21 +41,23 @@ export const workflowRoutes: readonly Route[] = [
   },
   {
     method: "GET",
-    path: /^workflows\/(?<name>[^/]+)$/u,
+    path: /^workflows\/(?<reference>[^/]+)$/u,
     answer: withWorkflow((workflow) => accept(shownWorkflow(workflow))),
   },
   {
     method: "DELETE",
-    path: /^workflows\/(?<name>[^/]+)$/u,
+    path: /^workflows\/(?<reference>[^/]+)$/u,
     changes: "workflow",
-    answer: withWorkflow(({ name }, { account: { contents }, change }) => {
-      change(name, {
-        ...contents,
-        workflows: contents.workflows.filter(
-          (workflow) => workflow.name !== name
-        ),
-      });
-      return accept({ status: "ok" });
-    }),
+    answer: withWorkflow(
+      ({ name }, { account: { contents }, change }: ChangeCall) => {
+        change(name, {
+          ...contents,
+          workflows: contents.workflows.filter(
+            (workflow) => workflow.name !== name
+          ),
+        });
+        return accept({ status: "ok" });
+      }
+    ),
   },
 ];

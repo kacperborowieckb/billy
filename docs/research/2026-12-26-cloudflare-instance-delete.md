@@ -11,8 +11,8 @@ Issue: [#1235](https://github.com/kacperborowieckb/billy/issues/1235), spec [#18
 Delete in this order:
 
 1. Read the parts from the Worker, before any change ([where each name is](#where-the-names-of-the-parts-are)).
-2. Delete the Worker. This stops all new work at once, and it ends the running jobs.
-3. Delete the container application. Until this step, a running machine goes on after the Worker is gone.
+2. Delete the Worker. This stops all new work, and it ends the running jobs.
+3. Delete the container application. A running machine goes on after the Worker is gone.
 4. Delete the Workflow, the D1 database, the files, the bucket, and each image tag. These have no order between them, but the files go before their bucket.
 5. Read the lists again.
 
@@ -22,7 +22,7 @@ One question is open for the repository owner: [the layers of a deleted image](#
 
 Two throwaway Instances, `billy-test-1235-a` and `billy-test-1235-b`, ran the real Worker code of `main` at `e2406ce62` with the real `wrangler.jsonc` under other names. A small entry file added test routes and replaced the job with one that sleeps for 6 hours. Each Instance had rows in a Durable Object, files in its bucket, a running job, the D1 database with its migrations, the container application with its image, and a running machine. They had no Telegram bot, no model key, and no Owner.
 
-Each delete was one HTTP call with the OAuth token of `wrangler login`. A script refused each change to a resource without the test prefix. After each step, it read all lists of the account.
+Each delete was one HTTP call with the OAuth token of `wrangler login`. A script refused each change to a resource without the test prefix. The run read all lists of the account 13 times, and after the other deletes it read the deleted resource alone.
 
 Cost: about 6 minutes of one machine (1 vCPU, 4 GiB), less than 0.02 USD.
 
@@ -32,7 +32,7 @@ All paths start with `/client/v4/accounts/<account>`, except the image, which is
 
 | Kind | Call | What it removes | What stays | A second call |
 | --- | --- | --- | --- | --- |
-| Worker | `DELETE /workers/scripts/<name>` | The Worker, its secrets, its schedule, its Durable Object namespaces with their data. Running jobs get the status `terminated` in a few seconds | Workflow, container application, running machine, images, D1, bucket | 404, code 10007 |
+| Worker | `DELETE /workers/scripts/<name>` | The Worker, its secrets, its schedule, its Durable Object namespaces with their data. Running jobs get the status `terminated` later: after 4 seconds and after 25 seconds | Workflow, container application, running machine, images, D1, bucket | 404, code 10007 |
 | Durable Object namespace | none | Goes with the Worker |  | A read gives 404, code 10066 |
 | Workflow | `DELETE /workflows/<name>` | The Workflow and its instances | The list of its instances answered for a short time more | 404, code 10200 |
 | Container application | `DELETE /containers/applications/<id>` | The application and its machines. The answer says that the machines can need some time | Images | 404, code 1609 |
@@ -62,7 +62,7 @@ At the time of the fifth and sixth line, a second small Worker with its own buck
 
 On `b`, the Worker was the last part. Each call worked, but the account was in worse states between the calls:
 
-- After the delete of the Workflow, its job still showed `running`, and the Worker could make one more job, which nothing listed.
+- After the delete of the Workflow, its job still showed `running`, and the Worker could make one more job, also `running`. The Workflow was no longer in the list of Workflows, and a read of it gave 404. Only a read of its instances still showed the jobs.
 - After the delete of the container application, the Durable Object still accepted a start of a machine and said that it ran. No list showed it. The run did not check if a machine really started.
 - A live Worker can write a new file between the last file delete and the bucket delete.
 - A deploy after such a half delete fails: the Worker keeps the id of the deleted database (code 7404).
@@ -87,6 +87,7 @@ When the Worker is gone:
 ## Rules for a client
 
 - **Lists come in pages.** With no `per_page`, a page has 10 Workflows (100 at most, else 400), 20 Durable Object namespaces, 20 files (1000 at most, with a `cursor`), and 100 databases. The registry catalog gives its next page in a `Link` header.
+- **The job counts of a Workflow are late.** The counts in `instances` showed 1 `queued` for a job that ran, and later 0 for each status. Do not use them to decide that no job runs.
 - **Status 200 is not success.** A file delete with a missing key gives 200 and `success: false`, and it still deletes the other keys of the call.
 - **An empty list is not proof.** The list of AI Gateways gives 200 and no gateway, but a read of one gateway gives 403 with code 7028. The login has no permission for AI Gateway, and the list does not say so. So `./billy delete` must not say that no gateway exists.
 - **The registry list is late.** A new tag was not in the catalog a few seconds after its push. A deleted tag was gone from the catalog at once, but `tags/list` still had it.
@@ -98,7 +99,7 @@ When the Worker is gone:
 
 ### A running machine
 
-After the Worker delete, the container application still showed 1 active machine. The machine stopped by itself 63 seconds after its start, at the inactivity timeout of 60 seconds that Billy sets. A delete of the container application is the quicker stop.
+After the Worker delete, the container application still showed 1 active machine. The machine stopped by itself 63 seconds after its start, at the inactivity timeout of 60 seconds that Billy sets. After a delete of the container application, no call shows its machines any more, so the time of their stop is not measured.
 
 ### A new deploy after a half delete
 
@@ -143,5 +144,7 @@ Because the answers of a new account are not proven, setup must treat an unknown
 - `stopAfterChanges(n)` lets `n` more changes through, and then each request fails as a lost network. `continueAgain` ends this.
 - `refuse(kind)` answers 403 (401 for an image) to one kind of change.
 - `resourcesOf(account)` lists what is in the account, and `changes` lists each change in its order.
+
+It has only the routes that a delete needs. Each other path answers 404 with code 10404, or 401 in the registry, also when the real API has it: for example the instances of a Workflow or of a container application, and the usage of a bucket.
 
 What it cannot prove: the late lists of the registry, the machine that stops by itself, `PUT /v2/gc/layers` (it answers 404), and each answer in `unproven-answers.ts`. The value `false` of the entitlements is also not proven. A refused change uses the recorded answer of a refused read, because the login of the run could make each change.

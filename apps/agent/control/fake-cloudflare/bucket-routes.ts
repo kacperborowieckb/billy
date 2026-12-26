@@ -6,57 +6,61 @@ import {
   numberParameter,
   refusals,
 } from "./answers.ts";
-import type { Route, RouteCall } from "./route.ts";
+import { whenFound } from "./route.ts";
+import type { ChangeCall, Route, RouteCall } from "./route.ts";
 import { unprovenRefusals } from "./unproven-answers.ts";
 
 const largestFileCount = 1000;
 
 const whenR2IsOn =
-  (answer: (call: RouteCall) => Response) => (call: RouteCall) =>
+  <Call extends RouteCall>(answer: (call: Call) => Response) =>
+  (call: Call) =>
     call.account.hasR2 ? answer(call) : decline(unprovenRefusals.r2NotTurnedOn);
 
-const withBucket = (
-  answer: (files: readonly FakeFile[], call: RouteCall) => Response
-) =>
-  whenR2IsOn((call) => {
-    const { buckets, files } = call.account.contents;
-    return buckets.includes(call.name)
-      ? answer(
-          files.filter(({ bucket }) => bucket === call.name),
-          call
-        )
-      : decline(refusals.bucketMissing);
-  });
+const filesOfBucket = ({ account: { contents }, reference }: RouteCall) =>
+  contents.buckets.includes(reference)
+    ? contents.files.filter(({ bucket }) => bucket === reference)
+    : undefined;
 
-const deleteFiles = withBucket((files, call) => {
+const whenBucketExists = whenFound(filesOfBucket, () =>
+  decline(refusals.bucketMissing)
+);
+
+const withBucket = <Call extends RouteCall>(
+  answer: (files: readonly FakeFile[], call: Call) => Response
+) => whenR2IsOn(whenBucketExists(answer));
+
+const deleteFiles = withBucket((files, call: ChangeCall) => {
   const keys = call.body as readonly string[];
   if (keys.length === 0 || keys.length > largestFileCount) {
     return decline(refusals.fileCountOutOfRange);
   }
   const { contents } = call.account;
   const removed = files.filter(({ key }) => keys.includes(key));
-  call.change(call.name, {
-    ...contents,
-    files: contents.files.filter((file) => !removed.includes(file)),
-  });
+  if (removed.length > 0) {
+    call.change(call.reference, {
+      ...contents,
+      files: contents.files.filter((file) => !removed.includes(file)),
+    });
+  }
   const missing = keys.length - removed.length;
   return missing === 0
     ? accept(removed.map(({ key }) => ({ key })))
     : decline(refusals.fileMissing, missing);
 });
 
-const deleteBucket = withBucket((files, call) => {
+const deleteBucket = withBucket((files, call: ChangeCall) => {
   if (files.length > 0) {
     return decline({
       status: 409,
       code: 10_008,
-      message: `The bucket you tried to delete (${call.name}) is not empty (account ${call.account.id}).`,
+      message: `The bucket you tried to delete (${call.reference}) is not empty (account ${call.account.id}).`,
     });
   }
   const { contents } = call.account;
-  call.change(call.name, {
+  call.change(call.reference, {
     ...contents,
-    buckets: contents.buckets.filter((bucket) => bucket !== call.name),
+    buckets: contents.buckets.filter((bucket) => bucket !== call.reference),
   });
   return accept({});
 });
@@ -85,14 +89,18 @@ export const bucketRoutes: readonly Route[] = [
   },
   {
     method: "GET",
-    path: /^r2\/buckets\/(?<name>[^/]+)$/u,
-    answer: withBucket((_, { name }) =>
-      accept({ name, storage_class: "Standard", jurisdiction: "default" })
+    path: /^r2\/buckets\/(?<reference>[^/]+)$/u,
+    answer: withBucket((_, { reference }) =>
+      accept({
+        name: reference,
+        storage_class: "Standard",
+        jurisdiction: "default",
+      })
     ),
   },
   {
     method: "GET",
-    path: /^r2\/buckets\/(?<name>[^/]+)\/objects$/u,
+    path: /^r2\/buckets\/(?<reference>[^/]+)\/objects$/u,
     answer: withBucket((files, { url }) => {
       const perPage = numberParameter(url, "per_page", 20);
       if (perPage > largestFileCount) {
@@ -115,13 +123,13 @@ export const bucketRoutes: readonly Route[] = [
   },
   {
     method: "DELETE",
-    path: /^r2\/buckets\/(?<name>[^/]+)\/objects$/u,
+    path: /^r2\/buckets\/(?<reference>[^/]+)\/objects$/u,
     changes: "r2-files",
     answer: deleteFiles,
   },
   {
     method: "DELETE",
-    path: /^r2\/buckets\/(?<name>[^/]+)$/u,
+    path: /^r2\/buckets\/(?<reference>[^/]+)$/u,
     changes: "r2-bucket",
     answer: deleteBucket,
   },

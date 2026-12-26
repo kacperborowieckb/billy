@@ -50,7 +50,7 @@ export const createFakeCloudflare = (shapes: readonly FakeAccountShape[]) => {
   const accounts = shapes.map(fakeAccountOf);
   const changes: string[] = [];
   const refusedKinds = new Set<ChangeKind>();
-  let lastChange = Number.POSITIVE_INFINITY;
+  let changeLimit = Number.POSITIVE_INFINITY;
 
   const accountNamed = (name: string) => {
     const account = accounts.find((candidate) => candidate.name === name);
@@ -80,18 +80,25 @@ export const createFakeCloudflare = (shapes: readonly FakeAccountShape[]) => {
     if (route === undefined) {
       return decline(refusals.noRoute);
     }
-    const kind = route.changes;
-    if (kind !== undefined && refusedKinds.has(kind)) {
+    const call = {
+      account,
+      url: new URL(request.url),
+      reference: decodeURIComponent(
+        path.match(route.path)?.groups?.["reference"] ?? ""
+      ),
+      body: await bodyOf(request),
+    };
+    if (route.method !== "DELETE") {
+      return route.answer(call);
+    }
+    if (refusedKinds.has(route.changes)) {
       return declineChange();
     }
     return route.answer({
-      account,
-      url: new URL(request.url),
-      name: decodeURIComponent(path.match(route.path)?.groups?.["name"] ?? ""),
-      body: await bodyOf(request),
-      change: (step, contents) => {
+      ...call,
+      change: (resource, contents) => {
         account.contents = contents;
-        changes.push(`${kind} ${step}`);
+        changes.push(`${route.changes} ${resource}`);
       },
     });
   };
@@ -163,10 +170,10 @@ export const createFakeCloudflare = (shapes: readonly FakeAccountShape[]) => {
       refusedKinds.delete(kind);
     },
     stopAfterChanges: (count: number) => {
-      lastChange = changes.length + count;
+      changeLimit = changes.length + count;
     },
     continueAgain: () => {
-      lastChange = Number.POSITIVE_INFINITY;
+      changeLimit = Number.POSITIVE_INFINITY;
     },
     fetch: async (
       input: Request | URL | string,
@@ -174,7 +181,7 @@ export const createFakeCloudflare = (shapes: readonly FakeAccountShape[]) => {
     ): Promise<Response> => {
       const request = new Request(input, init);
       const answer = answersByHost[new URL(request.url).hostname];
-      if (answer === undefined || changes.length >= lastChange) {
+      if (answer === undefined || changes.length >= changeLimit) {
         throw new TypeError("fetch failed");
       }
       return await answer(request);
