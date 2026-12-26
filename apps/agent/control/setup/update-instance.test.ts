@@ -445,6 +445,22 @@ describe("An update that fails", () => {
   });
 });
 
+it("does not say up to date when an earlier version answers", async () => {
+  const world = await deployedWorld({
+    billy: { requestsBeforeNewVersion: 1000 },
+  });
+  await world.setUp({ folder, release: updateOf() });
+
+  const { failure, output } = await world.setUp({
+    folder,
+    release: updateOf(),
+  });
+
+  expect(output).not.toContain("Billy is up to date");
+  expect(failure).toContain("a different version answers");
+  expect(failure).toContain("wrangler versions deploy <version id>");
+});
+
 describe("A new version that answers with errors", () => {
   it("gives the way back, also on the next run", async () => {
     const world = await deployedWorld({ billy: { isNewVersionBroken: true } });

@@ -51,7 +51,7 @@ An Instance has a name, `billy` by default, and `--name` gives a different one. 
 - **What the version decides alone.** The bindings, the cron, the Workflow, and the compatibility settings. The `workers.dev` address goes on, because setup uses it.
 - **An edit of a variable in `wrangler.jsonc` of the clone** that is in no commit wins over the value of the Instance, and setup names each setting of the Operator that it replaces. It does not win for the variables that the Instance decides alone, or for the settings of the Worker above. A later update from a clean clone keeps it as a setting of the Operator.
 - **An older clone** is refused. When the clone does not contain the running commit, setup asks if it is the right version.
-- **The same version** makes no new deploy.
+- **The same version** makes no new deploy when the clone has no changes that are in no commit. Setup says "up to date" only when Billy answers with that version. After a rollback it says how to go on.
 - **A setting that the new version cannot read** stops the update before any change, and setup names the variable.
 - **A failure.** Setup reads which version runs and says it: the earlier one still runs, the new one runs but its deploy is not finished, or Cloudflare did not say. When the new version is deployed and does not answer, or answers with errors, setup gives the commands that go back to the earlier one.
 - **The model.** `./billy setup --change-model` asks for the model choice and its key again. With the same choice only the key changes, and `MODEL_BILLING` stays. The secret of the earlier choice stays on the Worker and is not used. After a change from an Anthropic key to Cloudflare credits, Web Search is on.

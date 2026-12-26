@@ -36,6 +36,7 @@ export interface TelegramConnection {
   readonly confirmBotMove: SetupQuestions["confirmBotMove"];
   readonly setupCommand: string;
   readonly deleteCommand: string;
+  readonly worker: string;
 }
 
 export const connectTelegram = Effect.fnUntraced(
@@ -51,7 +52,7 @@ export const connectTelegram = Effect.fnUntraced(
     }
     if (!(yield* confirmBotMove(setting.address))) {
       return yield* new SetupFailed({
-        message: `The bot still sends its messages to ${setting.address}. To use a different bot, run ${deleteCommand}, and then set Billy up again.`,
+        message: `The bot still sends its messages to ${setting.address}. To use a different bot, run ${deleteCommand}, which deletes all data of Billy, and then set him up again.`,
       });
     }
     const moved = yield* setWebhook(instance, true);
@@ -59,12 +60,12 @@ export const connectTelegram = Effect.fnUntraced(
       ? moved.botUsername
       : yield* new WebhookNotSet();
   },
-  (effect, { setupCommand, deleteCommand }) =>
+  (effect, { setupCommand, worker }) =>
     effect.pipe(
       Effect.catchTag("WebhookNotSet", () =>
         Effect.fail(
           new SetupFailed({
-            message: `Telegram did not connect the bot to Billy. Run ${setupCommand} again. If it fails again, the bot token is possibly old: run ${deleteCommand}, and then set Billy up with a new token.`,
+            message: `Telegram did not connect the bot to Billy. Run ${setupCommand} again. If it fails again, the bot token is possibly old. Get the current token of the same bot from https://t.me/BotFather, give it to Billy with this command, and then run setup again. All data stays:\n  cd apps/agent && pnpm exec wrangler secret put TELEGRAM_BOT_TOKEN --name ${worker}`,
           })
         )
       )
