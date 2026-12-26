@@ -4,7 +4,9 @@ import type { AccountApi } from "./cloudflare-api.ts";
 import { CloudflareRefused } from "./cloudflare-refused.ts";
 import { decodeAnswerText, fetchText } from "./cloudflare-request.ts";
 
-const registryUrl = "https://registry.cloudflare.com";
+const registryHost = "registry.cloudflare.com";
+
+const registryUrl = `https://${registryHost}`;
 
 const loginMinutes = 15;
 
@@ -27,7 +29,7 @@ const logInToRegistry = (api: AccountApi, permission: "pull" | "push") =>
     .call(
       {
         method: "POST",
-        path: "containers/registries/registry.cloudflare.com/credentials",
+        path: `containers/registries/${registryHost}/credentials`,
         body: { expiration_minutes: loginMinutes, permissions: [permission] },
       },
       RegistryLoginSchema
@@ -58,6 +60,42 @@ const nextPageOf = Effect.fnUntraced(function* nextPageOf(
   return next;
 });
 
+const isGone = (status: number) => status === 404;
+
+const manifestUrlOf = (api: AccountApi, { repository, tag }: RegistryImage) =>
+  new URL(`/v2/${api.account.id}/${repository}/manifests/${tag}`, registryUrl);
+
+const imageNameOf = (api: AccountApi, { repository }: RegistryImage) =>
+  `${registryHost}/${api.account.id}/${repository}`;
+
+export const taggedReferenceOf = (api: AccountApi, image: RegistryImage) =>
+  `${imageNameOf(api, image)}:${image.tag}`;
+
+const manifestTypes = [
+  "application/vnd.oci.image.manifest.v1+json",
+  "application/vnd.oci.image.index.v1+json",
+  "application/vnd.docker.distribution.manifest.v2+json",
+  "application/vnd.docker.distribution.manifest.list.v2+json",
+].join(", ");
+
+export const findPinnedReference = Effect.fnUntraced(
+  function* findPinnedReference(api: AccountApi, image: RegistryImage) {
+    const login = yield* logInToRegistry(api, "pull");
+    const { status, headers } = yield* fetchText(manifestUrlOf(api, image), {
+      method: "HEAD",
+      headers: { ...login, Accept: manifestTypes },
+    });
+    if (isGone(status)) {
+      return;
+    }
+    const digest = headers.get("Docker-Content-Digest");
+    if (status !== 200 || digest === null) {
+      return yield* refusalOf(status, "the digest of the image");
+    }
+    return `${imageNameOf(api, image)}@${digest}`;
+  }
+);
+
 export const listImages = Effect.fnUntraced(function* listImages(
   api: AccountApi,
   repository: string
@@ -79,22 +117,17 @@ export const listImages = Effect.fnUntraced(function* listImages(
   return images;
 });
 
-const isGone = (status: number) => status === 404;
-
 const isDeleted = (status: number) => status >= 200 && status < 300;
 
 export const deleteImage = Effect.fnUntraced(function* deleteImage(
   api: AccountApi,
-  { repository, tag }: RegistryImage
+  image: RegistryImage
 ) {
   const headers = yield* logInToRegistry(api, "push");
-  const { status } = yield* fetchText(
-    new URL(
-      `/v2/${api.account.id}/${repository}/manifests/${tag}`,
-      registryUrl
-    ),
-    { method: "DELETE", headers }
-  );
+  const { status } = yield* fetchText(manifestUrlOf(api, image), {
+    method: "DELETE",
+    headers,
+  });
   if (!isDeleted(status) && !isGone(status)) {
     return yield* refusalOf(status, "the delete of the image");
   }

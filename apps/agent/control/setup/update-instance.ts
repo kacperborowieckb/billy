@@ -9,7 +9,6 @@ import type { ModelPath } from "../../src/model-gateway/model-access.ts";
 import type { AccountApi } from "../cloudflare/cloudflare-api.ts";
 import type { InstanceNames } from "../instance/instance-names.ts";
 import type { InstanceWorker } from "../instance/instance-worker.ts";
-import { hasPreviewUrls } from "../instance/worker-address.ts";
 import { askForModel } from "./ask-for-values.ts";
 import { stopWhenCloneIsOlder } from "./check-version.ts";
 import {
@@ -18,7 +17,6 @@ import {
   deployWorker,
 } from "./deploy-instance.ts";
 import { finishStoppedDeploy } from "./finish-deploy.ts";
-import { instanceConfigOf } from "./instance-config.ts";
 import { ownSecretsMissingFrom } from "./instance-secrets.ts";
 import {
   isSameValue,
@@ -31,6 +29,7 @@ import {
   firstVarsOf,
   stopWhenVarIsUnusable,
   varsOfInstance,
+  withChromeImageOf,
   without,
   withoutReleaseVars,
   withReleaseVars,
@@ -43,13 +42,13 @@ import {
   readDeployment,
   runsNewestVersion,
 } from "./running-deployment.ts";
-import { SetupFailed } from "./setup-failed.ts";
 import type { SetupQuestions } from "./setup-questions.ts";
 import {
   commandsOf,
   keptSettingsText,
   replacedByEditText,
 } from "./setup-texts.ts";
+import { configOfWorker } from "./worker-config.ts";
 
 export interface InstanceUpdate {
   readonly api: AccountApi;
@@ -114,34 +113,6 @@ const askForNewModel = Effect.fnUntraced(function* askForNewModel(
   );
 });
 
-const configOf = (
-  {
-    api: { account },
-    names,
-    worker: { bucket, runtimeSettings },
-    release: { shipped },
-  }: InstanceUpdate,
-  { databaseId, vars }: { readonly databaseId: string; readonly vars: Values }
-) =>
-  instanceConfigOf({
-    shipped,
-    names,
-    accountId: account.id,
-    databaseId,
-    bucket,
-    vars,
-    runtimeSettings,
-  });
-
-const databaseIdOf = ({ databaseId, name }: InstanceWorker) =>
-  databaseId === undefined
-    ? Effect.fail(
-        new SetupFailed({
-          message: `The Worker ${name} has no Directory, so setup changed nothing.`,
-        })
-      )
-    : Effect.succeed(databaseId);
-
 const planUpdate = Effect.fnUntraced(function* planUpdate(
   update: InstanceUpdate
 ) {
@@ -163,7 +134,7 @@ const planUpdate = Effect.fnUntraced(function* planUpdate(
     ...Option.match(model, { onNone: () => ({}), onSome: modelSecretOf }),
   };
   return {
-    vars: withReleaseVars(vars, release),
+    vars: withChromeImageOf(worker.vars, withReleaseVars(vars, release)),
     secrets,
     kept,
     replacedByEdit,
@@ -192,13 +163,9 @@ export const updateInstance = Effect.fnUntraced(function* updateInstance(
       textIn(worker.vars, deployedCommitVar),
     { instance, confirmUnknownVersion: questions.confirmUnknownVersion }
   );
-  const databaseId = yield* databaseIdOf(worker);
   const plan = yield* planUpdate(update);
   const { vars, secrets, kept, replacedByEdit } = plan;
-  const config = {
-    ...configOf(update, { databaseId, vars }),
-    preview_urls: yield* hasPreviewUrls(api, worker.name),
-  };
+  const config = yield* configOfWorker(update, { vars });
 
   if (
     hasNothingToDeploy(update, plan) &&

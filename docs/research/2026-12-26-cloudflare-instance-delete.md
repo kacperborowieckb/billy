@@ -109,9 +109,10 @@ These facts are for setup ([#1240](https://github.com/kacperborowieckb/billy/iss
 - When the Worker is gone and the D1 database and the bucket stay, a deploy finds them by name and uses them again.
 - A deploy that lost the network left a new Worker next to the old container application.
 
-These facts are from the real run of #1240:
+These facts are from the real runs of #1240 and #1241:
 
 - `wrangler deploy --containers-rollout none` keeps the container of the Worker, also when the config has no `containers`.
+- `wrangler deploy` accepts a finished image only with its digest (`registry.cloudflare.com/<account id>/<repository>@sha256:<digest>`), not with a tag. The `Docker-Content-Digest` header of the manifest gives the digest.
 - `PATCH /workers/scripts/<name>/settings` drops the container from the metadata of the Worker. `PUT /workers/scripts/<name>/secrets` keeps it.
 - After `wrangler rollback`, `PUT .../secrets` fails with code 10215 until a new version is deployed.
 

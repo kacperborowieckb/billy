@@ -78,6 +78,7 @@ export const setupRecordVar = "SETUP_RECORD";
 const SetupRecordSchema = Schema.Struct({
   commit: Schema.optionalKey(Schema.String),
   settings: Schema.Record(Schema.String, Schema.String),
+  chromeImage: Schema.optionalKey(Schema.String),
 });
 
 export type SetupRecord = typeof SetupRecordSchema.Type;

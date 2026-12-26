@@ -125,7 +125,7 @@ export const oldContainerText = (instance: string) =>
 export const halfDeletedText = (instance: string) =>
   `The Directory of ${instance} has an Owner, but its Worker is gone, so its keys are lost. Run ${commandsOf(instance).delete} first, and then ${commandsOf(instance).setup}.`;
 
-const minutesAndSeconds = (milliseconds: number) => {
+export const minutesAndSeconds = (milliseconds: number) => {
   const seconds = Math.round(milliseconds / 1000);
   return `${Math.floor(seconds / 60)} min ${seconds % 60} s`;
 };
@@ -173,3 +173,22 @@ export const finishedText = ({
     `  ${new URL(workerUrl).host}`,
   ].join("\n");
 };
+
+export const dockerMissingText = (instance: string, hasChrome: boolean) =>
+  [
+    "",
+    hasChrome
+      ? "This version has a new image for the Chrome of Billy, and he keeps the earlier one now."
+      : "Billy is ready. He looks at websites with a shared browser of Cloudflare now. More sites work with a Chrome of his own.",
+    `Setup builds it with Docker, and Docker does not run on this computer. Install or start it, and then run ${commandsOf(instance).setup} again:`,
+    "  https://docs.docker.com/get-started/get-docker/",
+  ].join("\n");
+
+export const chromeStartsText =
+  "\nNow Billy gets his own Chrome. You can chat with him in this time.";
+
+export const chromeReadyText = (tookMilliseconds: number) =>
+  `Billy has his own Chrome. It took ${minutesAndSeconds(tookMilliseconds)}. His first look at a website can take 2 minutes.`;
+
+export const chromeFailedText = (instance: string) =>
+  `Billy himself works. Only the step for his Chrome did not finish. Run ${commandsOf(instance).setup} again. It goes on from there.`;

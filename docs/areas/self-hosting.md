@@ -2,9 +2,9 @@
 
 The rules of the commands that an Operator runs from a clone of this repository, spec [#189](https://github.com/kacperborowieckb/billy/issues/189). Terms follow [CONTEXT.md](../../CONTEXT.md): Operator and Instance.
 
-Built: the launcher, `./billy setup` for a new Instance ([#1239](https://github.com/kacperborowieckb/billy/issues/1239)) and for an [update](#update) ([#1240](https://github.com/kacperborowieckb/billy/issues/1240)), and `./billy delete` ([#1236](https://github.com/kacperborowieckb/billy/issues/1236)). Not built: Chrome ([#1241](https://github.com/kacperborowieckb/billy/issues/1241)).
+Built: the launcher, `./billy setup` for a new Instance ([#1239](https://github.com/kacperborowieckb/billy/issues/1239)) and for an [update](#update) ([#1240](https://github.com/kacperborowieckb/billy/issues/1240)), the [Chrome](#chrome) of Billy ([#1241](https://github.com/kacperborowieckb/billy/issues/1241)), and `./billy delete` ([#1236](https://github.com/kacperborowieckb/billy/issues/1236)).
 
-The code is in `billy`, `tools/launch-billy.mjs`, and, in `apps/agent/control`, `setup/`, `instance/`, and `cloudflare/`. The reasons are in decisions [0154](../decisions/0154-self-hosting-is-a-clone-and-one-command.md), [0155](../decisions/0155-the-person-makes-the-telegram-bot-in-botfather.md), and [0156](../decisions/0156-an-update-keeps-the-settings-of-the-operator.md). The facts about Cloudflare are in the [record of 2026-12-26](../research/2026-12-26-cloudflare-instance-delete.md).
+The code is in `billy`, `tools/launch-billy.mjs`, and, in `apps/agent/control`, `setup/`, `instance/`, and `cloudflare/`. The reasons are in decisions [0154](../decisions/0154-self-hosting-is-a-clone-and-one-command.md), [0155](../decisions/0155-the-person-makes-the-telegram-bot-in-botfather.md), [0156](../decisions/0156-an-update-keeps-the-settings-of-the-operator.md), and [0157](../decisions/0157-setup-adds-the-real-chrome-after-the-first-message.md). The facts about Cloudflare are in the [record of 2026-12-26](../research/2026-12-26-cloudflare-instance-delete.md).
 
 ## The launcher
 
@@ -36,15 +36,27 @@ An Instance has a name, `billy` by default, and `--name` gives a different one. 
 - **The end.** Setup shows the Claim Link with a QR code, waits 10 minutes for the tap and 2 minutes for the first message, and says "Billy is alive" only after that message. For an Owner who came without a Claim Link, it says that it did not wait for a message. The last screen has the link of the bot, the base cost, the commands to update, to change the model, and to delete, and the optional `/setdomain` step in BotFather for the Connect buttons.
 - **Each run reads the account first.** When the Worker exists, setup asks for no value that the Instance has, [updates](#update) it when its version differs, and goes on with the webhook and the claim. When a deploy stopped after the upload of the Worker, setup finishes it (address, cron, and Workflow). It does not change the bot. When the bot token is old, setup gives the command that stores a new one, and all data stays. When only the bucket or the database exists, setup uses it. When the Directory has an Owner but the Worker is gone, setup stops and gives the delete command, because the keys of that Owner's data are lost. When the Worker is gone but its container application is still there, setup stops with the same command, because a new deploy would fail.
 - **The name `assistant`.** After the login, setup refuses it before it reads or changes the Instance: it belongs to an Instance from before setup, and only delete works with it.
-- **The config of the Instance** comes from `wrangler.jsonc` with the names of the Instance. Setup writes it only to a private temporary folder and removes it. No value of an Instance is in a tracked file. The engine is `browser-run`, so no container and no Docker are necessary. AI Gateway uses the gateway `default`, which Cloudflare makes itself.
+- **The config of the Instance** comes from `wrangler.jsonc` with the names of the Instance. Setup writes it only to a private temporary folder and removes it. No value of an Instance is in a tracked file. The first deploy has the engine `browser-run` and no container, so it needs no Docker. The [Chrome step](#chrome) comes after it. AI Gateway uses the gateway `default`, which Cloudflare makes itself.
 - **The Operator token** is the only secret that stays on the computer: the file `operator-token` in the folder of the Instance, mode 0600. When it is lost or old, the next run gives the Worker a new one.
 - **No secret value** is in the output, a log of `wrangler`, a process argument, or a tracked file. The secrets go to `wrangler` in a file with mode 0600 in the private folder.
+
+## Chrome
+
+After the last screen, setup gives Billy his own Chrome: the [Owner Computer](browser.md#the-owner-computer) with the engine `computer`. The person can chat in this time.
+
+- **The steps.** Setup builds the image with Docker, sends it to the registry of the account, and deploys the Worker with the container. Then a second deploy changes `BROWSER_ENGINE` to `computer` and keeps the tag of the image in `SETUP_RECORD`. Until this last step a new Instance works on `browser-run`.
+- **No Docker.** Setup says that Docker is missing and ends with success. The next `./billy setup` adds Chrome. When the image is already in the registry, no Docker is necessary.
+- **A failure.** The last screen came already, and Billy works. Setup says that only the Chrome step did not finish, gives the command for the next run, and exits with 1. That run goes on from what is done.
+- **On the computer of the Operator.** The build runs in Docker and stops with setup, also after Ctrl+C. Setup removes the image after the push. The build cache of Docker and the login of `wrangler` to the registry, which is valid for 15 minutes, stay.
+- **When an update brings a new image.** The tag of the image is a hash of the files in `apps/agent/owner-computer`, and `SETUP_RECORD` keeps the tag that the Instance has. When the hash of the clone differs, setup builds and deploys the new image. Without Docker, the earlier image stays, and setup says it.
+- **An Operator who does not want it.** Setup changes the engine only one time. An Operator who has Chrome and sets `BROWSER_ENGINE` to `browser-run` keeps `browser-run`.
+- **A container whose link is lost.** The Worker names its container in its metadata, and a different tool can remove this link. When the engine is `computer`, the next setup repairs it.
 
 ## Update
 
 `git pull` and `./billy setup` again. The words of the last screen are "Billy is updated" or "Billy is up to date".
 
-- **What stays.** The Owners and their data, the daily cost limits, all secrets, the engine, the container and its image, the names of the bucket and of the database, and these settings of the Worker: logs, Logpush, tail Workers, limits, placement, cache, and preview URLs.
+- **What stays.** The Owners and their data, the daily cost limits, all secrets, the engine (after the first [Chrome step](#chrome)), the container, the names of the bucket and of the database, and these settings of the Worker: logs, Logpush, tail Workers, limits, placement, cache, and preview URLs.
 - **The variables.** Setup keeps a variable that the Operator changed and names it. All others get the value of the new version. When the Operator and the version both changed one, the value of the Operator stays, and setup says how to get the other one: delete the variable in the dashboard and run the command again. `MODEL_ROUTES` follows this rule for each route and each task. A variable that Billy does not know stays too. When a version ships the same value that the Operator set, the setting counts as unchanged again, and later versions can change it.
 - **How setup knows.** The variable `SETUP_RECORD` of the Worker has the commit and a short hash of each value that the last setup shipped. An Instance with no record keeps each value that differs.
 - **What the Instance decides alone.** `BROWSER_ENGINE`, `EDGE_PUBLIC_URL`, `MODEL_PATH`, `MODEL_BILLING`, `WEB_SEARCH_PROVIDER`, `AI_GATEWAY_URL`, and `AI_GATEWAY_ID` never take a new shipped value.
@@ -55,7 +67,7 @@ An Instance has a name, `billy` by default, and `--name` gives a different one. 
 - **A setting that the new version cannot read** stops the update before any change, and setup names the variable.
 - **A failure.** Setup reads which version runs and says it: the earlier one still runs, the new one runs but its deploy is not finished, or Cloudflare did not say. When the new version is deployed and does not answer, or answers with errors, setup gives the commands that go back to the earlier one.
 - **The model.** `./billy setup --change-model` asks for the model choice and its key again. With the same choice only the key changes, and `MODEL_BILLING` stays. The secret of the earlier choice stays on the Worker and is not used. After a change from an Anthropic key to Cloudflare credits, Web Search is on.
-- **A container whose link is lost.** The Worker names its container in its metadata. When a different tool removed this link, an update does not bring it back.
+- **The image of Chrome** changes only when its files changed ([Chrome](#chrome)).
 
 ## Delete
 

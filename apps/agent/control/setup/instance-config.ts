@@ -23,6 +23,12 @@ const rateLimitIdOf = (instance: string, shippedId: string) =>
 const datasetOf = (instance: string) =>
   `${instance.replaceAll("-", "_")}_operator_metrics`;
 
+const withImage = (containers: ShippedConfig["containers"], image: string) =>
+  containers?.map((container) => ({
+    ...container,
+    images: { chrome: { image } },
+  }));
+
 export interface InstanceConfigOptions {
   readonly shipped: ShippedConfig;
   readonly names: InstanceNames;
@@ -31,6 +37,8 @@ export interface InstanceConfigOptions {
   readonly bucket?: string | undefined;
   readonly vars: Values;
   readonly runtimeSettings?: Values;
+  readonly previewUrls?: boolean;
+  readonly chromeImage?: string | undefined;
 }
 
 export const instanceConfigOf = ({
@@ -41,13 +49,10 @@ export const instanceConfigOf = ({
   bucket: bucketName = names.bucket,
   vars,
   runtimeSettings = {},
+  previewUrls,
+  chromeImage,
 }: InstanceConfigOptions) => {
-  const {
-    $schema: _schema,
-    containers: _containers,
-    dev: _dev,
-    ...config
-  } = shipped;
+  const { $schema: _schema, containers, dev: _dev, ...config } = shipped;
   return {
     ...config,
     ...runtimeSettings,
@@ -55,6 +60,10 @@ export const instanceConfigOf = ({
     account_id: accountId,
     main: inAgentFolder(config.main ?? ""),
     workers_dev: true,
+    ...(previewUrls === undefined ? {} : { preview_urls: previewUrls }),
+    ...(chromeImage === undefined
+      ? {}
+      : { containers: withImage(containers, chromeImage) }),
     d1_databases: config.d1_databases?.map((database) => ({
       ...database,
       database_name: names.database,
