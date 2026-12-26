@@ -3,7 +3,8 @@ import { Prompt } from "effect/cli";
 
 import { deletionDateAfterRemoval } from "../src/directory/removal-period.ts";
 import { listInvites } from "./invite.ts";
-import type { ListedInvite, OperatorInstance } from "./invite.ts";
+import type { ListedInvite } from "./invite.ts";
+import type { OperatorInstance } from "./operator-request.ts";
 
 export class NoFriendToRemove extends Data.TaggedError("NoFriendToRemove")<{
   readonly inviteId: string;

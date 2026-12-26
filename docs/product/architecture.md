@@ -26,7 +26,7 @@ A fired Schedule enters the same Inbox as an Event. Proactive work and Owner mes
 | Component | Responsibility | Stage |
 | --- | --- | --- |
 | Edge | Receives Channel webhooks, verifies them, resolves the Owner, forwards Events. Holds no Owner data. | MVP |
-| Directory | Maps Channel Identities to Owner Ids, Owner status, and Registration state. Registration by invite. | MVP |
+| Directory | Maps Channel Identities to Owner Ids, Owner status, and Registration state. Registration by claim link (the first Owner) and by invite. | MVP |
 | Personal Agent | One Durable Object per Owner: Inbox, Turn loop, Notes, Profile, Journal, Schedules, Owner Preferences. | MVP |
 | Telegram Channel | Receive and send for Telegram. Acknowledge, texting style, and confirmed delivery status. | MVP |
 | Memory | Notes, links, keyword search, Profile, and Forget with Tombstones. | MVP |

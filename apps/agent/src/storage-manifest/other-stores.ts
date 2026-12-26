@@ -80,7 +80,7 @@ export const bindingEntries: readonly StorageEntry[] = [
   }),
   bindingEntry("PAIRING_RATE_LIMIT", {
     scope: globalBecause(
-      "One rate limit for all pairing attempts and invite answers"
+      "One rate limit for all pairing attempts and answers to claim and invite links"
     ),
     content: noOwnerContent(
       "Counters for an IP address, a code hash, an Owner Id, or a Telegram user id that Cloudflare keeps for 60 seconds"

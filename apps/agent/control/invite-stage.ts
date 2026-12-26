@@ -2,20 +2,24 @@ import { Console, Data, Effect } from "effect";
 
 import { startLocalFakes } from "./local-fakes.ts";
 import type { FakeTelegramMessage } from "./local-fakes.ts";
-import { startInspectableWorker, temporarySecrets } from "./local-worker.ts";
+import {
+  localBindingsOf,
+  startInspectableWorker,
+  temporarySecrets,
+} from "./local-worker.ts";
 import { pressTelegramButton, sendTelegramUpdate } from "./telegram-update.ts";
 
-class InviteFlowFailed extends Data.TaggedError("InviteFlowFailed")<{
+class FlowFailed extends Data.TaggedError("FlowFailed")<{
   readonly step: string;
   readonly detail: string;
 }> {
   override get message() {
-    return `The invite flow failed at "${this.step}": ${this.detail}`;
+    return `The flow failed at "${this.step}": ${this.detail}`;
   }
 }
 
 export const flowCheck = (step: string, holds: boolean, detail: string) =>
-  holds ? Effect.void : Effect.fail(new InviteFlowFailed({ step, detail }));
+  holds ? Effect.void : Effect.fail(new FlowFailed({ step, detail }));
 
 export const shownMessage = ({ text, buttons = [] }: FakeTelegramMessage) =>
   `"${text}"${buttons.map((button) => ` [${button.text}]`).join("")}`;
@@ -106,3 +110,16 @@ export const startInviteStage = Effect.fnUntraced(function* startInviteStage(
 });
 
 export type InviteStage = Effect.Success<ReturnType<typeof startInviteStage>>;
+
+export const directorySql = ({ worker }: InviteStage, sql: string) =>
+  Effect.promise(async () => {
+    const { DIRECTORY } = await localBindingsOf(worker);
+    await DIRECTORY.prepare(sql).run();
+  });
+
+export const directoryRows = ({ worker }: InviteStage, sql: string) =>
+  Effect.promise(async () => {
+    const { DIRECTORY } = await localBindingsOf(worker);
+    const { results } = await DIRECTORY.prepare(sql).all();
+    return results;
+  });

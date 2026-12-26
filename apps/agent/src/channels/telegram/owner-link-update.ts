@@ -1,65 +1,64 @@
 import { Option, Schema } from "effect";
 
-import { inviteCodeOfJoinPress, inviteCodeOfStart } from "./invite-link.ts";
+import { ownerLinkOfPress, ownerLinkOfStart } from "./owner-link.ts";
+import type { OwnerLink } from "./owner-link.ts";
 import { TelegramUpdateSchema, textMessageFrom } from "./update.ts";
 
-interface InviteUpdateFields {
+interface OwnerLinkUpdateFields {
   readonly senderId: number;
   readonly conversationId: string;
-  readonly code: string;
+  readonly link: OwnerLink;
 }
 
-export interface InviteOpened extends InviteUpdateFields {
+export interface OwnerLinkOpened extends OwnerLinkUpdateFields {
   readonly _tag: "Opened";
 }
 
-export interface InviteJoinPressed extends InviteUpdateFields {
-  readonly _tag: "JoinPressed";
+export interface OwnerLinkPressed extends OwnerLinkUpdateFields {
+  readonly _tag: "Pressed";
   readonly pressId: string;
   readonly channelMessageId: string;
 }
 
-export type InviteUpdate = InviteOpened | InviteJoinPressed;
+export type OwnerLinkUpdate = OwnerLinkOpened | OwnerLinkPressed;
 
-const inviteOpenedFrom = (body: unknown): Option.Option<InviteUpdate> =>
+const linkOpenedFrom = (body: unknown): Option.Option<OwnerLinkUpdate> =>
   textMessageFrom(body).pipe(
     Option.flatMap(({ senderId, message }) =>
-      Option.fromUndefinedOr(inviteCodeOfStart(message.text)).pipe(
-        Option.map((code) => ({
+      Option.fromUndefinedOr(ownerLinkOfStart(message.text)).pipe(
+        Option.map((link) => ({
           _tag: "Opened",
           senderId,
           conversationId: message.conversationId,
-          code,
+          link,
         }))
       )
     )
   );
 
-const inviteJoinPressedFrom = (body: unknown): Option.Option<InviteUpdate> =>
+const linkPressedFrom = (body: unknown): Option.Option<OwnerLinkUpdate> =>
   Schema.decodeUnknownOption(TelegramUpdateSchema)(body).pipe(
     Option.flatMap(({ callback_query: press }) => {
-      const code =
-        press?.data === undefined
-          ? undefined
-          : inviteCodeOfJoinPress(press.data);
+      const link =
+        press?.data === undefined ? undefined : ownerLinkOfPress(press.data);
       if (
         press?.message === undefined ||
-        code === undefined ||
+        link === undefined ||
         press.from.is_bot ||
         press.message.chat.type !== "private"
       ) {
         return Option.none();
       }
       return Option.some({
-        _tag: "JoinPressed",
+        _tag: "Pressed",
         senderId: press.from.id,
         pressId: press.id,
         conversationId: String(press.message.chat.id),
         channelMessageId: String(press.message.message_id),
-        code,
+        link,
       });
     })
   );
 
-export const inviteUpdateFrom = (body: unknown) =>
-  inviteOpenedFrom(body).pipe(Option.orElse(() => inviteJoinPressedFrom(body)));
+export const ownerLinkUpdateFrom = (body: unknown) =>
+  linkOpenedFrom(body).pipe(Option.orElse(() => linkPressedFrom(body)));

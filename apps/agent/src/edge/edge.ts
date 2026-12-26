@@ -22,6 +22,10 @@ import {
 import { handleClientMetadata, handleMcpConnect } from "./mcp-connect.ts";
 import { handleOAuthCallback } from "./oauth-callback.ts";
 import {
+  handleAddClaimLink,
+  handleReadClaim,
+} from "./operator-claim-routes.ts";
+import {
   handleOperatorListDevices,
   handleOperatorRevokeDevice,
 } from "./operator-device-routes.ts";
@@ -68,6 +72,8 @@ const handlers: Record<
 > = {
   "POST /telegram/webhook": handleTelegramUpdate,
   "POST /operator/owners": handleAddOwner,
+  "POST /operator/claim": handleAddClaimLink,
+  "GET /operator/claim": handleReadClaim,
   "POST /operator/invites": handleAddInvite,
   "GET /operator/invites": handleListInvites,
   "POST /operator/invites/cancel": handleCancelInvite,

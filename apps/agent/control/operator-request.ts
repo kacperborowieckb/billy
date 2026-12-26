@@ -8,6 +8,11 @@ export class OperatorUrlRefused extends Data.TaggedError("OperatorUrlRefused")<{
   }
 }
 
+export interface OperatorInstance {
+  readonly workerUrl: string;
+  readonly token: string;
+}
+
 const loopbackHosts: ReadonlySet<string> = new Set([
   "localhost",
   "127.0.0.1",

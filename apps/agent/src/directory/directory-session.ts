@@ -16,9 +16,15 @@ export const openDatabase = (session: D1DatabaseSession) =>
     Effect.mapError(unavailable)
   );
 
+export type DirectoryDatabase = Effect.Success<ReturnType<typeof openDatabase>>;
+
+export interface BatchQuery {
+  readonly toSQL: () => { sql: string; params: unknown[] };
+}
+
 export const runBatch = Effect.fnUntraced(function* runBatch(
-  database: Effect.Success<ReturnType<typeof openDatabase>>,
-  queries: readonly { toSQL: () => { sql: string; params: unknown[] } }[]
+  database: DirectoryDatabase,
+  queries: readonly BatchQuery[]
 ) {
   const client = database.$client;
   const statements = queries.map((query) => {

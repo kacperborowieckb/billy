@@ -1,6 +1,6 @@
 import { Console, DateTime, Duration, Effect, Exit } from "effect";
 
-import { accessEndedText } from "../src/channels/telegram/invite-texts.ts";
+import { accessEndedText } from "../src/channels/telegram/owner-link-texts.ts";
 import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
 import { settledDelivery } from "./delivery.ts";
 import { pairedSocket } from "./device-chat.ts";
@@ -10,7 +10,12 @@ import { fakeKeepPrefix } from "./fake-keep.ts";
 import { startFakeMcpServer } from "./fake-mcp-http.ts";
 import { fakeReminderPrefix } from "./fake-schedule.ts";
 import { fakeZonePrefix } from "./fake-time-zone.ts";
-import { flowCheck, startInviteStage, startOf } from "./invite-stage.ts";
+import {
+  directorySql,
+  flowCheck,
+  startInviteStage,
+  startOf,
+} from "./invite-stage.ts";
 import type { InviteStage } from "./invite-stage.ts";
 import {
   addInvite,
@@ -21,7 +26,6 @@ import {
   renderRestoredFriend,
   undoRemoval,
 } from "./invite.ts";
-import { localBindingsOf } from "./local-worker.ts";
 import { addMcpConnection } from "./operator.ts";
 import { storedOwnerData } from "./stored-owner-data.ts";
 import type { StoredInStore } from "./stored-owner-data.ts";
@@ -248,12 +252,6 @@ const runCronAt = ({ worker }: InviteStage, at: DateTime.Utc) =>
       )
     )
   );
-
-const directorySql = ({ worker }: InviteStage, sql: string) =>
-  Effect.promise(async () => {
-    const { DIRECTORY } = await localBindingsOf(worker);
-    await DIRECTORY.prepare(sql).run();
-  });
 
 const failDeletionOnce = Effect.fnUntraced(function* failDeletionOnce(
   stage: InviteStage,

@@ -133,6 +133,27 @@ export const invites = sqliteTable(
   ]
 );
 
+export const firstOwnerClaim = sqliteTable(
+  "first_owner_claim",
+  {
+    singleton: integer("singleton").primaryKey().notNull(),
+    codeHash: text("code_hash").notNull(),
+    createdAt: text("created_at").notNull(),
+    expiresAt: text("expires_at").notNull(),
+    claimedAt: text("claimed_at"),
+    ownerId: text("owner_id")
+      .$type<OwnerId>()
+      .references(() => owners.ownerId),
+  },
+  (table) => [
+    check("first_owner_claim_singleton_check", sql`${table.singleton} = 1`),
+    check(
+      "first_owner_claim_claimed_check",
+      sql`(${table.ownerId} IS NULL) = (${table.claimedAt} IS NULL)`
+    ),
+  ]
+);
+
 export const ownerRemovals = sqliteTable(
   "owner_removals",
   {

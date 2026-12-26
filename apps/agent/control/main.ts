@@ -11,6 +11,7 @@ import {
   renderMeasurement,
   withinSizeLimit,
 } from "./bundle.ts";
+import { claim } from "./claim-command.ts";
 import { readCompactionRate } from "./compaction-rate.ts";
 import {
   limitOfFlag,
@@ -44,12 +45,11 @@ import { mcpFlowParts, runMcpFlow } from "./mcp-flow/run-mcp-flow.ts";
 import { migrations } from "./migrations/migrations-command.ts";
 import { operatorMetricSourceOf } from "./operator-metric-query.ts";
 import {
-  addOwner,
   localWorkerUrl,
   operatorTokenFor,
   operatorTokenSource,
-  renderAddedOwner,
 } from "./operator.ts";
+import { owner } from "./owner-command.ts";
 import { queryMisses } from "./query-misses-command.ts";
 import { request } from "./request-command.ts";
 import { runningVersion } from "./running-version-command.ts";
@@ -108,41 +108,6 @@ const dev = Command.make(
   Command.withDescription(
     "Apply the Directory migrations to local D1, then run the Worker locally with local Durable Objects, a fake Telegram API, and a fake model. No remote resources."
   )
-);
-
-const ownerAdd = Command.make(
-  "add",
-  {
-    telegramUser: Flag.Int("telegram-user").pipe(
-      Flag.withDescription(
-        "The Owner's Telegram user id. Without it, the Owner has no Channel Identity and uses only the app: pair a Device with device pair --owner."
-      ),
-      Flag.optional
-    ),
-    url: Flag.String("url").pipe(
-      Flag.withDescription("The Worker URL"),
-      Flag.withDefault(localWorkerUrl)
-    ),
-  },
-  ({ telegramUser, url }) =>
-    Effect.gen(function* ownerAddCommand() {
-      const token = yield* operatorTokenFor(url);
-      const owner = yield* addOwner({
-        workerUrl: url,
-        token,
-        telegramUserId: Option.getOrUndefined(telegramUser),
-      });
-      yield* Console.log(renderAddedOwner(owner));
-    })
-).pipe(
-  Command.withDescription(
-    `Add the Owner, and their Telegram identity when --telegram-user is given, through the Worker's Operator route, which writes through the Directory. ${operatorTokenSource}`
-  )
-);
-
-const owner = Command.make("owner").pipe(
-  Command.withDescription("Manage the Owners of an Instance"),
-  Command.withSubcommands([ownerAdd])
 );
 
 const failures = Command.make(
@@ -385,6 +350,7 @@ const control = Command.make("control").pipe(
     doctor,
     dev,
     owner,
+    claim,
     invite,
     device,
     failures,

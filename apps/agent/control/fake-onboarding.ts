@@ -1,6 +1,6 @@
 import { Option, Schema } from "effect";
 
-import { letsGoLabel } from "../src/channels/telegram/invite-texts.ts";
+import { letsGoLabel } from "../src/channels/telegram/owner-link-texts.ts";
 
 export const fakeOnboardingSkipPrefix = "onboarding skip: ";
 

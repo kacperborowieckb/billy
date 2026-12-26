@@ -2,10 +2,10 @@ import { Console, Effect } from "effect";
 
 import {
   alreadyOwnerText,
-  inviteRefusedText,
+  linkRefusedText,
   inviteWelcomeText,
   letsGoLabel,
-} from "../src/channels/telegram/invite-texts.ts";
+} from "../src/channels/telegram/owner-link-texts.ts";
 import { readCostLimits, renderCostLimits } from "./cost-limit.ts";
 import { settledDelivery } from "./delivery.ts";
 import { fakeOnboardingQuestion } from "./fake-onboarding.ts";
@@ -120,17 +120,17 @@ const tryRefusedLinks = Effect.fnUntraced(function* tryRefusedLinks(
   yield* expectAnswer(
     "A second person opens the used link",
     write(secondPersonUserId, startOf(usedLink)),
-    inviteRefusedText
+    linkRefusedText
   );
   yield* expectAnswer(
     "A second person presses the used button",
     press(secondPersonUserId, welcome),
-    inviteRefusedText
+    linkRefusedText
   );
   yield* expectAnswer(
     "A wrong link",
     write(secondPersonUserId, "/start not-an-invite"),
-    inviteRefusedText
+    linkRefusedText
   );
   const unused = yield* addInvite(instance, {
     friendLabel: "Sam",
@@ -152,7 +152,7 @@ const tryRefusedLinks = Effect.fnUntraced(function* tryRefusedLinks(
   yield* expectAnswer(
     "A person opens the cancelled link",
     write(secondPersonUserId, startOf(unused.link)),
-    inviteRefusedText
+    linkRefusedText
   );
   yield* expectAnswer(
     "A person with no link writes",
