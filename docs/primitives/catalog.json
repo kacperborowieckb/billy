@@ -1127,17 +1127,21 @@
       "purpose": [
         "The proof tools of the Browser Engine, in their own temporary Worker (wrangler.jsonc in the same directory). The Worker of Billy does not import them.",
         "test-site is a small site for tests: a filter form, a calendar with crossed-out times, personal fields, a hidden instruction, a false submit button, a block page, and a challenge page.",
-        "engine-contract holds the checks that each Browser Engine passes on the test site.",
-        "fake-browser-engine is a Browser Engine with no browser, which has only the test site. Tests and the control CLI use it.",
+        "booking-site is a small booking site with a table booking, a contact form, and one switch for each fault, for example a dropped connection or an SMS code. BookingSite keeps each request and each form that it received, in memory. booking-desk turns a switch on and reads the record, in the same process or over HTTP. booking-checks has one check for each switch, with no model.",
+        "engine-contract holds the checks that each Browser Engine passes on the test site. page-checks holds what both sets of checks share.",
+        "fake-browser-engine is a Browser Engine with no browser, which has only the test site and the booking site. Tests and the control CLI use it.",
+        "local-chrome runs the engine computer over Google Chrome on this machine: LocalChromeComputer is an Owner Computer whose machine is a local Chrome that control/local-chrome.ts starts.",
         "sites is the list of 23 everyday sites, and site-verdict says if a page opened, was blocked, or failed.",
         "page-structures.json holds the elements, forms, and frames of 17 real booking pages, with no names of people, for the rule of the step classes.",
         "look-ups is the Worker of Billy with the evidence of a Browser Task (each page that the model saw and each move), and the five requests of an Owner. control browser look-up sends one of them to such a Worker and keeps the evidence.",
-        "control browser looks at one page, runs the contract, or opens the site list. With no URL of a Worker it starts a local Worker with the fake engine."
+        "control browser looks at one page, runs the contract, runs the checks of the booking site, or opens the site list. With no URL of a Worker it starts a local Worker with the fake engine, or with the local Chrome."
       ],
       "roots": [
         "apps/agent/browser-trial",
         "apps/agent/control/browser-command.ts",
         "apps/agent/control/browser-look-ups.ts",
+        "apps/agent/control/booking-site-server.ts",
+        "apps/agent/control/local-chrome.ts",
         "apps/agent/control/local-trial-worker.ts"
       ],
       "docs": [

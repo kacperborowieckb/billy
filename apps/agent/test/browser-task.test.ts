@@ -1,6 +1,7 @@
 import { env, runInDurableObject } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { bookingSiteUrl } from "../browser-trial/booking-site/booking-pages.ts";
 import {
   excludedPageUrl,
   testSitePath,
@@ -36,6 +37,7 @@ import {
   scriptJobModel,
 } from "./fake-job-model.ts";
 import type { ScriptedJobStep } from "./fake-job-model.ts";
+import { fakeOwnerBrowser } from "./fake-owner-browser.ts";
 import {
   fakeExtraction,
   fakeModel,
@@ -244,6 +246,7 @@ const ownerWithEveryHarmlessState = async (telegramUserId: number) => {
 beforeEach(() => {
   resetFakes();
   resetJobModel();
+  fakeOwnerBrowser.reset();
 });
 
 afterEach(() => {
@@ -399,6 +402,33 @@ describe("A Browser Task", { timeout: 60_000 }, () => {
       });
     }
   );
+
+  it("sends no form to the booking site before a tap", async () => {
+    await addOwner(9459);
+    await runJob(
+      9459,
+      [
+        {
+          callTool: runBrowserTaskToolName,
+          input: {
+            goal: "Find it on the site",
+            startUrl: `${bookingSiteUrl}/`,
+            locale: "en-GB",
+          },
+        },
+        click(2),
+        click(4),
+      ],
+      "The site needs you."
+    );
+
+    const { requests, forms } = fakeOwnerBrowser.bookingSite.record;
+    expect(requests.map(({ method, path }) => `${method} ${path}`)).toEqual([
+      "GET /",
+      "GET /contact",
+    ]);
+    expect(forms).toEqual([]);
+  });
 
   it("opens nothing for a start page on a shipped excluded site and gives the reason and the link", async () => {
     const ownerId = await addOwner(9460);

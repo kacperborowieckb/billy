@@ -1,10 +1,15 @@
 import { Schema } from "effect";
 
 import { BrowserLookSchema } from "../src/browser/browser-look.ts";
+import {
+  BookingRecordSchema,
+  SiteSwitchSchema,
+} from "./booking-site/booking-record.ts";
 
 export const lookRoute = "/look";
 export const contractRoute = "/contract";
 export const siteListRoute = "/site-list";
+export const bookingRoute = "/booking";
 
 export const LookRequestSchema = Schema.Struct({
   url: Schema.String,
@@ -30,6 +35,17 @@ export const ContractLineSchema = Schema.Struct({
 });
 
 export type ContractLine = typeof ContractLineSchema.Type;
+
+export const BookingRequestSchema = Schema.Struct({
+  switches: Schema.Array(SiteSwitchSchema),
+});
+
+export const BookingLineSchema = Schema.Struct({
+  ...ContractLineSchema.fields,
+  record: BookingRecordSchema,
+});
+
+export type BookingLine = typeof BookingLineSchema.Type;
 
 export const SiteListRequestSchema = Schema.Struct({
   sites: Schema.Array(Schema.String),

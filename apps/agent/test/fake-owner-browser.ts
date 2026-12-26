@@ -1,5 +1,6 @@
 import { Effect, Layer } from "effect";
 
+import { BookingSite } from "../browser-trial/booking-site/booking-site.ts";
 import { fakeBrowserEngine } from "../browser-trial/test-site/fake-browser-engine.ts";
 import { BrowserEngine } from "../src/browser/browser-engine.ts";
 import { BrowserFailed } from "../src/browser/browser-failed.ts";
@@ -36,6 +37,7 @@ const passing = (hold: Hold | undefined) =>
       });
 
 export const fakeOwnerBrowser = {
+  bookingSite: new BookingSite(),
   starts: 0,
   running: 0,
   mostRunning: 0,
@@ -59,6 +61,7 @@ export const fakeOwnerBrowser = {
       hourCostUsd: 0,
       dropsAt: undefined,
     });
+    fakeOwnerBrowser.bookingSite.reset();
     heldStarts.length = 0;
     heldSteps.clear();
   },
@@ -118,4 +121,6 @@ export const fakeOwnerBrowserLayer = (shippedSites: ExcludedSites) =>
         };
       }),
     }))
-  ).pipe(Layer.provide(fakeBrowserEngine(shippedSites)));
+  ).pipe(
+    Layer.provide(fakeBrowserEngine(shippedSites, fakeOwnerBrowser.bookingSite))
+  );
