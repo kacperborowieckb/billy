@@ -27,7 +27,7 @@ const searchThrough = (
       ),
       Effect.provide(
         bindingWebSearch(binding, {
-          gatewayId: "assistant",
+          gatewayId: "default",
           provider: "linkup",
         })
       )
@@ -51,7 +51,7 @@ describe("the Web Search binding", () => {
 
     expect(requests).toStrictEqual([
       {
-        gatewayId: "assistant",
+        gatewayId: "default",
         provider: "linkup",
         query: "ferry",
         limit: 2,
