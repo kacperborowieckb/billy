@@ -119,7 +119,7 @@ For the same reason, the throwaway images left nothing extra behind.
 
 The documentation gives no price for stored images and a limit of 50 GB for each account ([limits](https://developers.cloudflare.com/containers/platform-details/limits/), read on 2026-12-26).
 
-The question for the repository owner before [#1236](https://github.com/kacperborowieckb/billy/issues/1236): may `./billy delete` send this call? Recommended: yes, after the last tag is deleted, because it is the same call that the `wrangler` command sends, and it removes only layers that no image uses. The other choice is to leave the layers and say so on the last screen.
+The question for the repository owner before [#1236](https://github.com/kacperborowieckb/billy/issues/1236): may `./billy delete` send this call? Recommended: yes, after the last tag is deleted, because it is the same call that the `wrangler` command sends, and it removes only layers that no image uses. The other choice is to leave the layers and say so on the last screen. Until the owner decides, `./billy delete` does the second: the call works on the whole account, and the command removes only what it can tie to the Instance.
 
 ## Plan, R2, and subdomain
 

@@ -16,7 +16,7 @@ A term gives a meaning, not the built status. The built status of a feature has 
 
 ## Runtime
 
-- **Instance**: one deployment of `apps/agent` on one Cloudflare account. An Instance has one or more Owners.
+- **Instance**: one deployment of `apps/agent` on one Cloudflare account. An Instance has one or more Owners, and a name that is the start of the name of each of its resources ([Self-hosting](docs/areas/self-hosting.md#names)).
 - **Edge**: the Worker entry point. It receives Channel traffic, finds the Owner through the Directory, and forwards the Event to that Owner's Personal Agent. It stores no Owner data.
 - **Directory**: the store that maps Channel Identities to Owner Ids and records each Owner's status. It also says if Registration is open.
 - **Registration**: the way a new Owner is added. Registration is closed by default. A Claim Link adds the first Owner. The Operator can invite a person, and the invite adds that person as an Owner; Registration stays closed to everyone else. The hosted product opens it through `apps/platform`.

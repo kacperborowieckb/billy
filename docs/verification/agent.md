@@ -1066,7 +1066,8 @@ Vitest runs three projects.
 - A `unit` test file uses almost no time.
 - The start cost of the `worker` files is most of the time of the `Verify` job.
 - `control`: tests in `control/` run in Node and check the control CLI. A `.sql` import loads as its text, as in the CLI. The Eval tests start the eval Worker in the wrangler test harness with the local fakes (see [Eval](#eval)).
-- `control/fake-cloudflare` is a fake Cloudflare API with no network, for tests of the commands that set up and delete an Instance. Its own test checks its answers. Most of them have the shapes and codes of a [recorded run](../research/2026-12-26-cloudflare-instance-delete.md#the-fake-cloudflare-api). That record names the answers that are not proven.
+- `control/fake-cloudflare` is a fake Cloudflare API with no network, for tests of the commands that set up and delete an Instance. Its own test checks its answers. Most of them have the shapes and codes of a [recorded run](../research/2026-12-26-cloudflare-instance-delete.md#the-fake-cloudflare-api). That record names the answers that are not proven. The answer to a new Worker secret has the shape of the documentation, not of the record.
+- `control/instance/delete-instance.test.ts` runs the whole delete of an Instance against that fake, next to similar names and foreign resources: a stop before each change, a refusal of each kind of delete, a wrong name, no Worker, and marked secret values. `control/cloudflare` has the tests of the login and of the choice of the account, `tools/launch-billy.test.mjs` tests the launcher, and `test/telegram-webhook-removal.test.ts` tests the route that removes the webhook.
 
 Which project a test belongs to:
 
@@ -2955,6 +2956,7 @@ A command that sends the Operator token (`owner add`, `claim link`, `claim statu
 | `goals-report-seed --release <ISO time> --owner <Owner Id>` | Writes known requests, goal messages, Goal Help, and Usage rows into the local state of one Owner, to prove `goals-report`. Stop `dev` first. It writes only to `.wrangler/state` of the worktree and needs exactly one local Owner. | None |
 | `wake-reasons --owner <Owner Id> --day <YYYY-MM-DD> [--url <Worker URL>]` | Calls `GET /operator/wake-reasons` and prints why each wake of that local day of the Owner worked or stayed silent: the time, the subject kind and id, the reason, and the Event id of the wake (see [wake reasons](#wake-reasons)). It prints no Owner text. It reads `OPERATOR_TOKEN` like `failures`. It exits with 1 when the Worker does not answer 200. | The Worker at `--url` |
 | `running-version [--url <Worker URL>]` | Calls `GET /operator/running-version` and prints the Git commit that the running Worker was deployed from, or that the commit is unknown when the deploy did not set `DEPLOYED_COMMIT` (see [Deploy an Instance](#deploy-an-instance)). It reads `OPERATOR_TOKEN` like `failures`. It exits with 1 when the Worker does not answer 200. | The Worker at `--url` |
+| `delete [--name <name>]` | The command behind `./billy delete`. It shows each resource of one Instance on the Cloudflare account of the `wrangler` login, asks for the name of the Instance, deletes all of them, and reads the account again. See [Delete an Instance](#delete-an-instance). It is a destructive protected action ([decision 0037](../decisions/0037-agent-merge-and-automations.md)). It exits with 1 when something is left or the name is wrong. | Cloudflare, and the Worker of the Instance |
 | `cost-limit --owner <Owner Id> [--window <daily\|monthly> --limit <USD\|unlimited\|default>] [--url <Worker URL>]` | Calls the Operator route `GET /operator/cost-limits` and prints the Owner Cost Limit of the Owner: for each window the limit, its source, the cost spent, and the reset time. With `--window` and `--limit` it calls `POST /operator/cost-limits` and sets the window (`default` removes the override), then prints the same. Only the Operator can change a limit. Writing to a deployed Instance is a protected action ([decision 0037](../decisions/0037-agent-merge-and-automations.md)). It reads `OPERATOR_TOKEN` like `failures`. It exits with 1 when the Worker does not answer 200. | The Worker at `--url` |
 | `trace --owner <Owner Id> (--trace <Trace id>... \| --last <n> \| --since <time>) [--url <Worker URL>]` | Calls the Operator route `GET /operator/traces` for each Trace id. See [trace](#control-trace). | The Worker at `--url` |
 | `request [--contains <text>] [--message <text>]... [--wait-for-later-message] [--burst] [--forward <text>] [--reply-to-previous-reply] [--review <allow\|ask\|refuse>]... [--mcp] [--mcp-reworded] [--approve] [--choice <label>] [--after-press <text\|attach: path\|press: label\|wait-edit: seconds\|wait-message: text\|wait-seconds: number>]... [--pair-phone] [--pair-phone-page <file>] [--expire-approvals] [--reminder-check <soon\|at-cap>] [--remote-browser] [--failures] [--traces] [--input-tokens <n>] [--history-tokens <n>] [--history-tokens-after <n>] [--summary-tokens <n>] [--metrics] [--model-request] [--worker-logs]` | Starts the real Worker with temporary storage, random secrets, a fake Telegram API, and a fake model. See [request](#control-request). | None; with `--remote-browser`, Browser Run on the account of `wrangler login`, which costs money, so an agent uses it only with the repository owner's approval |
@@ -3806,6 +3808,20 @@ What works:
 
 - **To stop only the machine,** set `BROWSER_ENGINE` to `browser-run` and deploy. This is the first choice, and it loses nothing.
 - **To go back to the old code,** add `v3` and `{ "tag": "v4", "deleted_classes": ["OwnerComputer"] }` to the `migrations` of the old `wrangler.jsonc`, and deploy the old code. The data of the Owners stays. The Owner Computer stores nothing, so nothing is lost. The container application stays until `wrangler containers delete <id>`. A later deploy of the Owner Computer then needs `v4` and a new migration that makes the class again. Delete the old container application before it, because else the engine fails with `engine_unavailable`.
+
+## Delete an Instance
+
+`./billy delete` in the root of the repository deletes the Instance `billy`, and `--name <name>` a different one. The rules are in [Self-hosting](../areas/self-hosting.md#delete). It cannot be undone. An agent runs it only on a throwaway Instance that it made, with the approval of the repository owner, and never on the live Instance.
+
+To prove a change of it on the real account:
+
+1. Save the lists of all resources of the account.
+2. Deploy an Instance with a throwaway name such as `billy-test-<issue>`: a copy of `wrangler.jsonc` with the [names of the resources](../areas/self-hosting.md#names) for that name, and random secrets. Give it files, a job that runs, and a machine. Deploy a second one with a similar name.
+3. Load a `fetch` guard with `NODE_OPTIONS=--import=<file>` that refuses each change to a resource that is not yours.
+4. Run the command with a wrong name, then with the right one, and once with a stop in the middle.
+5. Read the lists again. They must be equal to the first ones.
+
+The run of 2026-12-26 for [#1236](https://github.com/kacperborowieckb/billy/issues/1236) did this and cost less than 0.05 USD.
 
 ## Set up MCP Connections
 
