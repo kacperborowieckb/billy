@@ -14,7 +14,7 @@ Billy will fill public forms for the Owner. A form needs the exact name, email a
 
 1. **A store of its own** with four names and exact values: full name, email address, phone number, and postal address. Other personal values are not kept.
 2. **The names are the interface.** A Prepared Form holds names. Only the code that sends a form reads the values.
-3. **A value comes from the words of the Owner, or from a fact of the Profile that the call names.** Code checks both, character for character. A forward, a page, a mail, or a File cannot set one.
+3. **A value comes from the words of the Owner, or from a fact of the Profile that the call names.** Code checks that the text holds the value with the same characters; only the letter case can differ. It refuses a phone number or an email address that goes on in the text, because that value is cut short. For a full name and a postal address, code cannot know where the value ends, so the model can still keep a part of one. A forward, a page, a mail, or a File cannot set one.
 4. **A value from the Profile never replaces a kept one** (chosen in this record).
 5. **An ended value stays until a Forget** (chosen in this record). The undo needs it, and the mask must still find it.
 6. **Code masks the values when it writes a Trace or a Journal Entry** (chosen in this record). It does not ask the model to leave them out.
@@ -31,6 +31,7 @@ Billy will fill public forms for the Owner. A form needs the exact name, email a
 ## Consequences
 
 - Each write of a Trace or a Journal Entry reads the few rows of the store.
+- A name or a postal address can be stored without its last words, and code does not see it. The Owner sees it when they ask for the value.
 - A Trace that holds a value cannot be replayed to the exact request.
 - After a reset between the plan and the send of a reply, the Conversation can hold the masked text of that reply.
 - A Trace from before the value was kept stays as it is until its retention ends.

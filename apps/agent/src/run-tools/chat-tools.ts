@@ -23,7 +23,10 @@ import {
   endOnboardingTopicTool,
   endOnboardingTopicToolName,
 } from "../onboarding/end-onboarding-topic-tool.ts";
-import { trustLevelOfBurst } from "../personal-agent/burst.ts";
+import {
+  ownerWordsOfTurn,
+  trustLevelOfBurst,
+} from "../personal-agent/burst.ts";
 import type { Burst } from "../personal-agent/burst.ts";
 import { listChangesToolOf } from "../personal-agent/list-changes-tool-of.ts";
 import { reactTool, reactToolName } from "../personal-agent/react-tool.ts";
@@ -97,8 +100,12 @@ export const ownerTools: readonly ToolDeclaration[] = [
       changes: ["profile and style"],
       needsOwner: "in the chat",
     },
-    make: ({ services, eventId }) =>
-      contactDetailsTool({ ...services, eventId }),
+    make: ({ services, burst, eventId }) =>
+      contactDetailsTool({
+        ...services,
+        eventId,
+        ownerWords: ownerWordsOfTurn(burst),
+      }),
   },
   {
     name: settingsToolName,

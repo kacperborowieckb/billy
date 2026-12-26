@@ -496,7 +496,7 @@
         "The Contact Details of the Owner in the table contact_details: the exact full name, email address, phone number, and postal address, each with at most one current value (decision 0159).",
         "ContactDetails.known(names) gives the current details and the names that are missing, for a form.",
         "contactDetailNames is the list of the names, which are kinds of personal data of the browser.",
-        "The tool contact_details reads, sets, and deletes a detail only in a reply to a message of the Owner; code finds the value of a set in the words of the Owner or in the named Profile fact.",
+        "The tool contact_details reads, sets, and deletes a detail only in a reply to a message of the Owner; code finds the value of a set in the words of the Owner or in the named Profile fact, and refuses a phone number or an email address that is cut short.",
         "A change or a delete ends a row, and an undo in words reopens it.",
         "contact-detail-mask replaces each kept or ended value when TurnTraces and Journal write; schema-text changes the text of a value by its Schema.",
         "The errors of the store hold no value."

@@ -98,7 +98,7 @@ const numberPattern =
 const clockPattern =
   /\b(?<hour>\d{1,2})(?::(?<minute>\d{2}))?\s*(?<half>am|pm)?\b/gu;
 
-const lowered = (words: string) => words.normalize("NFKC").toLowerCase();
+export const lowered = (words: string) => words.normalize("NFKC").toLowerCase();
 
 const wordsOf = (words: string) => new Set(lowered(words).match(wordPattern));
 

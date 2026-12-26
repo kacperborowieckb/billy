@@ -21,6 +21,8 @@ import {
 } from "./contact-detail-names.ts";
 import type { ContactDetailName } from "./contact-detail-names.ts";
 import { isValueOfContactDetail } from "./contact-detail-value.ts";
+import { isCutShortIn } from "./contact-detail-whole.ts";
+import type { DetailInWords } from "./contact-detail-whole.ts";
 import { contactDetailsToolName } from "./contact-details-tool-name.ts";
 import type {
   ContactDetail,
@@ -48,6 +50,9 @@ export const notInProfileMessage = `${nothingChanged} No fact of the Profile wit
 
 const alreadyKeptMessage = (name: ContactDetailName) =>
   `${nothingChanged} A ${contactDetailWords[name]} is kept already, and a fact of the Profile never replaces it. When the two differ, ask the Owner which one is right.`;
+
+export const cutShortMessage = (name: ContactDetailName) =>
+  `${nothingChanged} The text goes on directly before or after this value, so it looks like a part of a longer ${contactDetailWords[name]}. Give the whole ${contactDetailWords[name]} as it is written. When this value is the whole one, ask the Owner to write it alone in a message.`;
 
 const missingHint =
   "When a fact of the Profile in the Owner Context Block holds a missing one, set it from there with profileEntryId.";
@@ -93,6 +98,7 @@ export interface ContactDetailsToolServices extends RecordedToolServices {
   readonly contactDetails: ContactDetails["Service"];
   readonly profile: Profile["Service"];
   readonly undos: ChangeUndos["Service"];
+  readonly ownerWords: string | undefined;
 }
 
 type ContactDetailsTarget =
@@ -117,14 +123,17 @@ const detailFromProfile = Effect.fnUntraced(function* detailFromProfile(
   { name, value, profileEntryId }: ProfileValue
 ) {
   const facts = yield* notReached(profile.read);
-  const holdsValue = facts.some(
+  const fact = facts.find(
     (entry) =>
       entry.entryId === profileEntryId &&
       !isStyleRule(entry) &&
       textFoundInWords(value, entry.text)
   );
-  if (!holdsValue) {
+  if (fact === undefined) {
     return yield* refuse(notInProfileMessage);
+  }
+  if (isCutShortIn({ name, value }, fact.text)) {
+    return yield* refuse(cutShortMessage(name));
   }
   const { known } = yield* notReached(contactDetails.known([name]));
   if (known.some((detail) => detail.value !== value)) {
@@ -136,6 +145,21 @@ const detailFromProfile = Effect.fnUntraced(function* detailFromProfile(
     eventId,
     source: "profile",
     profileEntryId,
+  } satisfies NewContactDetail;
+});
+
+const detailFromOwnerWords = Effect.fnUntraced(function* detailFromOwnerWords(
+  { ownerWords = "", eventId }: ContactDetailsToolServices,
+  { name, value }: DetailInWords
+) {
+  if (isCutShortIn({ name, value }, ownerWords)) {
+    return yield* refuse(cutShortMessage(name));
+  }
+  return {
+    name,
+    value,
+    eventId,
+    source: "owner_words",
   } satisfies NewContactDetail;
 });
 
@@ -171,12 +195,7 @@ const resolveCall = (services: ContactDetailsToolServices) =>
       _tag: "Set",
       detail:
         profileEntryId === undefined
-          ? {
-              name,
-              value: exactValue,
-              eventId: services.eventId,
-              source: "owner_words",
-            }
+          ? yield* detailFromOwnerWords(services, { name, value: exactValue })
           : yield* detailFromProfile(services, {
               name,
               value: exactValue,

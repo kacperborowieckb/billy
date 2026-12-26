@@ -7,7 +7,10 @@ import { contactDetailMark } from "../src/contact-details/contact-detail-mask.ts
 import { contactDetailNames } from "../src/contact-details/contact-detail-names.ts";
 import type { ContactDetailName } from "../src/contact-details/contact-detail-names.ts";
 import { contactDetailsToolName } from "../src/contact-details/contact-details-tool-name.ts";
-import { notInProfileMessage } from "../src/contact-details/contact-details-tool.ts";
+import {
+  cutShortMessage,
+  notInProfileMessage,
+} from "../src/contact-details/contact-details-tool.ts";
 import { ContactDetails } from "../src/contact-details/contact-details.ts";
 import { forgetPreviewToolName } from "../src/forget/forget-preview-tool.ts";
 import { updateProfileToolName } from "../src/profile/update-profile-tool.ts";
@@ -97,6 +100,22 @@ const setDetail = async (
 ) => {
   callsDetails({ action: "set", name, value }, say);
   await ownerSays(userId, `My ${name} is ${value}`);
+};
+
+const keepFact = async (ownerId: string, userId: number, fact: string) => {
+  scriptModel([
+    {
+      callTool: updateProfileToolName,
+      input: { action: "add", kind: "fact", text: fact },
+    },
+    { say: "Noted" },
+  ]);
+  await ownerSays(userId, fact);
+  const [entry] = await rowsOf<{ entry_id: string }>(
+    ownerId,
+    "SELECT entry_id FROM profile_entries"
+  );
+  return entry?.entry_id ?? "";
 };
 
 const lastPrompt = () => fakeModel.doGenerateCalls.at(-1)?.prompt ?? [];
@@ -208,22 +227,42 @@ describe("Contact Details in the chat", () => {
     expect(await knownValues(ownerId)).toEqual([]);
   });
 
+  it.each([
+    { userId: 9408, name: "phone", whole: phone, cut: "+48 555 010" },
+    {
+      userId: 9409,
+      name: "email",
+      whole: "zofia@example.test.pl",
+      cut: "zofia@example.test",
+    },
+  ] as const)(
+    "refuses a $name that the model cuts short, from the words and from a fact",
+    async ({ userId, name, whole, cut }) => {
+      const ownerId = await addOwner(userId);
+      callsDetails({ action: "set", name, value: cut });
+      await ownerSays(userId, `My ${name} is ${whole}`);
+      expect(lastToolResult()).toContain(cutShortMessage(name));
+
+      const profileEntryId = await keepFact(
+        ownerId,
+        userId,
+        `Reach me at ${whole}`
+      );
+      callsDetails({ action: "set", name, value: cut, profileEntryId });
+      await ownerSays(userId, "Use what you know for forms");
+      expect(lastToolResult()).toContain(cutShortMessage(name));
+      expect(await knownValues(ownerId)).toEqual([]);
+
+      callsDetails({ action: "set", name, value: whole, profileEntryId });
+      await ownerSays(userId, "Use what you know for forms");
+      expect(await knownValues(ownerId)).toEqual([{ name, value: whole }]);
+    }
+  );
+
   it("takes a value from a fact of the Profile, and never from a wrong one", async () => {
     const ownerId = await addOwner(9405);
     const fact = "My mail is zofia@example.test";
-    scriptModel([
-      {
-        callTool: updateProfileToolName,
-        input: { action: "add", kind: "fact", text: fact },
-      },
-      { say: "Noted" },
-    ]);
-    await ownerSays(9405, fact);
-    const [entry] = await rowsOf<{ entry_id: string }>(
-      ownerId,
-      "SELECT entry_id FROM profile_entries"
-    );
-    const profileEntryId = entry?.entry_id ?? "";
+    const profileEntryId = await keepFact(ownerId, 9405, fact);
 
     callsDetails({
       action: "set",
