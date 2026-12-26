@@ -31,6 +31,26 @@ export const readDeployment = (api: AccountApi, worker: string) =>
     }))
   );
 
+const VersionsSchema = Schema.Struct({
+  items: Schema.NonEmptyArray(Schema.Struct({ id: Schema.String })),
+});
+
+export const runsNewestVersion = Effect.fnUntraced(function* runsNewestVersion(
+  api: AccountApi,
+  worker: string
+) {
+  const {
+    items: [newest],
+  } = yield* api.read(`workers/scripts/${worker}/versions`, VersionsSchema);
+  const {
+    deployments: [{ versions }],
+  } = yield* api.read(
+    `workers/scripts/${worker}/deployments`,
+    DeploymentsSchema
+  );
+  return versions.length === 1 && versions[0].version_id === newest.id;
+});
+
 export const adviceAfterFailedUpdate = (
   api: AccountApi,
   { worker, instance }: { readonly worker: string; readonly instance: string },

@@ -41,6 +41,7 @@ import type { Release } from "./release.ts";
 import {
   adviceAfterFailedUpdate,
   readDeployment,
+  runsNewestVersion,
 } from "./running-deployment.ts";
 import { SetupFailed } from "./setup-failed.ts";
 import type { SetupQuestions } from "./setup-questions.ts";
@@ -199,7 +200,10 @@ export const updateInstance = Effect.fnUntraced(function* updateInstance(
     preview_urls: yield* hasPreviewUrls(api, worker.name),
   };
 
-  if (hasNothingToDeploy(update, plan)) {
+  if (
+    hasNothingToDeploy(update, plan) &&
+    (yield* runsNewestVersion(api, worker.name))
+  ) {
     yield* finishStoppedDeploy(
       api,
       config,

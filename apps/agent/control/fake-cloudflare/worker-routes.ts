@@ -118,6 +118,19 @@ export const workerRoutes: readonly Route[] = [
   },
   {
     method: "GET",
+    path: /^workers\/scripts\/(?<reference>[^/]+)\/versions$/u,
+    answer: withWorker(({ name, deployments = 1, undeployedVersions = 0 }) => {
+      const uploaded = deployments + undeployedVersions;
+      return accept({
+        items: Array.from({ length: uploaded }, (_, index) => ({
+          id: fakeUuid(`${name} version ${uploaded - index}`),
+          number: uploaded - index,
+        })),
+      });
+    }),
+  },
+  {
+    method: "GET",
     path: /^workers\/scripts\/(?<reference>[^/]+)\/deployments$/u,
     answer: withWorker(({ name, deployments = 1 }) =>
       accept({

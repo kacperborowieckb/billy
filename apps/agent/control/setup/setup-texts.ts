@@ -119,17 +119,6 @@ export const newVersionSilentText = (
     `  cd apps/agent && pnpm exec wrangler rollback ${earlierVersionId} --name ${worker}`,
   ].join("\n");
 
-export const earlierVersionAnswersText = ({
-  instance,
-  worker,
-}: DeployedNames) =>
-  [
-    `Cloudflare has this version of Billy, but a different version answers, for example after wrangler rollback. Run git pull to get a newer version, and then ${commandsOf(instance).setup}.`,
-    "To start this version again, find its id and deploy it:",
-    `  cd apps/agent && pnpm exec wrangler versions list --name ${worker}`,
-    `  cd apps/agent && pnpm exec wrangler versions deploy <version id> --name ${worker}`,
-  ].join("\n");
-
 export const oldContainerText = (instance: string) =>
   `The Worker of ${instance} is gone, but its container application is still there, and a new deploy would fail. Run ${commandsOf(instance).delete} first, and then ${commandsOf(instance).setup}.`;
 

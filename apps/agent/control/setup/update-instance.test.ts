@@ -445,20 +445,20 @@ describe("An update that fails", () => {
   });
 });
 
-it("does not say up to date when an earlier version answers", async () => {
-  const world = await deployedWorld({
-    billy: { requestsBeforeNewVersion: 1000 },
-  });
+it("deploys again when the newest version was uploaded and never started", async () => {
+  const world = await deployedWorld();
   await world.setUp({ folder, release: updateOf() });
+  world.changeWorker(instance, (worker) => ({
+    ...worker,
+    undeployedVersions: 1,
+  }));
 
-  const { failure, output } = await world.setUp({
-    folder,
-    release: updateOf(),
-  });
+  const next = await world.setUp({ folder, release: updateOf() });
+  const last = await world.setUp({ folder, release: updateOf() });
 
-  expect(output).not.toContain("Billy is up to date");
-  expect(failure).toContain("a different version answers");
-  expect(failure).toContain("wrangler versions deploy <version id>");
+  expect(next.failure).toBeUndefined();
+  expect(next.output).toContain("Billy is updated.");
+  expect(last.output).toContain("Billy is up to date.");
 });
 
 describe("A new version that answers with errors", () => {

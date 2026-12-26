@@ -30,6 +30,7 @@ export interface FakeWorker {
   readonly crons?: readonly string[];
   readonly runtimeSettings?: Readonly<Record<string, unknown>>;
   readonly deployments?: number;
+  readonly undeployedVersions?: number;
 }
 
 export interface FakeWorkflow {

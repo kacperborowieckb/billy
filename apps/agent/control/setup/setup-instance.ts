@@ -25,7 +25,6 @@ import { SetupFailed } from "./setup-failed.ts";
 import type { SetupQuestions } from "./setup-questions.ts";
 import {
   commandsOf,
-  earlierVersionAnswersText,
   existingInstanceText,
   finishedText,
   nameFromBeforeSetupText,
@@ -87,14 +86,8 @@ const updateAndConnect = Effect.fnUntraced(function* updateAndConnect(
   });
   const running = { workerUrl, token: Redacted.value(token) };
   const commit = deployedCommitOf(release);
-  if (commit !== "") {
-    yield* waitUntilCommitRuns(
-      running,
-      commit,
-      update.change === "updated"
-        ? adviceWhenSilent
-        : earlierVersionAnswersText(names)
-    );
+  if (update.change === "updated" && commit !== "") {
+    yield* waitUntilCommitRuns(running, commit, adviceWhenSilent);
   }
   return { running, mayMoveBot: false, change: update.change };
 });

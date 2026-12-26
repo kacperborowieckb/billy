@@ -151,8 +151,8 @@ Because the answers of a new account are not proven, setup must treat an unknown
 - `refuse(kind)` answers 403 (401 for an image) to one kind of change.
 - `resourcesOf(account)` lists what is in the account, and `changes` lists each change in its order.
 
-It has only the routes that a delete and the checks of setup need. Each other path answers 404 with code 10404, or 401 in the registry, also when the real API has it: for example the instances of a Workflow or of a container application, and the usage of a bucket.
+It has only the routes that a delete, a setup, and an update need. Each other path answers 404 with code 10404, or 401 in the registry, also when the real API has it: for example the instances of a Workflow or of a container application, and the usage of a bucket.
 
-The settings of a Worker that an update keeps are proven for logs, a CPU limit, and smart placement. These answers have the shape of the [API types](https://github.com/cloudflare/cloudflare-typescript) and are not proven: `cache_options`, `streaming_tail_consumers`, `tail_consumers`, `logpush`, placement with `hint`, `region`, `host`, `hostname`, or `target`, and `previews_enabled` after a deploy.
+The settings of a Worker that an update keeps are proven for logs, a CPU limit, and smart placement. These answers have the shape of the [API types](https://github.com/cloudflare/cloudflare-typescript) and are not proven: `cache_options`, `streaming_tail_consumers`, `tail_consumers`, `logpush`, placement with `hint`, `region`, `host`, `hostname`, or `target`, and `previews_enabled` after a deploy. The real run read the lists of deployments and versions, newest first. The state "uploaded and not deployed" is not proven.
 
 What it cannot prove: the late lists of the registry, the machine that stops by itself, `PUT /v2/gc/layers` (it answers 401), and each answer in `unproven-answers.ts`. The value `false` of the entitlements is also not proven. A refused change uses the recorded answer of a refused read, because the login of the run could make each change.
