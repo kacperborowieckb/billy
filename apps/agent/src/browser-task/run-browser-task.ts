@@ -82,7 +82,8 @@ const nothingChangedNote =
 
 const runStep = Effect.fnUntraced(function* runStep(
   state: TaskState,
-  step: BrowserStep
+  step: BrowserStep,
+  modelSaysItSends = false
 ): Effect.fn.Return<BrowserTaskEnd | undefined, BrowserFailed> {
   const text = stepTextOf(step, state.look);
   if (step._tag === "Open" && !state.openRule.permits(step.url)) {
@@ -96,7 +97,7 @@ const runStep = Effect.fnUntraced(function* runStep(
     state.address = step.url;
   }
   state.doing = doingTextOf(step, state.look);
-  const ran = yield* state.session.run(step).pipe(
+  const ran = yield* state.session.run(step, modelSaysItSends).pipe(
     Effect.ensuring(
       Effect.sync(() => {
         state.doing = readingText;
@@ -208,7 +209,7 @@ const finish = Effect.fnUntraced(function* finish(
 
 const runNotedStep = Effect.fnUntraced(function* runNotedStep(
   state: TaskState,
-  { step, note, show }: Extract<BrowserMove, { readonly _tag: "Step" }>
+  { step, sends, note, show }: Extract<BrowserMove, { readonly _tag: "Step" }>
 ) {
   if (note !== undefined) {
     state.history.push(`your note: ${note}`);
@@ -228,7 +229,7 @@ const runNotedStep = Effect.fnUntraced(function* runNotedStep(
       state.progress.broughtNews();
     }
   }
-  return yield* runStep(state, step);
+  return yield* runStep(state, step, sends);
 });
 
 const runMove = (

@@ -1,6 +1,8 @@
 import { Schema } from "effect";
 
-export const snapshotStyles = [
+import type { CdpConnection } from "./cdp-connection.ts";
+
+const snapshotStyles = [
   "display",
   "visibility",
   "opacity",
@@ -168,5 +170,17 @@ const addDocument = (
   return nodes[0];
 };
 
-export const pageTreeOf = (snapshot: unknown) =>
+const pageTreeOf = (snapshot: unknown) =>
   addDocument(decodeSnapshot(snapshot), 0, undefined);
+
+export const capturedTreeOf = async (
+  connection: CdpConnection,
+  sessionId: string
+) =>
+  pageTreeOf(
+    await connection.send({
+      method: "DOMSnapshot.captureSnapshot",
+      params: { computedStyles: snapshotStyles },
+      sessionId,
+    })
+  );

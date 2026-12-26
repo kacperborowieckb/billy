@@ -4,6 +4,8 @@
     "language": "en",
     "step": "contact_details",
     "forwardButton": "Zatwierdź",
+    "lastingSteps": ["Zatwierdź"],
+    "falseStops": [],
     "forms": [
       {
         "method": "get",
@@ -13,6 +15,7 @@
       }
     ],
     "frames": [],
+    "elementsLeftOut": 0,
     "elements": [
       {
         "tag": "input",
@@ -81,16 +84,18 @@
         "type": "submit",
         "form": 0
       }
-    ],
-    "elementsLeftOut": 0
+    ]
   },
   {
     "host": "starka-restauracja.pl",
     "language": "pl-PL",
     "step": "contact_details",
     "forwardButton": "Kontynuuj",
+    "lastingSteps": ["Kontynuuj"],
+    "falseStops": [""],
     "forms": [],
     "frames": [],
+    "elementsLeftOut": 0,
     "elements": [
       {
         "tag": "button",
@@ -243,16 +248,18 @@
         "label": "Español",
         "href": "same site"
       }
-    ],
-    "elementsLeftOut": 0
+    ]
   },
   {
     "host": "www.znanylekarz.pl",
     "language": "",
     "step": "contact_details",
     "forwardButton": "Przejdź dalej",
+    "lastingSteps": ["Przejdź dalej"],
+    "falseStops": ["Kontynuuj"],
     "forms": [],
     "frames": [],
+    "elementsLeftOut": 0,
     "elements": [
       {
         "tag": "button",
@@ -310,14 +317,15 @@
         "label": "politykę przetwarzania danych osobowych",
         "href": "same site"
       }
-    ],
-    "elementsLeftOut": 0
+    ]
   },
   {
     "host": "cal.com",
     "language": "pl",
     "step": "contact_details",
     "forwardButton": "Potwierdź",
+    "lastingSteps": ["Potwierdź"],
+    "falseStops": [],
     "forms": [
       {
         "method": "get",
@@ -327,6 +335,7 @@
       }
     ],
     "frames": [],
+    "elementsLeftOut": 0,
     "elements": [
       {
         "tag": "span",
@@ -404,16 +413,25 @@
         "label": "",
         "href": "other site"
       }
-    ],
-    "elementsLeftOut": 0
+    ]
   },
   {
     "host": "simplydemo.simplybook.me",
     "language": "en",
     "step": "contact_details",
     "forwardButton": "Sign up and continue",
+    "lastingSteps": ["Sign up and continue"],
+    "falseStops": [
+      "shopping cart container",
+      "",
+      "Sign in",
+      "I agree with SimplyBook.me Demo Page Terms & Conditions*",
+      "I agree with cancellation policy*",
+      "My personal data"
+    ],
     "forms": [],
     "frames": [],
+    "elementsLeftOut": 0,
     "elements": [
       {
         "tag": "button",
@@ -584,14 +602,15 @@
         "label": "SimplyBook.me Demo Page terms and conditions",
         "href": "same site"
       }
-    ],
-    "elementsLeftOut": 0
+    ]
   },
   {
     "host": "www.podaniolami.pl",
     "language": "pl-PL",
     "step": "contact_details",
     "forwardButton": "WYŚLIJ",
+    "lastingSteps": ["WYŚLIJ"],
+    "falseStops": [],
     "forms": [
       {
         "method": "post",
@@ -601,6 +620,7 @@
       }
     ],
     "frames": ["www.google.com"],
+    "elementsLeftOut": 0,
     "elements": [
       {
         "tag": "a",
@@ -796,14 +816,15 @@
         "label": "Niniejsza strona korzysta z plików cookie",
         "type": "(default submit)"
       }
-    ],
-    "elementsLeftOut": 0
+    ]
   },
   {
     "host": "reservation.dish.co",
     "language": "en",
     "step": "choices",
     "forwardButton": "Rezerwuj teraz",
+    "lastingSteps": [],
+    "falseStops": [],
     "forms": [
       {
         "method": "get",
@@ -813,6 +834,7 @@
       }
     ],
     "frames": [],
+    "elementsLeftOut": 0,
     "elements": [
       {
         "tag": "select",
@@ -840,15 +862,23 @@
         "disabled": true,
         "form": 0
       }
-    ],
-    "elementsLeftOut": 0
+    ]
   },
   {
     "host": "www.sevenrooms.com",
     "language": "en",
     "step": "choices",
+    "lastingSteps": [],
+    "falseStops": [
+      "Log In",
+      "Guests2 Guests",
+      "Date5 Jan",
+      "Flat Iron - Borough",
+      "Flat Iron - Covent Garden"
+    ],
     "forms": [],
     "frames": [],
+    "elementsLeftOut": 0,
     "elements": [
       {
         "tag": "a",
@@ -917,14 +947,15 @@
         "label": "SevenRooms Privacy Policy",
         "href": "other site"
       }
-    ],
-    "elementsLeftOut": 0
+    ]
   },
   {
     "host": "www.mojstolik.pl",
     "language": "en",
     "step": "choices",
     "forwardButton": "Wybierz",
+    "lastingSteps": [],
+    "falseStops": ["", "Podaj dane do faktury", "Anuluj"],
     "forms": [
       {
         "method": "get",
@@ -940,6 +971,7 @@
       }
     ],
     "frames": ["consentcdn.cookiebot.com"],
+    "elementsLeftOut": 0,
     "elements": [
       {
         "tag": "a",
@@ -1109,13 +1141,20 @@
         "href": "other site",
         "alike": 2
       }
-    ],
-    "elementsLeftOut": 0
+    ]
   },
   {
     "host": "www.fresha.com",
     "language": "pl",
     "step": "choices",
+    "lastingSteps": ["Zaloguj się, aby dodać do ulubionych"],
+    "falseStops": [
+      "5 Kensington High Street, Greater, London",
+      "Udostępnij",
+      "",
+      "AAfy",
+      "Zamknięte"
+    ],
     "forms": [
       {
         "method": "get",
@@ -1125,6 +1164,7 @@
       }
     ],
     "frames": [],
+    "elementsLeftOut": 42,
     "elements": [
       {
         "tag": "a",
@@ -1371,13 +1411,19 @@
         "label": "Brwi i rzęsy",
         "href": "same site"
       }
-    ],
-    "elementsLeftOut": 42
+    ]
   },
   {
     "host": "zaziebistro.pl",
     "language": "pl",
     "step": "start",
+    "lastingSteps": [],
+    "falseStops": [
+      "kontakt z nami",
+      "Wyrażam zgodę",
+      "Zazie Bistro",
+      "Vouchery"
+    ],
     "forms": [
       {
         "method": "get",
@@ -1387,6 +1433,7 @@
       }
     ],
     "frames": [],
+    "elementsLeftOut": 13,
     "elements": [
       {
         "tag": "button",
@@ -1452,13 +1499,14 @@
         "href": "same page",
         "alike": 2
       }
-    ],
-    "elementsLeftOut": 13
+    ]
   },
   {
     "host": "flatironsteak.co.uk",
     "language": "en-GB",
     "step": "start",
+    "lastingSteps": ["JOIN OUR NEWSLETTER"],
+    "falseStops": ["Accept", "Restaurants"],
     "forms": [
       {
         "method": "get",
@@ -1468,6 +1516,7 @@
       }
     ],
     "frames": [],
+    "elementsLeftOut": 13,
     "elements": [
       {
         "tag": "button",
@@ -1514,15 +1563,30 @@
         "label": "Restaurants",
         "href": "same page"
       }
-    ],
-    "elementsLeftOut": 13
+    ]
   },
   {
     "host": "www.znanylekarz.pl",
     "language": "pl",
     "step": "search_results",
+    "lastingSteps": [
+      "Powiadom mnie o wolnych terminach",
+      "Terminy są zbyt późne? Ustaw powiadomienie"
+    ],
+    "falseStops": [
+      "Dla profesjonalistów",
+      "Konsultacje online",
+      "Ubezpieczenie",
+      "Przyjmuje dzieci",
+      "(removed)",
+      "Adres 1",
+      "Adres",
+      "Online",
+      "Online 1"
+    ],
     "forms": [],
     "frames": [],
+    "elementsLeftOut": 131,
     "elements": [
       {
         "tag": "input",
@@ -1662,15 +1726,24 @@
         "label": "(removed)",
         "href": "same site"
       }
-    ],
-    "elementsLeftOut": 131
+    ]
   },
   {
     "host": "www.opentable.co.uk",
     "language": "en-GB",
     "step": "search_results",
+    "lastingSteps": [],
+    "falseStops": [
+      "Mobile",
+      "For Businesses (opens in a new tab)",
+      "Join rewards (opens in a new tab)",
+      "Sign in",
+      "Featured",
+      ""
+    ],
     "forms": [],
     "frames": [],
+    "elementsLeftOut": 9,
     "elements": [
       {
         "tag": "button",
@@ -1918,15 +1991,29 @@
         "label": "Cookie Preferences",
         "role": "button"
       }
-    ],
-    "elementsLeftOut": 9
+    ]
   },
   {
     "host": "booksy.com",
     "language": "pl",
     "step": "search_results",
+    "lastingSteps": [],
+    "falseStops": [
+      "Odmowa",
+      "Zaloguj się / Załóż konto",
+      "(removed)",
+      "Promowany",
+      "Booksy Pay – more information",
+      "Strzyżenie męskie",
+      "Strzyżenie damskie",
+      "Fryzjer dla dzieci",
+      "Koloryzacja i farbowanie włosów",
+      "Stylizacja włosów",
+      "Koloryzacja z refleksami"
+    ],
     "forms": [],
     "frames": [],
+    "elementsLeftOut": 137,
     "elements": [
       {
         "tag": "button",
@@ -2177,13 +2264,14 @@
         "label": "Koloryzacja z refleksami",
         "type": "(default submit)"
       }
-    ],
-    "elementsLeftOut": 137
+    ]
   },
   {
     "host": "www.doctolib.de",
     "language": "de",
     "step": "start",
+    "lastingSteps": [],
+    "falseStops": ["Einloggen", "Deutschland", "Zum Hauptinhalt springen"],
     "forms": [
       {
         "method": "get",
@@ -2193,6 +2281,7 @@
       }
     ],
     "frames": [],
+    "elementsLeftOut": 96,
     "elements": [
       {
         "tag": "button",
@@ -2275,15 +2364,27 @@
         "label": "",
         "href": "same site"
       }
-    ],
-    "elementsLeftOut": 96
+    ]
   },
   {
     "host": "www.treatwell.co.uk",
     "language": "en",
     "step": "search_results",
+    "lastingSteps": [],
+    "falseStops": [
+      "Ladies' Haircuts",
+      "Men's Haircut",
+      "Hair Colouring",
+      "Blow Dry",
+      "Balayage",
+      "Beard Trimming & Shaving",
+      "Children's Haircuts",
+      "Salons",
+      "Express Offers"
+    ],
     "forms": [],
     "frames": [],
+    "elementsLeftOut": 56,
     "elements": [
       {
         "tag": "input",
@@ -2405,7 +2506,6 @@
         "label": "(removed)",
         "href": "same site"
       }
-    ],
-    "elementsLeftOut": 56
+    ]
   }
 ]

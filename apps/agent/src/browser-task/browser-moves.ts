@@ -32,6 +32,15 @@ const show = Schema.optionalKey(
   )
 );
 
+const sends = Schema.optionalKey(
+  Schema.Boolean.pipe(
+    Schema.annotate({
+      description:
+        "Give true when this click sends, books, orders, or confirms something for the person. Code then stops the task there, and the person does this step.",
+    })
+  )
+);
+
 const FinishInput = Schema.Struct({
   result: Schema.Literals(["found", "not_found", "blocked"]),
   quotes: Schema.Array(Schema.String).pipe(
@@ -51,13 +60,16 @@ const FinishInput = Schema.Struct({
   show,
 });
 
+interface StepMove {
+  readonly _tag: "Step";
+  readonly step: BrowserStep;
+  readonly sends?: true;
+  readonly note?: string;
+  readonly show?: string;
+}
+
 export type BrowserMove =
-  | {
-      readonly _tag: "Step";
-      readonly step: BrowserStep;
-      readonly note?: string;
-      readonly show?: string;
-    }
+  | StepMove
   | ({ readonly _tag: "Finish" } & typeof FinishInput.Type);
 
 interface MoveDefinition {
@@ -98,7 +110,7 @@ const showOf = (text: string | undefined) => {
 const stepOf = (
   step: BrowserStep,
   remarks: { readonly note?: string; readonly show?: string }
-): BrowserMove => ({
+): StepMove => ({
   _tag: "Step",
   step,
   ...noteOf(remarks.note),
@@ -113,8 +125,11 @@ const moves: Readonly<Record<string, MoveDefinition>> = {
   ),
   click: moveDefinition(
     "Click a link, a button, a checkbox, or a radio button.",
-    Schema.Struct({ element, note, show }),
-    (input) => stepOf({ _tag: "Click", element: input.element }, input)
+    Schema.Struct({ element, sends, note, show }),
+    (input) => ({
+      ...stepOf({ _tag: "Click", element: input.element }, input),
+      ...(input.sends === true ? { sends: true } : {}),
+    })
   ),
   type_text: moveDefinition(
     "Replace the text of a field. The field needs no click before. A date field takes the form 2026-12-31, and a time field the form 18:30.",

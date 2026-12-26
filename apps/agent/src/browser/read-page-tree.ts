@@ -1,16 +1,24 @@
 import { unusableMark, elementStatesOf } from "./browser-look.ts";
 import type { BrowserElement, ElementKind, PagePart } from "./browser-look.ts";
+import { PageControls } from "./page-controls.ts";
 import { hasPointer, isSelected, optionNameOf } from "./page-node-traits.ts";
 import { PagePersonalData } from "./page-personal-data.ts";
 import type { PageNode } from "./page-snapshot.ts";
 import { SeenPage } from "./seen-page.ts";
+import { tapReasonOf } from "./tap-reason.ts";
+
+export type FormFrames = ReadonlyMap<number, string>;
 
 const maxNameCharacters = 200;
 
 export interface FoundElement {
   readonly backendNodeId: number;
   readonly element: BrowserElement;
+  readonly formAddress?: string;
 }
+
+export const frameNameOf = (address: string) =>
+  `The form in a frame of ${URL.parse(address)?.host ?? "another site"}`;
 
 export interface PageContent {
   readonly text: string;
@@ -36,18 +44,25 @@ class PageReading {
   readonly #page: SeenPage;
   readonly #personalData: PagePersonalData;
 
-  constructor(root: PageNode) {
+  readonly #formFrames: FormFrames;
+
+  constructor(root: PageNode, formFrames: FormFrames) {
     this.#page = new SeenPage(root);
     this.#personalData = new PagePersonalData(this.#page);
+    this.#formFrames = formFrames;
   }
 
   content(root: PageNode): PageContent {
+    const controls = new PageControls(this.#page, this.#personalData);
     const found = new Map(
       this.#found().map(({ node, kind }, index): [PageNode, FoundElement] => [
         node,
-        {
+        this.#formFrameAs(node, index + 1) ?? {
           backendNodeId: node.backendNodeId,
-          element: this.#elementOf(node, { kind, number: index + 1 }),
+          element: this.#elementOf(node, controls, {
+            kind,
+            number: index + 1,
+          }),
         },
       ])
     );
@@ -78,6 +93,29 @@ class PageReading {
               .map(([, { element }]) => element);
       },
     };
+  }
+
+  #formFrameAs(
+    { backendNodeId }: PageNode,
+    number: number
+  ): FoundElement | undefined {
+    const formAddress = this.#formFrames.get(backendNodeId);
+    return formAddress === undefined
+      ? undefined
+      : {
+          backendNodeId,
+          formAddress,
+          element: {
+            number,
+            kind: "link",
+            name: frameNameOf(formAddress),
+            states: elementStatesOf({
+              disabled: false,
+              crossedOut: false,
+              selected: false,
+            }),
+          },
+        };
   }
 
   #coverOf(backendNodeId: number, coveredId: number) {
@@ -132,6 +170,9 @@ class PageReading {
     pointerInherited: boolean,
     holders: ReadonlySet<PageNode>
   ): ElementKind | undefined {
+    if (this.#formFrames.has(node.backendNodeId)) {
+      return "link";
+    }
     const looksClickable =
       node.listensToClicks || (hasPointer(node) && !pointerInherited);
     const labelsControl =
@@ -162,18 +203,20 @@ class PageReading {
 
   #elementOf(
     node: PageNode,
+    controls: PageControls,
     { kind, number }: { readonly kind: ElementKind; readonly number: number }
   ): BrowserElement {
     const control =
       node.name === "label" ? (this.#page.controlOfLabel(node) ?? node) : node;
     const asksFor = this.#personalData.askedBy(control);
-    const formAsksFor = this.#personalData.askedByFormOf(node, kind);
+    const name = this.#nameOf(node);
+    const tapReason = tapReasonOf(controls.traitsOf(node, { kind, name }));
     const value = asksFor === "password" ? undefined : control.value;
     const showsValue = kind === "field" && value !== undefined && value !== "";
     return {
       number,
       kind,
-      name: this.#nameOf(node),
+      name,
       states: elementStatesOf({
         disabled: this.#page.isDisabled(node) || this.#page.isDisabled(control),
         crossedOut:
@@ -184,7 +227,7 @@ class PageReading {
       ...(showsValue ? { value } : {}),
       ...(kind === "select" ? { options: this.#optionsOf(control) } : {}),
       ...(asksFor === undefined ? {} : { asksFor }),
-      ...(formAsksFor === undefined ? {} : { formAsksFor }),
+      ...(tapReason === undefined ? {} : { tapReason }),
     };
   }
 
@@ -259,7 +302,10 @@ class PageReading {
   }
 }
 
-export const readPageTree = (root: PageNode | undefined): PageContent =>
+export const readPageTree = (
+  root: PageNode | undefined,
+  formFrames: FormFrames = new Map()
+): PageContent =>
   root === undefined
     ? {
         text: "",
@@ -269,4 +315,4 @@ export const readPageTree = (root: PageNode | undefined): PageContent =>
         elementHolding: () => null,
         elementsCovering: () => [],
       }
-    : new PageReading(root).content(root);
+    : new PageReading(root, formFrames).content(root);
