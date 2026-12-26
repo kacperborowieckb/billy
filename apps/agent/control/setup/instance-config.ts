@@ -1,13 +1,10 @@
 import { createHash } from "node:crypto";
 import nodePath from "node:path";
 
-import { browserEngineVar } from "../../src/browser/browser-engine-name.ts";
-import type { BrowserEngineName } from "../../src/browser/browser-engine-name.ts";
 import type { InstanceNames } from "../instance/instance-names.ts";
 import { agentRoot } from "../workspace.ts";
-import type { ShippedConfig } from "./shipped-config.ts";
-
-const engineWithNoContainer: BrowserEngineName = "browser-run";
+import type { Values } from "./instance-settings.ts";
+import type { ShippedConfig } from "./release.ts";
 
 const inAgentFolder = (path: string) => nodePath.resolve(agentRoot, path);
 
@@ -31,7 +28,9 @@ export interface InstanceConfigOptions {
   readonly names: InstanceNames;
   readonly accountId: string;
   readonly databaseId: string;
-  readonly vars: Readonly<Record<string, string>>;
+  readonly bucket?: string | undefined;
+  readonly vars: Values;
+  readonly runtimeSettings?: Values;
 }
 
 export const instanceConfigOf = ({
@@ -39,7 +38,9 @@ export const instanceConfigOf = ({
   names,
   accountId,
   databaseId,
+  bucket: bucketName = names.bucket,
   vars,
+  runtimeSettings = {},
 }: InstanceConfigOptions) => {
   const {
     $schema: _schema,
@@ -49,6 +50,7 @@ export const instanceConfigOf = ({
   } = shipped;
   return {
     ...config,
+    ...runtimeSettings,
     name: names.worker,
     account_id: accountId,
     main: inAgentFolder(config.main ?? ""),
@@ -62,7 +64,7 @@ export const instanceConfigOf = ({
     })),
     r2_buckets: config.r2_buckets?.map((bucket) => ({
       ...bucket,
-      bucket_name: names.bucket,
+      bucket_name: bucketName,
     })),
     workflows: config.workflows?.map((workflow) => ({
       ...workflow,
@@ -75,11 +77,7 @@ export const instanceConfigOf = ({
       ...limit,
       namespace_id: rateLimitIdOf(names.instance, limit.namespace_id),
     })),
-    vars: {
-      ...config.vars,
-      [browserEngineVar]: engineWithNoContainer,
-      ...vars,
-    },
+    vars,
   };
 };
 

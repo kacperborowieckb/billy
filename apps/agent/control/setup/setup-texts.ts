@@ -1,6 +1,7 @@
 import type { ModelPath } from "../../src/model-gateway/model-access.ts";
 import { defaultInstanceName } from "../instance/instance-names.ts";
 import type { Requirement } from "./account-readiness.ts";
+import type { KeptSetting } from "./instance-settings.ts";
 
 export const commandsOf = (instance: string) => {
   const suffix = instance === defaultInstanceName ? "" : ` --name ${instance}`;
@@ -42,8 +43,62 @@ export const modelGuides: Readonly<Record<ModelPath, string>> = {
   ].join("\n"),
 };
 
+export const shortCommit = (commit: string) => commit.slice(0, 9);
+
 export const existingInstanceText = (instance: string) =>
-  `The Instance ${instance} is deployed already. Setup goes on with it and does not yet update its version, its bot, or its model.`;
+  `The Instance ${instance} is deployed already. Checking its version...`;
+
+export const nameFromBeforeSetupText = (instance: string) =>
+  `The name ${instance} belongs to an Instance from before ./billy setup. Setup does not change it. Only ${commandsOf(instance).delete} works with this name. Give your Instance a different name with --name.`;
+
+export const olderCloneText = (instance: string, runningCommit: string) =>
+  `Billy runs the version ${shortCommit(runningCommit)}, which is newer than this clone. An older version can damage his data, so setup changed nothing. Run git pull, and then ${commandsOf(instance).setup} again.`;
+
+export const unknownVersionText = (instance: string) =>
+  `Setup changed nothing. Run git pull in the clone that you want, and then ${commandsOf(instance).setup} again.`;
+
+const dashboardSettings =
+  "https://dash.cloudflare.com/?to=/:account/workers-and-pages > the Worker > Settings > Variables and Secrets";
+
+export const unusableSettingText = (name: string) =>
+  `This version of Billy cannot use the value of ${name} that the Instance has, so setup changed nothing. Correct the variable here, or delete it to get the value of the version, and then run the command again:\n  ${dashboardSettings}`;
+
+const namesOf = (settings: readonly KeptSetting[]) =>
+  settings.map(({ name }) => name).join(", ");
+
+export const keptSettingsText = (kept: readonly KeptSetting[]) => {
+  const changedByBoth = kept.filter(
+    ({ isChangedByVersion }) => isChangedByVersion
+  );
+  return [
+    `Your own settings stay: ${namesOf(kept)}.`,
+    ...(changedByBoth.length === 0
+      ? []
+      : [
+          `The new version also changed ${namesOf(changedByBoth)}, and your value stays. To get the value of the version, delete the variable here and run the command again:`,
+          `  ${dashboardSettings}`,
+        ]),
+  ].join("\n");
+};
+
+export const earlierVersionRunsText = (instance: string) =>
+  `The update did not start. The earlier version of Billy still runs with all its data and settings. Run ${commandsOf(instance).setup} again.`;
+
+export const unfinishedUpdateText = (instance: string) =>
+  `The new version of Billy runs, but the deploy did not finish. Run ${commandsOf(instance).setup} again. It finishes the rest.`;
+
+export const unknownStateText = (instance: string) =>
+  `Cloudflare did not say which version runs now. Run ${commandsOf(instance).setup} again. It goes on from what it finds.`;
+
+export const newVersionSilentText = (instance: string, worker: string) =>
+  [
+    `The new version is deployed, but Billy does not answer with it. Wait a minute, and then run ${commandsOf(instance).setup} again.`,
+    "If it fails again, go back to the earlier version. The data stays:",
+    `  cd apps/agent && pnpm exec wrangler rollback --name ${worker}`,
+  ].join("\n");
+
+export const oldContainerText = (instance: string) =>
+  `The Worker of ${instance} is gone, but its container application is still there, and a new deploy would fail. Run ${commandsOf(instance).delete} first, and then ${commandsOf(instance).setup}.`;
 
 export const halfDeletedText = (instance: string) =>
   `The Directory of ${instance} has an Owner, but its Worker is gone, so its keys are lost. Run ${commandsOf(instance).delete} first, and then ${commandsOf(instance).setup}.`;
@@ -53,9 +108,19 @@ const minutesAndSeconds = (milliseconds: number) => {
   return `${Math.floor(seconds / 60)} min ${seconds % 60} s`;
 };
 
+export type SetupResult = "alive" | "owned" | "up-to-date" | "updated";
+
+const headlines: Readonly<Record<SetupResult, string>> = {
+  alive: "Billy is alive.",
+  owned:
+    "Billy is deployed and has an Owner. Setup did not wait for a message from him.",
+  updated: "Billy is updated.",
+  "up-to-date": "Billy is up to date. Setup changed nothing.",
+};
+
 export interface FinishedSetup {
   readonly instance: string;
-  readonly isAlive: boolean;
+  readonly result: SetupResult;
   readonly botUsername: string;
   readonly workerUrl: string;
   readonly tokenFile: string;
@@ -64,7 +129,7 @@ export interface FinishedSetup {
 
 export const finishedText = ({
   instance,
-  isAlive,
+  result,
   botUsername,
   workerUrl,
   tokenFile,
@@ -73,11 +138,12 @@ export const finishedText = ({
   const commands = commandsOf(instance);
   return [
     "",
-    `${isAlive ? "Billy is alive." : "Billy is deployed and has an Owner. Setup did not wait for a message from him."} Setup took ${minutesAndSeconds(tookMilliseconds)}.`,
+    `${headlines[result]} It took ${minutesAndSeconds(tookMilliseconds)}.`,
     "",
     `  Chat:    https://t.me/${botUsername}`,
     "  Cost:    5 USD per month for the Workers Paid plan, plus the use of the model.",
-    `  Update:  git pull, and then ${commands.setup}. This does not update yet: https://github.com/kacperborowieckb/billy/issues/1240`,
+    `  Update:  git pull, and then ${commands.setup}.`,
+    `  Model:   ${commands.setup} --change-model changes the model choice or its key.`,
     `  Delete:  ${commands.delete}`,
     `  Token:   ${tokenFile} is the Operator token of this Instance. Keep it private.`,
     "",

@@ -12,6 +12,24 @@ const newKey = (encoding: "base64" | "base64url") =>
 
 export type InstanceSecrets = Readonly<Record<string, Redacted.Redacted>>;
 
+const secretMakers: Readonly<Record<string, () => string>> = {
+  OPERATOR_TOKEN: () => newKey("base64url"),
+  TELEGRAM_WEBHOOK_SECRET: () => newKey("base64url"),
+  MCP_SEALING_KEYS: () => `key-1:${newKey("base64")}`,
+  OWNER_PROOF_TOKEN_KEY: () => newKey("base64"),
+};
+
+export const ownSecretsMissingFrom = (
+  secretNames: ReadonlySet<string>
+): Effect.Effect<InstanceSecrets> =>
+  Effect.sync(() =>
+    Object.fromEntries(
+      Object.entries(secretMakers)
+        .filter(([name]) => !secretNames.has(name))
+        .map(([name, make]) => [name, Redacted.make(make())])
+    )
+  );
+
 export const newInstanceSecrets = ({
   botToken,
   operatorToken,
@@ -21,14 +39,14 @@ export const newInstanceSecrets = ({
   readonly operatorToken: Redacted.Redacted;
   readonly model: ModelChoice;
 }): Effect.Effect<InstanceSecrets> =>
-  Effect.sync(() => ({
-    TELEGRAM_BOT_TOKEN: botToken,
-    OPERATOR_TOKEN: operatorToken,
-    TELEGRAM_WEBHOOK_SECRET: Redacted.make(newKey("base64url")),
-    MCP_SEALING_KEYS: Redacted.make(`key-1:${newKey("base64")}`),
-    OWNER_PROOF_TOKEN_KEY: Redacted.make(newKey("base64")),
-    ...modelSecretOf(model),
-  }));
+  ownSecretsMissingFrom(new Set()).pipe(
+    Effect.map((ownSecrets) => ({
+      ...ownSecrets,
+      TELEGRAM_BOT_TOKEN: botToken,
+      OPERATOR_TOKEN: operatorToken,
+      ...modelSecretOf(model),
+    }))
+  );
 
 export const withoutSecretValues = (text: string, secrets: InstanceSecrets) => {
   let shown = text;

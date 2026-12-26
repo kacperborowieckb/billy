@@ -32,51 +32,54 @@ const plainValuesOf = (secrets: InstanceSecrets) =>
 const outputOf = (failure: unknown) =>
   failure instanceof WranglerFailed ? failure.output : String(failure);
 
-const runWranglerStep = (args: readonly string[], advice: string) =>
+const runWranglerStep = (args: readonly string[]) =>
   runWranglerQuietly(args, withoutSecretsInLogs).pipe(
     Effect.mapError(
-      (failure) =>
-        new SetupFailed({ message: `${outputOf(failure).trim()}\n\n${advice}` })
+      (failure) => new SetupFailed({ message: outputOf(failure).trim() })
     )
   );
+
+export const adviseOnFailure =
+  <E, R>(advice: Effect.Effect<string, E, R>) =>
+  <A, R2>(step: Effect.Effect<A, SetupFailed, R2>) =>
+    step.pipe(
+      Effect.catchTag("SetupFailed", ({ message }) =>
+        advice.pipe(
+          Effect.flatMap((text) =>
+            Effect.fail(new SetupFailed({ message: `${message}\n\n${text}` }))
+          )
+        )
+      )
+    );
 
 const inPrivateFolder = <A, E, R>(
   use: (folder: string) => Effect.Effect<A, E, R>
 ) => withWorkDirectory("billy-setup-", use);
 
-const runWithConfig = (
-  command: readonly string[],
-  config: InstanceConfig,
-  advice: string
-) =>
+const runWithConfig = (command: readonly string[], config: InstanceConfig) =>
   inPrivateFolder((folder) =>
     writePrivateJson(folder, "wrangler.json", config).pipe(
       Effect.flatMap((configFile) =>
-        runWranglerStep([...command, "--config", configFile], advice)
+        runWranglerStep([...command, "--config", configFile])
       )
     )
   );
 
-export const applyDirectoryMigrations = (
-  config: InstanceConfig,
-  advice: string
-) =>
-  runWithConfig(
-    ["d1", "migrations", "apply", "DIRECTORY", "--remote"],
-    config,
-    advice
-  );
+export const applyDirectoryMigrations = (config: InstanceConfig) =>
+  runWithConfig(["d1", "migrations", "apply", "DIRECTORY", "--remote"], config);
 
-export const deployTriggers = (config: InstanceConfig, advice: string) =>
-  runWithConfig(["triggers", "deploy"], config, advice);
+export const deployTriggers = (config: InstanceConfig) =>
+  runWithConfig(["triggers", "deploy"], config);
 
-export const deployWorker = (
-  {
-    config,
-    secrets,
-  }: { readonly config: InstanceConfig; readonly secrets: InstanceSecrets },
-  advice: string
-) =>
+const keepDeployedContainer = ["--containers-rollout", "none"];
+
+export const deployWorker = ({
+  config,
+  secrets,
+}: {
+  readonly config: InstanceConfig;
+  readonly secrets: InstanceSecrets;
+}) =>
   inPrivateFolder(
     Effect.fnUntraced(function* deployWorkerIn(folder: string) {
       const configFile = yield* writePrivateJson(
@@ -89,18 +92,17 @@ export const deployWorker = (
         "secrets.json",
         plainValuesOf(secrets)
       );
-      yield* runWranglerStep(
-        [
-          "deploy",
-          "--config",
-          configFile,
-          "--secrets-file",
-          secretsFile,
-          "--message",
-          "billy setup",
-        ],
-        advice
-      ).pipe(
+      yield* runWranglerStep([
+        "deploy",
+        "--config",
+        configFile,
+        ...(Object.keys(secrets).length === 0
+          ? []
+          : ["--secrets-file", secretsFile]),
+        ...keepDeployedContainer,
+        "--message",
+        "billy setup",
+      ]).pipe(
         Effect.mapError(
           ({ message }) =>
             new SetupFailed({ message: withoutSecretValues(message, secrets) })

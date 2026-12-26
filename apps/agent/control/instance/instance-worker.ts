@@ -6,15 +6,64 @@ import type { InstanceNames } from "./instance-names.ts";
 
 const BindingSchema = Schema.Struct({
   name: Schema.String,
+  type: Schema.String,
+  text: Schema.optionalKey(Schema.String),
+  json: Schema.optionalKey(Schema.Unknown),
   class_name: Schema.optionalKey(Schema.String),
   namespace_id: Schema.optionalKey(Schema.String),
   database_id: Schema.optionalKey(Schema.String),
   bucket_name: Schema.optionalKey(Schema.String),
 });
 
+type Binding = typeof BindingSchema.Type;
+
+const settingWhenSet = <A>(schema: Schema.Codec<A, unknown>) =>
+  Schema.optionalKey(Schema.NullOr(schema));
+
 const WorkerSettingsSchema = Schema.Struct({
   bindings: Schema.Array(BindingSchema),
+  observability: settingWhenSet(Schema.Record(Schema.String, Schema.Unknown)),
+  logpush: settingWhenSet(Schema.Boolean),
+  tail_consumers: settingWhenSet(
+    Schema.Array(Schema.Struct({ service: Schema.String }))
+  ),
+  limits: settingWhenSet(Schema.Record(Schema.String, Schema.Unknown)),
+  placement: settingWhenSet(
+    Schema.Struct({ mode: Schema.optionalKey(Schema.String) })
+  ),
 });
+
+type WorkerSettings = typeof WorkerSettingsSchema.Type;
+
+const isFilled = (value: unknown) =>
+  value !== null &&
+  value !== undefined &&
+  (typeof value !== "object" || Object.keys(value).length > 0);
+
+const runtimeSettingsOf = ({
+  bindings: _bindings,
+  ...settings
+}: WorkerSettings): Readonly<Record<string, unknown>> =>
+  Object.fromEntries(
+    Object.entries(settings).filter(([, value]) => isFilled(value))
+  );
+
+const varsOf = (bindings: readonly Binding[]) =>
+  Object.fromEntries(
+    bindings.flatMap(({ name, type, text, json }) => {
+      if (type === "plain_text") {
+        return [[name, text ?? ""]];
+      }
+      return type === "json" ? [[name, json]] : [];
+    })
+  ) as Readonly<Record<string, unknown>>;
+
+const secretNamesOf = (bindings: readonly Binding[]): ReadonlySet<string> =>
+  new Set(
+    bindings
+      .filter(({ type }) => type === "secret_text")
+      .map(({ name }) => name)
+  );
 
 export class WorkerIsNotBilly extends Data.TaggedError("WorkerIsNotBilly")<{
   readonly worker: string;
@@ -29,6 +78,9 @@ export interface InstanceWorker {
   readonly databaseId: string | undefined;
   readonly bucket: string | undefined;
   readonly computerNamespaceId: string | undefined;
+  readonly vars: Readonly<Record<string, unknown>>;
+  readonly secretNames: ReadonlySet<string>;
+  readonly runtimeSettings: Readonly<Record<string, unknown>>;
 }
 
 export const readInstanceWorker = Effect.fnUntraced(
@@ -49,6 +101,9 @@ export const readInstanceWorker = Effect.fnUntraced(
       databaseId: bindingOf("DIRECTORY")?.database_id,
       bucket: bindingOf("FILES")?.bucket_name,
       computerNamespaceId: bindingOf("OWNER_COMPUTER")?.namespace_id,
+      vars: varsOf(settings.value.bindings),
+      secretNames: secretNamesOf(settings.value.bindings),
+      runtimeSettings: runtimeSettingsOf(settings.value),
     });
   }
 );

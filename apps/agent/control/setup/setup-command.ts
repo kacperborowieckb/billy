@@ -1,5 +1,5 @@
 import { Console, Effect } from "effect";
-import { Command } from "effect/cli";
+import { Command, Flag } from "effect/cli";
 
 import { logInToCloudflare } from "../cloudflare/cloudflare-login.ts";
 import { askForAccount, openAccount } from "../cloudflare/open-account.ts";
@@ -8,6 +8,7 @@ import { instanceFolderOf } from "../instance/instance-folder.ts";
 import { instanceNameFlag } from "../instance/instance-names.ts";
 import { cleanUpWhenTerminalCloses } from "./clean-up-when-terminal-closes.ts";
 import { cloudflareFailuresWithNextStep } from "./next-step.ts";
+import { readRelease } from "./release.ts";
 import { setupInstance } from "./setup-instance.ts";
 import { terminalQuestions } from "./setup-questions.ts";
 import { commandsOf } from "./setup-texts.ts";
@@ -17,8 +18,15 @@ const stopWith = (message: string) =>
 
 export const setupCommand = Command.make(
   "setup",
-  { name: instanceNameFlag },
-  ({ name }) =>
+  {
+    name: instanceNameFlag,
+    changeModel: Flag.Boolean("change-model").pipe(
+      Flag.withDescription(
+        "Ask again how Billy pays for his model, and for the key or the token of that choice."
+      )
+    ),
+  },
+  ({ name, changeModel }) =>
     Effect.gen(function* setupCommandEffect() {
       yield* cleanUpWhenTerminalCloses;
       const token = yield* logInToCloudflare;
@@ -33,6 +41,8 @@ export const setupCommand = Command.make(
         instance: name,
         folder: instanceFolderOf(api.account.id, name),
         questions: terminalQuestions,
+        release: yield* readRelease,
+        changesModel: changeModel,
       });
     }).pipe(
       Effect.catchTag("QuitError", () =>
@@ -52,6 +62,6 @@ export const setupCommand = Command.make(
     )
 ).pipe(
   Command.withDescription(
-    "Make one Instance in a Cloudflare account: check each value, make the resources, deploy the Worker, connect the Telegram bot, and wait until the first Owner has the first message of Billy."
+    "Make one Instance in a Cloudflare account, or update the one that is there. A new Instance: check each value, make the resources, deploy the Worker, connect the Telegram bot, and wait until the first Owner has the first message of Billy. An update: apply the Directory migrations and deploy the version of this clone, with the data, the secrets, and the settings of the Instance."
   )
 );

@@ -15,6 +15,8 @@ const InstanceNameSchema = Schema.String.pipe(
 
 export const defaultInstanceName = "billy";
 
+export const nameFromBeforeSetup = "assistant";
+
 export const instanceNameFlag = Flag.String("name").pipe(
   Flag.withSchema(InstanceNameSchema),
   Flag.withDescription(

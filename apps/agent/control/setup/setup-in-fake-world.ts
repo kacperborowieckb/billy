@@ -6,16 +6,19 @@ import { vi } from "vitest";
 
 import type { ModelPath } from "../../src/model-gateway/model-access.ts";
 import { openAccount } from "../cloudflare/open-account.ts";
-import { instanceContents } from "../fake-cloudflare/account-contents.ts";
+import type { FakeWorker } from "../fake-cloudflare/account-contents.ts";
 import type { FakeAccountShape } from "../fake-cloudflare/account.ts";
 import { createFakeCloudflare } from "../fake-cloudflare/fake-cloudflare.ts";
 import { instanceNamesOf } from "../instance/instance-names.ts";
 import { createFakeBilly } from "./fake-billy.ts";
 import type { FakeBilly, FakeBillyBehavior } from "./fake-billy.ts";
+import { fakeRelease } from "./fake-release.ts";
 import { createFakeTelegram } from "./fake-telegram.ts";
 import type { FakeBot } from "./fake-telegram.ts";
+import { workerAfterDeploy } from "./fake-worker-deploy.ts";
 import { createFakeWrangler } from "./fake-wrangler.ts";
 import type { WranglerAnswer, WranglerRun } from "./fake-wrangler.ts";
+import type { Release } from "./release.ts";
 import { setupInstance } from "./setup-instance.ts";
 import type { AfterMissing, SetupQuestions } from "./setup-questions.ts";
 import { createSkippingClock } from "./skipping-clock.ts";
@@ -35,6 +38,7 @@ export interface PersonAnswers {
   readonly modelPath?: ModelPath;
   readonly modelSecrets?: readonly string[];
   readonly movesBot?: readonly boolean[];
+  readonly acceptsUnknownVersion?: readonly boolean[];
   readonly afterMissing?: readonly (AfterMissing | "stop")[];
 }
 
@@ -79,26 +83,49 @@ export const createFakeWorld = ({
 
   let stopsAfterUpload = false;
 
-  const deploy = ({ config, secrets }: WranglerRun) => {
-    const { workers, workflows } = instanceContents({
-      name: config.name.replace(/-agent$/u, ""),
-      imageTags: [],
-    });
-    cloudflare.addTo(accountName, {
-      workers: workers.map((worker) => ({ ...worker, hasTriggers: false })),
-    });
-    if (!stopsAfterUpload) {
-      cloudflare.addTriggers(accountName, { workflows });
-    }
-    const host = `${config.name}.${subdomain}.workers.dev`;
-    billys.set(
-      host,
+  const billyAt = (host: string) => {
+    const billy =
+      billys.get(host) ??
       createFakeBilly({
         url: `https://${host}`,
-        secrets,
         botOf: telegram.botOf,
         behavior,
-      })
+      });
+    billys.set(host, billy);
+    return billy;
+  };
+
+  const deployTriggers = ({ config }: WranglerRun) => {
+    const worker = cloudflare.workerOf(accountName, config.name);
+    if (worker !== undefined) {
+      cloudflare.putWorker(accountName, {
+        ...worker,
+        hasTriggers: true,
+        crons: config.triggers?.crons ?? [],
+      });
+    }
+    cloudflare.putWorkflows(
+      accountName,
+      (config.workflows ?? []).map(({ name, class_name: className }) => ({
+        name,
+        className,
+        workerName: config.name,
+        runningJobs: 0,
+        isWorkerDeleted: false,
+      }))
+    );
+  };
+
+  const deploy = (run: WranglerRun) => {
+    const { name, vars } = run.config;
+    const earlier = cloudflare.workerOf(accountName, name);
+    cloudflare.putWorker(accountName, workerAfterDeploy(run, earlier));
+    if (!stopsAfterUpload) {
+      deployTriggers(run);
+    }
+    billyAt(`${name}.${subdomain}.workers.dev`).deploy(
+      String(vars["DEPLOYED_COMMIT"] ?? ""),
+      run.secrets
     );
   };
 
@@ -117,10 +144,7 @@ export const createFakeWorld = ({
         : { exitCode: 0, output: "" };
     }
     if (command === "triggers") {
-      const { workflows } = instanceContents({
-        name: run.config.name.replace(/-agent$/u, ""),
-      });
-      cloudflare.addTriggers(accountName, { workflows });
+      deployTriggers(run);
     } else {
       cloudflare.migrateDatabase(
         accountName,
@@ -170,15 +194,20 @@ export const createFakeWorld = ({
     instance = "billy-one",
     folder,
     person = {},
+    release = fakeRelease(),
+    changesModel = false,
   }: {
     readonly instance?: string;
     readonly folder: string;
     readonly person?: PersonAnswers;
+    readonly release?: Release;
+    readonly changesModel?: boolean;
   }) => {
     const {
       modelPath = "anthropic",
       movesBot = [],
       afterMissing = [],
+      acceptsUnknownVersion = [],
     } = person;
     const botTokens = person.botTokens ?? [goodValues.botToken];
     const modelSecrets = person.modelSecrets ?? [secretOfPath[modelPath]];
@@ -189,6 +218,7 @@ export const createFakeWorld = ({
         Effect.andThen(inTurn(name, answers))
       );
     const moves = noted("bot move", movesBot);
+    const unknownVersion = noted("unknown version", acceptsUnknownVersion);
     const missing = noted("missing", afterMissing);
     const modelSecret = noted("model secret", modelSecrets).pipe(
       Effect.map((secret) => Redacted.make(secret))
@@ -199,6 +229,7 @@ export const createFakeWorld = ({
         Effect.map((token) => Redacted.make(token))
       ),
       confirmBotMove: () => moves,
+      confirmUnknownVersion: () => unknownVersion,
       askForModelPath: noted("model path", [modelPath]),
       askForModelSecret: () => modelSecret,
     };
@@ -212,7 +243,14 @@ export const createFakeWorld = ({
           Effect.succeed(Redacted.make(cloudflare.token)),
           () => Effect.die("one account")
         );
-        yield* setupInstance({ api, instance, folder, questions });
+        yield* setupInstance({
+          api,
+          instance,
+          folder,
+          questions,
+          release,
+          changesModel,
+        });
       }).pipe(
         Effect.as(undefined),
         Effect.catchTag("QuitError", () =>
@@ -248,8 +286,25 @@ export const createFakeWorld = ({
         `${instanceNamesOf(instance).worker}.${subdomain}.workers.dev`
       ),
     resources: () => cloudflare.resourcesOf(accountName),
+    workerOf: (instance: string) =>
+      cloudflare.workerOf(accountName, instanceNamesOf(instance).worker),
+    changeWorker: (
+      instance: string,
+      change: (worker: FakeWorker) => FakeWorker
+    ) => {
+      const worker = cloudflare.workerOf(
+        accountName,
+        instanceNamesOf(instance).worker
+      );
+      if (worker !== undefined) {
+        cloudflare.putWorker(accountName, change(worker));
+      }
+    },
     stopDeployAfterUpload: () => {
       stopsAfterUpload = true;
+    },
+    finishDeploys: () => {
+      stopsAfterUpload = false;
     },
     refuseWrangler: (command: string, output: string) => {
       refusedWrangler = { command, output };

@@ -6,24 +6,27 @@ export interface FakeBillyBehavior {
   readonly isTapped?: boolean;
   readonly hasOwner?: boolean;
   readonly firstMessage?: "sent" | "failed" | "waiting";
+  readonly requestsBeforeNewVersion?: number;
 }
 
 export const createFakeBilly = ({
   url,
-  secrets,
   botOf,
   behavior: {
     requestsBeforeAddressWorks = 2,
     isTapped = true,
     hasOwner = false,
     firstMessage = "sent",
+    requestsBeforeNewVersion = 2,
   },
 }: {
   readonly url: string;
-  readonly secrets: Record<string, string>;
   readonly botOf: (token: string) => FakeBot | undefined;
   readonly behavior: FakeBillyBehavior;
 }) => {
+  const secrets: Record<string, string> = {};
+  const commits: string[] = [];
+  let requestsWithOldVersion = 0;
   let requests = 0;
   let claim: Claim = {
     state: hasOwner ? "owned_without_claim" : "no_link",
@@ -73,7 +76,13 @@ export const createFakeBilly = ({
   const answers: Readonly<
     Record<string, (request: Request) => Promise<Response> | Response>
   > = {
-    "/operator/running-version": () => Response.json({ commit: null }),
+    "/operator/running-version": () => {
+      if (commits.length > 1 && requestsWithOldVersion > 0) {
+        requestsWithOldVersion -= 1;
+        return Response.json({ commit: commits.at(-2) || null });
+      }
+      return Response.json({ commit: commits.at(-1) || null });
+    },
     "/operator/telegram-webhook/set": answerWebhook,
     "/operator/claim": ({ method }) => answerClaim(method),
   };
@@ -81,6 +90,11 @@ export const createFakeBilly = ({
   return {
     url,
     secrets,
+    deploy: (commit: string, newSecrets: Record<string, string>) => {
+      Object.assign(secrets, newSecrets);
+      commits.push(commit);
+      requestsWithOldVersion = requestsBeforeNewVersion;
+    },
     claimState: () => claim.state,
     fetch: async (request: Request) => {
       requests += 1;

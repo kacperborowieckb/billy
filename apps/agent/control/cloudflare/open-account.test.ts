@@ -43,7 +43,7 @@ describe("the choice of the Cloudflare account", () => {
 
   it("says when the login has no account", async () => {
     await expect(openWith([], mustNotAsk)).rejects.toThrow(
-      "This Cloudflare login has no account."
+      "This Cloudflare login has no account. Run pnpm exec wrangler login"
     );
   });
 });

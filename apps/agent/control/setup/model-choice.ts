@@ -5,7 +5,13 @@ import {
   modelSecretNameOf,
 } from "../../src/model-gateway/model-access.ts";
 import type { ModelPath } from "../../src/model-gateway/model-access.ts";
-import { webSearchProviderVar } from "../../src/web-search/web-search.ts";
+import {
+  webSearchOff,
+  webSearchProviderVar,
+} from "../../src/web-search/web-search.ts";
+import type { Values } from "./instance-settings.ts";
+import { shippedVar } from "./release.ts";
+import type { ShippedConfig } from "./release.ts";
 
 export interface ModelChoice {
   readonly path: ModelPath;
@@ -19,7 +25,7 @@ const varsByPath: Readonly<
 > = {
   anthropic: () => ({
     [modelPathVar]: "anthropic",
-    [webSearchProviderVar]: "off",
+    [webSearchProviderVar]: webSearchOff,
   }),
   "ai-gateway": (accountId) => ({
     [modelPathVar]: "ai-gateway",
@@ -35,3 +41,28 @@ export const modelVarsOf = (path: ModelPath, accountId: string) =>
 export const modelSecretOf = ({ path, secret }: ModelChoice) => ({
   [modelSecretNameOf[path]]: secret,
 });
+
+export const varsAfterModelChange = (
+  vars: Values,
+  {
+    path,
+    accountId,
+    shipped,
+  }: {
+    readonly path: ModelPath;
+    readonly accountId: string;
+    readonly shipped: ShippedConfig;
+  }
+): Values => {
+  if (vars[modelPathVar] === path) {
+    return vars;
+  }
+  const isSearchOff = vars[webSearchProviderVar] === webSearchOff;
+  return {
+    ...vars,
+    ...(isSearchOff
+      ? { [webSearchProviderVar]: shippedVar(shipped, webSearchProviderVar) }
+      : {}),
+    ...modelVarsOf(path, accountId),
+  };
+};

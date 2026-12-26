@@ -1,9 +1,9 @@
 import { Effect } from "effect";
 
-const stopLikeCtrlC = () => {
+const stopInOrder = () => {
   process.kill(process.pid, "SIGTERM");
 };
 
 export const cleanUpWhenTerminalCloses = Effect.sync(() => {
-  process.on("SIGHUP", stopLikeCtrlC);
+  process.on("SIGHUP", stopInOrder);
 });
