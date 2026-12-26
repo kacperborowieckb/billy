@@ -1,5 +1,6 @@
 import { Effect, DateTime } from "effect";
 
+import type { ContactDetails } from "../contact-details/contact-details.ts";
 import type { GoalPlans } from "../goal-plan/goal-plans.ts";
 import type { FollowUpHabits } from "../night-review/follow-up-habits.ts";
 import type { Notes } from "../notes/notes.ts";
@@ -19,6 +20,7 @@ export interface InverseServices {
   readonly notes: Notes["Service"];
   readonly preferences: OwnerPreferences["Service"];
   readonly profile: Profile["Service"];
+  readonly contactDetails: ContactDetails["Service"];
   readonly routines: Routines["Service"];
   readonly followUpHabits: FollowUpHabits["Service"];
   readonly goalPlans: GoalPlans["Service"];
@@ -61,7 +63,7 @@ export interface ServiceToolPins {
   ) => Effect.Effect<boolean, unknown>;
 }
 
-type NoteInverse = Extract<
+export type NoteInverse = Extract<
   UndoInverse,
   {
     _tag:
@@ -72,7 +74,7 @@ type NoteInverse = Extract<
   }
 >;
 
-const isNoteInverse = (inverse: UndoInverse): inverse is NoteInverse =>
+export const isNoteInverse = (inverse: UndoInverse): inverse is NoteInverse =>
   inverse._tag === "RemoveNote" ||
   inverse._tag === "ReopenOpenLoop" ||
   inverse._tag === "RestoreNote" ||
@@ -107,6 +109,7 @@ const isPartStillValid = (
     notes,
     preferences,
     profile,
+    contactDetails,
     routines,
     followUpHabits,
     goalPlans,
@@ -141,6 +144,9 @@ const isPartStillValid = (
     }
     case "RestoreProfileEntry": {
       return profile.isFactUnchanged(inverse);
+    }
+    case "RestoreContactDetail": {
+      return contactDetails.isUnchangedSince(inverse);
     }
     case "RemoveFollowUpHabit": {
       return followUpHabits.isActive(inverse.habitId);

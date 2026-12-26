@@ -85,6 +85,12 @@ const applicationTables: readonly StorageEntry[] = [
     forget: deleteRows("entry_id", "source_event_id"),
     export: exportRows,
   }),
+  personalAgentTable("contact_details", {
+    scope: ownerColumn("owner_id"),
+    content: ownerContent("value"),
+    forget: deleteRows("detail_id", "source_event_id"),
+    export: exportRows,
+  }),
   personalAgentTable("schedules", {
     scope: ownerColumn("owner_id"),
     content: ownerContent("text"),

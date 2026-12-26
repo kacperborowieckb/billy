@@ -13,6 +13,7 @@ import { stopBackgroundJobToolName } from "../src/background-job/stop-background
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { billyPagesToolName } from "../src/billy-page/billy-page-values.ts";
 import { approvalNotSentStatus } from "../src/channels/telegram/telegram-text.ts";
+import { contactDetailsToolName } from "../src/contact-details/contact-details-tool-name.ts";
 import { goalPlanToolName } from "../src/goal-plan/goal-plan-tool-name.ts";
 import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
 import {
@@ -236,6 +237,7 @@ const standingInstructionToolNames: ReadonlySet<string> = new Set([
 ]);
 
 const undoableToolNames = [
+  contactDetailsToolName,
   billyPagesToolName,
   goalPlanToolName,
   plannedJobsToolName,

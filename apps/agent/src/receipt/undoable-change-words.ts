@@ -24,6 +24,7 @@ export const undoableChangeWords = {
   RestoreWorkLogEntries: "a correction or a delete in a Work Log",
   RestoreCoaching: "a coaching change",
   RestoreProfileEntry: "Profile facts",
+  RestoreContactDetail: "a new, changed, or deleted Contact Detail",
   RestoreStyleRules: "a change of the Learned Style Rules",
   RestoreTimeZone: "the time zone",
   quiet_hours: "Quiet Hours",

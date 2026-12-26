@@ -4,6 +4,7 @@ import {
   deletedSeveralPages,
   pageIdsOfDelete,
 } from "../billy-page/page-delete.ts";
+import { contactDetailWords } from "../contact-details/contact-detail-names.ts";
 import { mcpTargetTextOf } from "../mcp/mcp-target-label.ts";
 import type { McpToolServices } from "../mcp/mcp-tool-services.ts";
 import { followUpHabitText } from "../night-review/follow-up-habit-words.ts";
@@ -26,7 +27,8 @@ import {
 import { isSetInverse, recordCountOf, reversesSeveral } from "./set-inverse.ts";
 import type { SetInverse } from "./set-inverse.ts";
 import { targetTitle, targetTitles } from "./target-label.ts";
-import type { InverseServices } from "./undo-inverse-state.ts";
+import { isNoteInverse } from "./undo-inverse-state.ts";
+import type { InverseServices, NoteInverse } from "./undo-inverse-state.ts";
 import type { UndoInverse } from "./undo-inverse.ts";
 
 export interface UndoLabelServices extends InverseServices {
@@ -186,29 +188,13 @@ const pageLabelOf = ({ billyPages }: UndoLabelServices, inverse: PageInverse) =>
           )
         );
 
-const labelOfInverse = (
-  services: UndoLabelServices,
-  inverse: Exclude<UndoInverse, PageInverse>
+const noteLabelOf = (
+  { notes }: UndoLabelServices,
+  inverse: NoteInverse
 ): Effect.Effect<string | undefined, unknown> => {
-  if (namesNoTarget(inverse)) {
-    return Effect.succeed(undefined);
-  }
   switch (inverse._tag) {
-    case "CancelSchedule":
-    case "RestoreSchedule": {
-      return scheduleLabelOf(services, inverse.scheduleId);
-    }
-    case "RestoreScheduleEdit": {
-      return restoredScheduleLabelOf(services, inverse.earlier);
-    }
-    case "RestoreTimeZone": {
-      return Effect.succeed(earlierTimeZoneText(inverse));
-    }
-    case "RestoreProfileEntry": {
-      return Effect.succeed(targetTitle(inverse.entry.text));
-    }
     case "ReopenOpenLoop": {
-      return services.notes
+      return notes
         .byIds([inverse.noteId])
         .pipe(
           Effect.map(([note]) =>
@@ -224,6 +210,39 @@ const labelOfInverse = (
     }
     case "RestoreReplacedNote": {
       return Effect.succeed(targetTitle(inverse.text));
+    }
+    default: {
+      return inverse satisfies never;
+    }
+  }
+};
+
+const labelOfInverse = (
+  services: UndoLabelServices,
+  inverse: Exclude<UndoInverse, PageInverse>
+): Effect.Effect<string | undefined, unknown> => {
+  if (namesNoTarget(inverse)) {
+    return Effect.succeed(undefined);
+  }
+  if (isNoteInverse(inverse)) {
+    return noteLabelOf(services, inverse);
+  }
+  switch (inverse._tag) {
+    case "CancelSchedule":
+    case "RestoreSchedule": {
+      return scheduleLabelOf(services, inverse.scheduleId);
+    }
+    case "RestoreScheduleEdit": {
+      return restoredScheduleLabelOf(services, inverse.earlier);
+    }
+    case "RestoreTimeZone": {
+      return Effect.succeed(earlierTimeZoneText(inverse));
+    }
+    case "RestoreProfileEntry": {
+      return Effect.succeed(targetTitle(inverse.entry.text));
+    }
+    case "RestoreContactDetail": {
+      return Effect.succeed(contactDetailWords[inverse.name]);
     }
     case "RemoveFollowUpHabit": {
       return Effect.succeed(targetTitle(followUpHabitText(inverse)));

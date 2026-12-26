@@ -15,6 +15,7 @@ import { BrowserTaskQueue } from "../browser-task/browser-task-queue.ts";
 import { CoachingSignals } from "../coaching/coaching-signals.ts";
 import { ScriptRunner } from "../code-mode/script-runner.ts";
 import type { ScriptSandbox } from "../code-mode/script-runner.ts";
+import { ContactDetails } from "../contact-details/contact-details.ts";
 import { OwnerCostLimits } from "../cost-limit/owner-cost-limits.ts";
 import { DeviceSockets } from "../display-transcript/device-sockets.ts";
 import { DisplayTranscript } from "../display-transcript/display-transcript.ts";
@@ -154,6 +155,7 @@ export const personalAgentLayer = (
     )
   );
   const profile = Layer.provide(Profile.layer(ownerId), journal);
+  const contactDetails = Layer.provide(ContactDetails.layer(ownerId), journal);
   const preferences = OwnerPreferences.layer.pipe(Layer.provide(journal));
   return Layer.mergeAll(
     schedules,
@@ -171,6 +173,7 @@ export const personalAgentLayer = (
     journal,
     Notes.layer(ownerId).pipe(Layer.provide(journal)),
     profile,
+    contactDetails,
     preferences,
     ProactiveMessages.layer.pipe(Layer.provide([journal, preferences])),
     pendingApprovals,

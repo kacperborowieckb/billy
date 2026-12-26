@@ -3,6 +3,7 @@ import { Cause, Effect, Option, Schema } from "effect";
 import { quoted } from "../approval/approval-summary.ts";
 import { targetArguments, textArgument } from "../approval/deciding-values.ts";
 import { distinctIdsOf, namesSeveral } from "../approval/distinct-ids.ts";
+import { contactDetailsToolName } from "../contact-details/contact-details-tool-name.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import { profileEntryKinds } from "../personal-agent/storage-values.ts";
@@ -271,7 +272,7 @@ export const updateProfileTool = (
         group: "Profile",
         hint: "Remember a core fact about the Owner, or remove entries of the Profile.",
       },
-      description: `Add one core fact about the Owner to the Profile, remove one, or remove several in one call with entryIds. The Profile is in every Turn, so keep only what the Owner states about themselves or asks you to keep, and keep it short. Fails when the Profile has no room, or when the text of an add has words that the Owner's message does not have. It refuses each add and removal of a style rule: ${learnStyleToolName} does that.`,
+      description: `Add one core fact about the Owner to the Profile, remove one, or remove several in one call with entryIds. The Profile is in every Turn, so keep only what the Owner states about themselves or asks you to keep, and keep it short. Fails when the Profile has no room, or when the text of an add has words that the Owner's message does not have. It refuses each add and removal of a style rule: ${learnStyleToolName} does that. The email address, phone number, postal address, and full name of the Owner go to ${contactDetailsToolName}, not here.`,
       inputSchema: UpdateProfileInput,
       failureMessage: failureMessageOf,
       work: Effect.fnUntraced(function* updateProfileEffect(

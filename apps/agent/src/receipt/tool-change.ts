@@ -7,6 +7,7 @@ export type ChangeWords =
   | "change to a Note"
   | "change to an Open Loop"
   | "change to the Profile"
+  | "change to the Contact Details"
   | "save of a habit"
   | "change to the time zone"
   | "change to Quiet Hours"

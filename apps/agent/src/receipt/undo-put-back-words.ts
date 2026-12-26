@@ -15,6 +15,8 @@ export const undoPutBackWords = [
   "Schedule put back",
   "Time zone put back",
   "Profile put back",
+  "Contact Detail put back",
+  "Contact Detail removed",
   "Open Loop opened again",
   "Open Loops opened again",
   "Note put back",
@@ -103,6 +105,11 @@ export const putBackWordsOf = ({
       return inverse.earlier.state === "ended"
         ? "Goal Plan ended"
         : "Goal Plan put back";
+    }
+    case "RestoreContactDetail": {
+      return inverse.endedId === undefined
+        ? "Contact Detail removed"
+        : "Contact Detail put back";
     }
     case "RestorePlannedJob": {
       return inverse.closedId === undefined

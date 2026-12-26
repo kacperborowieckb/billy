@@ -11,6 +11,9 @@ export const ForgottenResultSchema = Schema.Struct({
   ),
   notes: Schema.Int,
   profileEntries: Schema.Int,
+  contactDetailValues: Schema.Int.pipe(
+    Schema.withDecodingDefaultKey(Effect.succeed(0))
+  ),
   routines: Schema.Int.pipe(Schema.withDecodingDefaultKey(Effect.succeed(0))),
   watches: Schema.Int.pipe(Schema.withDecodingDefaultKey(Effect.succeed(0))),
   goalPlans: Schema.Int.pipe(Schema.withDecodingDefaultKey(Effect.succeed(0))),
@@ -40,6 +43,7 @@ export const forgottenResultOf = (
   trackerEntries: scope.trackerEntryIds.length,
   notes: scope.noteIds.length,
   profileEntries: scope.profileEntryIds.length,
+  contactDetailValues: scope.contactDetailIds.length,
   routines: scope.routineIds.length,
   watches: scope.triggerIds.length,
   goalPlans: scope.goalPlanIds.length,

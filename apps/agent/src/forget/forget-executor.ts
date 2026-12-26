@@ -249,6 +249,7 @@ const makeForgetExecutor = Effect.gen(function* makeForgetExecutorEffect() {
       storeCounts: counts,
       noteIds: scope.noteIds,
       profileEntryIds: scope.profileEntryIds,
+      contactDetailIds: scope.contactDetailIds,
       routineIds: scope.routineIds,
       scheduleIds: scope.scheduleIds,
       fileIds: [...scope.fileIds, ...scope.pageFileIds],

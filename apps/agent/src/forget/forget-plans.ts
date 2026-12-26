@@ -4,6 +4,8 @@ import { Context, DateTime, Duration, Effect, Layer } from "effect";
 import { pendingApprovals } from "../approval/pending-approvals-schema.ts";
 import { PendingApprovals } from "../approval/pending-approvals.ts";
 import { namesOfPages } from "../billy-page/billy-page-forget.ts";
+import type { ContactDetailName } from "../contact-details/contact-detail-names.ts";
+import { namesOfContactDetails } from "../contact-details/contact-details-forget.ts";
 import { Journal } from "../journal/journal.ts";
 import type { TrustLevel } from "../notes/note.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
@@ -30,6 +32,7 @@ export const forgetPlanExpiryMillis = Duration.toMillis(
 export interface ForgetPreviewRequest {
   readonly noteIds: readonly string[];
   readonly profileEntryIds: readonly string[];
+  readonly contactDetailNames: readonly ContactDetailName[];
   readonly routineIds: readonly string[];
   readonly fileIds: readonly string[];
   readonly triggerIds: readonly string[];
@@ -45,6 +48,7 @@ export interface ForgetPreviewed {
   readonly forgetId: string;
   readonly noteCount: number;
   readonly profileEntryCount: number;
+  readonly contactDetailCount: number;
   readonly routineCount: number;
   readonly fileCount: number;
   readonly watchCount: number;
@@ -129,6 +133,7 @@ const makeForgetPlans = Effect.gen(function* makeForgetPlansEffect() {
   const previewTexts = Effect.fnUntraced(function* previewTexts({
     noteIds,
     profileEntryIds,
+    contactDetailIds,
     routineIds,
     fileIds,
     triggerIds,
@@ -167,6 +172,7 @@ const makeForgetPlans = Effect.gen(function* makeForgetPlansEffect() {
       replacedNoteTexts: notes
         .filter(({ replaced }) => replaced === 1)
         .map(({ text }) => text),
+      contactDetailNames: yield* namesOfContactDetails(contactDetailIds),
       profileTexts: entries.map(({ text }) => text),
       routineNames: routineRows.map(({ name }) => name),
       fileNames: fileRows.map(({ name }) => name),
@@ -188,6 +194,7 @@ const makeForgetPlans = Effect.gen(function* makeForgetPlansEffect() {
   const preview = ({
     noteIds,
     profileEntryIds,
+    contactDetailNames,
     routineIds,
     fileIds,
     triggerIds,
@@ -212,6 +219,7 @@ const makeForgetPlans = Effect.gen(function* makeForgetPlansEffect() {
         const scope = yield* forgetScopeOf({
           noteIds,
           profileEntryIds,
+          contactDetailNames,
           routineIds,
           fileIds,
           triggerIds,
@@ -245,6 +253,7 @@ const makeForgetPlans = Effect.gen(function* makeForgetPlansEffect() {
           picked: {
             noteIds,
             profileEntryIds,
+            contactDetailNames,
             routineIds,
             fileIds,
             triggerIds,
@@ -268,6 +277,7 @@ const makeForgetPlans = Effect.gen(function* makeForgetPlansEffect() {
           forgetId,
           noteCount: scope.noteIds.length,
           profileEntryCount: scope.profileEntryIds.length,
+          contactDetailCount: texts.contactDetailNames.length,
           routineCount: scope.routineIds.length,
           fileCount: scope.fileIds.length,
           watchCount: scope.triggerIds.length,

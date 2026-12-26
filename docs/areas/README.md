@@ -25,6 +25,7 @@ An area doc holds the rules that are true now for one product area. Read it befo
 | Billy Pages: the renderer and its sandbox, the page store and its sources, the card, and the open route | [billy-pages.md](billy-pages.md) |
 | Turns, Delivery, the Conversation, Compaction, the Summary | [conversation-and-turns.md](conversation-and-turns.md) |
 | Core Identity, Identity Presets, texting voice, Learned Style Rules | [identity-and-voice.md](identity-and-voice.md) |
+| Contact Details: the exact name, email address, phone number, and postal address of the Owner, and the mask of their values | [contact-details.md](contact-details.md) |
 | The storage manifest, Forget, and the Journal field marks | [storage-and-forget.md](storage-and-forget.md) |
 | Invites: how an Instance gets its first Owner, and how the Operator adds a friend as a new Owner, removes them, and deletes their data | [invites.md](invites.md) |
 | Self-hosting: the launcher `./billy`, the names of an Instance, its setup, its update, and its delete | [self-hosting.md](self-hosting.md) |

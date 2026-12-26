@@ -3,6 +3,8 @@ import { Context, DateTime, Effect, Layer, Schema } from "effect";
 
 import { jobOrigins } from "../background-job/background-job-values.ts";
 import { JobParentSchema } from "../background-job/job-parent.ts";
+import { storedContactDetailMask } from "../contact-details/contact-detail-mask.ts";
+import type { TextMask } from "../contact-details/contact-detail-mask.ts";
 import { nightReviewSteps } from "../night-review/night-review-values.ts";
 import { StepOutcomeSchema } from "../night-review/step-outcome.ts";
 import { OwnerIdSchema } from "../owner-id.ts";
@@ -14,6 +16,7 @@ import {
   proactiveHoldReasons,
   turnResults,
 } from "../personal-agent/storage-values.ts";
+import { withChangedPlainText, withChangedText } from "../schema-text.ts";
 import { modelTraceFields } from "./model-trace-fields.ts";
 import { OfferedToolsSchema } from "./offered-tools.ts";
 import { storeRequestParts } from "./trace-request-parts.ts";
@@ -276,7 +279,22 @@ export type StoredReplyTurnTrace = StoredTurnTrace<ReplyTurnTrace>;
 
 const BodyJsonSchema = Schema.fromJsonString(TraceBodySchema);
 
-const encodeBody = Schema.encodeSync(BodyJsonSchema);
+const encodeBody = Schema.encodeUnknownSync(BodyJsonSchema);
+
+const maskedBodyOf = (
+  body: typeof TraceBodySchema.Type,
+  mask: TextMask | undefined
+) =>
+  mask === undefined ? body : withChangedText(TraceBodySchema.ast, body, mask);
+
+const maskedPartOf = (part: RequestPart, mask: TextMask): RequestPart => ({
+  ...part,
+  content:
+    part.kind === "system"
+      ? mask(part.content)
+      : JSON.stringify(withChangedPlainText(JSON.parse(part.content), mask)),
+});
+
 const decodeBody = Schema.decodeUnknownSync(BodyJsonSchema);
 
 const toStoredTrace = (
@@ -306,6 +324,7 @@ const makeTurnTraces = (ownerId: OwnerId) =>
       result,
       ...body
     }: TurnTrace) {
+      const mask = yield* storedContactDetailMask(database);
       const recordedAt = DateTime.formatIso(yield* DateTime.now);
       const [inserted] = yield* database
         .insert(turnTraces)
@@ -314,10 +333,10 @@ const makeTurnTraces = (ownerId: OwnerId) =>
           recordedAt,
           eventId,
           result,
-          record: encodeBody(body),
+          record: encodeBody(maskedBodyOf(body, mask)),
         })
         .returning({ sequence: turnTraces.sequence });
-      return { sequence: inserted?.sequence, recordedAt };
+      return { sequence: inserted?.sequence, recordedAt, mask };
     });
 
     const record = (trace: EventTurnTrace) =>
@@ -326,11 +345,14 @@ const makeTurnTraces = (ownerId: OwnerId) =>
     const recordModelTurn = ({ trace, requestParts }: ModelTurnRecord) =>
       database.transaction(() =>
         insertTrace(trace).pipe(
-          Effect.flatMap(({ sequence, recordedAt }) =>
+          Effect.flatMap(({ sequence, recordedAt, mask }) =>
             sequence === undefined
               ? Effect.die("The Trace insert returned no sequence")
               : storeRequestParts(database, {
-                  parts: requestParts,
+                  parts:
+                    mask === undefined
+                      ? requestParts
+                      : requestParts.map((part) => maskedPartOf(part, mask)),
                   traceSequence: sequence,
                   usedAt: recordedAt,
                 })

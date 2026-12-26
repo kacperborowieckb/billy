@@ -6,6 +6,7 @@ import { AgentStorage } from "../personal-agent/agent-storage.ts";
 export interface PickedIds {
   readonly noteIds: readonly string[];
   readonly profileEntryIds: readonly string[];
+  readonly contactDetailIds: readonly string[];
   readonly scheduleIds: readonly string[];
   readonly fileIds: readonly string[];
   readonly pageIds: readonly string[];
@@ -18,6 +19,11 @@ const pickedStores = (picked: PickedIds) => [
     store: "profile_entries",
     column: "entry_id",
     ids: picked.profileEntryIds,
+  },
+  {
+    store: "contact_details",
+    column: "detail_id",
+    ids: picked.contactDetailIds,
   },
   { store: "schedules", column: "schedule_id", ids: picked.scheduleIds },
   {

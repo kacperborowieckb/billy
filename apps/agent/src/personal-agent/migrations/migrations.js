@@ -156,6 +156,7 @@ import m0154 from "./20261224163818_billy_pages/migration.sql";
 import m0155 from "./20261224165510_page_of_a_card/migration.sql";
 import m0156 from "./20261224174417_page_research_and_update/migration.sql";
 import m0157 from "./20261224195620_salty_hemingway/migration.sql";
+import m0158 from "./20261226225124_shallow_martin_li/migration.sql";
 
 export default {
   migrations: {
@@ -317,5 +318,6 @@ export default {
     "20261224165510_page_of_a_card": m0155,
     "20261224174417_page_research_and_update": m0156,
     "20261224195620_salty_hemingway": m0157,
+    "20261226225124_shallow_martin_li": m0158,
   },
 };

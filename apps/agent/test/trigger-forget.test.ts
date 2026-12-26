@@ -85,6 +85,7 @@ const previewedWatchIds = async (
           plans.preview({
             noteIds: [],
             profileEntryIds: [],
+            contactDetailNames: [],
             routineIds: [],
             fileIds: [],
             triggerIds: [],

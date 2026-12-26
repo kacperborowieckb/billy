@@ -11,6 +11,7 @@ import type { PagePictures } from "../billy-page/page-pictures.ts";
 import type { RefusedLooks } from "../billy-page/refused-looks.ts";
 import type { BrowserTaskQueue } from "../browser-task/browser-task-queue.ts";
 import type { CoachingSignals } from "../coaching/coaching-signals.ts";
+import type { ContactDetails } from "../contact-details/contact-details.ts";
 import type { Files } from "../file/files.ts";
 import type { ForgetExecutor } from "../forget/forget-executor.ts";
 import type { ForgetPlans } from "../forget/forget-plans.ts";
@@ -57,6 +58,7 @@ export interface OwnerMessageToolServices
   readonly forgetExecutor: ForgetExecutor["Service"];
   readonly files: Files["Service"];
   readonly profile: Profile["Service"];
+  readonly contactDetails: ContactDetails["Service"];
   readonly preferences: OwnerPreferences["Service"];
   readonly proactiveMessages: ProactiveMessages["Service"];
   readonly schedules: Schedules["Service"];

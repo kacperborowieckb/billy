@@ -4,6 +4,7 @@ import { Outbox } from "../approval/outbox.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { BillyPages } from "../billy-page/billy-pages.ts";
 import { queuedSendOfferIdOf } from "../channels/undo-offer.ts";
+import { ContactDetails } from "../contact-details/contact-details.ts";
 import { GoalPlans } from "../goal-plan/goal-plans.ts";
 import { McpConnections } from "../mcp/mcp-connections.ts";
 import { isPinnedStoredTool } from "../mcp/mcp-stored-pin.ts";
@@ -69,6 +70,7 @@ export const undoItemsSection = Effect.fnUntraced(function* undoItemsSection(
     notes: yield* Notes,
     preferences: yield* OwnerPreferences,
     profile: yield* Profile,
+    contactDetails: yield* ContactDetails,
     routines: yield* Routines,
     followUpHabits: yield* FollowUpHabits,
     goalPlans: yield* GoalPlans,

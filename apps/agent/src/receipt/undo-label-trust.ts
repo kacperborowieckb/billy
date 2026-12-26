@@ -62,6 +62,7 @@ const hasUntrustedMute = (
 const tagsWithOwnWords = [
   "RemoveFollowUpHabit",
   "RestoreCoaching",
+  "RestoreContactDetail",
   "RestorePlannedJob",
   "RestoreProfileEntry",
   "RestoreStyleRules",

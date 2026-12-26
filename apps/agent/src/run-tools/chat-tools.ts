@@ -11,6 +11,8 @@ import {
 } from "../approval/proposal-tool-names.ts";
 import { withdrawProposalTool } from "../approval/withdraw-proposal-tool.ts";
 import { ownWordsOf } from "../background-job/job-start.ts";
+import { contactDetailsToolName } from "../contact-details/contact-details-tool-name.ts";
+import { contactDetailsTool } from "../contact-details/contact-details-tool.ts";
 import {
   forgetPreviewTool,
   forgetPreviewToolName,
@@ -87,6 +89,16 @@ export const ownerTools: readonly ToolDeclaration[] = [
     },
     offerable: true,
     make: (run) => updateProfileTool(profileToolServicesOf(run), run.eventId),
+  },
+  {
+    name: contactDetailsToolName,
+    facts: {
+      reads: [],
+      changes: ["profile and style"],
+      needsOwner: "in the chat",
+    },
+    make: ({ services, eventId }) =>
+      contactDetailsTool({ ...services, eventId }),
   },
   {
     name: settingsToolName,

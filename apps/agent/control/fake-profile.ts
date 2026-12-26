@@ -1,5 +1,10 @@
 import { Option, Schema } from "effect";
 
+import {
+  fakeContactDetailMessage,
+  isFakeContactDetailMessage,
+} from "./fake-contact-details.ts";
+
 export const fakeFactPrefix = "fact: ";
 
 export const fakeForgetFactPrefix = "forget fact: ";
@@ -13,6 +18,7 @@ const AddedFactSchema = Schema.fromJsonString(
 const decodeAdded = Schema.decodeUnknownOption(AddedFactSchema);
 
 export const isFakeFactMessage = (ownerText: string) =>
+  isFakeContactDetailMessage(ownerText) ||
   ownerText.startsWith(fakeFactPrefix) ||
   ownerText.startsWith(fakeForgetFactPrefix);
 
@@ -60,6 +66,9 @@ export const fakeFactMessage = (
   toolResult: string | undefined,
   systemText: string
 ) => {
+  if (isFakeContactDetailMessage(ownerText)) {
+    return fakeContactDetailMessage(ownerText, toolResult);
+  }
   if (ownerText.startsWith(fakeForgetFactPrefix)) {
     return fakeForgetFactMessage(ownerText, toolResult, systemText);
   }

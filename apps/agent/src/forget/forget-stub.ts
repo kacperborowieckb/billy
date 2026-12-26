@@ -1,6 +1,6 @@
 import { Schema } from "effect";
 
-import { journalRecordWithReplacedContent } from "../journal/journal-content.ts";
+import { journalRecordWithChangedContent } from "../journal/journal-content.ts";
 
 export const forgottenText = "Forgotten";
 
@@ -43,6 +43,6 @@ export const stubbedJournalRecord = (
   const parsed: unknown = Schema.decodeUnknownSync(
     Schema.fromJsonString(Schema.Unknown)
   )(record);
-  const redacted = journalRecordWithReplacedContent(parsed, forgottenText);
+  const redacted = journalRecordWithChangedContent(parsed, () => forgottenText);
   return scrubbedOf(JSON.stringify(redacted), forgottenIds);
 };

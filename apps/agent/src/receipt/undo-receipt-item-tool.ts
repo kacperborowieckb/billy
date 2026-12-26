@@ -23,9 +23,10 @@ import type { PageInverse } from "./page-inverse.ts";
 import { moveBriefBackWithQuietHours } from "./quiet-hours-brief-undo.ts";
 import type { QuietHoursBriefServices } from "./quiet-hours-brief-undo.ts";
 import { undoApprovalSummaryOf } from "./reversed-change.ts";
+import { runNoteInverse } from "./run-note-inverse.ts";
 import { isSetInverse, partsOfSet } from "./set-inverse.ts";
 import { changing } from "./tool-change.ts";
-import { closedOpenLoopOf, openOpenLoopOf } from "./undo-inverse-state.ts";
+import { isNoteInverse } from "./undo-inverse-state.ts";
 import type { InverseServices } from "./undo-inverse-state.ts";
 import type { UndoInverse } from "./undo-inverse.ts";
 import type { UndoOutput } from "./undo-output.ts";
@@ -125,6 +126,9 @@ const runLocalInverse = (
   eventId: string,
   inverse: LocalInverse
 ): Effect.Effect<boolean, unknown> => {
+  if (isNoteInverse(inverse)) {
+    return runNoteInverse(services.notes, eventId, inverse);
+  }
   switch (inverse._tag) {
     case "CancelSchedule": {
       return services.schedules
@@ -164,23 +168,8 @@ const runLocalInverse = (
         limits: services.profileLimits,
       });
     }
-    case "ReopenOpenLoop": {
-      return services.notes
-        .reopenOpenLoop({
-          ...closedOpenLoopOf(inverse),
-          eventId,
-          earlier: openOpenLoopOf(inverse),
-        })
-        .pipe(Effect.map(({ _tag }) => _tag === "Reopened"));
-    }
-    case "RestoreNote": {
-      return services.notes.restoreIfUnchanged(inverse, eventId);
-    }
-    case "RemoveNote": {
-      return services.notes.removeIfUnchanged(inverse, eventId);
-    }
-    case "RestoreReplacedNote": {
-      return services.notes.restoreReplacedIfUnchanged(inverse, eventId);
+    case "RestoreContactDetail": {
+      return services.contactDetails.putBackIfUnchanged(inverse, eventId);
     }
     case "RemoveFollowUpHabit": {
       return services.followUpHabits.remove(inverse.habitId);

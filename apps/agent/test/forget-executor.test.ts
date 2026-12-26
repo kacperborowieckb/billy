@@ -420,6 +420,7 @@ describe("the Forget executor", () => {
             const previewed = yield* plans.preview({
               noteIds: [falcon],
               profileEntryIds: [],
+              contactDetailNames: [],
               routineIds: [],
               fileIds: [],
               triggerIds: [],

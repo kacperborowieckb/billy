@@ -88,6 +88,7 @@ const previewOf = async (
           plans.preview({
             noteIds: request.noteIds,
             profileEntryIds: request.profileEntryIds ?? [],
+            contactDetailNames: [],
             routineIds: [],
             fileIds: [],
             triggerIds: [],

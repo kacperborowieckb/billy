@@ -2,6 +2,10 @@ import { Effect, Schema } from "effect";
 
 import { targetArguments } from "../approval/deciding-values.ts";
 import { ownerTurnOnlyReason } from "../approval/tool-gate.ts";
+import {
+  contactDetailNames as everyContactDetailName,
+  contactDetailWords,
+} from "../contact-details/contact-detail-names.ts";
 import { fileRecordsOf } from "../file/file-records.ts";
 import type { Files } from "../file/files.ts";
 import { goalPlanRecordsOf } from "../goal-plan/goal-plan-records.ts";
@@ -50,6 +54,14 @@ const ForgetPreviewInput = Schema.Struct({
     maxPickedProfileEntries,
     "Ids of the Profile entries to forget, from the Owner Context Block. Use [] when none."
   ),
+  contactDetailNames: Schema.optionalKey(
+    Schema.Array(Schema.Literals(everyContactDetailName)).pipe(
+      Schema.annotate({
+        description:
+          "Names of the Contact Details to forget. Each goes with every earlier value, and with each fact of the Profile that holds one.",
+      })
+    )
+  ),
   routineIds: Schema.optionalKey(
     IdListSchema(
       maxPickedRoutines,
@@ -77,10 +89,10 @@ const ForgetPreviewInput = Schema.Struct({
 });
 
 export const nothingPickedMessage =
-  "No preview was made, and nothing waits for the Owner. Pick at least one Note or Profile entry, then call forget_preview again.";
+  "No preview was made, and nothing waits for the Owner. Pick at least one record, then call forget_preview again.";
 
 export const unknownIdsMessage =
-  "No preview was made, and nothing waits for the Owner. One of the ids is not a stored Note or Profile entry. Search again and use the ids that the search returns.";
+  "No preview was made, and nothing waits for the Owner. One of the ids is not a stored record, or no value of a Contact Detail is kept. Search again and use the ids that the search returns.";
 
 export const tooManyMessage = `No preview was made, and nothing waits for the Owner. The set is too big. A Forget covers at most 50 Notes and 200 Turns. Ask the Owner for a narrower scope.`;
 
@@ -126,16 +138,17 @@ export const forgetPreviewTool = ({
     name: forgetPreviewToolName,
     ability: {
       group: "Forget",
-      hint: "Forget for good what the Owner asks you to forget, delete, or erase: Notes, Profile entries, Routines, Files, watches, and goal plans.",
+      hint: "Forget for good what the Owner asks you to forget, delete, or erase: Notes, Profile entries, Contact Details, Routines, Files, watches, and goal plans.",
     },
     description:
-      "Prepare a Forget of Notes, Profile entries, Routines, Files, watches, and goal plans that the Owner asked you to delete for good. Code expands the set and adds the copies in the chat history.",
+      "Prepare a Forget of Notes, Profile entries, Contact Details, Routines, Files, watches, and goal plans that the Owner asked you to delete for good. Code expands the set and adds the copies in the chat history.",
     inputSchema: ForgetPreviewInput,
     callClass: "AlwaysAsk",
     ownerTap: "InTheRun",
     decidingValues: ({
       noteIds,
       profileEntryIds,
+      contactDetailNames = [],
       routineIds = [],
       fileIds = [],
       watchIds = [],
@@ -164,6 +177,14 @@ export const forgetPreviewTool = ({
               profileEntryIds,
               profileRecords
             ),
+            ...targetArguments(
+              "contactDetailNames",
+              contactDetailNames,
+              everyContactDetailName.map((name) => ({
+                recordId: name,
+                labels: [contactDetailWords[name]],
+              }))
+            ),
             ...targetArguments("routineIds", routineIds, routineRecords),
             ...targetArguments("fileIds", fileIds, kept),
             ...targetArguments("watchIds", watchIds, watches),
@@ -176,6 +197,7 @@ export const forgetPreviewTool = ({
       {
         noteIds,
         profileEntryIds,
+        contactDetailNames = [],
         routineIds = [],
         fileIds = [],
         watchIds = [],
@@ -188,6 +210,7 @@ export const forgetPreviewTool = ({
             .preview({
               noteIds,
               profileEntryIds,
+              contactDetailNames,
               routineIds,
               fileIds,
               triggerIds: watchIds,
@@ -202,6 +225,7 @@ export const forgetPreviewTool = ({
                 pendingApprovalId: previewed.pendingApprovalId,
                 notes: previewed.noteCount,
                 profileEntries: previewed.profileEntryCount,
+                contactDetails: previewed.contactDetailCount,
                 routines: previewed.routineCount,
                 files: previewed.fileCount,
                 watches: previewed.watchCount,

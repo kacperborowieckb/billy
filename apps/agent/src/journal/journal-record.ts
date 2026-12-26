@@ -2,6 +2,7 @@ import { Schema } from "effect";
 
 import { callClasses } from "../approval/call-class.ts";
 import { ChannelNameSchema } from "../channels/channel-name.ts";
+import { contactDetailNames } from "../contact-details/contact-detail-names.ts";
 import { costLimitWindows } from "../cost-limit/cost-limit-setting.ts";
 import { goalPlanChanges } from "../goal-plan/goal-plan-values.ts";
 import {
@@ -142,6 +143,16 @@ export const JournalRecordSchema = Schema.TaggedUnion({
     kind: Schema.Literals(profileEntryKinds),
   },
   ProfileEntryRemoved: { eventId: IdText, entryId: IdText },
+  ContactDetailSet: {
+    eventId: IdText,
+    detailId: IdText,
+    name: Schema.Literals(contactDetailNames),
+  },
+  ContactDetailEnded: {
+    eventId: IdText,
+    detailId: IdText,
+    name: Schema.Literals(contactDetailNames),
+  },
   StyleWriterStarted: { eventId: IdText },
   ScheduleSet: { eventId: IdText, scheduleId: IdText },
   ScheduleChanged: {
@@ -374,6 +385,7 @@ export const JournalRecordSchema = Schema.TaggedUnion({
     ),
     noteIds: Schema.Array(IdText),
     profileEntryIds: Schema.Array(IdText),
+    contactDetailIds: Schema.optionalKey(Schema.Array(IdText)),
     routineIds: Schema.optionalKey(Schema.Array(IdText)),
     scheduleIds: Schema.Array(IdText),
     fileIds: Schema.optionalKey(Schema.Array(IdText)),
