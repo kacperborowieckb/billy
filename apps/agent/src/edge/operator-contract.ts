@@ -390,6 +390,14 @@ export const TelegramWebhookSettingSchema = Schema.Union([
 
 export type TelegramWebhookSetting = typeof TelegramWebhookSettingSchema.Type;
 
+export const ChromeStateSchema = Schema.Struct({
+  chrome: Schema.Literals(["not-used", "ready"]),
+});
+
+export type ChromeState = typeof ChromeStateSchema.Type;
+
+export const OperatorFailureSchema = Schema.Struct({ error: Schema.String });
+
 export const ListDevicesRequestSchema = Schema.Struct({
   ownerId: Schema.String.pipe(Schema.check(Schema.isMinLength(1))),
 });

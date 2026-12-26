@@ -20,6 +20,7 @@ import {
 } from "./setup-in-fake-world.ts";
 
 const newInstanceResources = [
+  "container-application billy-one-agent-ownercomputer",
   "d1-database billy-one-directory",
   "namespace billy-one-agent_McpHub",
   "namespace billy-one-agent_OwnerComputer",
@@ -58,7 +59,7 @@ describe("The setup of a new Instance", () => {
     expect(world.wrangler.runs.at(-1)?.config.vars).toMatchObject({
       MODEL_PATH: "anthropic",
       WEB_SEARCH_PROVIDER: "off",
-      BROWSER_ENGINE: "browser-run",
+      BROWSER_ENGINE: "computer",
       EDGE_PUBLIC_URL: "https://billy-one-agent.fake-operator.workers.dev",
     });
     expect(output).toContain("Web Search needs Cloudflare credits");
@@ -97,7 +98,7 @@ describe("The setup of a new Instance", () => {
     expect(output).not.toContain("Web Search needs");
   });
 
-  it("deploys with no container and with names of this Instance only", async () => {
+  it("deploys with no image and with names of this Instance only", async () => {
     const world = createFakeWorld();
     await world.setUp({ folder });
     await world.setUp({

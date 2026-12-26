@@ -1,5 +1,6 @@
 import { DateTime, Effect } from "effect";
 
+import { keepChromeReady } from "../browser/keep-chrome-ready.ts";
 import { Directory } from "../directory/directory.ts";
 import { deleteRemovedOwners } from "../owner-removal/delete-removed-owners.ts";
 import { OperatorMetrics } from "../tracing/operator-metrics.ts";
@@ -21,6 +22,7 @@ import {
 } from "./device-routes.ts";
 import { handleClientMetadata, handleMcpConnect } from "./mcp-connect.ts";
 import { handleOAuthCallback } from "./oauth-callback.ts";
+import { handlePrepareChrome } from "./operator-chrome-route.ts";
 import {
   handleAddClaimLink,
   handleReadClaim,
@@ -104,6 +106,7 @@ const handlers: Record<
   "GET /operator/running-version": handleReadRunningVersion,
   "POST /operator/telegram-webhook/set": handleSetTelegramWebhook,
   "POST /operator/telegram-webhook/remove": handleRemoveTelegramWebhook,
+  "POST /operator/chrome/prepare": handlePrepareChrome,
   "GET /operator/deliveries": handleReadDelivery,
   "GET /operator/traces": handleReadTrace,
   "GET /operator/cost-limits": handleReadCostLimits,
@@ -146,13 +149,21 @@ const handleRequest: ExportedHandlerFetchHandler<Env> = (request, env) => {
   );
 };
 
+const renewChrome = (env: Env) =>
+  keepChromeReady(env).pipe(
+    Effect.catchTag("BrowserFailed", ({ detail }) =>
+      Effect.logError("Chrome of the Owner Computer is not ready", detail)
+    )
+  );
+
 const handleScheduled: ExportedHandlerScheduledHandler<Env> = (
   { scheduledTime },
   env
 ) =>
   runLogged(
     deleteRemovedOwners(env, DateTime.makeUnsafe(scheduledTime)).pipe(
-      Effect.provide(Directory.layer(env.DIRECTORY))
+      Effect.provide(Directory.layer(env.DIRECTORY)),
+      Effect.ensuring(renewChrome(env))
     )
   );
 

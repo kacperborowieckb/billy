@@ -28,6 +28,10 @@ const AnswerSchema = Schema.Struct({
 
 const PageInfoSchema = Schema.Struct({ total_count: Schema.Number });
 
+const TokenInfoSchema = Schema.Struct({
+  next_page_token: Schema.optionalKey(Schema.String),
+});
+
 const CursorInfoSchema = Schema.Struct({
   cursor: Schema.optionalKey(Schema.String),
 });
@@ -106,6 +110,37 @@ const readAllPages = Effect.fnUntraced(function* readAllPages<A>(
   }
 });
 
+const readAllTokenPages = Effect.fnUntraced(function* readAllTokenPages<A>(
+  token: LoginToken,
+  path: string,
+  schema: Schema.Codec<A, unknown>
+) {
+  const items: A[] = [];
+  let pageToken: string | undefined;
+  do {
+    const query = new URLSearchParams(
+      pageToken === undefined ? {} : { page_token: pageToken }
+    );
+    const {
+      result,
+      info,
+      status,
+    }: Effect.Success<ReturnType<typeof callCloudflare>> =
+      yield* callCloudflare(token, {
+        method: "GET",
+        path: `${path}?${query}`,
+      });
+    items.push(...(yield* decodeAnswer(Schema.Array(schema), result, status)));
+    const next: typeof TokenInfoSchema.Type = yield* decodeAnswer(
+      TokenInfoSchema,
+      info,
+      status
+    );
+    pageToken = next.next_page_token;
+  } while (pageToken !== undefined);
+  return items;
+});
+
 export const listAccounts = (token: LoginToken) =>
   readAllPages(token, "/accounts", AccountSchema);
 
@@ -131,6 +166,8 @@ export const accountApiOf = (token: LoginToken, account: CloudflareAccount) => {
       call(request, Schema.Unknown).pipe(Effect.asVoid),
     readPages: <A>(path: string, schema: Schema.Codec<A, unknown>) =>
       readAllPages(token, `${accountPath}/${path}`, schema),
+    readTokenPages: <A>(path: string, schema: Schema.Codec<A, unknown>) =>
+      readAllTokenPages(token, `${accountPath}/${path}`, schema),
     readCursorPage: Effect.fnUntraced(function* readCursorPage<A>(
       {
         path,
@@ -170,6 +207,7 @@ const missingCodes: ReadonlySet<number | undefined> = new Set(
     containerApplication: 1609,
     database: 7404,
     bucket: 10_006,
+    machineSnapshot: 1000,
   })
 );
 

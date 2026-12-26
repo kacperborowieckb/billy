@@ -87,8 +87,6 @@ export const measureBundle = (target: BundleTarget) =>
         "deploy",
         target.entry,
         "--dry-run",
-        "--containers-rollout",
-        "none",
         "--outfile",
         bundlePath,
       ]);

@@ -1,3 +1,4 @@
+import type { ChromeState } from "../../src/edge/operator-contract.ts";
 import type { ModelPath } from "../../src/model-gateway/model-access.ts";
 import { defaultInstanceName } from "../instance/instance-names.ts";
 import type { Requirement } from "./account-readiness.ts";
@@ -174,21 +175,14 @@ export const finishedText = ({
   ].join("\n");
 };
 
-export const dockerMissingText = (instance: string, hasChrome: boolean) =>
-  [
-    "",
-    hasChrome
-      ? "This version has a new image for the Chrome of Billy, and he keeps the earlier one now."
-      : "Billy is ready. He looks at websites with a shared browser of Cloudflare now. More sites work with a Chrome of his own.",
-    `Setup builds it with Docker, and Docker does not run on this computer. Install or start it, and then run ${commandsOf(instance).setup} again:`,
-    "  https://docs.docker.com/get-started/get-docker/",
-  ].join("\n");
-
 export const chromeStartsText =
-  "\nNow Billy gets his own Chrome. You can chat with him in this time.";
+  "\nPreparing the Chrome of Billy. This can take 2 minutes. You can chat with him in this time.";
 
-export const chromeReadyText = (tookMilliseconds: number) =>
-  `Billy has his own Chrome. It took ${minutesAndSeconds(tookMilliseconds)}. His first look at a website can take 2 minutes.`;
+export const chromeTexts = {
+  ready: "Billy has his own Chrome. He can look at websites now.",
+  "not-used":
+    "BROWSER_ENGINE is browser-run, so Billy looks at websites with a shared browser of Cloudflare.",
+} as const satisfies Record<ChromeState["chrome"], string>;
 
-export const chromeFailedText = (instance: string) =>
-  `Billy himself works. Only the step for his Chrome did not finish. Run ${commandsOf(instance).setup} again. It goes on from there.`;
+export const chromeFailedText = (setupCommand: string) =>
+  `Billy himself works. Only his Chrome is not ready. He tries again each hour and when he needs it. To try now, run ${setupCommand} again.`;

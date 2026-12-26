@@ -17,7 +17,7 @@ export interface FakeImage {
 
 export interface FakeWorkerContainer {
   readonly applicationName: string;
-  readonly image: FakeImage;
+  readonly image?: FakeImage;
 }
 
 export interface FakeWorker {
@@ -47,6 +47,11 @@ export interface FakeContainerApplication {
   readonly runningMachines: number;
 }
 
+export interface FakeMachineSnapshot {
+  readonly id: string;
+  readonly applicationId: string;
+}
+
 export interface FakeDatabase {
   readonly id: string;
   readonly name: string;
@@ -64,6 +69,7 @@ export interface AccountContents {
   readonly workers: readonly FakeWorker[];
   readonly workflows: readonly FakeWorkflow[];
   readonly containerApplications: readonly FakeContainerApplication[];
+  readonly machineSnapshots: readonly FakeMachineSnapshot[];
   readonly images: readonly FakeImage[];
   readonly databases: readonly FakeDatabase[];
   readonly buckets: readonly string[];
@@ -77,6 +83,9 @@ export const contentsTogether = (
   workflows: parts.flatMap(({ workflows = [] }) => workflows),
   containerApplications: parts.flatMap(
     ({ containerApplications = [] }) => containerApplications
+  ),
+  machineSnapshots: parts.flatMap(
+    ({ machineSnapshots = [] }) => machineSnapshots
   ),
   images: parts.flatMap(({ images = [] }) => images),
   databases: parts.flatMap(({ databases = [] }) => databases),
@@ -106,6 +115,7 @@ export interface InstanceShape {
   readonly runningJobs?: number;
   readonly runningMachines?: number;
   readonly imageTags?: readonly string[];
+  readonly snapshots?: number;
 }
 
 export const instanceContents = ({
@@ -115,6 +125,7 @@ export const instanceContents = ({
   runningJobs = 0,
   runningMachines = 0,
   imageTags = ["wrangler-first"],
+  snapshots = 1,
 }: InstanceShape): AccountContents => {
   const workflowName = `${name}-background-job`;
   const databaseName = `${name}-directory`;
@@ -181,6 +192,10 @@ export const instanceContents = ({
         runningMachines,
       },
     ],
+    machineSnapshots: Array.from({ length: snapshots }, (_, index) => ({
+      id: `${name}-snapshot-${index}`,
+      applicationId: namespaceIdOf("OwnerComputer"),
+    })),
     images,
     databases: [{ id: databaseId, name: databaseName, sizeBytes: 131_072 }],
     buckets: [bucket],

@@ -23,7 +23,7 @@ export const configOfWorker = Effect.fnUntraced(function* configOfWorker(
     worker: { name, databaseId, bucket, runtimeSettings },
     release: { shipped },
   }: DeployedInstance,
-  changes: Pick<InstanceConfigOptions, "vars" | "chromeImage">
+  changes: Pick<InstanceConfigOptions, "vars">
 ) {
   if (databaseId === undefined) {
     return yield* new SetupFailed({

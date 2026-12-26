@@ -220,6 +220,13 @@ export const edgeRoutes = [
       "Removes the webhook of the Telegram bot of this Instance, before ./billy delete removes the Worker that holds the bot token. It answers with removed, not-set, or other-address: a webhook that points to a different address stays, because a different Instance can use the bot now. When Telegram does not answer, it answers 502. It reads no data of an Owner.",
   },
   {
+    method: "POST",
+    path: "/operator/chrome/prepare",
+    access: "Operator token as Authorization: Bearer",
+    purpose:
+      "Makes sure that this Instance has a fresh snapshot of a machine with Chrome, for ./billy setup. It answers with ready after the snapshot exists, which takes about 70 seconds when it must be made, or with not-used when BROWSER_ENGINE is browser-run. When the snapshot cannot be made, it answers 502 with the reason. The hourly cron does the same. It reads no data of an Owner.",
+  },
+  {
     method: "GET",
     path: "/operator/deliveries",
     access: "Operator token as Authorization: Bearer",

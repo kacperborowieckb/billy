@@ -24,6 +24,7 @@ const billy = instanceContents({
   runningJobs: 1,
   runningMachines: 1,
   imageTags: ["wrangler-first", "wrangler-second"],
+  snapshots: 2,
 });
 
 const foreignContents: Partial<AccountContents> = {
@@ -73,6 +74,8 @@ const resourcesOfBilly = createFakeCloudflare([
 const changesOfOneDelete = [
   "worker-secret OPERATOR_TOKEN of billy-agent",
   "worker billy-agent",
+  "machine-snapshot billy-snapshot-0",
+  "machine-snapshot billy-snapshot-1",
   "container-application billy-agent-ownercomputer",
   "workflow billy-background-job",
   "d1-database billy-directory",
@@ -98,7 +101,9 @@ afterEach(() => {
 });
 
 const withoutNamespacesAndJobs = (lines: readonly string[]) =>
-  lines.filter((line) => !/^(?:namespace|running|r2-file) /u.test(line));
+  lines.filter(
+    (line) => !/^(?:namespace|running|r2-file|machine-snapshot) /u.test(line)
+  );
 
 const nameOf = (line: string) => line.split(" ")[1] ?? "";
 
@@ -143,6 +148,7 @@ describe("the delete of an Instance", () => {
     expect(output).toContain("Cloudflare account: Home");
     expect(output).toContain("R2 bucket billy-files (1200 files, 8 KB)");
     expect(output).toContain("D1 database billy-directory (128 KB)");
+    expect(output).toContain("with its machines and 2 machine snapshots");
     expect(output).toContain(folder);
     for (const line of withoutNamespacesAndJobs(resourcesOfBilly)) {
       expect(output).toContain(nameOf(line));
@@ -185,6 +191,12 @@ describe("the delete of an Instance", () => {
     {
       kind: "container-application",
       left: ["Container application billy-agent-ownercomputer"],
+    },
+    {
+      kind: "machine-snapshot",
+      left: [
+        "Container application billy-agent-ownercomputer (with its machines and 2 machine snapshots)",
+      ],
     },
     { kind: "workflow", left: ["Workflow billy-background-job"] },
     { kind: "d1-database", left: ["D1 database billy-directory"] },

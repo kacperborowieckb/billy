@@ -47,7 +47,7 @@ export const bindingEntries: readonly StorageEntry[] = [
       treatment: "delete",
       findBy: [],
       reason:
-        "The Durable Object stores no row and no key. Code destroys the machine with its disk at the end of each session, at each Forget, and at the end of the account",
+        "The object of an Owner stores no row and no key. The object chrome-snapshot-keeper stores only the id of a machine snapshot with no Owner data. Code destroys the machine with its disk at the end of each session, at each Forget, and at the end of the account",
     },
     export: exportNone("Nothing stays after a session"),
   }),

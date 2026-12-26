@@ -103,6 +103,25 @@ const durableObjectParts = Effect.fnUntraced(function* durableObjectParts(
       ];
 });
 
+const SnapshotSchema = Schema.Struct({
+  id: Schema.String,
+  application_id: Schema.String,
+});
+
+const listMachineSnapshots = (api: AccountApi) =>
+  api.readTokenPages("containers/snapshots", SnapshotSchema);
+
+const deleteSnapshotsOf = Effect.fnUntraced(function* deleteSnapshotsOf(
+  api: AccountApi,
+  applicationId: string
+) {
+  const snapshots = yield* listMachineSnapshots(api);
+  yield* Effect.forEach(
+    snapshots.filter((snapshot) => snapshot.application_id === applicationId),
+    ({ id }) => deleted(api, "containers/snapshots", id)
+  );
+});
+
 const containerApplicationParts = Effect.fnUntraced(
   function* containerApplicationParts(
     api: AccountApi,
@@ -110,6 +129,7 @@ const containerApplicationParts = Effect.fnUntraced(
     { computerNamespaceIds }: PartReferences
   ) {
     const applications = yield* listContainerApplications(api);
+    const snapshots = yield* listMachineSnapshots(api);
     return applications
       .filter(
         ({ name, durable_objects: durableObjects }) =>
@@ -117,12 +137,19 @@ const containerApplicationParts = Effect.fnUntraced(
           (durableObjects?.namespace_id !== undefined &&
             computerNamespaceIds.includes(durableObjects.namespace_id))
       )
-      .map(({ id, name }) => ({
-        label: `Container application ${name}`,
-        details: "with its machines",
-        namedOnlyByWorker: name !== containerApplication,
-        remove: deleted(api, "containers/applications", id),
-      }));
+      .map(({ id, name }) => {
+        const { length } = snapshots.filter(
+          (snapshot) => snapshot.application_id === id
+        );
+        return {
+          label: `Container application ${name}`,
+          details: `with its machines and ${counted(length, "machine snapshot")}`,
+          namedOnlyByWorker: name !== containerApplication,
+          remove: deleteSnapshotsOf(api, id).pipe(
+            Effect.andThen(deleted(api, "containers/applications", id))
+          ),
+        };
+      });
   }
 );
 

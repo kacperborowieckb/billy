@@ -1108,12 +1108,13 @@
         "browser-tab is the one driver for both engines, over cdp-connection, a small client for the Chrome DevTools Protocol that fails each waiting command when the connection drops.",
         "read-page-tree makes the text, the elements, and the parts (the text with the number of each element at its place) of a look from a DOM snapshot, in the Worker and not in the page. personal-data finds the fields that ask for personal data, and a look names them in asksFor and formAsksFor.",
         "The contract has no request header. No caller reads or sets one.",
-        "The owner-computer directory holds the image of the machine: a visible Chrome with its own sandbox on, as a user without root rights."
+        "Each machine starts from one snapshot for all Owners. chrome-snapshots keeps it in the object chrome-snapshot-keeper, make-chrome-snapshot makes it from an image of Cloudflare with the commands of chrome-scripts, and keep-chrome-ready renews it for the hourly cron and for setup."
       ],
-      "roots": ["apps/agent/src/browser", "apps/agent/owner-computer"],
+      "roots": ["apps/agent/src/browser"],
       "docs": [
         "docs/areas/browser.md",
         "docs/decisions/0128-the-owner-computer-and-the-browser-engine.md",
+        "docs/decisions/0160-chrome-starts-from-a-machine-snapshot.md",
         "docs/decisions/0129-the-browser-task-and-its-step-classes.md",
         "docs/decisions/0130-site-identity.md",
         "docs/decisions/0139-billy-picks-the-form-of-a-job-result.md"
@@ -1363,7 +1364,7 @@
         "invite add makes the Telegram link of an invite through the Operator route, invite list shows each invite with its state, and invite cancel ends an unused invite (decision 0116); invite flow proves the whole path on a local Worker with fakes.",
         "invite remove asks for confirmation with the name of the friend and the deletion date and ends their access, and invite undo-removal gives it back (decision 0117); invite removal-flow proves the removal, the undo, and the deletion with a moved clock and a check of each store.",
         "setup makes one Instance in a Cloudflare account: it checks each value before it makes a resource, deploys the Worker, connects the Telegram bot, and waits for the first message of Billy; ./billy setup starts it from a fresh clone.",
-        "After the first message, setup builds the image of the Owner Computer with Docker, deploys the container, and changes the engine to computer (control/setup/add-chrome.ts, docs/areas/self-hosting.md).",
+        "After the first message, setup asks the Worker to make the snapshot with Chrome ready (control/setup/prepare-chrome.ts, docs/areas/self-hosting.md).",
         "A second run of setup goes on from the state of the account and updates the Instance to the version of the clone; the settings and secrets of the Instance stay (control/setup, docs/areas/self-hosting.md).",
         "delete removes one Instance with all its resources from a Cloudflare account after the Operator types its name, and ./billy delete starts it from a fresh clone (docs/areas/self-hosting.md).",
         "The launcher ./billy (tools/launch-billy.mjs) checks Node.js and pnpm, says how to get a missing one, installs the packages of the agent, and runs one command of this CLI; its list of commands is in that file."
@@ -1387,7 +1388,7 @@
         "docs/areas/self-hosting.md",
         "docs/decisions/0154-self-hosting-is-a-clone-and-one-command.md",
         "docs/decisions/0156-an-update-keeps-the-settings-of-the-operator.md",
-        "docs/decisions/0157-setup-adds-the-real-chrome-after-the-first-message.md",
+        "docs/decisions/0160-chrome-starts-from-a-machine-snapshot.md",
         "docs/decisions/0155-the-person-makes-the-telegram-bot-in-botfather.md"
       ]
     },
