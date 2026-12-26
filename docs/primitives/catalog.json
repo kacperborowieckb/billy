@@ -1334,7 +1334,9 @@
         "device list and device revoke list the Devices of an Owner and revoke one through the Operator routes; a revoke closes the open socket of that Device.",
         "claim link makes the link and the QR code for the first Owner, claim status shows the state, claim wait waits for the claim and the first message, and claim flow proves the whole path on local Workers with fakes. Setup code uses claim.ts (makeClaimLink, readClaim, waitForClaim, waitForFirstMessage).",
         "invite add makes the Telegram link of an invite through the Operator route, invite list shows each invite with its state, and invite cancel ends an unused invite (decision 0116); invite flow proves the whole path on a local Worker with fakes.",
-        "invite remove asks for confirmation with the name of the friend and the deletion date and ends their access, and invite undo-removal gives it back (decision 0117); invite removal-flow proves the removal, the undo, and the deletion with a moved clock and a check of each store."
+        "invite remove asks for confirmation with the name of the friend and the deletion date and ends their access, and invite undo-removal gives it back (decision 0117); invite removal-flow proves the removal, the undo, and the deletion with a moved clock and a check of each store.",
+        "delete removes one Instance with all its resources from a Cloudflare account after the Operator types its name, and ./billy delete starts it from a fresh clone (docs/areas/self-hosting.md).",
+        "The launcher ./billy (tools/launch-billy.mjs) checks Node.js and pnpm, says how to get a missing one, installs the packages of the agent, and runs one command of this CLI; its list of commands is in that file."
       ],
       "roots": ["apps/agent/control"],
       "docs": [
@@ -1351,7 +1353,8 @@
         "docs/decisions/0092-mobile-channel.md",
         "docs/areas/mobile-channel.md",
         "docs/areas/routines.md",
-        "docs/decisions/0117-removal-and-forget-me-for-the-account.md"
+        "docs/decisions/0117-removal-and-forget-me-for-the-account.md",
+        "docs/areas/self-hosting.md"
       ]
     },
     {
@@ -2164,10 +2167,27 @@
         "It answers with the shapes and codes that a real account gave on 2026-12-26 (docs/research/2026-12-26-cloudflare-instance-delete.md).",
         "The answers of an account with no paid plan, no R2, or no subdomain, and of a refused change, are not proven: no real account gave them.",
         "instanceContents makes the parts of one Instance, so an account can hold Instances with similar names and foreign resources.",
-        "stopAfterChanges ends the network after a number of changes, refuse refuses one kind of change, resourcesOf lists what is in an account, and changes lists each change."
+        "stopAfterChanges ends the network after a number of changes, refuse refuses one kind of change, resourcesOf lists what is in an account, and changes lists each change.",
+        "It takes a new Worker secret and records only its name."
       ],
       "roots": ["apps/agent/control/fake-cloudflare"],
-      "docs": ["docs/decisions/0008-workers-paid-plan.md"]
+      "docs": [
+        "docs/decisions/0008-workers-paid-plan.md",
+        "docs/areas/self-hosting.md"
+      ]
+    },
+    {
+      "id": "cloudflare-account-access",
+      "purpose": [
+        "The Cloudflare access of the commands that set up and delete an Instance.",
+        "logInToCloudflare uses the login of wrangler, starts it when there is none, and gives a token that it reads again after one minute, because the token is short-lived.",
+        "openAccount lists the accounts, asks only when there is more than one, and gives the API of that account: call, read, change, readPages, and readCursorPage.",
+        "missingAsNone changes only the known answers for a missing resource to none.",
+        "container-registry lists and deletes the image tags of one repository.",
+        "fetch comes from FetchHttpClient.Fetch, so a test gives the fetch of fake-cloudflare."
+      ],
+      "roots": ["apps/agent/control/cloudflare"],
+      "docs": ["docs/areas/self-hosting.md"]
     }
   ]
 }

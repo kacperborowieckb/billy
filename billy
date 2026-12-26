@@ -1,0 +1,11 @@
+#!/bin/sh
+set -eu
+
+repository=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P)
+
+if ! command -v node >/dev/null 2>&1; then
+  echo "Billy needs Node.js. Get it at https://nodejs.org/en/download and run the command again." >&2
+  exit 1
+fi
+
+exec node "$repository/tools/launch-billy.mjs" "$@"

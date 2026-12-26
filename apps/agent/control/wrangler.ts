@@ -51,6 +51,29 @@ export const runWranglerAttached = Effect.fnUntraced(
   }
 );
 
+export const readWranglerOutput = Effect.fnUntraced(
+  function* readWranglerOutput(
+    args: readonly string[],
+    env: Readonly<Record<string, string>>
+  ) {
+    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+    const handle = yield* spawner.spawn(wranglerCommand(args, "pipe", env));
+    const [output] = yield* Effect.all(
+      [
+        handle.stdout.pipe(Stream.decodeText(), Stream.mkString),
+        Stream.runDrain(handle.stderr),
+      ],
+      { concurrency: "unbounded" }
+    );
+    const exitCode = yield* handle.exitCode;
+    if (exitCode !== 0) {
+      return yield* new WranglerFailed({ args, exitCode, output: "" });
+    }
+    return output;
+  },
+  Effect.scoped
+);
+
 export const runWranglerQuietly = Effect.fnUntraced(
   function* runWranglerQuietly(args: readonly string[]) {
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
