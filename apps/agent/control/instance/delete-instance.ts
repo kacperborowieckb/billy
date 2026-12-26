@@ -3,6 +3,7 @@ import { Console, Duration, Effect, Option } from "effect";
 import type { AccountApi } from "../cloudflare/cloudflare-api.ts";
 import {
   allDeletedText,
+  checkText,
   confirmationText,
   deletedText,
   leftText,
@@ -10,6 +11,7 @@ import {
   notDeletedText,
   nothingFoundText,
   onlyYouText,
+  webhookStartText,
   webhookText,
   webhookWithoutWorkerText,
   wrongNameText,
@@ -71,6 +73,7 @@ const removeWorkerFirst = Effect.fnUntraced(function* removeWorkerFirst(
     yield* Console.log(webhookWithoutWorkerText);
     return yield* removeAll(otherParts);
   }
+  yield* Console.log(webhookStartText);
   yield* Console.log(
     webhookText(yield* removeTelegramWebhook(api, worker.value.name))
   );
@@ -189,6 +192,7 @@ export const deleteInstance = Effect.fnUntraced(function* deleteInstance<E, R>({
   }
 
   const notRemoved = yield* removeWorkerFirst(api, worker, otherParts);
+  yield* Console.log(checkText);
   const nothingIsLeft = yield* reportWhatIsLeft(api, names, {
     references: allReferences(
       referencesFor(names)(worker),

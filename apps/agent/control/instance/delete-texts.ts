@@ -40,6 +40,11 @@ export const wrongNameText =
 export const nothingFoundText = (accountName: string, instance: string) =>
   `The Cloudflare account ${accountName} has nothing of an Instance with the name ${instance}. Nothing was deleted.`;
 
+export const webhookStartText =
+  "Removing the webhook of the Telegram bot. This can need a minute...";
+
+export const checkText = "Reading the account again. This can need a minute...";
+
 const botAdvice =
   "A new Billy with the same bot replaces it. Without a new Billy, delete the bot in BotFather.";
 
