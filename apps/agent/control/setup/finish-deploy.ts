@@ -1,5 +1,6 @@
-import { Console, Effect, Schema } from "effect";
+import { Console, Effect, Option, Schema } from "effect";
 
+import { missingAsNone } from "../cloudflare/cloudflare-api.ts";
 import type { AccountApi } from "../cloudflare/cloudflare-api.ts";
 import type { InstanceNames } from "../instance/instance-names.ts";
 import type { InstanceWorker } from "../instance/instance-worker.ts";
@@ -15,23 +16,26 @@ const SchedulesSchema = Schema.Struct({
 
 const WorkflowSchema = Schema.Struct({ script_name: Schema.String });
 
-const isDeployComplete = (
+const isDeployComplete = Effect.fnUntraced(function* isDeployComplete(
   api: AccountApi,
   { worker, workflow }: InstanceNames
-) =>
-  Effect.all(
-    [
-      api
-        .read(`workers/scripts/${worker}/subdomain`, AddressSchema)
-        .pipe(Effect.map(({ enabled }) => enabled)),
-      api
-        .read(`workers/scripts/${worker}/schedules`, SchedulesSchema)
-        .pipe(Effect.map(({ schedules }) => schedules.length > 0)),
-      api
-        .read(`workflows/${workflow}`, WorkflowSchema)
-        .pipe(Effect.map(({ script_name: owner }) => owner === worker)),
-    ].map((check) => check.pipe(Effect.orElseSucceed(() => false)))
-  ).pipe(Effect.map((checks) => checks.every(Boolean)));
+) {
+  const workerPath = `workers/scripts/${worker}`;
+  const address = yield* api.read(`${workerPath}/subdomain`, AddressSchema);
+  const { schedules } = yield* api.read(
+    `${workerPath}/schedules`,
+    SchedulesSchema
+  );
+  const owned = yield* api
+    .read(`workflows/${workflow}`, WorkflowSchema)
+    .pipe(missingAsNone);
+  return (
+    address.enabled &&
+    schedules.length > 0 &&
+    Option.isSome(owned) &&
+    owned.value.script_name === worker
+  );
+});
 
 export const finishStoppedDeploy = Effect.fnUntraced(
   function* finishStoppedDeploy(

@@ -13,6 +13,7 @@ import {
   connectToExistingWorker,
   waitUntilWorkerAnswers,
 } from "./instance-connection.ts";
+import { cloudflareFailuresWithNextStep } from "./next-step.ts";
 import { SetupFailed } from "./setup-failed.ts";
 import type { SetupQuestions } from "./setup-questions.ts";
 import {
@@ -85,15 +86,6 @@ const deployOrConnect = Effect.fnUntraced(function* deployOrConnect({
   return { running, mayMoveBot };
 });
 
-const withNextStep =
-  (instance: string) =>
-  ({ message }: { readonly message: string }) =>
-    Effect.fail(
-      new SetupFailed({
-        message: `${message}\nThen run ${commandsOf(instance).setup} again. It goes on from here.`,
-      })
-    );
-
 export const setupInstance = Effect.fnUntraced(
   function* setupInstance(setup: InstanceSetup) {
     const { instance, folder, questions } = setup;
@@ -121,10 +113,5 @@ export const setupInstance = Effect.fnUntraced(
     );
   },
   (effect, { instance }) =>
-    effect.pipe(
-      Effect.catchTags({
-        CloudflareNotReached: withNextStep(instance),
-        CloudflareRefused: withNextStep(instance),
-      })
-    )
+    effect.pipe(Effect.catchTags(cloudflareFailuresWithNextStep(instance)))
 );

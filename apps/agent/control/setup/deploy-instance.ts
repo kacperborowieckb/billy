@@ -77,8 +77,8 @@ export const deployWorker = (
   }: { readonly config: InstanceConfig; readonly secrets: InstanceSecrets },
   advice: string
 ) =>
-  inPrivateFolder((folder) =>
-    Effect.gen(function* deployWorkerEffect() {
+  inPrivateFolder(
+    Effect.fnUntraced(function* deployWorkerIn(folder: string) {
       const configFile = yield* writePrivateJson(
         folder,
         "wrangler.json",

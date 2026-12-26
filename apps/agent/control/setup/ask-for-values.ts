@@ -51,7 +51,6 @@ export const waitUntilAccountIsReady = (
 
 export interface ChosenBot {
   readonly token: Redacted.Redacted;
-  readonly username: string;
   readonly mayMove: boolean;
 }
 
@@ -67,10 +66,10 @@ const askForUsableBot = Effect.fnUntraced(function* askForUsableBot(
     );
     yield* Console.log(`Telegram knows the bot @${username}.`);
     if (webhookUrl === "") {
-      return { token, username, mayMove: false } satisfies ChosenBot;
+      return { token, mayMove: false } satisfies ChosenBot;
     }
     if (yield* questions.confirmBotMove(addressShownFor(webhookUrl))) {
-      return { token, username, mayMove: true } satisfies ChosenBot;
+      return { token, mayMove: true } satisfies ChosenBot;
     }
     yield* Console.log("Paste the token of a different bot.");
   }
