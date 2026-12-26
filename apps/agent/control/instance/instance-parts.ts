@@ -108,6 +108,20 @@ const SnapshotSchema = Schema.Struct({
   application_id: Schema.String,
 });
 
+const listMachineSnapshots = (api: AccountApi) =>
+  api.readTokenPages("containers/snapshots", SnapshotSchema);
+
+const deleteSnapshotsOf = Effect.fnUntraced(function* deleteSnapshotsOf(
+  api: AccountApi,
+  applicationId: string
+) {
+  const snapshots = yield* listMachineSnapshots(api);
+  yield* Effect.forEach(
+    snapshots.filter((snapshot) => snapshot.application_id === applicationId),
+    ({ id }) => deleted(api, "containers/snapshots", id)
+  );
+});
+
 const containerApplicationParts = Effect.fnUntraced(
   function* containerApplicationParts(
     api: AccountApi,
@@ -115,10 +129,7 @@ const containerApplicationParts = Effect.fnUntraced(
     { computerNamespaceIds }: PartReferences
   ) {
     const applications = yield* listContainerApplications(api);
-    const snapshots = yield* api.readTokenPages(
-      "containers/snapshots",
-      SnapshotSchema
-    );
+    const snapshots = yield* listMachineSnapshots(api);
     return applications
       .filter(
         ({ name, durable_objects: durableObjects }) =>
@@ -127,16 +138,16 @@ const containerApplicationParts = Effect.fnUntraced(
             computerNamespaceIds.includes(durableObjects.namespace_id))
       )
       .map(({ id, name }) => {
-        const ownSnapshots = snapshots.filter(
-          ({ application_id: application }) => application === id
+        const { length } = snapshots.filter(
+          (snapshot) => snapshot.application_id === id
         );
         return {
           label: `Container application ${name}`,
-          details: `with its machines and ${counted(ownSnapshots.length, "machine snapshot")}`,
+          details: `with its machines and ${counted(length, "machine snapshot")}`,
           namedOnlyByWorker: name !== containerApplication,
-          remove: Effect.forEach(ownSnapshots, (snapshot) =>
-            deleted(api, "containers/snapshots", snapshot.id)
-          ).pipe(Effect.andThen(deleted(api, "containers/applications", id))),
+          remove: deleteSnapshotsOf(api, id).pipe(
+            Effect.andThen(deleted(api, "containers/applications", id))
+          ),
         };
       });
   }

@@ -5,6 +5,7 @@ import { machineSize, stopMachine } from "./computer-machine.ts";
 export const baseImage = "cloudflare/debian-trixie";
 
 const installTimeoutMillis = 4 * 60 * 1000;
+const saveTimeoutMillis = 2 * 60 * 1000;
 const inactivityTimeoutMillis = 5 * 60 * 1000;
 const longestReason = 500;
 
@@ -23,6 +24,20 @@ const installChrome = async (container: Container) => {
   }
 };
 
+const saveSnapshot = async (container: Container) => {
+  const saved = await Promise.race([
+    container.snapshotContainer({ name: "chrome" }),
+    scheduler.wait(saveTimeoutMillis),
+  ]);
+  if (saved === undefined) {
+    throw new BrowserFailed({
+      reason: "engine_unavailable",
+      detail: "Cloudflare did not save the machine with Chrome in time",
+    });
+  }
+  return saved.id;
+};
+
 export const makeChromeSnapshot = async (container: Container) => {
   await stopMachine(container);
   try {
@@ -34,8 +49,7 @@ export const makeChromeSnapshot = async (container: Container) => {
     });
     await container.setInactivityTimeout(inactivityTimeoutMillis);
     await installChrome(container);
-    const { id } = await container.snapshotContainer({ name: "chrome" });
-    return id;
+    return await saveSnapshot(container);
   } finally {
     await stopMachine(container);
   }

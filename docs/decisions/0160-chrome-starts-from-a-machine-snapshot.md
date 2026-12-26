@@ -48,8 +48,8 @@ The code of this decision then ran on a temporary Worker, on a computer where Do
 ## Consequences
 
 - Without a snapshot, the first look of an Instance waits about 70 to 100 seconds. Setup makes it before the person needs it.
-- Billy depends on two outside servers when he makes a snapshot: the package servers of Debian and of Google. When one fails, the earlier snapshot goes on, until Cloudflare removes it after 30 days.
-- The version of Chrome is not pinned. A bad version of Chrome reaches each Instance in at most a week.
+- Billy depends on two outside servers when he makes a snapshot: the package servers of Debian and of Google. When one fails in the weekly renewal, the earlier snapshot goes on, until Cloudflare removes it after 30 days. After an update with new install commands, there is no earlier one to use.
+- The version of Chrome is not pinned. A bad version of Chrome reaches each Instance in at most a week. Nothing checks that Chrome starts before the new snapshot replaces the good one.
 - An earlier snapshot stays at Cloudflare until it is 30 days old, because a Worker cannot delete one.
 - A snapshot stays when its container application is deleted. So `./billy delete` deletes the snapshots first.
 

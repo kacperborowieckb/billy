@@ -113,7 +113,7 @@ The look-ups with the real model of [#1086](https://github.com/kacperborowieckb/
 - **Who makes it.** The object `chrome-snapshot-keeper` of the class `OwnerComputer`. It belongs to no Owner. It stores the id of the snapshot, the commands that made it, and the time. Two callers at the same time get the same snapshot.
 - **When.** When a session needs it and there is none, when setup asks (`POST /operator/chrome/prepare`), and in the hourly cron when it is older than 7 days. So Chrome is at most about a week old. New commands in a new version of Billy also make a new one. The making takes about 70 to 100 seconds.
 - **A lost snapshot.** When a machine stops before Chrome answers, the session asks for a new snapshot and tries one time more. A second failure ends with `engine_unavailable`.
-- **A failure to make it** keeps the earlier snapshot. The cron tries again each hour.
+- **A failure to make it** in the weekly renewal keeps the earlier snapshot. When there is no snapshot, or a new version has new commands, a look fails with `engine_unavailable` until one is made. The cron tries again each hour.
 
 ## Known limits
 
