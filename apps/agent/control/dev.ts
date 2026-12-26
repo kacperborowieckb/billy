@@ -66,6 +66,8 @@ export const runLocalWorker = Effect.fnUntraced(function* runLocalWorker({
       "--var",
       `AI_GATEWAY_URL:${fakes.aiGatewayUrl}`,
       "--var",
+      `ANTHROPIC_API_URL:${fakes.anthropicApiUrl}`,
+      "--var",
       `AI_GATEWAY_TOKEN:${fakeGatewayToken}`,
       "--var",
       `LOCAL_BROWSER_URL:${localBrowserUrl}`,

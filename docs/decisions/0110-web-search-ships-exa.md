@@ -8,6 +8,8 @@ Issue [#826](https://github.com/kacperborowieckb/billy/issues/826), spec [#799](
 
 This record changes one rule of [0051](archive/0051-web-search.md): the shipped value of `WEB_SEARCH_PROVIDER`. The other rules of Web Search do not change. The current rules are in the Web Search section of [MCP Connections](../areas/mcp-connections.md#web-search).
 
+Extended by [0153](0153-a-second-model-path-with-an-anthropic-key.md): `WEB_SEARCH_PROVIDER` also takes `off`.
+
 ## Facts that the decision uses
 
 - `ceramic` is a lexical (keyword) search engine. The model sends whole sentences.

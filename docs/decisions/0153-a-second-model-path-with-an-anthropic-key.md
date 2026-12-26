@@ -9,7 +9,7 @@ Issue [#1237](https://github.com/kacperborowieckb/billy/issues/1237), part of th
 It supersedes in part:
 
 - [0005](0005-model-transport-and-billing.md): "All model calls go through Cloudflare AI Gateway" is true only for the path `ai-gateway`.
-- [0110](0110-web-search-ships-exa.md): `WEB_SEARCH_PROVIDER` also takes `off`.
+- [0110](0110-web-search-ships-exa.md): `WEB_SEARCH_PROVIDER` also takes `off`. The shipped value stays `exa`.
 
 ## Context
 
