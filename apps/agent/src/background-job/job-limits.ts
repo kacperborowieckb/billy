@@ -44,12 +44,18 @@ const jobCostUsd = Effect.fnUntraced(function* jobCostUsd(
   );
 });
 
+const isCostCapReached = (
+  allowanceFrom: Pick<JobUse, "costUsd">,
+  costUsd: number,
+  { jobCostCapUsd }: Pick<BehaviorConfig, "jobCostCapUsd">
+) => costUsd - allowanceFrom.costUsd >= jobCostCapUsd;
+
 export const reachedLimitOf = (
   allowanceFrom: JobUse,
   use: JobUse,
   behavior: AllowanceBehavior
 ): Option.Option<JobLimit> => {
-  if (use.costUsd - allowanceFrom.costUsd >= behavior.jobCostCapUsd) {
+  if (isCostCapReached(allowanceFrom, use.costUsd, behavior)) {
     return Option.some("cost");
   }
   if (use.jobTurns - allowanceFrom.jobTurns >= behavior.jobMaxJobTurns) {
@@ -106,8 +112,11 @@ const isJobMoneySpent = Effect.fnUntraced(function* isJobMoneySpent(
   if (hasDailyBudget(origin)) {
     return yield* isBudgetSpent(origin, behavior);
   }
-  const costUsd = yield* jobCostUsd(jobId, behavior);
-  return costUsd - allowance.from.costUsd >= behavior.jobCostCapUsd;
+  return isCostCapReached(
+    allowance.from,
+    yield* jobCostUsd(jobId, behavior),
+    behavior
+  );
 });
 
 export const jobMoneyCheckOf = Effect.fnUntraced(function* jobMoneyCheckOf(

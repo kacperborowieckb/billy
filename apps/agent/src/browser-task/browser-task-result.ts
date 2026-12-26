@@ -29,7 +29,7 @@ const blockReasons = ["block_page", "challenge", "excluded_site"] as const;
 
 export type BrowserTaskBlockReason = (typeof blockReasons)[number];
 
-const endedFailureReasons = ["step_limit"] as const;
+const retiredFailureReasons = ["step_limit"] as const;
 
 const ownFailureReasons = [
   "page_error",
@@ -51,7 +51,7 @@ export const browserTaskReasons = [
     ...blockReasons,
     ...browserFailureReasons,
     ...ownFailureReasons,
-    ...endedFailureReasons,
+    ...retiredFailureReasons,
   ]),
 ];
 

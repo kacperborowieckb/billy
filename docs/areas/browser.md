@@ -64,12 +64,12 @@ The look-ups with the real model of [#1086](https://github.com/kacperborowieckb/
 | --- | --- | --- |
 | Moves in a row with nothing new | `browserTaskMaxMovesWithNothingNew`, 10 | The longest such row in a task that then went on well had 7 moves: a late popup covered each button of the page. A usual look-up has 0 to 3. |
 | Time of one task | `jobTurnTimeLimitMillis` minus one model call timeout, 4.5 minutes | A task ran for 7 to 42 seconds from its first look. The Owner waited 37 to 72 seconds for the full answer. The slowest task with 20 moves ran for 210 seconds. |
-| Money of one job | `jobCostCapUsd`, 0.5 USD, or the daily Budget | With Haiku 5.5 a move costs 0.0005 to 0.003 USD, and a task 0.003 to 0.035 USD. With Sonnet 5.5 a task cost 0.044 to 0.39 USD. The machine is at most 0.20 USD for an hour. |
+| Money of one job | `jobCostCapUsd`, 0.5 USD, or the daily Budget | With Haiku 5.5 a move costs 0.0005 to 0.003 USD, and a task 0.003 to 0.029 USD. With Sonnet 5.5 a task cost 0.044 to 0.39 USD. The machine is at most 0.20 USD for an hour. |
 
 - **Time and money are the limits of the job.** Only the count of moves with nothing new belongs to the task.
 - **The number of moves is a goal, not a limit.** A usual look-up needs at most 10 moves. A search from the home page of a site and a form need more.
-- **The cost in a Goal Job.** With Haiku 5.5, the [Self-started Budget](schedules-and-proactivity.md#budgets) of a day (0.15 USD) pays for some Browser Tasks. When it is used up during a task, the task ends, and the job [waits for the next local day](background-jobs.md#the-budget-wait).
-- **The cost comes from what the model reads.** A move reads 5,000 to 15,000 tokens: about 3,500 of fixed text, and else the page view and the steps so far. The page view is 17% to 66% of it. A picture goes to the model only when the page has no text.
+- **The cost in a Goal Job.** With Haiku 5.5, the [Self-started Budget](schedules-and-proactivity.md#budgets) of a day pays for some Browser Tasks. When it is used up during a task, the task ends, and the job [waits for the next local day](background-jobs.md#the-budget-wait).
+- **The cost comes from what the model reads.** A move reads 5,000 to 15,000 tokens: about 3,500 of fixed text, and else the page view and the steps so far. The page view is 17% to 66% of the characters. A picture goes to the model only when the page has no text.
 
 ## The Browser Engine
 
