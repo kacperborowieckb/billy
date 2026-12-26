@@ -96,7 +96,7 @@ export const newVersionSilentText = (
 ) =>
   [
     `The new version is deployed, but Billy does not answer with it. Wait a minute, and then run ${commandsOf(instance).setup} again.`,
-    "If it fails again, go back to the earlier version. The data stays:",
+    "If it fails again, go back to the earlier version at once. Do not do this later: after Billy worked with the new version, the earlier one cannot always read his data.",
     `  cd apps/agent && pnpm exec wrangler rollback ${earlierVersionId} --name ${worker}`,
   ].join("\n");
 

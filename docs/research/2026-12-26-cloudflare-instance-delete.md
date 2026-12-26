@@ -109,6 +109,12 @@ These facts are for setup ([#1240](https://github.com/kacperborowieckb/billy/iss
 - When the Worker is gone and the D1 database and the bucket stay, a deploy finds them by name and uses them again.
 - A deploy that lost the network left a new Worker next to the old container application.
 
+These facts are from the real run of #1240:
+
+- `wrangler deploy --containers-rollout none` keeps the container of the Worker, also when the config has no `containers`.
+- `PATCH /workers/scripts/<name>/settings` drops the container from the metadata of the Worker. `PUT /workers/scripts/<name>/secrets` keeps it.
+- After `wrangler rollback`, `PUT .../secrets` fails with code 10215 until a new version is deployed.
+
 ## Open question: the layers of a deleted image
 
 An image delete removes the manifest. After it, the registry still had the layers (394 MB for the Chrome image). This does not prove that unused layers stay, because an image that was in the account before uses the same layers. `wrangler containers images delete` sends one more call for them, `PUT /v2/gc/layers`. That call has no name in it: it asks the registry to remove each layer of the **account** that no image uses.
