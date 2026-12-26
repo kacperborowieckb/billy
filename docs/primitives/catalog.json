@@ -2153,6 +2153,18 @@
         "docs/decisions/0149-billy-looks-at-each-page-before-he-stores-it.md",
         "docs/decisions/0150-a-change-of-a-billy-page-is-the-next-version-and-its-undo-brings-the-old-one-back.md"
       ]
+    },
+    {
+      "id": "fake-cloudflare",
+      "purpose": [
+        "A fake Cloudflare API and container registry with no network, for tests of the commands that set up and delete an Instance (createFakeCloudflare).",
+        "It answers with the shapes and codes that a real account gave on 2026-12-26 (docs/research/2026-12-26-cloudflare-instance-delete.md).",
+        "The answers of an account with no paid plan, no R2, or no subdomain, and of a refused change, are not proven: no real account gave them.",
+        "instanceContents makes the parts of one Instance, so an account can hold Instances with similar names and foreign resources.",
+        "stopAfterChanges ends the network after a number of changes, refuse refuses one kind of change, resourcesOf lists what is in an account, and changes lists each change."
+      ],
+      "roots": ["apps/agent/control/fake-cloudflare"],
+      "docs": ["docs/decisions/0008-workers-paid-plan.md"]
     }
   ]
 }
