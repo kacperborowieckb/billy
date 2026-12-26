@@ -13,11 +13,18 @@ import { commandsOf } from "./setup-texts.ts";
 const stopWith = (message: string) =>
   Console.error(message).pipe(Effect.andThen(exitWithFailureWhen(true)));
 
+const cleanUpWhenTerminalCloses = Effect.sync(() => {
+  process.once("SIGHUP", () => {
+    process.kill(process.pid, "SIGTERM");
+  });
+});
+
 export const setupCommand = Command.make(
   "setup",
   { name: instanceNameFlag },
   ({ name }) =>
     Effect.gen(function* setupCommandEffect() {
+      yield* cleanUpWhenTerminalCloses;
       const token = yield* logInToCloudflare;
       const api = yield* openAccount(token, askForAccount);
       yield* Console.log(

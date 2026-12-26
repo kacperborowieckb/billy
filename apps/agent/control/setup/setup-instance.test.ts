@@ -309,6 +309,49 @@ describe("Setup after a stop", () => {
     }
   );
 
+  it("finishes a deploy that stopped after the upload of the Worker", async () => {
+    const world = createFakeWorld();
+    world.stopDeployAfterUpload();
+    const stopped = await world.setUp({ folder });
+    expect(stopped.failure).toContain("only partially updated");
+    expect(world.resources()).not.toContain(
+      "workflow billy-one-background-job"
+    );
+
+    const { failure, output, asked } = await world.setUp({ folder });
+
+    expect(failure).toBeUndefined();
+    expect(asked).toEqual([]);
+    expect(output).toContain("Finishing it");
+    expect(world.resources()).toEqual(newInstanceResources);
+    const again = await world.setUp({ folder });
+    expect(again.output).not.toContain("Finishing it");
+  });
+
+  it("says the next step when Cloudflare refuses a new resource", async () => {
+    const world = createFakeWorld();
+    world.cloudflare.refuse("d1-database");
+
+    const stopped = await world.setUp({ folder });
+
+    expect(stopped.failure).toContain("Cloudflare refused it");
+    expect(stopped.failure).toContain("./billy setup --name billy-one again");
+    world.cloudflare.allow("d1-database");
+    const { failure } = await world.setUp({ folder });
+    expect(failure).toBeUndefined();
+    expect(world.resources()).toEqual(newInstanceResources);
+  });
+
+  it("does not say that Billy is alive for an Owner who came without a claim", async () => {
+    const world = createFakeWorld({ billy: { hasOwner: true } });
+
+    const { failure, output } = await world.setUp({ folder });
+
+    expect(failure).toBeUndefined();
+    expect(output).toContain("Setup did not wait for a message");
+    expect(output).not.toContain("Billy is alive");
+  });
+
   it("shows a new link when nobody tapped, and asks for no value again", async () => {
     const world = createFakeWorld({ billy: { isTapped: false } });
     const stopped = await world.setUp({ folder });

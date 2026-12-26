@@ -10,7 +10,7 @@ It supersedes in part:
 
 - [0001](0001-repository-foundation.md): there is no package `create-billy`.
 - [0003](0003-runtime-and-model-stack.md): self-hosting has no "Deploy to Cloudflare" button and no installer package.
-- [0005](0005-model-transport-and-billing.md): setup does not create the gateway or its token.
+- [0005](0005-model-transport-and-billing.md): setup does not create the gateway or its token, and it does not offer BYOK ([0153](0153-a-second-model-path-with-an-anthropic-key.md)).
 
 ## Decision
 

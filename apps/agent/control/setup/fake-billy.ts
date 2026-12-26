@@ -4,6 +4,7 @@ import type { FakeBot } from "./fake-telegram.ts";
 export interface FakeBillyBehavior {
   readonly requestsBeforeAddressWorks?: number;
   readonly isTapped?: boolean;
+  readonly hasOwner?: boolean;
   readonly firstMessage?: "sent" | "failed" | "waiting";
 }
 
@@ -14,6 +15,7 @@ export const createFakeBilly = ({
   behavior: {
     requestsBeforeAddressWorks = 2,
     isTapped = true,
+    hasOwner = false,
     firstMessage = "sent",
   },
 }: {
@@ -23,7 +25,9 @@ export const createFakeBilly = ({
   readonly behavior: FakeBillyBehavior;
 }) => {
   let requests = 0;
-  let claim: Claim = { state: "no_link" };
+  let claim: Claim = {
+    state: hasOwner ? "owned_without_claim" : "no_link",
+  };
 
   const claimed: Claim = {
     state: "claimed",

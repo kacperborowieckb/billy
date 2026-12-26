@@ -77,12 +77,19 @@ export const createFakeWorld = ({
     | { readonly command: string; readonly output: string }
     | undefined;
 
+  let stopsAfterUpload = false;
+
   const deploy = ({ config, secrets }: WranglerRun) => {
     const { workers, workflows } = instanceContents({
       name: config.name.replace(/-agent$/u, ""),
       imageTags: [],
     });
-    cloudflare.addTo(accountName, { workers, workflows });
+    cloudflare.addTo(accountName, {
+      workers: workers.map((worker) => ({ ...worker, hasTriggers: false })),
+    });
+    if (!stopsAfterUpload) {
+      cloudflare.addTriggers(accountName, { workflows });
+    }
     const host = `${config.name}.${subdomain}.workers.dev`;
     billys.set(
       host,
@@ -105,6 +112,15 @@ export const createFakeWorld = ({
     }
     if (command === "deploy") {
       deploy(run);
+      return stopsAfterUpload
+        ? { exitCode: 1, output: "The Worker was only partially updated." }
+        : { exitCode: 0, output: "" };
+    }
+    if (command === "triggers") {
+      const { workflows } = instanceContents({
+        name: run.config.name.replace(/-agent$/u, ""),
+      });
+      cloudflare.addTriggers(accountName, { workflows });
     } else {
       cloudflare.migrateDatabase(
         accountName,
@@ -232,6 +248,9 @@ export const createFakeWorld = ({
         `${instanceNamesOf(instance).worker}.${subdomain}.workers.dev`
       ),
     resources: () => cloudflare.resourcesOf(accountName),
+    stopDeployAfterUpload: () => {
+      stopsAfterUpload = true;
+    },
     refuseWrangler: (command: string, output: string) => {
       refusedWrangler = { command, output };
     },

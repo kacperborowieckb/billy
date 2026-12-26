@@ -190,6 +190,19 @@ export const createFakeCloudflare = (
       const account = accountNamed(name);
       account.contents = contentsTogether([account.contents, added]);
     },
+    addTriggers: (name: string, added: Partial<AccountContents>) => {
+      const account = accountNamed(name);
+      account.contents = contentsTogether([
+        {
+          ...account.contents,
+          workers: account.contents.workers.map((worker) => ({
+            ...worker,
+            hasTriggers: true,
+          })),
+        },
+        added,
+      ]);
+    },
     migrateDatabase: (name: string, databaseId: string) => {
       const account = accountNamed(name);
       account.contents = {

@@ -3815,7 +3815,14 @@ What works:
 
 `./billy setup` in the root of the repository makes the Instance `billy`, and `--name <name>` a different one. The rules are in [Self-hosting](../areas/self-hosting.md#setup). An agent runs it only with a throwaway name and the approval of the repository owner.
 
-**Without a bot and a key.** The run of 2026-12-26 for [#1239](https://github.com/kacperborowieckb/billy/issues/1239) used a fresh clone and the real Cloudflare account, with one stand-in Worker for Telegram and Anthropic. Only that clone had different values: `TELEGRAM_API_URL` and `ANTHROPIC_API_URL` in `wrangler.jsonc` with the address of the stand-in, and the compatibility flag `global_fetch_strictly_public`, because without it a Worker cannot call a different `workers.dev` Worker of the same account. A script played the person. From the command to "Billy is alive" it took 95 seconds: packages 11, deploy 54, tap 9, all other steps 21. It cost less than 0.02 USD.
+**Without a bot and a key.** One stand-in Worker plays Telegram and Anthropic, and a script plays the person. All other parts are real.
+
+1. Save the lists of all resources of the account. Clone the repository into a new folder that is not in `/tmp`.
+2. Deploy the stand-in with a throwaway name.
+3. In `wrangler.jsonc` of that clone only, set `TELEGRAM_API_URL` and `ANTHROPIC_API_URL` to the stand-in. Add the compatibility flag `global_fetch_strictly_public`: without it, a Worker cannot call a different `workers.dev` Worker of the same account.
+4. Run `./billy setup --name <throwaway name>`, then delete the Instance and the stand-in, and compare the lists.
+
+The run of 2026-12-26 for [#1239](https://github.com/kacperborowieckb/billy/issues/1239) took 95 seconds from the command to "Billy is alive": packages 11, deploy 54, tap 9, all other steps 21. It cost less than 0.02 USD.
 
 **With a real bot and a real model.** This proves the parts that a stand-in cannot. It needs about 10 minutes for each model choice, a phone with Telegram, and two test bots.
 

@@ -25,6 +25,7 @@ export interface FakeWorker {
   readonly bindings: readonly WorkerBinding[];
   readonly durableClasses: readonly FakeDurableClass[];
   readonly container?: FakeWorkerContainer;
+  readonly hasTriggers?: boolean;
 }
 
 export interface FakeWorkflow {

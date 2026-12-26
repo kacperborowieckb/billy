@@ -1355,7 +1355,9 @@
         "docs/areas/mobile-channel.md",
         "docs/areas/routines.md",
         "docs/decisions/0117-removal-and-forget-me-for-the-account.md",
-        "docs/areas/self-hosting.md"
+        "docs/areas/self-hosting.md",
+        "docs/decisions/0154-self-hosting-is-a-clone-and-one-command.md",
+        "docs/decisions/0155-the-person-makes-the-telegram-bot-in-botfather.md"
       ]
     },
     {

@@ -49,7 +49,7 @@ export const claimInstance = Effect.fnUntraced(function* claimInstance(
     Effect.mapError(failedWith(`Run ${setupCommand} again.`))
   );
   if (state === "owned_without_claim") {
-    return;
+    return false;
   }
   if (state !== "claimed") {
     yield* askForTap(instance).pipe(
@@ -70,4 +70,5 @@ export const claimInstance = Effect.fnUntraced(function* claimInstance(
       )
     )
   );
+  return true;
 });

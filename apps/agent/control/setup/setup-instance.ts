@@ -8,6 +8,7 @@ import { readSubdomain, workerUrlOf } from "../instance/worker-address.ts";
 import { claimInstance } from "./claim-instance.ts";
 import { connectTelegram } from "./connect-telegram.ts";
 import { deployNewInstance } from "./deploy-new-instance.ts";
+import { finishStoppedDeploy } from "./finish-deploy.ts";
 import {
   connectToExistingWorker,
   waitUntilWorkerAnswers,
@@ -51,6 +52,10 @@ const deployOrConnect = Effect.fnUntraced(function* deployOrConnect({
   const existing = yield* readInstanceWorker(api, names);
   if (Option.isSome(existing)) {
     yield* Console.log(existingInstanceText(instance));
+    yield* finishStoppedDeploy(api, names, {
+      databaseId: existing.value.databaseId,
+      advice,
+    });
     const workerUrl = yield* readWorkerUrl;
     const token = yield* connectToExistingWorker({
       api,
@@ -80,29 +85,46 @@ const deployOrConnect = Effect.fnUntraced(function* deployOrConnect({
   return { running, mayMoveBot };
 });
 
-export const setupInstance = Effect.fnUntraced(function* setupInstance(
-  setup: InstanceSetup
-) {
-  const { instance, folder, questions } = setup;
-  const startedAt = yield* Clock.currentTimeMillis;
-  const commands = commandsOf(instance);
-  const { running, mayMoveBot } = yield* deployOrConnect(setup);
-  yield* Console.log("Connecting Telegram...");
-  const botUsername = yield* connectTelegram({
-    instance: running,
-    mayMoveBot,
-    confirmBotMove: questions.confirmBotMove,
-    setupCommand: commands.setup,
-    deleteCommand: commands.delete,
-  });
-  yield* claimInstance(running, commands.setup);
-  yield* Console.log(
-    finishedText({
-      instance,
-      botUsername,
-      workerUrl: running.workerUrl,
-      tokenFile: operatorTokenFileIn(folder),
-      tookMilliseconds: (yield* Clock.currentTimeMillis) - startedAt,
-    })
-  );
-});
+const withNextStep =
+  (instance: string) =>
+  ({ message }: { readonly message: string }) =>
+    Effect.fail(
+      new SetupFailed({
+        message: `${message}\nThen run ${commandsOf(instance).setup} again. It goes on from here.`,
+      })
+    );
+
+export const setupInstance = Effect.fnUntraced(
+  function* setupInstance(setup: InstanceSetup) {
+    const { instance, folder, questions } = setup;
+    const startedAt = yield* Clock.currentTimeMillis;
+    const commands = commandsOf(instance);
+    const { running, mayMoveBot } = yield* deployOrConnect(setup);
+    yield* Console.log("Connecting Telegram...");
+    const botUsername = yield* connectTelegram({
+      instance: running,
+      mayMoveBot,
+      confirmBotMove: questions.confirmBotMove,
+      setupCommand: commands.setup,
+      deleteCommand: commands.delete,
+    });
+    const isAlive = yield* claimInstance(running, commands.setup);
+    yield* Console.log(
+      finishedText({
+        instance,
+        isAlive,
+        botUsername,
+        workerUrl: running.workerUrl,
+        tokenFile: operatorTokenFileIn(folder),
+        tookMilliseconds: (yield* Clock.currentTimeMillis) - startedAt,
+      })
+    );
+  },
+  (effect, { instance }) =>
+    effect.pipe(
+      Effect.catchTags({
+        CloudflareNotReached: withNextStep(instance),
+        CloudflareRefused: withNextStep(instance),
+      })
+    )
+);

@@ -8,6 +8,8 @@ Supersedes the Model Credentials paragraph of [0003](0003-runtime-and-model-stac
 
 Superseded in part by [0153](0153-a-second-model-path-with-an-anthropic-key.md): an Instance can also call the Anthropic API directly with its own key.
 
+Superseded in part by [0154](0154-self-hosting-is-a-clone-and-one-command.md): setup does not create the gateway or its token, and it does not offer BYOK.
+
 ## Decision
 
 ### Transport
@@ -24,8 +26,8 @@ Each request sends the Owner Id as AI Gateway custom metadata, so gateway analyt
 
 ### Billing
 
-- **Default: Unified Billing.** The Operator buys Cloudflare credits. No provider account or provider key is necessary. Setup creates the gateway and its token after one Cloudflare login. ([0154](0154-self-hosting-is-a-clone-and-one-command.md) replaces the last sentence: the login cannot create them, so the person makes the token and the gateway is `default`.)
-- **Option: BYOK.** The Operator stores their own provider key in AI Gateway. Setup offers this as an alternative.
+- **Default: Unified Billing.** The Operator buys Cloudflare credits. No provider account or provider key is necessary. Cloudflare makes the gateway `default` itself, and the Operator makes the token.
+- **Option: BYOK.** The Operator stores their own provider key in AI Gateway.
 - **Hosted product:** the platform uses Unified Billing with its own credits and bills each Owner's Usage.
 
 Model Credentials for an Owner are the AI Gateway token and the billing mode (Unified Billing or a BYOK key alias). Changing the billing mode changes only Model Credentials, not the model path.

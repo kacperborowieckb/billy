@@ -55,6 +55,7 @@ const minutesAndSeconds = (milliseconds: number) => {
 
 export interface FinishedSetup {
   readonly instance: string;
+  readonly isAlive: boolean;
   readonly botUsername: string;
   readonly workerUrl: string;
   readonly tokenFile: string;
@@ -63,6 +64,7 @@ export interface FinishedSetup {
 
 export const finishedText = ({
   instance,
+  isAlive,
   botUsername,
   workerUrl,
   tokenFile,
@@ -71,11 +73,11 @@ export const finishedText = ({
   const commands = commandsOf(instance);
   return [
     "",
-    `Billy is alive. Setup took ${minutesAndSeconds(tookMilliseconds)}.`,
+    `${isAlive ? "Billy is alive." : "Billy is deployed and has an Owner. Setup did not wait for a message from him."} Setup took ${minutesAndSeconds(tookMilliseconds)}.`,
     "",
     `  Chat:    https://t.me/${botUsername}`,
     "  Cost:    5 USD per month for the Workers Paid plan, plus the use of the model.",
-    `  Update:  git pull, and then ${commands.setup}`,
+    `  Update:  git pull, and then ${commands.setup}. This does not update yet: https://github.com/kacperborowieckb/billy/issues/1240`,
     `  Delete:  ${commands.delete}`,
     `  Token:   ${tokenFile} is the Operator token of this Instance. Keep it private.`,
     "",

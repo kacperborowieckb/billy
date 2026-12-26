@@ -44,31 +44,31 @@ const inPrivateFolder = <A, E, R>(
   use: (folder: string) => Effect.Effect<A, E, R>
 ) => withWorkDirectory("billy-setup-", use);
 
-export const applyDirectoryMigrations = (
+const runWithConfig = (
+  command: readonly string[],
   config: InstanceConfig,
   advice: string
 ) =>
   inPrivateFolder((folder) =>
-    Effect.gen(function* applyDirectoryMigrationsEffect() {
-      const configFile = yield* writePrivateJson(
-        folder,
-        "wrangler.json",
-        config
-      );
-      yield* runWranglerStep(
-        [
-          "d1",
-          "migrations",
-          "apply",
-          "DIRECTORY",
-          "--remote",
-          "--config",
-          configFile,
-        ],
-        advice
-      );
-    })
+    writePrivateJson(folder, "wrangler.json", config).pipe(
+      Effect.flatMap((configFile) =>
+        runWranglerStep([...command, "--config", configFile], advice)
+      )
+    )
   );
+
+export const applyDirectoryMigrations = (
+  config: InstanceConfig,
+  advice: string
+) =>
+  runWithConfig(
+    ["d1", "migrations", "apply", "DIRECTORY", "--remote"],
+    config,
+    advice
+  );
+
+export const deployTriggers = (config: InstanceConfig, advice: string) =>
+  runWithConfig(["triggers", "deploy"], config, advice);
 
 export const deployWorker = (
   {
