@@ -1,0 +1,29 @@
+{
+  "name": "@repo/launch-video",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "pnpm sound && remotion studio src/index.ts",
+    "sound": "tsx sound/write-sound.ts",
+    "render": "pnpm sound && remotion render src/index.ts launch out/billy-launch.mp4",
+    "typecheck": "tsc --project tsconfig.json",
+    "test": "node --import tsx --test test/*.test.ts",
+    "verify": "pnpm typecheck && pnpm test"
+  },
+  "dependencies": {
+    "@fontsource-variable/newsreader": "5.3.1",
+    "@remotion/cli": "4.0.550",
+    "@repo/pen-billy": "workspace:*",
+    "@repo/pen-paper": "workspace:*",
+    "@repo/tokens": "workspace:*",
+    "react": "19.1.10",
+    "react-dom": "19.1.10",
+    "remotion": "4.0.550"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.2",
+    "@types/react": "19.3.0",
+    "tsx": "4.23.15",
+    "typescript": "^7.0.2"
+  }
+}

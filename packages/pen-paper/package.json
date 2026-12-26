@@ -1,0 +1,28 @@
+{
+  "name": "@repo/pen-paper",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./handwriting": "./src/handwriting.ts",
+    "./pen-line": "./src/pen-line.ts",
+    "./relief": "./src/relief.ts",
+    "./ribbon": "./src/ribbon.ts",
+    "./shader": "./src/shader.ts",
+    "./strokes": "./src/strokes.ts",
+    "./timing": "./src/timing.ts",
+    "./waver": "./src/waver.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --project tsconfig.json",
+    "test": "node --import tsx --test test/*.test.ts",
+    "verify": "pnpm typecheck && pnpm test"
+  },
+  "dependencies": {
+    "@repo/pen-billy": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.2",
+    "tsx": "4.23.15",
+    "typescript": "^7.0.2"
+  }
+}

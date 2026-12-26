@@ -4,11 +4,13 @@ interface SchemaNode {
   readonly type?: unknown;
   readonly title?: string | undefined;
   readonly enum?: readonly unknown[] | undefined;
-  readonly anyOf?: readonly SchemaNode[] | undefined;
-  readonly items?: SchemaNode | undefined;
-  readonly properties?: Readonly<Record<string, SchemaNode>> | undefined;
+  readonly anyOf?: readonly SchemaDefinition[] | undefined;
+  readonly items?: SchemaDefinition | readonly SchemaDefinition[] | undefined;
+  readonly properties?: Readonly<Record<string, SchemaDefinition>> | undefined;
   readonly required?: readonly string[] | undefined;
 }
+
+type SchemaDefinition = SchemaNode | boolean;
 
 const unionSeparator = " | ";
 
@@ -17,8 +19,13 @@ const anyForm = "any";
 const unionOf = (forms: readonly string[]) =>
   [...new Set(forms)].join(unionSeparator);
 
-const itemFormOf = (items: SchemaNode | undefined) => {
-  const form = items === undefined ? anyForm : schemaFormOf(items);
+const isTuple = (
+  items: SchemaNode["items"]
+): items is readonly SchemaDefinition[] => Array.isArray(items);
+
+const itemFormOf = (items: SchemaNode["items"]) => {
+  const form =
+    items === undefined || isTuple(items) ? anyForm : schemaFormOf(items);
   return form.includes(unionSeparator) ? `(${form})[]` : `${form}[]`;
 };
 
@@ -44,7 +51,10 @@ const typedFormOf = (schema: SchemaNode): string => {
   return schema.title === undefined ? type : `${type} as ${schema.title}`;
 };
 
-const schemaFormOf = (schema: SchemaNode): string => {
+const schemaFormOf = (schema: SchemaDefinition): string => {
+  if (typeof schema === "boolean") {
+    return anyForm;
+  }
   if (schema.anyOf !== undefined) {
     return unionOf(schema.anyOf.map(schemaFormOf));
   }

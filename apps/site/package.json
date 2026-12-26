@@ -13,6 +13,8 @@
   "dependencies": {
     "@fontsource-variable/hanken-grotesk": "5.3.1",
     "@fontsource-variable/newsreader": "5.3.1",
+    "@repo/pen-billy": "workspace:*",
+    "@repo/pen-paper": "workspace:*",
     "@repo/tokens": "workspace:*",
     "astro": "7.4.7"
   },

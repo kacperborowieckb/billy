@@ -1,3 +1,5 @@
+import { restingBoxOf } from "../paper/scale";
+import { Sheet } from "../paper/sheet";
 import type { Card, CardContent } from "./card";
 import { conversations } from "./conversations";
 import type { Conversation, Line } from "./conversations";
@@ -12,7 +14,9 @@ const turnShift = 24;
 const untilNextStarts = 80;
 const readingSeconds = 8;
 const untilPageIsSharp = 600;
+const untilBillyComes = 450;
 const longestFontWait = 1200;
+const untilLayoutRests = 120;
 const longestAct = 60;
 const composingMilliseconds = 1300;
 const workingMilliseconds = 1100;
@@ -39,8 +43,9 @@ const pagerDots = document.querySelectorAll(".dots-of-pager i");
 const frame = find(".window");
 const room = find(".chat");
 const composer = find(".write");
-const canvas = find<HTMLCanvasElement>(".window canvas");
-const billy = performerOn(frame, canvas, conversations[0].place);
+const touched = find(".seat");
+const sheet = new Sheet(document.body);
+const billy = performerOn(sheet, touched, conversations[0].place);
 const thread = new Thread(room, composer);
 
 let chosen = 0;
@@ -238,6 +243,24 @@ const live = (now: number) => {
   requestAnimationFrame(live);
 };
 
+const layOut = () => {
+  sheet.fit();
+  billy.stand(restingBoxOf(frame));
+};
+
+const followLayout = () => {
+  let size = "";
+  let later = 0;
+  new ResizeObserver(([{ contentRect }]) => {
+    const next = `${contentRect.width} ${contentRect.height}`;
+    if (size !== "" && next !== size) {
+      clearTimeout(later);
+      later = window.setTimeout(layOut, untilLayoutRests);
+    }
+    size = next;
+  }).observe(document.body);
+};
+
 const begin = async () => {
   await Promise.race([document.fonts.ready, pause(longestFontWait)]);
   if (isStill) {
@@ -249,10 +272,13 @@ const begin = async () => {
   }
 };
 
+layOut();
+followLayout();
 if (isStill) {
   billy.hold("idle");
 } else {
-  canvas.addEventListener("click", () => billy.act("hop"));
+  touched.addEventListener("click", () => billy.act("hop"));
+  setTimeout(billy.comeOut, untilBillyComes);
   requestAnimationFrame(live);
 }
 begin();

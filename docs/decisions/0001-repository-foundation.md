@@ -18,7 +18,7 @@ Keep only skills that support current tooling or agreed upcoming work. Remove se
 
 This layout is a direction, not a fixed or complete plan. Follow it by default. When real work shows a better shape, change the layout and update this record in the same change.
 
-- `apps/` holds deployable units. Each app has its own deploy config.
+- `apps/` holds deployable units. Each app has its own deploy config. The launch video is there too, although nobody deploys it: it is a finished product that only a person renders, and no workspace imports it.
 - `packages/` holds code that at least two workspaces need. Shared mascot assets and design tokens can ship before the mobile and marketing apps so both use the same artwork and values.
 - `plugins/` holds parts that a fork can add or remove, such as Channels. The agent works with any subset of them. The folder comes only when a fork needs it: until then, both Channel adapters stay in the channels module of `apps/agent` ([0092](0092-mobile-channel.md)).
 - The agent core stays in `apps/agent`, because only the agent runs it. There is no `packages/core`.
@@ -29,10 +29,13 @@ apps/
   agent/              Cloudflare Worker: Edge, Directory, Personal Agent, Evals       MVP
   mobile/             Expo app (0043): chat main screen and settings                  Mobile phase
   site/               Static marketing site and self-host docs                        Before public launch
+  launch-video/       Remotion launch film, rendered on one machine                    Before public launch
   platform/           Hosted only: accounts, billing, Registration, managed keys      Hosted phase
 packages/
   create-billy/       One-command installer: resources, config, secrets               MVP
   mascot/             Shared sprite layers and icon assets                             Design
+  pen-billy/          Billy in pen, for the site and the launch video                  Before public launch
+  pen-paper/          Handwriting and the paper relief, for the same two               Before public launch
   tokens/             Design tokens: web CSS and the native app theme                  Design
   contracts/          Shared schemas: mobile Channel protocol, Owner ids, platform API Mobile phase
   plugin-sdk/         Channel and Skill interfaces for plugins                        A fork needs plugins

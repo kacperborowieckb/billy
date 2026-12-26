@@ -10,6 +10,7 @@
 - Widgets and Live Activities: `expo-widgets` with Expo UI first ([decision 0043](docs/decisions/0043-mobile-app-stack.md)). Hand-written Swift targets and native modules follow `.agents/skills/write-swift/SKILL.md`. Its note that Swift 6.4 has not shipped is out of date (6.4.3 is released): its ⚠ rows are usable when the project's toolchain is Swift 6.4 or later.
 - Interaction polish and design review of components we draw: `.agents/skills/emil-design-eng/SKILL.md`, `.agents/skills/apple-design/SKILL.md`. Review motion code with `.agents/skills/review-animations/SKILL.md`.
 - Marketing site: [apps/site](apps/site/README.md) and [decision 0026](docs/decisions/0026-marketing-site-stack.md).
+- Launch video (Remotion): [apps/launch-video](apps/launch-video/README.md).
 - Design tokens, component contracts, and accessibility rules: [design direction](docs/product/design-direction.md), [component contracts](docs/product/components.md), and [@repo/tokens](packages/tokens/README.md).
 - Current rules of a product area, before its decision records: [docs/areas](docs/areas/README.md). A behavior change updates its area doc in the same PR.
 - Before a task that adds or changes code: read [the primitives catalog](docs/primitives/catalog.json), reuse the primitive that already does the job, and read its `docs` before you change it.

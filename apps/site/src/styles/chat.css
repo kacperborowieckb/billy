@@ -12,10 +12,12 @@
     var(--shadow-window);
 }
 
-.window canvas {
+.seat {
   position: absolute;
-  inset: 0 auto auto 0;
+  inset: -76px auto auto -30px;
   z-index: 2;
+  inline-size: 60px;
+  block-size: 76px;
   cursor: pointer;
 }
 

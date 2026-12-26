@@ -1,0 +1,27 @@
+{
+  "name": "@repo/pen-billy",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./acts": "./src/acts.ts",
+    "./curves": "./src/curves.ts",
+    "./errands": "./src/errands.ts",
+    "./figure": "./src/figure.ts",
+    "./ink": "./src/ink.ts",
+    "./look": "./src/look.ts",
+    "./paper-ink": "./src/paper-ink.ts",
+    "./rig": "./src/rig.ts",
+    "./tools": "./src/tools.ts",
+    "./view": "./src/view.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --project tsconfig.json",
+    "test": "node --import tsx --test test/*.test.ts",
+    "verify": "pnpm typecheck && pnpm test"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.2",
+    "tsx": "4.23.15",
+    "typescript": "^7.0.2"
+  }
+}

@@ -1389,7 +1389,12 @@
       "purpose": [
         "The static marketing site: an Astro project with one screen that has a headline, a list of examples, and one chat window that plays the chosen conversation, plus a 404 page.",
         "It builds plain HTML and CSS from @repo/tokens with self-hosted fonts, and has no UI or animation library.",
-        "One script plays the conversations: typing, messages, a page card where Billy's pointer picks and orders, and the answer of the person. Billy is drawn in pen on a canvas with a spring rig: he walks on the window, thinks, gnaws a log, and jumps. On a phone, arrows and a swipe change the example. Reduced motion shows each finished conversation."
+        "One script plays the conversations: typing, messages, a page card where Billy's pointer picks and orders, and the answer of the person.",
+        "Billy is drawn in pen with a spring rig: he walks on the window, thinks, gnaws a log, and jumps.",
+        "On a phone, arrows and a swipe change the example.",
+        "Reduced motion shows each finished conversation.",
+        "One canvas behind the page is a sheet of paper with a relief, and Billy is drawn on it.",
+        "The words and the window are plain HTML above it."
       ],
       "roots": ["apps/site"],
       "docs": [
@@ -2192,6 +2197,38 @@
       ],
       "roots": ["apps/agent/control/cloudflare"],
       "docs": ["docs/areas/self-hosting.md"]
+    },
+    {
+      "id": "pen-billy",
+      "purpose": [
+        "Billy the Beaver drawn in pen on a canvas: his body, his acts, his walk, and the ink that draws the lines and the hatching.",
+        "A Rig gives each part of him a spring: the caller sets an act, walks a distance, and moves the time, and reads the figure to draw.",
+        "An Ink is the interface between the drawing and the surface, so a caller can draw him on a canvas or only record his lines."
+      ],
+      "roots": ["packages/pen-billy"],
+      "docs": ["docs/decisions/0026-marketing-site-stack.md"]
+    },
+    {
+      "id": "pen-paper",
+      "purpose": [
+        "Handwriting and paper: words as pen strokes with a time for each one, and the paper that the ink lies on.",
+        "The handwriting comes from a single-line font.",
+        "A stroke becomes a line with a changing width, as from a real pen.",
+        "ReliefPaper is a WebGL 2 surface with waves, fine tooth, and window light.",
+        "The caller gives it flat pictures as layers and its own shader scene, and the ink bends with the paper and misses its low places."
+      ],
+      "roots": ["packages/pen-paper"],
+      "docs": ["docs/decisions/0026-marketing-site-stack.md"]
+    },
+    {
+      "id": "launch-video",
+      "purpose": [
+        "The launch film of Billy, built with Remotion: one notebook page from above, a list written by hand, Billy who interrupts it, does and checks each task, and the headline of the site at the end.",
+        "One story holds the cues and the words, and both the picture and the sound read it.",
+        "Its sound is made from short public domain recordings, one voice for each kind of moment."
+      ],
+      "roots": ["apps/launch-video"],
+      "docs": []
     }
   ]
 }

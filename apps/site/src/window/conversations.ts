@@ -1,4 +1,5 @@
-import type { Mood } from "../billy/acts";
+import type { Mood } from "@repo/pen-billy/acts";
+
 import type { CardContent } from "./card";
 
 export type Line =

@@ -19,6 +19,9 @@ The tests use only the checked-in files and need no credentials or network acces
 
 Run `pnpm --filter @repo/site dev` and open the printed local address, or `pnpm --filter @repo/site build && pnpm --filter @repo/site preview` for the production build. Check the page at 1440px, 1000px, 390px, and 360px wide, with no sideways scroll.
 
+- The paper has waves, fine tooth, and soft light, and no pattern that repeats. Each grey word on it is easy to read.
+- Billy jumps up from behind the window, and his feet stand on its top edge, also after a walk and after a change of the size of the browser window.
+- Turn off WebGL, for example with `--disable-gpu --disable-software-rasterizer` in Chrome. The paper is flat, and nothing is missing.
 - Each example plays to its end: the words type into the composer, the card grows out of the typing dots, Billy asks before he pays, and no message shows two times.
 - In a card, pick another option: the button gets its price. Then wait: the card waits for you. Press the second answer: Billy replies and the conversation ends. Press a bar: its value shows.
 - Press names quickly, one after another. Only the last conversation plays.
