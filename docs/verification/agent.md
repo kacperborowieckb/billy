@@ -1066,6 +1066,7 @@ Vitest runs three projects.
 - A `unit` test file uses almost no time.
 - The start cost of the `worker` files is most of the time of the `Verify` job.
 - `control`: tests in `control/` run in Node and check the control CLI. A `.sql` import loads as its text, as in the CLI. The Eval tests start the eval Worker in the wrangler test harness with the local fakes (see [Eval](#eval)).
+- `control/fake-cloudflare` is a fake Cloudflare API with no network, for tests of the commands that set up and delete an Instance. Its own test checks it against the shapes and codes of the [recorded run](../research/2026-12-26-cloudflare-instance-delete.md#the-fake-cloudflare-api). It cannot prove what the real account does.
 
 Which project a test belongs to:
 
