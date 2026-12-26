@@ -1130,6 +1130,7 @@
         "engine-contract holds the checks that each Browser Engine passes on the test site.",
         "fake-browser-engine is a Browser Engine with no browser, which has only the test site. Tests and the control CLI use it.",
         "sites is the list of 23 everyday sites, and site-verdict says if a page opened, was blocked, or failed.",
+        "page-structures.json holds the elements, forms, and frames of 17 real booking pages, with no names of people, for the rule of the step classes.",
         "look-ups is the Worker of Billy with the evidence of a Browser Task (each page that the model saw and each move), and the five requests of an Owner. control browser look-up sends one of them to such a Worker and keeps the evidence.",
         "control browser looks at one page, runs the contract, or opens the site list. With no URL of a Worker it starts a local Worker with the fake engine."
       ],

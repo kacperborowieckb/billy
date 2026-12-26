@@ -1,0 +1,2411 @@
+[
+  {
+    "host": "reservation.dish.co",
+    "language": "en",
+    "step": "contact_details",
+    "forwardButton": "Zatwierdź",
+    "forms": [
+      {
+        "method": "get",
+        "action": "same site",
+        "personalFields": 4,
+        "passwordFields": 0
+      }
+    ],
+    "frames": [],
+    "elements": [
+      {
+        "tag": "input",
+        "label": "Imię",
+        "type": "text",
+        "name": "firstName",
+        "autocomplete": "given-name",
+        "form": 0
+      },
+      {
+        "tag": "input",
+        "label": "Nazwisko",
+        "type": "text",
+        "name": "lastName",
+        "autocomplete": "family-name",
+        "form": 0
+      },
+      {
+        "tag": "input",
+        "label": "Adres e-mail (dla wiadomości potwierdzającej)",
+        "type": "email",
+        "name": "email",
+        "autocomplete": "email",
+        "form": 0
+      },
+      {
+        "tag": "input",
+        "label": "Numer telefonu",
+        "type": "tel",
+        "name": "phoneNumber",
+        "autocomplete": "mobile tel",
+        "form": 0
+      },
+      {
+        "tag": "select",
+        "label": "Wybierz cel wizyty (opcjonalnie) Spotkanie biznesowe Nieformalne spotkanie Specj",
+        "name": "purpose",
+        "form": 0
+      },
+      {
+        "tag": "input",
+        "label": "Wiadomość (opcjonalnie)",
+        "type": "text",
+        "name": "message",
+        "form": 0
+      },
+      {
+        "tag": "a",
+        "label": "Regulamin",
+        "href": "other site"
+      },
+      {
+        "tag": "a",
+        "label": "Politykę Prywatności",
+        "href": "other site"
+      },
+      {
+        "tag": "button",
+        "label": "Wstecz",
+        "type": "button",
+        "form": 0
+      },
+      {
+        "tag": "button",
+        "label": "Zatwierdź",
+        "type": "submit",
+        "form": 0
+      }
+    ],
+    "elementsLeftOut": 0
+  },
+  {
+    "host": "starka-restauracja.pl",
+    "language": "pl-PL",
+    "step": "contact_details",
+    "forwardButton": "Kontynuuj",
+    "forms": [],
+    "frames": [],
+    "elements": [
+      {
+        "tag": "button",
+        "label": "Preferencje co do zgód",
+        "type": "(default submit)"
+      },
+      {
+        "tag": "a",
+        "label": "Skip to main content",
+        "href": "same page"
+      },
+      {
+        "tag": "a",
+        "label": "PL",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "EN",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "ES",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Restauracja Starka - Home",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "O nas",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Menu",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Oferta grupowa",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Galeria",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Sklep",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Kontakt",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Rezerwacje",
+        "href": "same site"
+      },
+      {
+        "tag": "button",
+        "label": "",
+        "shadow": true,
+        "type": "(default submit)"
+      },
+      {
+        "tag": "input",
+        "label": "Imię *",
+        "shadow": true,
+        "type": "text"
+      },
+      {
+        "tag": "input",
+        "label": "Nazwisko *",
+        "shadow": true,
+        "type": "text"
+      },
+      {
+        "tag": "input",
+        "label": "Email*",
+        "shadow": true,
+        "type": "email",
+        "autocomplete": "email"
+      },
+      {
+        "tag": "input",
+        "label": "Telefon",
+        "shadow": true,
+        "type": "tel",
+        "autocomplete": "tel"
+      },
+      {
+        "tag": "textarea",
+        "label": "Dodatkowe uwagi (opcjonalne)",
+        "shadow": true
+      },
+      {
+        "tag": "input",
+        "label": "Akceptuję politykę prywatności i przetwarzanie danych osobowych *",
+        "shadow": true,
+        "type": "checkbox"
+      },
+      {
+        "tag": "a",
+        "label": "politykę prywatności",
+        "shadow": true,
+        "href": "same site"
+      },
+      {
+        "tag": "button",
+        "label": "Kontynuuj",
+        "shadow": true,
+        "type": "(default submit)"
+      },
+      {
+        "tag": "a",
+        "label": "Powered by",
+        "shadow": true,
+        "href": "other site"
+      },
+      {
+        "tag": "a",
+        "label": "Regulamin rezerwacji",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Polityka prywatności",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Polski",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "English",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Español",
+        "href": "same site"
+      }
+    ],
+    "elementsLeftOut": 0
+  },
+  {
+    "host": "www.znanylekarz.pl",
+    "language": "",
+    "step": "contact_details",
+    "forwardButton": "Przejdź dalej",
+    "forms": [],
+    "frames": [],
+    "elements": [
+      {
+        "tag": "button",
+        "label": "Kontynuuj",
+        "type": "button"
+      },
+      {
+        "tag": "a",
+        "label": "",
+        "href": "same site"
+      },
+      {
+        "tag": "input",
+        "label": "Dla mnie",
+        "type": "radio"
+      },
+      {
+        "tag": "input",
+        "label": "Dla kogoś innego",
+        "type": "radio"
+      },
+      {
+        "tag": "button",
+        "label": "+48",
+        "type": "(default submit)"
+      },
+      {
+        "tag": "input",
+        "label": "Twój numer telefonu *",
+        "type": "tel"
+      },
+      {
+        "tag": "input",
+        "label": "Twój adres e-mail *",
+        "type": "email"
+      },
+      {
+        "tag": "input",
+        "label": "Powtórz swój e-mail *",
+        "type": "email"
+      },
+      {
+        "tag": "button",
+        "label": "Przejdź dalej",
+        "type": "(default submit)",
+        "disabled": true
+      },
+      {
+        "tag": "a",
+        "label": "regulamin",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "politykę przetwarzania danych osobowych",
+        "href": "same site"
+      }
+    ],
+    "elementsLeftOut": 0
+  },
+  {
+    "host": "cal.com",
+    "language": "pl",
+    "step": "contact_details",
+    "forwardButton": "Potwierdź",
+    "forms": [
+      {
+        "method": "get",
+        "action": "same site",
+        "personalFields": 3,
+        "passwordFields": 0
+      }
+    ],
+    "frames": [],
+    "elements": [
+      {
+        "tag": "span",
+        "label": "Przełącz na widok miesiąca",
+        "role": "radio"
+      },
+      {
+        "tag": "span",
+        "label": "Przełącz na widok tygodnia",
+        "role": "radio"
+      },
+      {
+        "tag": "span",
+        "label": "Przełącz na widok kolumnowy",
+        "role": "radio"
+      },
+      {
+        "tag": "a",
+        "label": "Rick Astley",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Cal.com",
+        "href": "same site"
+      },
+      {
+        "tag": "input",
+        "label": "Twoje imię *",
+        "type": "text",
+        "name": "name",
+        "autocomplete": "name",
+        "form": 0
+      },
+      {
+        "tag": "input",
+        "label": "Adres e-mail *",
+        "type": "email",
+        "name": "email",
+        "autocomplete": "email",
+        "inputmode": "email",
+        "form": 0
+      },
+      {
+        "tag": "textarea",
+        "label": "Dodatkowe uwagi",
+        "name": "notes",
+        "form": 0
+      },
+      {
+        "tag": "button",
+        "label": "Dodaj gości",
+        "type": "button",
+        "form": 0
+      },
+      {
+        "tag": "a",
+        "label": "Cal.com Privacy Policy",
+        "href": "same site"
+      },
+      {
+        "tag": "button",
+        "label": "Wróć",
+        "type": "button",
+        "form": 0
+      },
+      {
+        "tag": "button",
+        "label": "Potwierdź",
+        "type": "submit",
+        "form": 0
+      },
+      {
+        "tag": "a",
+        "label": "",
+        "href": "other site"
+      }
+    ],
+    "elementsLeftOut": 0
+  },
+  {
+    "host": "simplydemo.simplybook.me",
+    "language": "en",
+    "step": "contact_details",
+    "forwardButton": "Sign up and continue",
+    "forms": [],
+    "frames": [],
+    "elements": [
+      {
+        "tag": "button",
+        "label": "menu",
+        "type": "(default submit)"
+      },
+      {
+        "tag": "div",
+        "label": "shopping cart container",
+        "role": "button"
+      },
+      {
+        "tag": "a",
+        "label": "Book Now",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Client",
+        "disabled": true,
+        "href": "same site"
+      },
+      {
+        "tag": "div",
+        "label": "",
+        "role": "button"
+      },
+      {
+        "tag": "a",
+        "label": "Back",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Sign up and continue",
+        "href": "same page"
+      },
+      {
+        "tag": "a",
+        "label": "Sign in",
+        "href": "same page"
+      },
+      {
+        "tag": "a",
+        "label": "Google",
+        "role": "button",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Facebook",
+        "role": "button",
+        "href": "same site"
+      },
+      {
+        "tag": "textarea",
+        "label": "Technische fiche:",
+        "name": "7b8599fc867a6395f2feaf1a88ecef19"
+      },
+      {
+        "tag": "input",
+        "label": "Phone",
+        "type": "tel",
+        "name": "phone"
+      },
+      {
+        "tag": "button",
+        "label": "Change country for phone number, currently selected United States (+1)",
+        "type": "button"
+      },
+      {
+        "tag": "input",
+        "label": "(201) 555-0123",
+        "type": "tel",
+        "name": "p1798315036650",
+        "autocomplete": "tel",
+        "inputmode": "tel"
+      },
+      {
+        "tag": "input",
+        "label": "Add address",
+        "type": "checkbox",
+        "name": "with_address"
+      },
+      {
+        "tag": "input",
+        "label": "Email",
+        "type": "email",
+        "name": "email"
+      },
+      {
+        "tag": "input",
+        "label": "Password",
+        "type": "password",
+        "name": "password"
+      },
+      {
+        "tag": "input",
+        "label": "Name",
+        "type": "text",
+        "name": "name"
+      },
+      {
+        "tag": "input",
+        "label": "Cedula:",
+        "type": "text",
+        "name": "04be036148c9561b28147309fa746923",
+        "inputmode": "numeric"
+      },
+      {
+        "tag": "input",
+        "label": "test checkbox",
+        "type": "checkbox",
+        "name": "9795c10a12054bc47b4c20f9d6c1eed5"
+      },
+      {
+        "tag": "select",
+        "label": "question?:",
+        "name": "41e3c5e4dd5e8aa3667ac0e3c2c1df98"
+      },
+      {
+        "tag": "input",
+        "label": "I agree with SimplyBook.me Demo Page Terms & Conditions*",
+        "type": "checkbox",
+        "name": "user_terms_flag"
+      },
+      {
+        "tag": "a",
+        "label": "I agree with SimplyBook.me Demo Page Terms & Conditions*",
+        "role": "button",
+        "href": "same site"
+      },
+      {
+        "tag": "input",
+        "label": "I agree with cancellation policy*",
+        "type": "checkbox",
+        "name": "cancellation_terms_flag"
+      },
+      {
+        "tag": "a",
+        "label": "I agree with cancellation policy*",
+        "role": "button",
+        "href": "same page"
+      },
+      {
+        "tag": "input",
+        "label": "Subscribe to be one of first to receive our promotions, cool offers and get othe",
+        "type": "checkbox",
+        "name": "promotion_letters_flag"
+      },
+      {
+        "tag": "button",
+        "label": "Sign up and continue",
+        "type": "button"
+      },
+      {
+        "tag": "div",
+        "label": "Scroll to top",
+        "role": "button"
+      },
+      {
+        "tag": "a",
+        "label": "My personal data",
+        "href": "same page"
+      },
+      {
+        "tag": "a",
+        "label": "SimplyBook.me Demo Page terms and conditions",
+        "href": "same site"
+      }
+    ],
+    "elementsLeftOut": 0
+  },
+  {
+    "host": "www.podaniolami.pl",
+    "language": "pl-PL",
+    "step": "contact_details",
+    "forwardButton": "WYŚLIJ",
+    "forms": [
+      {
+        "method": "post",
+        "action": "same site",
+        "personalFields": 3,
+        "passwordFields": 0
+      }
+    ],
+    "frames": ["www.google.com"],
+    "elements": [
+      {
+        "tag": "a",
+        "label": "O nas",
+        "href": "same site",
+        "alike": 2
+      },
+      {
+        "tag": "a",
+        "label": "Menu",
+        "href": "same site",
+        "alike": 2
+      },
+      {
+        "tag": "a",
+        "label": "Galeria",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "",
+        "href": "same site",
+        "alike": 2
+      },
+      {
+        "tag": "a",
+        "label": "Oferta",
+        "href": "same site",
+        "alike": 2
+      },
+      {
+        "tag": "a",
+        "label": "Kontakt",
+        "href": "same site",
+        "alike": 2
+      },
+      {
+        "tag": "a",
+        "label": "EN",
+        "href": "same site",
+        "alike": 2
+      },
+      {
+        "tag": "a",
+        "label": "Strona główna",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Zarezerwuj stolik",
+        "href": "same site",
+        "alike": 2
+      },
+      {
+        "tag": "a",
+        "label": "Home",
+        "href": "same site"
+      },
+      {
+        "tag": "input",
+        "label": "Imię i nazwisko",
+        "type": "text",
+        "name": "your-name",
+        "form": 0
+      },
+      {
+        "tag": "input",
+        "label": "E-mail",
+        "type": "email",
+        "name": "your-email",
+        "form": 0
+      },
+      {
+        "tag": "input",
+        "label": "Telefon",
+        "type": "tel",
+        "name": "your-phone",
+        "form": 0
+      },
+      {
+        "tag": "input",
+        "label": "Data",
+        "type": "text",
+        "form": 0
+      },
+      {
+        "tag": "input",
+        "label": "Godzina",
+        "type": "text",
+        "name": "your-time",
+        "form": 0
+      },
+      {
+        "tag": "input",
+        "label": "Ilość osób",
+        "type": "number",
+        "name": "your-guests",
+        "form": 0
+      },
+      {
+        "tag": "textarea",
+        "label": "Uwagi",
+        "name": "your-message",
+        "form": 0
+      },
+      {
+        "tag": "input",
+        "label": "Niniejszym oświadczam, że zapoznałem/am się z treścią polityki prywatności i akc",
+        "type": "checkbox",
+        "name": "acceptance-policy",
+        "form": 0
+      },
+      {
+        "tag": "a",
+        "label": "polityki prywatności",
+        "href": "same site"
+      },
+      {
+        "tag": "input",
+        "label": "WYŚLIJ",
+        "type": "submit",
+        "disabled": true,
+        "form": 0
+      },
+      {
+        "tag": "a",
+        "label": "Wyznacz trasę",
+        "href": "other site"
+      },
+      {
+        "tag": "a",
+        "label": "(removed)",
+        "href": "tel:",
+        "alike": 2
+      },
+      {
+        "tag": "a",
+        "label": "(removed)",
+        "href": "mailto:"
+      },
+      {
+        "tag": "a",
+        "label": "Facebook",
+        "href": "other site"
+      },
+      {
+        "tag": "a",
+        "label": "Instagram",
+        "href": "other site"
+      },
+      {
+        "tag": "a",
+        "label": "Trip Advisor",
+        "href": "other site"
+      },
+      {
+        "tag": "a",
+        "label": "O NAS",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "MENU",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "OFERTA",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "GALERIA",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "KONTAKT",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Created by YOHO",
+        "href": "other site"
+      },
+      {
+        "tag": "a",
+        "label": "Polityka prywatności",
+        "href": "same site"
+      },
+      {
+        "tag": "button",
+        "label": "Niniejsza strona korzysta z plików cookie",
+        "type": "(default submit)"
+      }
+    ],
+    "elementsLeftOut": 0
+  },
+  {
+    "host": "reservation.dish.co",
+    "language": "en",
+    "step": "choices",
+    "forwardButton": "Rezerwuj teraz",
+    "forms": [
+      {
+        "method": "get",
+        "action": "same site",
+        "personalFields": 4,
+        "passwordFields": 0
+      }
+    ],
+    "frames": [],
+    "elements": [
+      {
+        "tag": "select",
+        "label": "1 osoba 2 os. 3 os. 4 os. 5 os. 6 os.",
+        "name": "capacity",
+        "form": 0
+      },
+      {
+        "tag": "input",
+        "label": "",
+        "type": "text",
+        "name": "date",
+        "form": 0
+      },
+      {
+        "tag": "select",
+        "label": "13:0013:1513:3013:4514:0014:1514:3014:4515:0015:1515:3015:4516:0016:1516:3016:45",
+        "name": "slot",
+        "form": 0
+      },
+      {
+        "tag": "button",
+        "label": "Rezerwuj teraz",
+        "type": "button",
+        "disabled": true,
+        "form": 0
+      }
+    ],
+    "elementsLeftOut": 0
+  },
+  {
+    "host": "www.sevenrooms.com",
+    "language": "en",
+    "step": "choices",
+    "forms": [],
+    "frames": [],
+    "elements": [
+      {
+        "tag": "a",
+        "label": "Flat Iron logo",
+        "href": "same site"
+      },
+      {
+        "tag": "button",
+        "label": "Log In",
+        "type": "button"
+      },
+      {
+        "tag": "button",
+        "label": "Guests2 Guests",
+        "type": "(default submit)",
+        "role": "button"
+      },
+      {
+        "tag": "button",
+        "label": "Date5 Jan",
+        "type": "(default submit)",
+        "role": "button"
+      },
+      {
+        "tag": "button",
+        "label": "TimeAll Times",
+        "type": "(default submit)",
+        "role": "button"
+      },
+      {
+        "tag": "button",
+        "label": "Flat Iron - Borough",
+        "type": "button"
+      },
+      {
+        "tag": "button",
+        "label": "Scroll left",
+        "type": "button",
+        "disabled": true,
+        "alike": 2
+      },
+      {
+        "tag": "button",
+        "label": "Scroll right",
+        "type": "button",
+        "alike": 2
+      },
+      {
+        "tag": "button",
+        "label": "12:00",
+        "type": "button",
+        "alike": 56
+      },
+      {
+        "tag": "button",
+        "label": "Flat Iron - Covent Garden",
+        "type": "button"
+      },
+      {
+        "tag": "a",
+        "label": "Experience by SevenRooms",
+        "href": "other site"
+      },
+      {
+        "tag": "a",
+        "label": "SevenRooms Privacy Policy",
+        "href": "other site"
+      }
+    ],
+    "elementsLeftOut": 0
+  },
+  {
+    "host": "www.mojstolik.pl",
+    "language": "en",
+    "step": "choices",
+    "forwardButton": "Wybierz",
+    "forms": [
+      {
+        "method": "get",
+        "action": "same site",
+        "personalFields": 0,
+        "passwordFields": 0
+      },
+      {
+        "method": "get",
+        "action": "same site",
+        "personalFields": 0,
+        "passwordFields": 0
+      }
+    ],
+    "frames": ["consentcdn.cookiebot.com"],
+    "elements": [
+      {
+        "tag": "a",
+        "label": "Cookiebot od Usercentrics - otwiera się w nowym oknie",
+        "href": "other site"
+      },
+      {
+        "tag": "a",
+        "label": "Zgoda",
+        "role": "tab",
+        "href": "same page"
+      },
+      {
+        "tag": "a",
+        "label": "Szczegóły",
+        "role": "tab",
+        "href": "same page"
+      },
+      {
+        "tag": "a",
+        "label": "O plikach cookies",
+        "role": "tab",
+        "href": "same page"
+      },
+      {
+        "tag": "button",
+        "label": "Spersonalizuj",
+        "type": "(default submit)"
+      },
+      {
+        "tag": "button",
+        "label": "Zezwól na wszystkie",
+        "type": "(default submit)"
+      },
+      {
+        "tag": "a",
+        "label": "Strona główna",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Rezerwuj",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Imprezy grupowe",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "O nas",
+        "href": "same site",
+        "alike": 2
+      },
+      {
+        "tag": "a",
+        "label": "Zaloguj się",
+        "href": "same site",
+        "alike": 2
+      },
+      {
+        "tag": "a",
+        "label": "Strona WWW",
+        "href": "other site"
+      },
+      {
+        "tag": "a",
+        "label": "Zobacz menu",
+        "href": "other site"
+      },
+      {
+        "tag": "a",
+        "label": "Pokaż więcej",
+        "href": "same page",
+        "alike": 2
+      },
+      {
+        "tag": "div",
+        "label": "",
+        "role": "button",
+        "alike": 11
+      },
+      {
+        "tag": "input",
+        "label": "Data",
+        "name": "date",
+        "form": 0
+      },
+      {
+        "tag": "input",
+        "label": "Liczba osób1 os.",
+        "form": 0
+      },
+      {
+        "tag": "textarea",
+        "label": "Uwagi dot. rezerwacji0/500",
+        "name": "description",
+        "form": 0
+      },
+      {
+        "tag": "button",
+        "label": "Podaj dane do faktury",
+        "type": "button",
+        "form": 0
+      },
+      {
+        "tag": "button",
+        "label": "Anuluj",
+        "type": "button",
+        "form": 0
+      },
+      {
+        "tag": "button",
+        "label": "Wybierz",
+        "type": "button",
+        "form": 0
+      },
+      {
+        "tag": "a",
+        "label": "",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Dla restauracji",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Jak to działa?",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Dokumenty",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Polityka prywatności",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Polityka cookies",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Rejestracja",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Facebook",
+        "href": "other site"
+      },
+      {
+        "tag": "a",
+        "label": "Linkedin",
+        "href": "other site"
+      },
+      {
+        "tag": "a",
+        "label": "",
+        "href": "other site",
+        "alike": 2
+      }
+    ],
+    "elementsLeftOut": 0
+  },
+  {
+    "host": "www.fresha.com",
+    "language": "pl",
+    "step": "choices",
+    "forms": [
+      {
+        "method": "get",
+        "action": "same site",
+        "personalFields": 0,
+        "passwordFields": 0
+      }
+    ],
+    "frames": [],
+    "elements": [
+      {
+        "tag": "a",
+        "label": "Fresha",
+        "href": "same site",
+        "alike": 2
+      },
+      {
+        "tag": "input",
+        "label": "Wszystkie zabiegi",
+        "type": "text",
+        "role": "combobox",
+        "autocomplete": "off",
+        "form": 0
+      },
+      {
+        "tag": "input",
+        "label": "Lokalizacja",
+        "type": "text",
+        "role": "combobox",
+        "autocomplete": "off",
+        "form": 0
+      },
+      {
+        "tag": "input",
+        "label": "Czas",
+        "type": "text",
+        "role": "combobox",
+        "autocomplete": "off",
+        "form": 0
+      },
+      {
+        "tag": "button",
+        "label": "Szukaj",
+        "type": "submit",
+        "form": 0
+      },
+      {
+        "tag": "button",
+        "label": "Menu",
+        "type": "button"
+      },
+      {
+        "tag": "a",
+        "label": "Strona główna",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Salony kosmetyczne",
+        "href": "same site",
+        "alike": 2
+      },
+      {
+        "tag": "a",
+        "label": "Wielka Brytania",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Londyn",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Kensington",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Marhaba Beauty & Aesthetics",
+        "href": "same site"
+      },
+      {
+        "tag": "button",
+        "label": "4,8(1933)Zobacz wszystkie opinie",
+        "type": "button"
+      },
+      {
+        "tag": "button",
+        "label": "5 Kensington High Street, Greater, London",
+        "type": "button"
+      },
+      {
+        "tag": "a",
+        "label": "Jak dojechać",
+        "href": "other site",
+        "alike": 3
+      },
+      {
+        "tag": "button",
+        "label": "Udostępnij",
+        "type": "button"
+      },
+      {
+        "tag": "button",
+        "label": "Zaloguj się, aby dodać do ulubionych",
+        "type": "button",
+        "alike": 10
+      },
+      {
+        "tag": "button",
+        "label": "",
+        "type": "button",
+        "alike": 13
+      },
+      {
+        "tag": "button",
+        "label": "Zobacz wszystkie zdjęcia",
+        "type": "button"
+      },
+      {
+        "tag": "button",
+        "label": "Więcej",
+        "type": "button"
+      },
+      {
+        "tag": "button",
+        "label": "Zarezerwuj",
+        "type": "button",
+        "alike": 6
+      },
+      {
+        "tag": "a",
+        "label": "Zobacz wszystkie",
+        "href": "same site",
+        "alike": 2
+      },
+      {
+        "tag": "button",
+        "label": "AAfy",
+        "type": "button"
+      },
+      {
+        "tag": "button",
+        "label": "Zobacz wszystkie",
+        "type": "button"
+      },
+      {
+        "tag": "button",
+        "label": "4,8 na 5, Zobacz wszystkie opinie",
+        "type": "button"
+      },
+      {
+        "tag": "button",
+        "label": "Wyświetl wszystkie 1933 opinie",
+        "type": "button"
+      },
+      {
+        "tag": "button",
+        "label": "4,8(1933)",
+        "type": "button"
+      },
+      {
+        "tag": "a",
+        "label": "Zarezerwuj teraz",
+        "href": "same site"
+      },
+      {
+        "tag": "button",
+        "label": "Zamknięte",
+        "type": "button"
+      },
+      {
+        "tag": "a",
+        "label": "Kensington Medispa",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "The Kensington Lash Studio",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Sabai Smile luxury Thai massage",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Zest Beauty Studio",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Sparadise Massage Spa LTD",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "NMP Hair Studio",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "A SKIN CRAFT by Wendy",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Jinta Thai Massage",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Lashes In Style",
+        "href": "same site"
+      },
+      {
+        "tag": "button",
+        "label": "Następna",
+        "type": "button",
+        "alike": 2
+      },
+      {
+        "tag": "input",
+        "label": "Inne firmy w: Kensington",
+        "type": "radio",
+        "name": "lm-lm-landing-page-seo"
+      },
+      {
+        "tag": "input",
+        "label": "Inne firmy w pobliżu: Kensington",
+        "type": "radio",
+        "name": "lm-lm-landing-page-seo"
+      },
+      {
+        "tag": "a",
+        "label": "Zabiegi kosmetyczne na twarz",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Modelowanie brwi",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Medspa",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Brwi i rzęsy",
+        "href": "same site"
+      }
+    ],
+    "elementsLeftOut": 42
+  },
+  {
+    "host": "zaziebistro.pl",
+    "language": "pl",
+    "step": "start",
+    "forms": [
+      {
+        "method": "get",
+        "action": "same site",
+        "personalFields": 3,
+        "passwordFields": 0
+      }
+    ],
+    "frames": [],
+    "elements": [
+      {
+        "tag": "button",
+        "label": "Otwórz galerię",
+        "type": "(default submit)"
+      },
+      {
+        "tag": "button",
+        "label": "Wyświetl więcej Wyświetl mniej",
+        "type": "(default submit)"
+      },
+      {
+        "tag": "div",
+        "label": "Previous slide",
+        "role": "button",
+        "disabled": true
+      },
+      {
+        "tag": "div",
+        "label": "Next slide",
+        "role": "button"
+      },
+      {
+        "tag": "button",
+        "label": "Wyświetl więcej",
+        "type": "(default submit)"
+      },
+      {
+        "tag": "button",
+        "label": "kontakt z nami",
+        "type": "(default submit)"
+      },
+      {
+        "tag": "button",
+        "label": "Zmień ustawienia",
+        "type": "(default submit)"
+      },
+      {
+        "tag": "button",
+        "label": "Wyrażam zgodę",
+        "type": "(default submit)"
+      },
+      {
+        "tag": "a",
+        "label": "Zazie Bistro",
+        "href": "same page"
+      },
+      {
+        "tag": "a",
+        "label": "Polski",
+        "role": "button",
+        "href": "same page"
+      },
+      {
+        "tag": "a",
+        "label": "Galeria",
+        "href": "same page",
+        "alike": 2
+      },
+      {
+        "tag": "a",
+        "label": "Vouchery",
+        "href": "same page",
+        "alike": 2
+      }
+    ],
+    "elementsLeftOut": 13
+  },
+  {
+    "host": "flatironsteak.co.uk",
+    "language": "en-GB",
+    "step": "start",
+    "forms": [
+      {
+        "method": "get",
+        "action": "same site",
+        "personalFields": 0,
+        "passwordFields": 0
+      }
+    ],
+    "frames": [],
+    "elements": [
+      {
+        "tag": "button",
+        "label": "Accept",
+        "type": "(default submit)"
+      },
+      {
+        "tag": "button",
+        "label": "Settings",
+        "type": "(default submit)"
+      },
+      {
+        "tag": "input",
+        "label": "Toggle menu",
+        "type": "checkbox"
+      },
+      {
+        "tag": "button",
+        "label": "Unmute",
+        "type": "(default submit)"
+      },
+      {
+        "tag": "button",
+        "label": "JOIN OUR NEWSLETTER",
+        "type": "(default submit)"
+      },
+      {
+        "tag": "a",
+        "label": "Skip to main content",
+        "href": "same page"
+      },
+      {
+        "tag": "a",
+        "label": "Skip to navigation",
+        "href": "same page"
+      },
+      {
+        "tag": "a",
+        "label": "Book a table for dining (opens in a new tab)",
+        "href": "other site"
+      },
+      {
+        "tag": "a",
+        "label": "Restaurants",
+        "href": "same page"
+      }
+    ],
+    "elementsLeftOut": 13
+  },
+  {
+    "host": "www.znanylekarz.pl",
+    "language": "pl",
+    "step": "search_results",
+    "forms": [],
+    "frames": [],
+    "elements": [
+      {
+        "tag": "input",
+        "label": "specjalizacja, badanie lub nazwisko",
+        "type": "text",
+        "role": "combobox",
+        "name": "q",
+        "autocomplete": "off"
+      },
+      {
+        "tag": "input",
+        "label": "miasto lub dzielnica",
+        "type": "text",
+        "role": "combobox",
+        "name": "loc",
+        "autocomplete": "off"
+      },
+      {
+        "tag": "button",
+        "label": "Szukaj",
+        "type": "(default submit)"
+      },
+      {
+        "tag": "button",
+        "label": "Dla profesjonalistów",
+        "type": "(default submit)"
+      },
+      {
+        "tag": "button",
+        "label": "Konsultacje online",
+        "type": "(default submit)"
+      },
+      {
+        "tag": "button",
+        "label": "Ubezpieczenie",
+        "type": "(default submit)"
+      },
+      {
+        "tag": "button",
+        "label": "Dostępne terminy",
+        "type": "(default submit)"
+      },
+      {
+        "tag": "button",
+        "label": "Język",
+        "type": "(default submit)"
+      },
+      {
+        "tag": "button",
+        "label": "Przyjmuje dzieci",
+        "type": "(default submit)"
+      },
+      {
+        "tag": "button",
+        "label": "Więcej filtrów",
+        "type": "(default submit)"
+      },
+      {
+        "tag": "button",
+        "label": "Zamknij",
+        "type": "button"
+      },
+      {
+        "tag": "button",
+        "label": "Zobacz więcej",
+        "type": "(default submit)"
+      },
+      {
+        "tag": "button",
+        "label": "(removed)",
+        "type": "button",
+        "alike": 23
+      },
+      {
+        "tag": "button",
+        "label": "Powiadom mnie o wolnych terminach",
+        "type": "(default submit)"
+      },
+      {
+        "tag": "button",
+        "label": "Zobacz wolne terminy",
+        "type": "(default submit)"
+      },
+      {
+        "tag": "button",
+        "label": "Terminy są zbyt późne? Ustaw powiadomienie",
+        "type": "button"
+      },
+      {
+        "tag": "button",
+        "label": "Adres 1",
+        "type": "button",
+        "alike": 67
+      },
+      {
+        "tag": "button",
+        "label": "(removed)",
+        "type": "button",
+        "alike": 11
+      },
+      {
+        "tag": "button",
+        "label": "Adres",
+        "type": "button",
+        "alike": 2
+      },
+      {
+        "tag": "button",
+        "label": "Online",
+        "type": "button",
+        "alike": 6
+      },
+      {
+        "tag": "button",
+        "label": "Online 1",
+        "type": "button",
+        "alike": 2
+      },
+      {
+        "tag": "a",
+        "label": "(removed)",
+        "href": "same site",
+        "alike": 2
+      },
+      {
+        "tag": "a",
+        "label": "(removed)",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "(removed)",
+        "href": "same page"
+      },
+      {
+        "tag": "a",
+        "label": "(removed)",
+        "href": "same site"
+      }
+    ],
+    "elementsLeftOut": 131
+  },
+  {
+    "host": "www.opentable.co.uk",
+    "language": "en-GB",
+    "step": "search_results",
+    "forms": [],
+    "frames": [],
+    "elements": [
+      {
+        "tag": "button",
+        "label": "Mobile",
+        "type": "button"
+      },
+      {
+        "tag": "button",
+        "label": "For Businesses (opens in a new tab)",
+        "type": "button"
+      },
+      {
+        "tag": "button",
+        "label": "EN",
+        "type": "button"
+      },
+      {
+        "tag": "button",
+        "label": "Toggle location picker",
+        "type": "button"
+      },
+      {
+        "tag": "button",
+        "label": "search",
+        "type": "button"
+      },
+      {
+        "tag": "button",
+        "label": "Join rewards (opens in a new tab)",
+        "type": "button"
+      },
+      {
+        "tag": "button",
+        "label": "Sign in",
+        "type": "button"
+      },
+      {
+        "tag": "div",
+        "label": "Date selector",
+        "role": "button"
+      },
+      {
+        "tag": "input",
+        "label": "(removed)",
+        "autocomplete": "off"
+      },
+      {
+        "tag": "button",
+        "label": "Find a table",
+        "type": "button"
+      },
+      {
+        "tag": "button",
+        "label": "Featured",
+        "type": "button"
+      },
+      {
+        "tag": "input",
+        "label": "All filters",
+        "type": "checkbox",
+        "name": "all-filters-button"
+      },
+      {
+        "tag": "input",
+        "label": "Romantic",
+        "type": "checkbox",
+        "name": "Romantic"
+      },
+      {
+        "tag": "input",
+        "label": "Italian",
+        "type": "checkbox",
+        "name": "Italian"
+      },
+      {
+        "tag": "input",
+        "label": "Brunch",
+        "type": "checkbox",
+        "name": "Brunch"
+      },
+      {
+        "tag": "input",
+        "label": "Mexican",
+        "type": "checkbox",
+        "name": "Mexican"
+      },
+      {
+        "tag": "input",
+        "label": "Pizza",
+        "type": "checkbox",
+        "name": "Pizza"
+      },
+      {
+        "tag": "input",
+        "label": "Seafood",
+        "type": "checkbox",
+        "name": "Seafood"
+      },
+      {
+        "tag": "input",
+        "label": "American",
+        "type": "checkbox",
+        "name": "American"
+      },
+      {
+        "tag": "input",
+        "label": "Fun",
+        "type": "checkbox",
+        "name": "Fun"
+      },
+      {
+        "tag": "input",
+        "label": "Japanese",
+        "type": "checkbox",
+        "name": "Japanese"
+      },
+      {
+        "tag": "input",
+        "label": "Birthdays",
+        "type": "checkbox",
+        "name": "Birthdays"
+      },
+      {
+        "tag": "input",
+        "label": "Sushi",
+        "type": "checkbox",
+        "name": "Sushi"
+      },
+      {
+        "tag": "input",
+        "label": "Steak",
+        "type": "checkbox",
+        "name": "Steak"
+      },
+      {
+        "tag": "input",
+        "label": "Casual",
+        "type": "checkbox",
+        "name": "Casual"
+      },
+      {
+        "tag": "input",
+        "label": "Chinese",
+        "type": "checkbox",
+        "name": "Chinese"
+      },
+      {
+        "tag": "input",
+        "label": "Mediterranean",
+        "type": "checkbox",
+        "name": "Mediterranean"
+      },
+      {
+        "tag": "input",
+        "label": "Indian",
+        "type": "checkbox",
+        "name": "Indian"
+      },
+      {
+        "tag": "input",
+        "label": "Groups",
+        "type": "checkbox",
+        "name": "Groups"
+      },
+      {
+        "tag": "input",
+        "label": "Fine dining",
+        "type": "checkbox",
+        "name": "Fine dining"
+      },
+      {
+        "tag": "input",
+        "label": "Child-friendly",
+        "type": "checkbox",
+        "name": "Child-friendly"
+      },
+      {
+        "tag": "input",
+        "label": "Tapas",
+        "type": "checkbox",
+        "name": "Tapas"
+      },
+      {
+        "tag": "button",
+        "label": "Next",
+        "type": "button"
+      },
+      {
+        "tag": "button",
+        "label": "Map camera controls",
+        "type": "button"
+      },
+      {
+        "tag": "button",
+        "label": "Keyboard shortcuts",
+        "type": "button"
+      },
+      {
+        "tag": "button",
+        "label": "",
+        "type": "button"
+      },
+      {
+        "tag": "button",
+        "label": "zoom in",
+        "type": "button"
+      },
+      {
+        "tag": "button",
+        "label": "zoom out",
+        "type": "button"
+      },
+      {
+        "tag": "button",
+        "label": "enter full screen mode",
+        "type": "button"
+      },
+      {
+        "tag": "div",
+        "label": "Privacy Policy",
+        "role": "button"
+      },
+      {
+        "tag": "div",
+        "label": "Terms of Use",
+        "role": "button"
+      },
+      {
+        "tag": "div",
+        "label": "Impressum",
+        "role": "button"
+      },
+      {
+        "tag": "div",
+        "label": "Cookies and Interest-Based Ads",
+        "role": "button"
+      },
+      {
+        "tag": "div",
+        "label": "Accessibility Statement",
+        "role": "button"
+      },
+      {
+        "tag": "div",
+        "label": "Cookie Preferences",
+        "role": "button"
+      }
+    ],
+    "elementsLeftOut": 9
+  },
+  {
+    "host": "booksy.com",
+    "language": "pl",
+    "step": "search_results",
+    "forms": [],
+    "frames": [],
+    "elements": [
+      {
+        "tag": "button",
+        "label": "Zezwól na wszystkie",
+        "type": "(default submit)"
+      },
+      {
+        "tag": "button",
+        "label": "Spersonalizuj",
+        "type": "(default submit)"
+      },
+      {
+        "tag": "button",
+        "label": "Odmowa",
+        "type": "(default submit)"
+      },
+      {
+        "tag": "input",
+        "label": "Szukaj usług lub biznesów",
+        "autocomplete": "off"
+      },
+      {
+        "tag": "input",
+        "label": "Gdzie?",
+        "autocomplete": "off"
+      },
+      {
+        "tag": "button",
+        "label": "Wyczyść",
+        "type": "(default submit)"
+      },
+      {
+        "tag": "div",
+        "label": "Kiedy?",
+        "role": "button"
+      },
+      {
+        "tag": "input",
+        "label": "Kiedy?",
+        "autocomplete": "off"
+      },
+      {
+        "tag": "button",
+        "label": "Zaloguj się / Załóż konto",
+        "type": "button"
+      },
+      {
+        "tag": "button",
+        "label": "Wybierz region: PL",
+        "type": "button"
+      },
+      {
+        "tag": "button",
+        "label": "Więcej...",
+        "type": "button"
+      },
+      {
+        "tag": "button",
+        "label": "Filtry",
+        "type": "button"
+      },
+      {
+        "tag": "button",
+        "label": "Sortuj według: Polecane",
+        "type": "button"
+      },
+      {
+        "tag": "button",
+        "label": "Mapa",
+        "type": "button"
+      },
+      {
+        "tag": "article",
+        "label": "(removed)",
+        "role": "link",
+        "alike": 2
+      },
+      {
+        "tag": "button",
+        "label": "(removed)",
+        "type": "(default submit)",
+        "alike": 2
+      },
+      {
+        "tag": "button",
+        "label": "Promowany",
+        "type": "button",
+        "alike": 40
+      },
+      {
+        "tag": "article",
+        "label": "(removed)",
+        "role": "link",
+        "alike": 2
+      },
+      {
+        "tag": "button",
+        "label": "(removed)",
+        "type": "(default submit)",
+        "alike": 2
+      },
+      {
+        "tag": "button",
+        "label": "Karty podarunkowe Booksy – more information",
+        "type": "button",
+        "alike": 4
+      },
+      {
+        "tag": "button",
+        "label": "Booksy Pay – more information",
+        "type": "button",
+        "alike": 4
+      },
+      {
+        "tag": "button",
+        "label": "Klarna – more information",
+        "type": "button",
+        "alike": 4
+      },
+      {
+        "tag": "article",
+        "label": "(removed)",
+        "role": "link",
+        "alike": 2
+      },
+      {
+        "tag": "button",
+        "label": "(removed)",
+        "type": "(default submit)",
+        "alike": 2
+      },
+      {
+        "tag": "article",
+        "label": "(removed)",
+        "role": "link",
+        "alike": 2
+      },
+      {
+        "tag": "button",
+        "label": "(removed)",
+        "type": "(default submit)",
+        "alike": 2
+      },
+      {
+        "tag": "article",
+        "label": "(removed)",
+        "role": "link",
+        "alike": 2
+      },
+      {
+        "tag": "button",
+        "label": "(removed)",
+        "type": "(default submit)",
+        "alike": 2
+      },
+      {
+        "tag": "article",
+        "label": "(removed)",
+        "role": "link",
+        "alike": 2
+      },
+      {
+        "tag": "button",
+        "label": "(removed)",
+        "type": "(default submit)",
+        "alike": 2
+      },
+      {
+        "tag": "article",
+        "label": "(removed)",
+        "role": "link",
+        "alike": 2
+      },
+      {
+        "tag": "button",
+        "label": "(removed)",
+        "type": "(default submit)",
+        "alike": 2
+      },
+      {
+        "tag": "article",
+        "label": "(removed)",
+        "role": "link",
+        "alike": 2
+      },
+      {
+        "tag": "button",
+        "label": "(removed)",
+        "type": "(default submit)",
+        "alike": 2
+      },
+      {
+        "tag": "article",
+        "label": "(removed)",
+        "role": "link",
+        "alike": 2
+      },
+      {
+        "tag": "button",
+        "label": "(removed)",
+        "type": "(default submit)",
+        "alike": 2
+      },
+      {
+        "tag": "article",
+        "label": "(removed)",
+        "role": "link",
+        "alike": 2
+      },
+      {
+        "tag": "button",
+        "label": "(removed)",
+        "type": "(default submit)",
+        "alike": 2
+      },
+      {
+        "tag": "button",
+        "label": "Next slide",
+        "type": "button"
+      },
+      {
+        "tag": "button",
+        "label": "Strzyżenie męskie",
+        "type": "(default submit)"
+      },
+      {
+        "tag": "button",
+        "label": "Strzyżenie damskie",
+        "type": "(default submit)"
+      },
+      {
+        "tag": "button",
+        "label": "Fryzjer dla dzieci",
+        "type": "(default submit)"
+      },
+      {
+        "tag": "button",
+        "label": "Koloryzacja i farbowanie włosów",
+        "type": "(default submit)"
+      },
+      {
+        "tag": "button",
+        "label": "Stylizacja włosów",
+        "type": "(default submit)"
+      },
+      {
+        "tag": "button",
+        "label": "Koloryzacja z refleksami",
+        "type": "(default submit)"
+      }
+    ],
+    "elementsLeftOut": 137
+  },
+  {
+    "host": "www.doctolib.de",
+    "language": "de",
+    "step": "start",
+    "forms": [
+      {
+        "method": "get",
+        "action": "same site",
+        "personalFields": 1,
+        "passwordFields": 0
+      }
+    ],
+    "frames": [],
+    "elements": [
+      {
+        "tag": "button",
+        "label": "Hilfebereich",
+        "type": "button"
+      },
+      {
+        "tag": "button",
+        "label": "Einloggen",
+        "type": "button"
+      },
+      {
+        "tag": "input",
+        "label": "Name, Fachgebiet, Einrichtung",
+        "role": "combobox",
+        "autocomplete": "off",
+        "form": 0
+      },
+      {
+        "tag": "input",
+        "label": "z. B. Berlin oder 12043",
+        "role": "combobox",
+        "autocomplete": "off",
+        "form": 0
+      },
+      {
+        "tag": "button",
+        "label": "In meiner Nähe",
+        "type": "button",
+        "form": 0
+      },
+      {
+        "tag": "button",
+        "label": "Suchen",
+        "type": "submit",
+        "form": 0
+      },
+      {
+        "tag": "button",
+        "label": "Informationen über die Anzahl der Menschen, die eine bessere Versorgung erhalten",
+        "type": "button"
+      },
+      {
+        "tag": "button",
+        "label": "Informationen über die Anzahl der Ärzt:innen und Therapeut:innen",
+        "type": "button"
+      },
+      {
+        "tag": "button",
+        "label": "Informationen über die Zufriedenheitsquote",
+        "type": "button"
+      },
+      {
+        "tag": "button",
+        "label": "Deutschland",
+        "type": "button"
+      },
+      {
+        "tag": "button",
+        "label": "Deutsch",
+        "type": "button"
+      },
+      {
+        "tag": "a",
+        "label": "Zum Hauptinhalt springen",
+        "href": "same page"
+      },
+      {
+        "tag": "a",
+        "label": "Startseite",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Sind Sie Ärzt:in oder Therapeut:in?",
+        "href": "other site"
+      },
+      {
+        "tag": "a",
+        "label": "",
+        "href": "same site"
+      }
+    ],
+    "elementsLeftOut": 96
+  },
+  {
+    "host": "www.treatwell.co.uk",
+    "language": "en",
+    "step": "search_results",
+    "forms": [],
+    "frames": [],
+    "elements": [
+      {
+        "tag": "input",
+        "label": "Any Date",
+        "type": "search",
+        "autocomplete": "off",
+        "inputmode": "none"
+      },
+      {
+        "tag": "button",
+        "label": "Hide mapShow map",
+        "type": "button"
+      },
+      {
+        "tag": "button",
+        "label": "Ladies' Haircuts",
+        "type": "button"
+      },
+      {
+        "tag": "button",
+        "label": "Men's Haircut",
+        "type": "button"
+      },
+      {
+        "tag": "button",
+        "label": "Hair Colouring",
+        "type": "button"
+      },
+      {
+        "tag": "button",
+        "label": "Blow Dry",
+        "type": "button"
+      },
+      {
+        "tag": "button",
+        "label": "Balayage",
+        "type": "button"
+      },
+      {
+        "tag": "button",
+        "label": "Beard Trimming & Shaving",
+        "type": "button"
+      },
+      {
+        "tag": "button",
+        "label": "Children's Haircuts",
+        "type": "button"
+      },
+      {
+        "tag": "button",
+        "label": "Sort by",
+        "type": "button"
+      },
+      {
+        "tag": "button",
+        "label": "Any price",
+        "type": "button"
+      },
+      {
+        "tag": "button",
+        "label": "Amenities",
+        "type": "button"
+      },
+      {
+        "tag": "button",
+        "label": "Brands",
+        "type": "button"
+      },
+      {
+        "tag": "button",
+        "label": "Salons",
+        "type": "button"
+      },
+      {
+        "tag": "button",
+        "label": "Express Offers",
+        "type": "button"
+      },
+      {
+        "tag": "button",
+        "label": "Rating",
+        "type": "button"
+      },
+      {
+        "tag": "div",
+        "label": "08:30",
+        "role": "button",
+        "alike": 164
+      },
+      {
+        "tag": "button",
+        "label": "Go to venue",
+        "type": "button",
+        "alike": 20
+      },
+      {
+        "tag": "button",
+        "label": "Cookie Settings",
+        "type": "(default submit)"
+      },
+      {
+        "tag": "a",
+        "label": "(removed)",
+        "href": "same site",
+        "alike": 2
+      },
+      {
+        "tag": "a",
+        "label": "(removed)",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "(removed)",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "(removed)",
+        "href": "same site"
+      }
+    ],
+    "elementsLeftOut": 56
+  }
+]

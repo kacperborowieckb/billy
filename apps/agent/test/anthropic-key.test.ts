@@ -26,6 +26,7 @@ import {
 import { pdfWithPages } from "./file-pdf.ts";
 import { agentOf } from "./mcp-approval-flow.ts";
 import { ownerInWarsaw } from "./owner-with-data.ts";
+import { quietHoursLaterToday } from "./quiet-hours-setup.ts";
 import { telegramWebhook, textUpdate } from "./telegram-requests.ts";
 
 const oneHourCache = { type: "ephemeral", ttl: "1h" };
@@ -54,6 +55,14 @@ const rowsOf = async (ownerId: string, query: string) =>
   runInDurableObject(await agentOf(ownerId), (_, state) =>
     state.storage.sql.exec(query).toArray()
   );
+
+const awakeOwnerInWarsaw = async (telegramUserId: number) => {
+  const ownerId = await ownerInWarsaw(telegramUserId);
+  await runInDurableObject(await agentOf(ownerId), (instance) =>
+    instance.runtime.runPromise(quietHoursLaterToday("Europe/Warsaw"))
+  );
+  return ownerId;
+};
 
 const timeZoneOf = async (ownerId: string) =>
   runInDurableObject(await agentOf(ownerId), (instance) =>
@@ -172,7 +181,7 @@ describe("An Instance with only an Anthropic key", { timeout: 30_000 }, () => {
   });
 
   it("does a Background Job", async () => {
-    const ownerId = await ownerInWarsaw(120_003);
+    const ownerId = await awakeOwnerInWarsaw(120_003);
     fakeAnthropicApi.answer(
       [
         {
@@ -314,7 +323,7 @@ describe("An Instance with Web Search off", { timeout: 30_000 }, () => {
   });
 
   it("offers no search tool in a Job Turn and tells the model so", async () => {
-    await ownerInWarsaw(120_012);
+    await awakeOwnerInWarsaw(120_012);
     fakeAnthropicApi.answer(
       [{ callTool: finishJobToolName, input: { result: "No search here." } }],
       "You do one step of a Background Job"

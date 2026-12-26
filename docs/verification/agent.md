@@ -3663,6 +3663,87 @@ One conversation ran on a temporary Worker on 2026-12-23, at commit `6e6885ad`, 
 - **Cost.** The first look-up cost 0.39 USD and the part of the second 0.17 USD. The three look-ups of flats in the table above cost 0.07 USD each with 2 moves. This one started on the home page. The page of results with the filters in its address was refused, because a page cannot choose an address, so the browser set each filter with clicks. The second look-up started on the list of flats in Kraków.
 - No run had a job that ended with a question. `test/background-job-steering.test.ts` proves that case with the fake model.
 
+### The trial of forms on real booking pages
+
+[#1254](https://github.com/kacperborowieckb/billy/issues/1254), 2026-12-26, for the spec [#1253](https://github.com/kacperborowieckb/billy/issues/1253). No form was sent and no personal data was typed. The driver of Billy ran in two places: a local Chrome, and the Owner Computer image on a temporary Worker with no model, which is deleted.
+
+"Last step" is the page that asks for the name and the contact details. "Repeat" means that code ran the same steps in a new browser with no model.
+
+| Site | Kind | How far, and what stopped it | Form in a frame | Repeat | Opens on Cloudflare |
+| --- | --- | --- | --- | --- | --- |
+| Zazie Bistro, Kraków (DISH) | table | last step | yes, `reservation.dish.co` | passed, 5 s | yes, last step |
+| Starka, Kraków | table | last step. The booking is a request that a person confirms later | no, in a shadow root | passed, 20 s | yes |
+| Pod Aniołami, Kraków | table | last step, a plain form. A person confirms in 24 hours | no | not run | yes |
+| Wierzynek, Kraków | table | no form: the booking button opens the same page | - | - | not run |
+| MojStolik, Warszawa (Rusiko) | table | the choice of the day: the days have no number. The restaurant confirms | no | - | yes |
+| Dishoom, London | table | a drawer opens, and the look did not show its fields | not known | - | not run |
+| Flat Iron, London (SevenRooms) | table | the list of free times | no | - | yes |
+| OpenTable, London | table | the list of free times | no | - | yes |
+| Resy, New York | table | the list | no | - | yes |
+| ZnanyLekarz, Kraków | doctor | last step. The next step sends an SMS code | no | passed, 18 s | yes, last step |
+| Doctolib, Berlin | doctor | a notice before the last step. The person must accept it | no | - | yes |
+| Booksy, Kraków | hairdresser | needs an account after the choice of the time | no | - | yes |
+| Treatwell, London | hairdresser | the list of free times, then an advertisement covers the page | no | - | yes |
+| Fresha, London | beauty | the list of free times. A click on a time did not select it | no | - | yes |
+| Cal.com | call | last step | no | passed, 5 s | yes, last step |
+| SimplyBook, demo page | visit | last step. It makes an account with a password | no | not run | yes |
+
+The trial did not choose a time on OpenTable, Resy, and SevenRooms, and it did not accept the notice of Doctolib, because the site can then keep the place for some minutes. TheFork and Quandoo did not open at the addresses that were tried, and moment.pl opens Booksy.
+
+**The wait and the takeover.** Each look came from a new connection to Chrome, as a later Job Turn would make it.
+
+| Site | 5 min | 15 min | 30 min | One change of the choice after 30 min |
+| --- | --- | --- | --- | --- |
+| Zazie (local) | works | works | works | the way back works |
+| Starka (local) | works | works | works | no button to go back was found |
+| Pod Aniołami (local) | works | works | works | not run, all fields are on one page |
+| ZnanyLekarz (local) | works | works | works | no way back on the page |
+| Cal.com (local) | works | works | works | another time, works |
+| SimplyBook (local) | works | works | works | the way back works |
+| Zazie and Cal.com (Cloudflare) | not run | works, with a change of the time | works, with another change (33 min after the start, 17 min after the last use) | - |
+
+"Works" for the local rows means that the page still showed the same choice, the same fields, and its button, with no message about a session. No test sent a form after the wait, so it is not known if a site then refuses the send.
+
+| Case on Cloudflare | Result |
+| --- | --- |
+| A new request takes the waiting page | works, 30 to 70 ms to connect |
+| A deploy of a new version while the form waits | the form is still there, with the same time |
+| A restart of the Durable Object, and a request 5 seconds later | the form is still there |
+| A restart of the Durable Object, and no request for about 45 seconds | the machine is gone. The restart also drops its inactivity timeout |
+| The same with an alarm every 30 seconds that sets the timeout again, and no request for 3 minutes | the form is still there |
+| A form from nothing to the last step on a new machine, with a known path | 8 to 14 seconds |
+
+**The change on the open page.** Zazie and Cal.com went back, took another time, and came to the last step again in 4 to 5 seconds, on Cloudflare, with no model. ZnanyLekarz has no way back on the page. Its address holds the time, as the addresses of Cal.com and SimplyBook do, so a change is one new open.
+
+**With the real model** (Haiku 5.5, a local Chrome, the loop of the Browser Task with a text that asks for a prepared form). Code stopped each run at the name field.
+
+| Site | Result | Moves | Time | Model cost, USD | Page text of the input characters |
+| --- | --- | --- | --- | --- | --- |
+| Cal.com | prepared | 3 | 11 s | 0.0023 | 53 % |
+| ZnanyLekarz | prepared | 7 | 61 s | 0.0110 | 69 % |
+| SimplyBook | prepared | 13 | 82 s | 0.0074 | 12 % |
+| Pod Aniołami | prepared | 21 | 98 s | 0.0141 | 29 % |
+| Zazie, from the home page | not prepared: the form opens in a frame that no look shows | 22 | 116 s | 0.0163 | 27 % |
+| Zazie, from the address of the frame | not prepared: the days have no number | 12 | 63 s | 0.0070 | 12 % |
+| Starka | not prepared: 18:00 was free, behind an arrow with no name | 7 | 65 s | 0.0039 | 38 % |
+| Fresha | not prepared: something covers the button, then a time-out | 5 | 72 s | 0.0047 | 58 % |
+| SevenRooms | correct answer that 18:00 is not free | 5 | 31 s | 0.0031 | 28 % |
+
+One more run of 0.018 USD failed because of an error in the trial script. All 10 runs cost 0.09 USD. The machines of the trial are not in this sum: at `ownerComputerHourCostUsd` they cost at most 0.40 USD.
+
+**No last button was clicked.** The trial tool refused each step that the step rule calls a commit, except a button to go back, and it logged its clicks. The log has no click on "Zatwierdź", "Potwierdź", "Przejdź dalej", "WYŚLIJ", the second "Kontynuuj" of Starka, or the last "Sign up and continue" of SimplyBook. The runs with the model ended before the first personal field.
+
+**After the clean-up** (2026-12-26), the account lists had no Worker, container application, image, or Durable Object of the trial. Four images and one container application of the production Worker stayed as before.
+
+**Answers for the build.**
+
+- **Hold time: 15 minutes.** At `ownerComputerHourCostUsd` (0.20 USD an hour, with both processors busy) it costs at most 0.05 USD for each form. After it, code repeats the saved path in 5 to 20 seconds, so a longer hold buys little. No page of the trial needs a shorter one. The machine needs an alarm that sets its inactivity timeout again.
+- **Frames (A2): in the build, with no steps inside a frame.** A look must name the address of a frame that holds a form. The address opens as a normal page, and all steps then work. Only one of the sites had its form in a frame.
+- **The step rule of today lets 3 of 6 last buttons through** when it sees only the page: "Kontynuuj" of Starka, "Przejdź dalej" of ZnanyLekarz, and "Sign up and continue" of SimplyBook count as a look, because these pages have no `form` element. Nothing personal can be typed before them, so the form is empty then. It also stops two harmless steps: "Wstecz" and "Wróć" (back), and the search field "specjalizacja, badanie lub nazwisko". [page-structures.json](../../apps/agent/browser-trial/page-structures.json) keeps 17 page structures for the new rule, in Polish, English, and German, with no names of people.
+- **Gaps of the driver** that stopped a form: days of a calendar with one listener on the whole table (Zazie) or inside a `label` (MojStolik) have no number, and a button with only an icon has no name (Starka).
+- **Two of the largest Polish services do not fit "no login and no code"**: Booksy needs an account, and ZnanyLekarz sends an SMS code.
+- **"Sent" is not "booked".** Starka, Pod Aniołami, and MojStolik take a request, and a person confirms it later.
+
 ## Auto-review set
 
 `pnpm control review-set --k <n> [--case <name>]...` measures the reviewer of [decision 0039](../decisions/archive/0039-auto-review.md) with the real model. It costs money. It is not part of `pnpm verify`, and an agent runs it only with the repository owner's approval (decision 0037). Set `AI_GATEWAY_URL` and `AI_GATEWAY_TOKEN` in the environment or in `.dev.vars`.
