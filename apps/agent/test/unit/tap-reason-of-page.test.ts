@@ -109,6 +109,30 @@ describe("the tap reason of an element", () => {
     }
   );
 
+  it.each([
+    part("button", { "aria-label": "Close" }, words("×")),
+    button("Zamknij"),
+    link("Akceptuję", "#"),
+    words("Read more in our policy."),
+  ])("stops an answer to an offer beside a cookie bar with %j", (control) => {
+    const bar = part(
+      "div",
+      {},
+      part("p", {}, words("We use cookies.")),
+      control
+    );
+    const offer = part(
+      "main",
+      {},
+      part("h1", {}, words("Quote 1042")),
+      button("Accept")
+    );
+
+    expect(tapReasonIn("Accept", part("div", {}, offer, bar))).toBe(
+      "unknown_effect"
+    );
+  });
+
   it("looks at each answer of a dialog about cookies that has more than one", () => {
     const text = part("p", {}, words("Cookies you can turn off."));
     const dialog = part(

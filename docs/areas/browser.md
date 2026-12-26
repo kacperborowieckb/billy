@@ -47,7 +47,7 @@ Decided in [decision 0158](../decisions/0158-form-actions-of-the-browser.md). `s
 
 - **A word with a lasting effect wins.** The rule reads the name, the visible text, the label, and the title of a button. When one of them sends, pays, orders, saves, signs in, or votes, the click is a `commit`.
 - **The submit button of a form with a personal field is always a `commit`**, whatever its words are. The submit button of another form that posts is a `commit` when its words go on, book, or name a value.
-- **An answer to a cookie dialog** has only words of such an answer ("Accept all", "Zapisz ustawienia"), so "Agree and pay" is none. The text around the button must speak of cookies, and a link to a cookie page is not such a text. When that text has an answer button of its own and is in no dialog, it is a different banner, and the button is no answer to it.
+- **An answer to a cookie dialog** has only words of such an answer ("Accept all", "Zapisz ustawienia"), so "Agree and pay" is none. The text around the button must speak of cookies, and a link to a cookie page is not such a text. Outside a dialog, the buttons must also stand alone beside that text: when other text is around the button, or the cookie text has an answer button of its own, the button is no answer to cookies. The same is true for a button that posts a form.
 - **A page with no `form` element** counts as one form: a personal field anywhere on it is "around" each button that is in no form. A form with only an email field and its own button is a newsletter, and it does not change the other buttons.
 - **Always a `commit`:** a step on a field for a password, a payment, a name, an email address, a phone number, a postal address, or an identity (a date of birth, or the number of an identity document); a typed value that holds an email address or a phone number; a file upload; free text in a large field.
 - **The model can only be stricter.** A click can have `sends: true`, and code then stops it. There is no value that makes a step less strict.
@@ -135,7 +135,7 @@ The look-ups with the real model of [#1086](https://github.com/kacperborowieckb/
 - With `browser-run`, a session that a restart cut ends by the idle limit of Browser Run, not by code.
 - A Forget of any item also ends each Browser Task that runs or waits at that moment, with each engine. The job gets a failed task with the reason `stopped`.
 - The content of a frame from another site is not in a look. A look gives only a link to such a frame, when it holds a form.
-- Code sees only the fields of a page that say what they ask for. A field with no form around it does not make a near button a `commit` step, but a step on the field itself stays refused.
+- Code sees only the fields of a page that say what they ask for. A personal field with other words, or with none, does not make a near button a `commit` step.
 - Before the run reads text from outside, the model writes the goal freely, and it can put a fact from a Note in it that is not a contact value. The tool description says not to. No page can ask for it at that point.
 - When a page shows the same time as free on one day and as crossed out on a different day, the quote of the time alone passes. The model must quote the day and the time together.
 - A permission question of the browser is refused in the engine, so it never ends a task as `needs_owner`.

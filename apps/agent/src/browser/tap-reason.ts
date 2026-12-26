@@ -40,7 +40,7 @@ const buttonIsHarmless = ({
   if (submits === "personal_form") {
     return false;
   }
-  if (answersCookieDialog) {
+  if (answersCookieDialog && submits !== "post_form") {
     return true;
   }
   const meaning = buttonMeaningOf(names);

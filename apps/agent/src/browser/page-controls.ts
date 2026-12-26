@@ -39,19 +39,13 @@ const isButton = (node: PageNode) =>
   node.name === "button" || attributeIs(node, "role", "button");
 
 const isInDialog = (node: PageNode): boolean =>
+  node.name === "dialog" ||
   attributeIs(node, "role", "dialog") ||
   attributeIs(node, "role", "alertdialog") ||
   (node.parent !== undefined && isInDialog(node.parent));
 
 const holdsNode = (node: PageNode, wanted: PageNode): boolean =>
   node === wanted || node.children.some((child) => holdsNode(child, wanted));
-
-const speaksOfCookies = (node: PageNode): boolean =>
-  node.isText
-    ? isAboutCookies(node.source)
-    : node.name !== "a" &&
-      !isButton(node) &&
-      node.children.some(speaksOfCookies);
 
 const opensPart = ({ name, attributes }: PageNode) => {
   const popup = attributes.get("aria-haspopup");
@@ -194,18 +188,37 @@ export class PageControls {
       !this.#holdsPersonalField(around) &&
       this.#textOf(around).length <= maxCookieDialogCharacters
     ) {
-      const aboutCookies = around.children.filter(speaksOfCookies);
-      if (aboutCookies.length > 0) {
-        return (
-          isInDialog(around) ||
-          !aboutCookies.some(
-            (part) => !holdsNode(part, node) && this.#holdsCookieAnswer(part)
-          )
-        );
+      if (this.#speaksOfCookies(around)) {
+        return isInDialog(around) || this.#answersPartOf(around, node);
       }
       around = around.parent;
     }
     return false;
+  }
+
+  #textApartFromControls(node: PageNode): string {
+    if (node.isText) {
+      return this.#textOf(node);
+    }
+    return node.name === "a" || isButton(node)
+      ? ""
+      : node.children
+          .map((child) => this.#textApartFromControls(child))
+          .join(" ")
+          .trim();
+  }
+
+  #speaksOfCookies(node: PageNode) {
+    return isAboutCookies(this.#textApartFromControls(node));
+  }
+
+  #answersPartOf(banner: PageNode, node: PageNode) {
+    return banner.children.every((part) =>
+      holdsNode(part, node)
+        ? this.#speaksOfCookies(part) ||
+          this.#textApartFromControls(part) === ""
+        : !this.#speaksOfCookies(part) || !this.#holdsCookieAnswer(part)
+    );
   }
 
   #holdsCookieAnswer(node: PageNode): boolean {
