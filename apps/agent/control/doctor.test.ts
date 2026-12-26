@@ -158,7 +158,7 @@ const hitRateOf = async (answer: Response) => {
           CLOUDFLARE_API_TOKEN: "value-of-cloudflare-api-token-5d1e",
           CLOUDFLARE_API_BASE_URL: "https://cloudflare.fake/client/v4",
         },
-        "assistant_operator_metrics",
+        "billy_operator_metrics",
         (input, init) => {
           requests.push(new Request(input, init));
           return Promise.resolve(answer);
@@ -202,7 +202,7 @@ describe("doctor Hit Rate check", () => {
       "Bearer value-of-cloudflare-api-token-5d1e"
     );
     const query = (await request?.text()) ?? "";
-    expect(query).toContain("FROM assistant_operator_metrics");
+    expect(query).toContain("FROM billy_operator_metrics");
     expect(query).toContain("blob1 = 'model_step'");
     expect(query).toContain("blob2 = 'none'");
     expect(query).toMatch(/ FORMAT JSON$/u);
@@ -263,7 +263,7 @@ describe("doctor Hit Rate check", () => {
 
   it("skips the check without Cloudflare credentials", async () => {
     const hitRate = await Effect.runPromise(
-      readHitRate(operatorMetricSourceOf({}, "assistant_operator_metrics"))
+      readHitRate(operatorMetricSourceOf({}, "billy_operator_metrics"))
     );
     const diagnosis = {
       ...diagnose(instanceWith({ devVars: secretValues })),
@@ -282,7 +282,7 @@ describe("doctor Hit Rate check", () => {
       environment: {
         CLOUDFLARE_API_BASE_URL: "http://cloudflare.example/client/v4",
       },
-      dataset: "assistant_operator_metrics",
+      dataset: "billy_operator_metrics",
       reason: "CLOUDFLARE_API_BASE_URL must use https",
     },
     {
@@ -326,7 +326,7 @@ describe("doctor Hit Rate check", () => {
 
   it("reads the dataset of the Operator metric from the Wrangler config", () => {
     expect(operatorMetricsDatasetOf(wranglerConfigPath)).toBe(
-      "assistant_operator_metrics"
+      "billy_operator_metrics"
     );
   });
 });
@@ -341,7 +341,7 @@ const frictionCountsOf = async (answer: Response) => {
           CLOUDFLARE_API_TOKEN: "value-of-cloudflare-api-token-5d1e",
           CLOUDFLARE_API_BASE_URL: "https://cloudflare.fake/client/v4",
         },
-        "assistant_operator_metrics",
+        "billy_operator_metrics",
         (input, init) => {
           requests.push(new Request(input, init));
           return Promise.resolve(answer);
@@ -458,7 +458,7 @@ const compactionRateOf = async (answer: Response) => {
           CLOUDFLARE_API_TOKEN: "value-of-cloudflare-api-token-5d1e",
           CLOUDFLARE_API_BASE_URL: "https://cloudflare.fake/client/v4",
         },
-        "assistant_operator_metrics",
+        "billy_operator_metrics",
         (input, init) => {
           requests.push(new Request(input, init));
           return Promise.resolve(answer);

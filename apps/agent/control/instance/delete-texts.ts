@@ -25,7 +25,9 @@ export const confirmationText = ({
     ...parts.map(partLine),
     "",
     ...(hasWorker
-      ? ["The webhook of the Telegram bot will be removed too."]
+      ? [
+          "The webhook of the Telegram bot will be removed too, when this version of Billy can do it.",
+        ]
       : []),
     "Everything that Billy knows about each person goes with it. There is no undo and no export.",
     "",
@@ -46,7 +48,7 @@ export const webhookStartText =
 export const checkText = "Reading the account again. This can need a minute...";
 
 const botAdvice =
-  "A new Billy with the same bot replaces it. Without a new Billy, delete the bot in BotFather.";
+  "To use the same bot for a new Billy, paste its token in ./billy setup and answer yes when it asks to move the bot. Without a new Billy, delete the bot in BotFather.";
 
 const webhookTexts = {
   removed: "Removed the webhook of the Telegram bot.",
