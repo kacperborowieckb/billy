@@ -44,7 +44,7 @@ A button that books ("Rezerwuj", "Book") is a `look` on a page that asks for not
 
 ## Known limits
 
-- **False stops.** On the 22 pages of the fixed set, 88 names of buttons and links stop with no lasting effect. Most are names of a service or a place on a button ("Strzyżenie męskie"), a button with no name, and a login. The numbers are in [the verification guide](../verification/agent.md#the-step-rule-on-real-pages).
+- **False stops.** On the 22 pages of the fixed set, 90 names of buttons and links stop with no lasting effect. Most are names of a service or a place on a button ("Strzyżenie męskie"), a button with no name, and a login. The numbers are in [the verification guide](../verification/agent.md#the-step-rule-on-real-pages).
 - **A refused step still ends the task.** The model sees `stops` at such an element before it chooses, so it can take a different way.
 - A link with an address can have an effect that its words do not name, for example in another language.
 - A page can put a harmless word on a button that has an effect. The effect is then one with no personal data of the Owner.

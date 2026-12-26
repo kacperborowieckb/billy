@@ -39,14 +39,15 @@ Decided in [decision 0158](../decisions/0158-form-actions-of-the-browser.md). `s
 | --- | --- |
 | Open an address | the address holds no email address |
 | Click on a link with an address | its words name no lasting effect, such as "Cancel my booking". On a page with personal fields, also not "Continue" |
-| Click on a button | its words close, go back, or search or show something; or it opens a part of the page; or it answers a cookie dialog; or it names a date, a time, or a number, or has the role of an option |
+| Click on a button | its words close or go back; or they search or show something and no personal field is around it; or it opens a part of the page; or it answers a cookie dialog; or it names a date, a time, or a number, or has the role of an option |
 | Click on a button that goes on or books ("Dalej", "Rezerwuj") | the page asks for nothing personal, and the button posts no form |
 | A checkbox, a radio button, a select | always, when it asks for nothing personal |
 | Type in a field | the field searches or takes a value such as a date, or it has one line and no personal field near it, or its words name a filter |
 | Scroll, go back | always |
 
 - **A word with a lasting effect wins.** The rule reads the name, the visible text, the label, and the title of a button. When one of them sends, pays, orders, saves, signs in, or votes, the click is a `commit`.
-- **The submit button of a form with a personal field is always a `commit`**, whatever its words are. The submit button of another form that posts is a `commit`, except for a search.
+- **The submit button of a form with a personal field is always a `commit`**, whatever its words are. The submit button of another form that posts is a `commit` when its words go on, book, or name a value.
+- **An answer to a cookie dialog** has only words of such an answer ("Accept all", "Zapisz ustawienia"), so "Agree and pay" is none. The text around the button must speak of cookies, and a link to a cookie page is not such a text. When that text has an answer button of its own and is in no dialog, it is a different banner, and the button is no answer to it.
 - **A page with no `form` element** counts as one form: a personal field anywhere on it is "around" each button that is in no form. A form with only an email field and its own button is a newsletter, and it does not change the other buttons.
 - **Always a `commit`:** a step on a field for a password, a payment, a name, an email address, a phone number, a postal address, or an identity (a date of birth, or the number of an identity document); a typed value that holds an email address or a phone number; a file upload; free text in a large field.
 - **The model can only be stricter.** A click can have `sends: true`, and code then stops it. There is no value that makes a step less strict.
@@ -106,7 +107,7 @@ The look-ups with the real model of [#1086](https://github.com/kacperborowieckb/
 - **Content.** The address, the title, the HTTP status, the visible text, the numbered elements, and a JPEG screenshot only when the caller asks for one.
 - **Visible text.** Text that a person cannot see (transparent, hidden, cut to one pixel, or outside the start of the page) is not in the look. Crossed-out text and the text of a disabled element are between `~~` marks.
 - **Elements.** Each element has a number, a kind (`link`, `button`, `field`, `checkbox`, `radio`, `select`, `file_upload`), a name, and its states: `enabled`, or `disabled` and `crossed_out`, and also `selected`. A select has its options with their states. A field has its value. A password field never has one, also not as its name. A radio button or a checkbox with a crossed-out label is crossed out.
-- **Personal fields.** `asksFor` names the personal data that a field asks for: `password`, `payment`, `name`, `email`, `phone`, or `address`. `formAsksFor` says that the form of the element has such a field. Code finds them from the type, the autocomplete value, and the words of the field, in some languages.
+- **Personal fields.** `asksFor` names the personal data that a field asks for: `password`, `payment`, `name`, `email`, `phone`, `address`, or `identity`. `tapReason` says why a step on the element needs a tap ([the class of a step](#the-class-of-a-step)). Code finds them from the type, the autocomplete value, and the words of the field, in some languages.
 - **Page text is from a stranger.** The caller must treat each string of a look as Untrusted Content.
 
 ## A step
@@ -133,7 +134,7 @@ The look-ups with the real model of [#1086](https://github.com/kacperborowieckb/
 - When the Personal Agent restarts during a task, the machine stops but its time is not in Usage.
 - With `browser-run`, a session that a restart cut ends by the idle limit of Browser Run, not by code.
 - A Forget of any item also ends each Browser Task that runs or waits at that moment, with each engine. The job gets a failed task with the reason `stopped`.
-- The content of a frame from another site is not in a look.
+- The content of a frame from another site is not in a look. A look gives only a link to such a frame, when it holds a form.
 - Code sees only the fields of a page that say what they ask for. A field with no form around it does not make a near button a `commit` step, but a step on the field itself stays refused.
 - Before the run reads text from outside, the model writes the goal freely, and it can put a fact from a Note in it that is not a contact value. The tool description says not to. No page can ask for it at that point.
 - When a page shows the same time as free on one day and as crossed out on a different day, the quote of the time alone passes. The model must quote the day and the time together.

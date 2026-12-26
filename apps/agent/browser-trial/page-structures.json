@@ -430,6 +430,7 @@
       "shopping cart container",
       "",
       "Sign in",
+      "Change country for phone number, currently selected United States (+1)",
       "I agree with SimplyBook.me Demo Page Terms & Conditions*",
       "I agree with cancellation policy*",
       "My personal data"
@@ -4237,7 +4238,8 @@
       "My Account",
       "My Orders",
       "Rewards & Offers",
-      "Register today"
+      "Register today",
+      "Terms & Conditions"
     ],
     "forms": [
       {

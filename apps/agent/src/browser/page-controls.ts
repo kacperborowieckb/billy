@@ -35,6 +35,24 @@ const isWebHref = (href: string) =>
 
 const opensOtherProgram = (href: string) => /^(?:mailto|tel|sms):/iu.test(href);
 
+const isButton = (node: PageNode) =>
+  node.name === "button" || attributeIs(node, "role", "button");
+
+const isInDialog = (node: PageNode): boolean =>
+  attributeIs(node, "role", "dialog") ||
+  attributeIs(node, "role", "alertdialog") ||
+  (node.parent !== undefined && isInDialog(node.parent));
+
+const holdsNode = (node: PageNode, wanted: PageNode): boolean =>
+  node === wanted || node.children.some((child) => holdsNode(child, wanted));
+
+const speaksOfCookies = (node: PageNode): boolean =>
+  node.isText
+    ? isAboutCookies(node.source)
+    : node.name !== "a" &&
+      !isButton(node) &&
+      node.children.some(speaksOfCookies);
+
 const opensPart = ({ name, attributes }: PageNode) => {
   const popup = attributes.get("aria-haspopup");
   return (
@@ -176,12 +194,24 @@ export class PageControls {
       !this.#holdsPersonalField(around) &&
       this.#textOf(around).length <= maxCookieDialogCharacters
     ) {
-      if (isAboutCookies(this.#textOf(around))) {
-        return true;
+      const aboutCookies = around.children.filter(speaksOfCookies);
+      if (aboutCookies.length > 0) {
+        return (
+          isInDialog(around) ||
+          !aboutCookies.some(
+            (part) => !holdsNode(part, node) && this.#holdsCookieAnswer(part)
+          )
+        );
       }
       around = around.parent;
     }
     return false;
+  }
+
+  #holdsCookieAnswer(node: PageNode): boolean {
+    return isButton(node)
+      ? this.#page.isVisible(node) && answersCookies([this.#textOf(node)])
+      : node.children.some((child) => this.#holdsCookieAnswer(child));
   }
 
   #holdsPersonalField(node: PageNode): boolean {

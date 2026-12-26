@@ -54,9 +54,11 @@ export const classOfStep = (
       const element = elements.find(({ number }) => number === step.element);
       const reason =
         element === undefined ? undefined : reasonOfElement(element);
-      const isStricter = modelSaysItSends ? "unknown_effect" : undefined;
+      const reasonOfModel = modelSaysItSends ? "unknown_effect" : undefined;
       const sendsContact = step._tag === "Type" && holdsContactValue(step.text);
-      return commitOf(reason ?? (sendsContact ? "sends_contact" : isStricter));
+      return commitOf(
+        reason ?? (sendsContact ? "sends_contact" : reasonOfModel)
+      );
     }
     case "Scroll":
     case "Back": {

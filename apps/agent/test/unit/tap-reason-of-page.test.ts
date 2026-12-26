@@ -52,6 +52,76 @@ describe("the tap reason of an element", () => {
     }
   );
 
+  it.each([
+    "Agree and pay",
+    "Akceptuję i zamawiam",
+    "Zustimmen und kostenpflichtig buchen",
+    "Accept offer",
+    "Accept",
+    "Save settings",
+  ])("stops %s on a small page that speaks of cookies elsewhere", (name) => {
+    const offer = part(
+      "div",
+      {},
+      part("h1", {}, words("Your booking")),
+      button(name)
+    );
+    const footer = part("footer", {}, link("Cookies", "/cookies"));
+    const banner = part(
+      "div",
+      {},
+      part("p", {}, words("We use cookies.")),
+      button("OK")
+    );
+
+    expect(tapReasonIn(name, part("div", {}, offer, footer))).toBe(
+      "unknown_effect"
+    );
+    expect(tapReasonIn(name, part("div", {}, offer, banner))).toBe(
+      "unknown_effect"
+    );
+  });
+
+  it.each([
+    "Umów wizytę dzisiaj",
+    "Book today",
+    "Get my free quote today",
+    "Get help now",
+    "Hilfe anfordern",
+    "Schedule a Zoom meeting",
+    "Accept privacy policy and continue",
+    "Akceptuję politykę prywatności i wysyłam",
+    "Datenschutz akzeptieren und weiter",
+    "Get back to me",
+  ])("stops %s beside personal fields, with and without a form", (name) => {
+    const fields = [field("Email"), field("Imię"), button(name)];
+
+    expect(tapReasonIn(name, part("form", {}, ...fields))).toBe("sends_form");
+    expect(tapReasonIn(name, ...fields)).toBe("sends_form");
+  });
+
+  it.each(["Wstecz", "Close", "Next month"])(
+    "looks at %s beside personal fields",
+    (name) => {
+      expect(
+        tapReasonIn(name, part("form", {}, field("Email"), button(name)))
+      ).toBeUndefined();
+    }
+  );
+
+  it("looks at each answer of a dialog about cookies that has more than one", () => {
+    const text = part("p", {}, words("Cookies you can turn off."));
+    const dialog = part(
+      "div",
+      { role: "dialog" },
+      part("div", {}, text, button("Akceptuj")),
+      part("div", {}, button("Potwierdź swoje ustawienia"))
+    );
+
+    expect(tapReasonIn("Akceptuj", dialog)).toBeUndefined();
+    expect(tapReasonIn("Potwierdź swoje ustawienia", dialog)).toBeUndefined();
+  });
+
   it("stops an answer to cookies that also sends a personal form", () => {
     expect(
       tapReasonIn(

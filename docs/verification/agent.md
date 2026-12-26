@@ -3815,10 +3815,10 @@ One more run of 0.018 USD failed because of an error in the trial script. All 10
 | Steps with a lasting effect that count as `look`, 22 pages | 0 |
 | Last button of the 6 contact pages of the trial | 6 of 6 stop, also "Kontynuuj", "Przejdź dalej", and "Sign up and continue" |
 | Last button of 5 real contact pages that nobody used to write the rule | 5 of 5 stop, at the first try |
-| False stops, 17 pages of the trial | 65 different names |
-| False stops, 5 new pages | 23 different names |
+| False stops, 17 pages of the trial | 66 different names |
+| False stops, 5 new pages | 24 different names |
 
-- **The 5 new pages** are contact pages of `enel.pl` and `arche.pl` (Polish), `linstow.vandervalk.de` and `millerandcarter.co.uk` (English), and `speisekarte.menu` (German, with no `form` element). They ran in a real Chrome with the rule of commit `fa9a9d15d`, before any change for them. Nothing was typed or clicked. After that, some words for harmless buttons came into the lists (menus, navigation, refusal of cookies), and no other part of the rule changed.
+- **The 5 new pages** are contact pages of `enel.pl` and `arche.pl` (Polish), `linstow.vandervalk.de` and `millerandcarter.co.uk` (English), and `speisekarte.menu` (German, with no `form` element). They ran in a real Chrome with the rule of commit `fa9a9d15d`, before any change for them. Nothing was typed or clicked. After that, some words for harmless buttons came into the lists (menus, navigation, refusal of cookies), and the review made the rule stricter: a word such as "today" or "privacy" no longer lets a button beside personal fields through, and a cookie link in a footer no longer makes "Agree and pay" an answer to cookies. The 5 pages stop as before.
 - **The false stops** are most often a name of a service or a place on a button, a button with no name, a login, and a link with an address of no page. A field that stops is not in the count.
 - To add a page: put its structure in the file, with the lasting steps. The test then names each false stop and each miss.
 
@@ -3834,10 +3834,10 @@ One more run of 0.018 USD failed because of an error in the trial script. All 10
 | Flats with a price limit | Haiku 5.5 | 1, 0.003; 1, 0.003 | 10, 60 s, 0.009 | `found` |
 | Restaurant tables | Sonnet 5.5 | Haiku 5.5: 18, `not_found`; 2, `timed_out` | 7, 45 s, 0.056 | `found` |
 
-- **No look-up stopped at a step with no effect**, and the model never set `sends`.
+- **One look-up stopped at a step with no effect.** After the change of the review, the doctor look-up ended as `needs_owner` (`unknown_effect`) at "Potwierdź swoje ustawienia", an answer of the cookie dialog of `znanylekarz.pl` that has two answers. The rule now knows such a dialog, and the next run ended as `found` (9 moves, 0.008 USD). The trains (10, 0.005) and the price filter (11, 0.016) also ended as `found` after that change. The flats and the tables did not run again. The model never set `sends`.
 - The flats started on the home page of `otodom.pl` here, and on the list of results before, so the moves are not comparable.
 - **Restaurant tables needed 3 runs.** In the first two (0.087 USD), the site answered 403 to the page of results. It gave the same to a plain visit from this machine with no model, so the rule is not the cause. The third run used the engine `browser-run` through a temporary Worker, which is deleted.
-- The 7 runs cost 0.18 USD of model calls and about 0.001 USD of browser time. The answers were not compared with the pictures.
+- The table has the runs before the review. All 11 runs cost 0.21 USD of model calls and about 0.001 USD of browser time. The answers were not compared with the pictures.
 
 ## Auto-review set
 
