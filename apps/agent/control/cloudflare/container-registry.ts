@@ -4,7 +4,9 @@ import type { AccountApi } from "./cloudflare-api.ts";
 import { CloudflareRefused } from "./cloudflare-refused.ts";
 import { decodeAnswerText, fetchText } from "./cloudflare-request.ts";
 
-const registryUrl = "https://registry.cloudflare.com";
+export const registryHost = "registry.cloudflare.com";
+
+const registryUrl = `https://${registryHost}`;
 
 const loginMinutes = 15;
 
@@ -27,7 +29,7 @@ const logInToRegistry = (api: AccountApi, permission: "pull" | "push") =>
     .call(
       {
         method: "POST",
-        path: "containers/registries/registry.cloudflare.com/credentials",
+        path: `containers/registries/${registryHost}/credentials`,
         body: { expiration_minutes: loginMinutes, permissions: [permission] },
       },
       RegistryLoginSchema

@@ -71,6 +71,9 @@ export const applyDirectoryMigrations = (config: InstanceConfig) =>
 export const deployTriggers = (config: InstanceConfig) =>
   runWithConfig(["triggers", "deploy"], config);
 
+export const pushImage = (config: InstanceConfig, image: string) =>
+  runWithConfig(["containers", "push", image], config);
+
 const keepDeployedContainer = ["--containers-rollout", "none"];
 
 export const deployWorker = ({
@@ -99,7 +102,7 @@ export const deployWorker = ({
         ...(Object.keys(secrets).length === 0
           ? []
           : ["--secrets-file", secretsFile]),
-        ...keepDeployedContainer,
+        ...(config.containers === undefined ? keepDeployedContainer : []),
         "--message",
         "billy setup",
       ]).pipe(

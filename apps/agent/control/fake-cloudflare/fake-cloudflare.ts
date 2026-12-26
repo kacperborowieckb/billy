@@ -1,4 +1,8 @@
-import type { FakeWorker, FakeWorkflow } from "./account-contents.ts";
+import type {
+  AccountContents,
+  FakeWorker,
+  FakeWorkflow,
+} from "./account-contents.ts";
 import { fakeAccountOf, resourceLines } from "./account.ts";
 import type { FakeAccount, FakeAccountShape } from "./account.ts";
 import { accept, decline, refusals } from "./answers.ts";
@@ -213,6 +217,13 @@ export const createFakeCloudflare = (
           ...workflows,
         ],
       };
+    },
+    changeContents: (
+      name: string,
+      change: (contents: AccountContents) => AccountContents
+    ) => {
+      const account = accountNamed(name);
+      account.contents = change(account.contents);
     },
     migrateDatabase: (name: string, databaseId: string) => {
       const account = accountNamed(name);

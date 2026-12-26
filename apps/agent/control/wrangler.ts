@@ -3,6 +3,7 @@ import nodePath from "node:path";
 import { Data, Effect, Stream } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
+import { runQuietly } from "./quiet-command.ts";
 import { agentRoot } from "./workspace.ts";
 
 const wranglerBin = nodePath.join(
@@ -84,13 +85,11 @@ export const runWranglerQuietly = Effect.fnUntraced(
     args: readonly string[],
     env: Readonly<Record<string, string>> = {}
   ) {
-    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-    const handle = yield* spawner.spawn(wranglerCommand(args, "pipe", env));
-    const output = yield* handle.all.pipe(Stream.decodeText(), Stream.mkString);
-    const exitCode = yield* handle.exitCode;
+    const { output, exitCode } = yield* runQuietly(
+      wranglerCommand(args, "pipe", env)
+    );
     if (exitCode !== 0) {
       return yield* new WranglerFailed({ args, exitCode, output });
     }
-  },
-  Effect.scoped
+  }
 );

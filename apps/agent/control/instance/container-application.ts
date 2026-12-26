@@ -24,3 +24,35 @@ export const hasContainerApplication = (
     ),
     Effect.catchTag("CloudflareRefused", () => Effect.succeed(false))
   );
+
+const DeployedContainersSchema = Schema.Struct({
+  default_environment: Schema.Struct({
+    script: Schema.Struct({
+      containers: Schema.optionalKey(
+        Schema.NullOr(
+          Schema.Array(Schema.Struct({ class_name: Schema.String }))
+        )
+      ),
+    }),
+  }),
+});
+
+export const isLinkedToContainer = Effect.fnUntraced(
+  function* isLinkedToContainer(
+    api: AccountApi,
+    { worker, containerApplication }: InstanceNames
+  ) {
+    const { default_environment: deployed } = yield* api.read(
+      `workers/services/${worker}`,
+      DeployedContainersSchema
+    );
+    const isNamedByWorker = (deployed.script.containers ?? []).some(
+      ({ class_name: className }) => className === "OwnerComputer"
+    );
+    const applications = yield* listContainerApplications(api);
+    return (
+      isNamedByWorker &&
+      applications.some(({ name }) => name === containerApplication)
+    );
+  }
+);

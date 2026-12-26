@@ -12,6 +12,7 @@ import { createFakeCloudflare } from "../fake-cloudflare/fake-cloudflare.ts";
 import { instanceNamesOf } from "../instance/instance-names.ts";
 import { createFakeBilly } from "./fake-billy.ts";
 import type { FakeBilly, FakeBillyBehavior } from "./fake-billy.ts";
+import { createFakeDocker, fakeImageOf } from "./fake-docker.ts";
 import { fakeRelease } from "./fake-release.ts";
 import { createFakeTelegram } from "./fake-telegram.ts";
 import type { FakeBot } from "./fake-telegram.ts";
@@ -77,8 +78,12 @@ export const createFakeWorld = ({
   const telegram = createFakeTelegram({ [goodValues.botToken]: theBot });
   const billys = new Map<string, FakeBilly>();
   const skipping = createSkippingClock(Date.parse("2026-12-26T10:00:00.000Z"));
+  const docker = createFakeDocker();
   let refusedWrangler:
-    | { readonly command: string; readonly output: string }
+    | {
+        readonly output: string;
+        readonly isRefused: (run: WranglerRun) => boolean;
+      }
     | undefined;
 
   let stopsAfterUpload = false;
@@ -116,10 +121,32 @@ export const createFakeWorld = ({
     );
   };
 
+  const makeContainerApplication = ({
+    container,
+    durableClasses,
+  }: FakeWorker) => {
+    if (container === undefined) {
+      return;
+    }
+    const { applicationName: name } = container;
+    const id =
+      durableClasses.find(({ className }) => className === "OwnerComputer")
+        ?.namespaceId ?? "";
+    cloudflare.changeContents(accountName, (contents) => ({
+      ...contents,
+      containerApplications: [
+        ...contents.containerApplications.filter((other) => other.id !== id),
+        { id, name, runningMachines: 0 },
+      ],
+    }));
+  };
+
   const deploy = (run: WranglerRun) => {
     const { name, vars } = run.config;
     const earlier = cloudflare.workerOf(accountName, name);
-    cloudflare.putWorker(accountName, workerAfterDeploy(run, earlier));
+    const worker = workerAfterDeploy(run, earlier);
+    cloudflare.putWorker(accountName, worker);
+    makeContainerApplication(worker);
     if (!stopsAfterUpload) {
       deployTriggers(run);
     }
@@ -131,7 +158,7 @@ export const createFakeWorld = ({
 
   const wrangler = createFakeWrangler((run): WranglerAnswer => {
     const [command] = run.args;
-    if (refusedWrangler !== undefined && command === refusedWrangler.command) {
+    if (refusedWrangler?.isRefused(run)) {
       return {
         exitCode: 1,
         output: `${refusedWrangler.output} ${Object.values(run.secrets).join(" ")}`,
@@ -143,7 +170,13 @@ export const createFakeWorld = ({
         ? { exitCode: 1, output: "The Worker was only partially updated." }
         : { exitCode: 0, output: "" };
     }
-    if (command === "triggers") {
+    if (command === "containers") {
+      const image = fakeImageOf(run.args[2] ?? "");
+      cloudflare.changeContents(accountName, (contents) => ({
+        ...contents,
+        images: [...contents.images, image],
+      }));
+    } else if (command === "triggers") {
       deployTriggers(run);
     } else {
       cloudflare.migrateDatabase(
@@ -152,7 +185,7 @@ export const createFakeWorld = ({
       );
     }
     return { exitCode: 0, output: "" };
-  });
+  }, docker.answer);
 
   const takeNewSecret = async (request: Request) => {
     const worker = new URL(request.url).pathname.match(
@@ -280,6 +313,7 @@ export const createFakeWorld = ({
     cloudflare,
     bot: theBot,
     wrangler,
+    docker,
     setUp,
     billyOf: (instance: string) =>
       billys.get(
@@ -306,8 +340,16 @@ export const createFakeWorld = ({
     finishDeploys: () => {
       stopsAfterUpload = false;
     },
-    refuseWrangler: (command: string, output: string) => {
-      refusedWrangler = { command, output };
+    refuseWrangler: (
+      command: string,
+      output: string,
+      isRefused: (config: WranglerRun["config"]) => boolean = () => true
+    ) => {
+      refusedWrangler = {
+        output,
+        isRefused: ({ args, config }) =>
+          args[0] === command && isRefused(config),
+      };
     },
     allowWrangler: () => {
       refusedWrangler = undefined;
