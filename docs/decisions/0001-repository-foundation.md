@@ -2,6 +2,8 @@
 
 Status: accepted
 
+Partly superseded: [0154](0154-self-hosting-is-a-clone-and-one-command.md) removes the package `create-billy`.
+
 Date: 2026-11-13
 
 ## Decision

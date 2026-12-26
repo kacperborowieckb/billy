@@ -2,7 +2,7 @@
 
 Status: accepted
 
-Partly superseded: [0005](0005-model-transport-and-billing.md) replaces the Model Credentials paragraph. [0008](0008-workers-paid-plan.md) replaces the claim that the free plan covers the infrastructure for one Owner.
+Partly superseded: [0005](0005-model-transport-and-billing.md) replaces the Model Credentials paragraph. [0008](0008-workers-paid-plan.md) replaces the claim that the free plan covers the infrastructure for one Owner. [0154](0154-self-hosting-is-a-clone-and-one-command.md) replaces the paragraph about self-hosting.
 
 Extended by: [0009](0009-agent-loop-and-client-boundaries.md) adds the rules for tools, MCP, and the mobile app. [0107](0107-code-mode-and-read-only-compute.md) adds Dynamic Worker isolates for Scripts.
 

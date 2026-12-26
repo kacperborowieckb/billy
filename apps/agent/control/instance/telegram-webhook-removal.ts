@@ -1,20 +1,16 @@
-import { randomBytes } from "node:crypto";
-
 import { Data, Duration, Effect, Redacted, Schedule, Schema } from "effect";
 
 import { TelegramWebhookRemovalSchema } from "../../src/edge/operator-contract.ts";
 import type { AccountApi } from "../cloudflare/cloudflare-api.ts";
 import { fetchText } from "../cloudflare/cloudflare-request.ts";
+import { giveWorkerOperatorToken, newOperatorToken } from "./operator-token.ts";
+import { readSubdomain, workerUrlOf } from "./worker-address.ts";
 
 const removalPath = "/operator/telegram-webhook/remove";
-
-const operatorTokenBytes = 32;
 
 const waitForNewToken = Schedule.spaced(Duration.seconds(2)).pipe(
   Schedule.upTo({ times: 30 })
 );
-
-const SubdomainSchema = Schema.Struct({ subdomain: Schema.String });
 
 class NewTokenNotUsedYet extends Data.TaggedError("NewTokenNotUsedYet") {}
 
@@ -22,18 +18,8 @@ const replaceOperatorToken = Effect.fnUntraced(function* replaceOperatorToken(
   api: AccountApi,
   worker: string
 ) {
-  const token = Redacted.make(
-    randomBytes(operatorTokenBytes).toString("base64url")
-  );
-  yield* api.change({
-    method: "PUT",
-    path: `workers/scripts/${worker}/secrets`,
-    body: {
-      name: "OPERATOR_TOKEN",
-      text: Redacted.value(token),
-      type: "secret_text",
-    },
-  });
+  const token = yield* newOperatorToken;
+  yield* giveWorkerOperatorToken(api, worker, token);
   return token;
 });
 
@@ -59,10 +45,10 @@ export type WebhookResult =
 
 export const removeTelegramWebhook = Effect.fnUntraced(
   function* removeTelegramWebhook(api: AccountApi, worker: string) {
-    const { subdomain } = yield* api.read("workers/subdomain", SubdomainSchema);
+    const { subdomain } = yield* readSubdomain(api);
     const token = yield* replaceOperatorToken(api, worker);
     const { webhook } = yield* askWorker(
-      `https://${worker}.${subdomain}.workers.dev`,
+      workerUrlOf(worker, subdomain),
       token
     ).pipe(
       Effect.retry({

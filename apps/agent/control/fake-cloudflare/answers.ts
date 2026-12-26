@@ -36,6 +36,11 @@ export const refusals = {
     code: 9106,
     message: "Authentication failed (status: 400)",
   },
+  wrongModelToken: {
+    status: 401,
+    code: 10_000,
+    message: "Authentication error",
+  },
   noPermission: { status: 403, code: 10_000, message: "Authentication error" },
   noRoute: { status: 404, code: 10_404, message: "No route for that URI" },
   workerMissing: {
@@ -62,6 +67,21 @@ export const refusals = {
     status: 404,
     code: 10_006,
     message: "The specified bucket does not exist.",
+  },
+  bucketExists: {
+    status: 409,
+    code: 10_004,
+    message: "The bucket you tried to create already exists, and you own it.",
+  },
+  databaseExists: {
+    status: 400,
+    code: 7502,
+    message: "A database with that name already exists",
+  },
+  tableMissing: {
+    status: 400,
+    code: 7500,
+    message: "no such table: owners: SQLITE_ERROR",
   },
   fileMissing: {
     status: 200,

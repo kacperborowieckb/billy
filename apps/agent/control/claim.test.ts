@@ -82,6 +82,7 @@ describe("The wait for the first Owner", () => {
     ["link_not_usable", waitForClaim, { state: "expired", expiresAt: "" }],
     ["link_not_usable", waitForClaim, { state: "owned_without_claim" }],
     ["refused", waitForClaim, { status: 401 }],
+    ["not_found", waitForClaim, { status: 404 }],
     ["timed_out", waitForClaim, waiting],
     ["timed_out", waitForFirstMessage, claimed({ state: "waiting" })],
     [

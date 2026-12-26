@@ -1067,7 +1067,8 @@ Vitest runs three projects.
 - The start cost of the `worker` files is most of the time of the `Verify` job.
 - `control`: tests in `control/` run in Node and check the control CLI. A `.sql` import loads as its text, as in the CLI. The Eval tests start the eval Worker in the wrangler test harness with the local fakes (see [Eval](#eval)).
 - `control/fake-cloudflare` is a fake Cloudflare API with no network, for tests of the commands that set up and delete an Instance. Its own test checks its answers. Most of them have the shapes and codes of a [recorded run](../research/2026-12-26-cloudflare-instance-delete.md#the-fake-cloudflare-api). That record names the answers that are not proven. The answer to a new Worker secret has the shape of the documentation, not of the record.
-- `control/instance/delete-instance.test.ts` runs the whole delete of an Instance against that fake, next to similar names and foreign resources: a stop before each change, a refusal of each kind of delete, a wrong name, no Worker, and marked secret values. `control/cloudflare` has the tests of the login and of the choice of the account, `tools/launch-billy.test.mjs` tests the launcher, and `test/telegram-webhook-removal.test.ts` tests the route that removes the webhook.
+- `control/instance/delete-instance.test.ts` runs the whole delete of an Instance against that fake, next to similar names and foreign resources: a stop before each change, a refusal of each kind of delete, a wrong name, no Worker, and marked secret values. `control/cloudflare` has the tests of the login and of the choice of the account, `tools/launch-billy.test.mjs` tests the launcher, and `test/telegram-webhook-routes.test.ts` tests the routes that set and remove the webhook.
+- `control/setup/setup-instance.test.ts` runs the whole setup against that fake, with a fake Telegram, Anthropic, `wrangler`, and Billy, and a clock that skips waits: both model choices, wrong values, an account that is not ready, a stop and a second run, a lost Operator token, a half-deleted Instance, a second name, and marked secret values in the output, the arguments, the environment, and the files.
 
 Which project a test belongs to:
 
@@ -2956,6 +2957,7 @@ A command that sends the Operator token (`owner add`, `claim link`, `claim statu
 | `goals-report-seed --release <ISO time> --owner <Owner Id>` | Writes known requests, goal messages, Goal Help, and Usage rows into the local state of one Owner, to prove `goals-report`. Stop `dev` first. It writes only to `.wrangler/state` of the worktree and needs exactly one local Owner. | None |
 | `wake-reasons --owner <Owner Id> --day <YYYY-MM-DD> [--url <Worker URL>]` | Calls `GET /operator/wake-reasons` and prints why each wake of that local day of the Owner worked or stayed silent: the time, the subject kind and id, the reason, and the Event id of the wake (see [wake reasons](#wake-reasons)). It prints no Owner text. It reads `OPERATOR_TOKEN` like `failures`. It exits with 1 when the Worker does not answer 200. | The Worker at `--url` |
 | `running-version [--url <Worker URL>]` | Calls `GET /operator/running-version` and prints the Git commit that the running Worker was deployed from, or that the commit is unknown when the deploy did not set `DEPLOYED_COMMIT` (see [Deploy an Instance](#deploy-an-instance)). It reads `OPERATOR_TOKEN` like `failures`. It exits with 1 when the Worker does not answer 200. | The Worker at `--url` |
+| `setup [--name <name>]` | The command behind `./billy setup`. It makes one Instance on the Cloudflare account of the `wrangler` login, deploys it, connects its Telegram bot, and waits for the first Owner and the first message. See [Set up an Instance](#set-up-an-instance). It deploys, so it is a protected action ([decision 0037](../decisions/0037-agent-merge-and-automations.md)). It exits with 1 when it stops before the first message. | Cloudflare, Telegram, Anthropic, and the Worker of the Instance |
 | `delete [--name <name>]` | The command behind `./billy delete`. It shows each resource of one Instance on the Cloudflare account of the `wrangler` login, asks for the name of the Instance, deletes all of them, and reads the account again. See [Delete an Instance](#delete-an-instance). It is a destructive protected action ([decision 0037](../decisions/0037-agent-merge-and-automations.md)). It exits with 1 when something is left or the name is wrong. | Cloudflare, and the Worker of the Instance |
 | `cost-limit --owner <Owner Id> [--window <daily\|monthly> --limit <USD\|unlimited\|default>] [--url <Worker URL>]` | Calls the Operator route `GET /operator/cost-limits` and prints the Owner Cost Limit of the Owner: for each window the limit, its source, the cost spent, and the reset time. With `--window` and `--limit` it calls `POST /operator/cost-limits` and sets the window (`default` removes the override), then prints the same. Only the Operator can change a limit. Writing to a deployed Instance is a protected action ([decision 0037](../decisions/0037-agent-merge-and-automations.md)). It reads `OPERATOR_TOKEN` like `failures`. It exits with 1 when the Worker does not answer 200. | The Worker at `--url` |
 | `trace --owner <Owner Id> (--trace <Trace id>... \| --last <n> \| --since <time>) [--url <Worker URL>]` | Calls the Operator route `GET /operator/traces` for each Trace id. See [trace](#control-trace). | The Worker at `--url` |
@@ -3718,7 +3720,7 @@ Local proof with no network: `control/auto-review/review-set.test.ts` checks the
 - `MODEL_BILLING`: the billing mode of the Model Credentials, `unified-billing` or `byok` (the repository value, so the Claude routes use the Operator's stored Anthropic key).
 - With `byok`, each request sends `cf-aig-no-wholesale: true`, so AI Gateway uses the Operator's stored provider key and does not fall back to Unified Billing.
 - A Workers AI model still answers with this header, so one table can mix a Claude route on the stored key with a Workers AI route.
-- The setup of the stored key comes with `create-billy`.
+- `./billy setup` does not offer the stored key ([decision 0153](../decisions/0153-a-second-model-path-with-an-anthropic-key.md)).
 
 The Model Gateway uses the AI Gateway REST endpoint, not the `/compat` endpoint, because Cloudflare marks `/compat` as deprecated for single-model chat completions. On this endpoint the token is a Cloudflare API token with the Workers AI Read permission, sent as `Authorization: Bearer`. Model Credentials are the token and the billing mode. Each request sends the Owner Id in `cf-aig-metadata` and `cf-aig-collect-log-payload: false`, so the gateway logs keep metadata and no prompt or reply text.
 
@@ -3756,7 +3758,7 @@ Cloudflare does not show the value of a Worker secret after you set it. Keep a p
 
 ## Deploy an Instance
 
-This is the one procedure to deploy `apps/agent` to an Instance that already runs. A deploy is a protected action: an agent deploys only when the repository owner asks for it ([decision 0037](../decisions/0037-agent-merge-and-automations.md)). Run the commands in `apps/agent`.
+This is the one procedure to deploy `apps/agent` to an Instance that already runs. A new Instance comes from [`./billy setup`](#set-up-an-instance). A deploy is a protected action: an agent deploys only when the repository owner asks for it ([decision 0037](../decisions/0037-agent-merge-and-automations.md)). Run the commands in `apps/agent`.
 
 1. **Commit.** Use a commit of `main` with a passing `Verify`. In a checkout of that commit, `git status --porcelain` prints nothing, because `DEPLOYED_COMMIT` is true only for a clean checkout. Run `pnpm install --frozen-lockfile`.
 2. **Machine.** The deploy builds the image of the Owner Computer, so check Docker and the rights of the login ([Deploy the Owner Computer](#deploy-the-owner-computer)).
@@ -3808,6 +3810,23 @@ What works:
 
 - **To stop only the machine,** set `BROWSER_ENGINE` to `browser-run` and deploy. This is the first choice, and it loses nothing.
 - **To go back to the old code,** add `v3` and `{ "tag": "v4", "deleted_classes": ["OwnerComputer"] }` to the `migrations` of the old `wrangler.jsonc`, and deploy the old code. The data of the Owners stays. The Owner Computer stores nothing, so nothing is lost. The container application stays until `wrangler containers delete <id>`. A later deploy of the Owner Computer then needs `v4` and a new migration that makes the class again. Delete the old container application before it, because else the engine fails with `engine_unavailable`.
+
+## Set up an Instance
+
+`./billy setup` in the root of the repository makes the Instance `billy`, and `--name <name>` a different one. The rules are in [Self-hosting](../areas/self-hosting.md#setup). An agent runs it only with a throwaway name and the approval of the repository owner.
+
+**Without a bot and a key.** The run of 2026-12-26 for [#1239](https://github.com/kacperborowieckb/billy/issues/1239) used a fresh clone and the real Cloudflare account, with one stand-in Worker for Telegram and Anthropic. Only that clone had different values: `TELEGRAM_API_URL` and `ANTHROPIC_API_URL` in `wrangler.jsonc` with the address of the stand-in, and the compatibility flag `global_fetch_strictly_public`, because without it a Worker cannot call a different `workers.dev` Worker of the same account. A script played the person. From the command to "Billy is alive" it took 95 seconds: packages 11, deploy 54, tap 9, all other steps 21. It cost less than 0.02 USD.
+
+**With a real bot and a real model.** This proves the parts that a stand-in cannot. It needs about 10 minutes for each model choice, a phone with Telegram, and two test bots.
+
+1. Save the lists of all resources of the account. Clone the repository into a new folder that is not in `/tmp`.
+2. Note the time and run `./billy setup --name billy-test-key`. Paste the token of the first test bot, choose the Anthropic key, and paste the key.
+3. Scan the QR code, tap the button, and wait for the message of Billy in Telegram. The terminal must then say "Billy is alive". Note the time: it must be less than 10 minutes.
+4. Answer Billy one time, and ask him to search the web. He must say that he cannot.
+5. Run `./billy setup --name billy-test-credits` with the second bot and Cloudflare credits. Buy the credits and make the token as the command says. Do step 3 again, and ask for a web search. He must give a result.
+6. Run `./billy delete --name billy-test-key` and `./billy delete --name billy-test-credits`. Each must say that it removed the webhook. Compare the lists of the resources.
+
+Expected cost with the shipped model: less than 0.05 USD on the Anthropic key, and less than 0.10 USD of credits with one web search. Cloudflare adds a fee of 5% when you buy credits.
 
 ## Delete an Instance
 

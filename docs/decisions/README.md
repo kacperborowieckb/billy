@@ -91,3 +91,5 @@ A record gives the reason for a choice. The current rules of an area are in [doc
 - [0151: A job gets the results of earlier jobs, and a result from the web keeps its sources](0151-a-job-gets-the-results-of-earlier-jobs-and-a-web-result-keeps-its-sources.md)
 - [0152: The Brief is permanent, and goal news does not depend on it](0152-the-brief-is-permanent.md)
 - [0153: A second model path: Anthropic direct, with the key as a Worker secret](0153-a-second-model-path-with-an-anthropic-key.md)
+- [0154: Self-hosting is a clone and one command](0154-self-hosting-is-a-clone-and-one-command.md)
+- [0155: The person makes the Telegram bot in BotFather](0155-the-person-makes-the-telegram-bot-in-botfather.md)

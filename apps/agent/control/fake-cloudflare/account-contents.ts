@@ -45,6 +45,7 @@ export interface FakeDatabase {
   readonly id: string;
   readonly name: string;
   readonly sizeBytes: number;
+  readonly owners?: number;
 }
 
 export interface FakeFile {

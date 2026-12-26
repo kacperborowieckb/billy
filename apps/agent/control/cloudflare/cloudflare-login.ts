@@ -1,11 +1,13 @@
 import { Console, Duration, Effect, Option, Redacted, Schema } from "effect";
 import { ChildProcessSpawner } from "effect/process";
 
-import { readWranglerOutput, runWranglerAttached } from "../wrangler.ts";
+import {
+  readWranglerOutput,
+  runWranglerAttached,
+  withoutSecretsInLogs,
+} from "../wrangler.ts";
 import type { LoginToken } from "./cloudflare-api.ts";
 import { CloudflareLoginFailed } from "./cloudflare-login-failed.ts";
-
-const withoutLogFiles = { WRANGLER_WRITE_LOGS: "false" };
 
 const tokenLifetime = Duration.minutes(1);
 
@@ -19,7 +21,7 @@ const TokenSchema = Schema.fromJsonString(
 const readToken = Effect.fnUntraced(function* readToken() {
   const output = yield* readWranglerOutput(
     ["auth", "token", "--json"],
-    withoutLogFiles
+    withoutSecretsInLogs
   );
   const { token } = yield* Schema.decodeUnknownEffect(TokenSchema)(output).pipe(
     Effect.mapError(
@@ -51,7 +53,7 @@ export const logInToCloudflare = Effect.gen(function* logInToCloudflare() {
   );
   if (Option.isNone(hasLogin)) {
     yield* Console.log("Log in to Cloudflare in the browser.");
-    yield* runWranglerAttached(["login"], withoutLogFiles);
+    yield* runWranglerAttached(["login"], withoutSecretsInLogs);
   }
   const token: LoginToken = yield* Effect.cachedWithTTL(
     currentToken,

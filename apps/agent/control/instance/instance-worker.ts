@@ -20,7 +20,7 @@ export class WorkerIsNotBilly extends Data.TaggedError("WorkerIsNotBilly")<{
   readonly worker: string;
 }> {
   override get message() {
-    return `The Worker ${this.worker} is not a Billy Instance, so nothing was deleted.`;
+    return `The Worker ${this.worker} is not a Billy Instance, so nothing was changed.`;
   }
 }
 

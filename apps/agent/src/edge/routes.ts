@@ -207,6 +207,13 @@ export const edgeRoutes = [
   },
   {
     method: "POST",
+    path: "/operator/telegram-webhook/set",
+    access: "Operator token as Authorization: Bearer",
+    purpose:
+      "Points the webhook of the Telegram bot of this Instance to this Instance, for ./billy setup. It answers with set and the username of the bot. When the webhook points to a different address, it changes nothing and answers with other-address and that host, unless the JSON body has replaceOtherAddress true. When Telegram does not answer or refuses, it answers 502. It reads no data of an Owner.",
+  },
+  {
+    method: "POST",
     path: "/operator/telegram-webhook/remove",
     access: "Operator token as Authorization: Bearer",
     purpose:
