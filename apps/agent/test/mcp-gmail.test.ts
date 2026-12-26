@@ -224,6 +224,7 @@ describe("the Operator views after mail was read", () => {
       last: "5",
     });
     const queries: Readonly<Record<string, Record<string, string>>> = {
+      "/operator/claim": {},
       "/operator/invites": {},
       "/operator/owners": {},
       "/operator/running-version": {},
