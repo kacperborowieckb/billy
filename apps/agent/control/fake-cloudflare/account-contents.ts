@@ -63,16 +63,6 @@ export interface AccountContents {
   readonly files: readonly FakeFile[];
 }
 
-export const noContents: AccountContents = {
-  workers: [],
-  workflows: [],
-  containerApplications: [],
-  images: [],
-  databases: [],
-  buckets: [],
-  files: [],
-};
-
 export const contentsTogether = (
   parts: readonly Partial<AccountContents>[]
 ): AccountContents => ({

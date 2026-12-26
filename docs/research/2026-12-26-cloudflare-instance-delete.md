@@ -36,7 +36,7 @@ All paths start with `/client/v4/accounts/<account>`, except the image, which is
 | Durable Object namespace | none | Goes with the Worker |  | A read gives 404, code 10066 |
 | Workflow | `DELETE /workflows/<name>` | The Workflow and its instances | The list of its instances answered for a short time more | 404, code 10200 |
 | Container application | `DELETE /containers/applications/<id>` | The application and its machines. The answer says that the machines can need some time | Images | 404, code 1609 |
-| Image | `DELETE /v2/<account>/<repository>/manifests/<tag>` | The tag and its manifest | [The layers](#open-question-the-layers-of-a-deleted-image) | 404, `MANIFEST_UNKNOWN` |
+| Image | `DELETE /v2/<account>/<repository>/manifests/<tag>` | The tag and its manifest | Perhaps [the layers](#open-question-the-layers-of-a-deleted-image) | 404, `MANIFEST_UNKNOWN` |
 | D1 database | `DELETE /d1/database/<id>` | The database, also when a Worker still uses it |  | 404, code 7404 |
 | R2 files | `DELETE /r2/buckets/<name>/objects` with a JSON list of keys | From 1 to 1000 files in one call |  | 200 with `success: false`, code 10007 for each missing key |
 | R2 bucket | `DELETE /r2/buckets/<name>` | The empty bucket, also when a Worker still uses it |  | 404, code 10006 |
@@ -105,17 +105,17 @@ After the Worker delete, the container application still showed 1 active machine
 
 These facts are for setup ([#1240](https://github.com/kacperborowieckb/billy/issues/1240)):
 
-- When the Worker is gone and the old container application stays, a deploy with the same name uploads the Worker and then fails at the container settings. The old application belongs to a namespace that is gone. Delete it, and the next deploy works.
+- When a deleted Worker left its container application, a new deploy with the same name uploads the Worker and then fails at the container settings. The old application belongs to a namespace that is gone. Delete it, and the next deploy works.
 - When the Worker is gone and the D1 database and the bucket stay, a deploy finds them by name and uses them again.
 - A deploy that lost the network left a new Worker next to the old container application.
 
 ## Open question: the layers of a deleted image
 
-An image delete removes the manifest. The layers (394 MB for the Chrome image) stay in the registry store of the account. `wrangler containers images delete` sends one more call for them, `PUT /v2/gc/layers`. That call has no name in it: it asks the registry to remove each layer of the **account** that no image uses.
+An image delete removes the manifest. After it, the registry still had the layers (394 MB for the Chrome image). This does not prove that unused layers stay, because an image that was in the account before uses the same layers. `wrangler containers images delete` sends one more call for them, `PUT /v2/gc/layers`. That call has no name in it: it asks the registry to remove each layer of the **account** that no image uses.
 
 This run did not send it, because the run could change only its own resources. So these points are not proven: that the login may send it, what it removes, and if Cloudflare removes such layers by itself.
 
-The throwaway images left nothing extra behind: each of their layers is also a layer of an image that was in the account before.
+For the same reason, the throwaway images left nothing extra behind.
 
 The documentation gives no price for stored images and a limit of 50 GB for each account ([limits](https://developers.cloudflare.com/containers/platform-details/limits/), read on 2026-12-26).
 
@@ -145,6 +145,6 @@ Because the answers of a new account are not proven, setup must treat an unknown
 - `refuse(kind)` answers 403 (401 for an image) to one kind of change.
 - `resourcesOf(account)` lists what is in the account, and `changes` lists each change in its order.
 
-It has only the routes that a delete needs. Each other path answers 404 with code 10404, or 401 in the registry, also when the real API has it: for example the instances of a Workflow or of a container application, and the usage of a bucket.
+It has only the routes that a delete and the checks of setup need. Each other path answers 404 with code 10404, or 401 in the registry, also when the real API has it: for example the instances of a Workflow or of a container application, and the usage of a bucket.
 
-What it cannot prove: the late lists of the registry, the machine that stops by itself, `PUT /v2/gc/layers` (it answers 404), and each answer in `unproven-answers.ts`. The value `false` of the entitlements is also not proven. A refused change uses the recorded answer of a refused read, because the login of the run could make each change.
+What it cannot prove: the late lists of the registry, the machine that stops by itself, `PUT /v2/gc/layers` (it answers 401), and each answer in `unproven-answers.ts`. The value `false` of the entitlements is also not proven. A refused change uses the recorded answer of a refused read, because the login of the run could make each change.
