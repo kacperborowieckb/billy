@@ -14,7 +14,16 @@ import {
   ExcludedSitesSchema,
   excludedSitesVar,
 } from "../src/browser/excluded-sites.ts";
-import { webSearchProviders } from "../src/personal-agent/storage-values.ts";
+import {
+  modelPaths,
+  modelPathVar,
+  modelSecretNameOf,
+} from "../src/model-gateway/model-access.ts";
+import {
+  webSearchProviderVar,
+  webSearchSettings,
+  WebSearchSettingSchema,
+} from "../src/web-search/web-search.ts";
 import {
   compactionRateFinding,
   compactionRateWindowHours,
@@ -43,7 +52,6 @@ const personalAgentClass = "PersonalAgent";
 const directoryBinding = "DIRECTORY";
 const operatorMetricsBinding = "OPERATOR_METRICS";
 const aiBinding = "AI";
-const webSearchProviderVar = "WEB_SEARCH_PROVIDER";
 
 const WranglerConfigSchema = Schema.Struct({
   name: Schema.optional(Schema.String),
@@ -132,19 +140,32 @@ const checkAi = (config: WranglerConfig) =>
     `Workers AI binding ${aiBinding}: ${config.ai?.binding === aiBinding ? "bound" : "not bound"}`
   );
 
-const decodeWebSearchProvider = Schema.decodeUnknownOption(
-  Schema.Literals(webSearchProviders)
+const decodeWebSearchSetting = Schema.decodeUnknownOption(
+  WebSearchSettingSchema
 );
+
+const modelPathOf = (config: WranglerConfig) =>
+  Schema.decodeUnknownOption(Schema.Literals(modelPaths))(
+    config.vars?.[modelPathVar]
+  );
+
+const checkModelPath = (config: WranglerConfig) => {
+  const path = modelPathOf(config);
+  return finding(
+    Option.isSome(path),
+    `${modelPathVar}: ${Option.getOrElse(path, () => `missing or not one of ${modelPaths.join(", ")}`)}`
+  );
+};
 
 const decodeBrowserEngine = Schema.decodeUnknownOption(BrowserEngineNameSchema);
 
 const decodeExcludedSites = Schema.decodeUnknownOption(ExcludedSitesSchema);
 
 const checkWebSearchProvider = (config: WranglerConfig) => {
-  const provider = decodeWebSearchProvider(config.vars?.[webSearchProviderVar]);
+  const provider = decodeWebSearchSetting(config.vars?.[webSearchProviderVar]);
   return finding(
     Option.isSome(provider),
-    `${webSearchProviderVar}: ${Option.getOrElse(provider, () => `missing or not one of ${webSearchProviders.join(", ")}`)}`
+    `${webSearchProviderVar}: ${Option.getOrElse(provider, () => `missing or not one of ${webSearchSettings.join(", ")}`)}`
   );
 };
 
@@ -176,11 +197,17 @@ export const operatorMetricsDatasetOf = (configPath: string) =>
   )?.dataset;
 
 const checkSecrets = (config: WranglerConfig, configPath: string) => {
-  const required = config.secrets?.required ?? [];
+  const required = [
+    ...(config.secrets?.required ?? []),
+    ...Option.match(modelPathOf(config), {
+      onNone: () => [],
+      onSome: (path) => [modelSecretNameOf[path]],
+    }),
+  ];
   const available = new Set(
     Object.keys(
       unstable_getVarsForDev(configPath, undefined, {}, undefined, true, {
-        required: [...required],
+        required,
       })
     )
   );
@@ -208,6 +235,7 @@ export const diagnose = (configPath: string): Diagnosis => {
       checkPersonalAgent(config),
       checkDirectory(config),
       checkAi(config),
+      checkModelPath(config),
       checkWebSearchProvider(config),
       checkBrowserEngine(config),
       checkExcludedSites(config),

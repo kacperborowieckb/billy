@@ -52,7 +52,7 @@ The MVP limits scope, not quality (vision principle 11). Each part in scope is b
 - Inbox behavior: Acknowledge within about 1 second, merged Bursts, Owner messages first, and dropped duplicate webhook retries.
 - Identity: the Core Identity, Identity Presets, and Learned Style Rules ([Identity and voice](../areas/identity-and-voice.md)).
 - Behavior Config: typed defaults for each Instance, overridden by Owner Preferences.
-- Model Gateway: the providers behind one interface, through Cloudflare AI Gateway ([0005](../decisions/0005-model-transport-and-billing.md), [0082](../decisions/0082-model-route-format.md)).
+- Model Gateway: the providers behind one interface, through Cloudflare AI Gateway or the Anthropic API ([0153](../decisions/0153-a-second-model-path-with-an-anthropic-key.md), [0005](../decisions/0005-model-transport-and-billing.md), [0082](../decisions/0082-model-route-format.md)).
 - Usage metering for each Owner.
 - Reliability base: a Trace for every Turn and a starter Eval set measured as pass^k.
 - Approval: call classes, Trust Levels, one gate in code, Auto-review, Batches, and Pending Approvals with Channel buttons ([approvals and trust](../areas/approvals-and-trust.md)).

@@ -10,7 +10,8 @@ import { agentRoot, wranglerConfigPath } from "./workspace.ts";
 export interface LocalWorkerSecrets {
   readonly TELEGRAM_BOT_TOKEN: string;
   readonly TELEGRAM_WEBHOOK_SECRET: string;
-  readonly AI_GATEWAY_TOKEN: string;
+  readonly AI_GATEWAY_TOKEN?: string;
+  readonly ANTHROPIC_API_KEY?: string;
   readonly OPERATOR_TOKEN: string;
   readonly MCP_SEALING_KEYS: string;
   readonly OWNER_PROOF_TOKEN_KEY: string;

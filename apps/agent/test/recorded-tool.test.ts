@@ -20,6 +20,7 @@ import { TurnProgress } from "../src/personal-agent/turn-progress.ts";
 import { ChangeUndos } from "../src/receipt/change-undos.ts";
 import { changing } from "../src/receipt/tool-change.ts";
 import { Redactor, redactedMark } from "../src/tracing/redactor.ts";
+import { testAiGatewayToken } from "./ai-gateway-token.ts";
 import { resetFakes } from "./fakes.ts";
 import { addOwner } from "./telegram-requests.ts";
 import { ungatedSdkToolOf } from "./tool-hosts.ts";
@@ -82,7 +83,7 @@ const inRecordedTool = async <A>(
               }
             );
           return yield* run({ progress, redactor, toolOf });
-        }).pipe(Effect.provide(Redactor.layer([env.AI_GATEWAY_TOKEN])))
+        }).pipe(Effect.provide(Redactor.layer([testAiGatewayToken])))
       )
   );
 
@@ -274,7 +275,7 @@ describe("Recorded tool", () => {
               kept: (yield* notes.list).length,
               steps: yield* progress.usedStepCount(eventId),
             };
-          }).pipe(Effect.provide(Redactor.layer([env.AI_GATEWAY_TOKEN])))
+          }).pipe(Effect.provide(Redactor.layer([testAiGatewayToken])))
         )
     );
 
@@ -290,15 +291,13 @@ describe("Recorded tool", () => {
       Effect.gen(function* redactionEffect() {
         yield* call(
           toolOf((word) => Effect.succeed({ kept: word })),
-          { input: { word: env.AI_GATEWAY_TOKEN }, toolCallId: "call-1" }
+          { input: { word: testAiGatewayToken }, toolCallId: "call-1" }
         );
         return { recorded: yield* recordedMessages(progress) };
       })
     );
 
-    expect(JSON.stringify(outcome.recorded)).not.toContain(
-      env.AI_GATEWAY_TOKEN
-    );
+    expect(JSON.stringify(outcome.recorded)).not.toContain(testAiGatewayToken);
     expect(JSON.stringify(outcome.recorded)).toContain(redactedMark);
   });
 });

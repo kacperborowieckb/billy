@@ -14,6 +14,7 @@ import {
   renderAnswerWithoutText,
   renderChatActions,
 } from "./answer-without-text.ts";
+import { localInstanceOf } from "./anthropic-key-instance.ts";
 import { approveNewestRequest } from "./approve-request.ts";
 import type { ApproveRequest } from "./approve-request.ts";
 import { fileReadLines } from "./attached-file.ts";
@@ -25,16 +26,16 @@ import {
 import { setDailyCostLimit } from "./cost-limit.ts";
 import { partitionByDelivery, settledDelivery } from "./delivery.ts";
 import { startFakeMcpServer } from "./fake-mcp-http.ts";
-import type { FakeModelCall } from "./fake-model-call.ts";
 import type { FakeTelegramEdit } from "./fake-telegram-buttons.ts";
 import { groupToSend, arrivedTelegramMessages } from "./group-to-send.ts";
 import { historyLines } from "./history-lines.ts";
 import { laterReplyWhen } from "./later-reply.ts";
 import { startLocalFakes } from "./local-fakes.ts";
 import type { FakeTelegramMessage } from "./local-fakes.ts";
-import { startInspectableWorker, temporarySecrets } from "./local-worker.ts";
+import { startInspectableWorker } from "./local-worker.ts";
 import { isLongChatMessage, withLongChatAt } from "./long-chat.ts";
 import { messageGroups } from "./message-groups.ts";
+import { modelCallLine } from "./model-call-line.ts";
 import { renderModelRequest } from "./model-request.ts";
 import type { ModelRequest } from "./model-request.ts";
 import { openPageLinesWhen } from "./open-page.ts";
@@ -50,9 +51,6 @@ import type { RequestOptions } from "./request-options.ts";
 import { sendMessages } from "./send-messages.ts";
 import { printWorkerLogsAtEnd } from "./worker-logs.ts";
 import { workerMainOf } from "./worker-main.ts";
-
-const aiGatewayCallLine = (call: FakeModelCall) =>
-  `AI Gateway call: gateway ${call.gatewayId ?? "missing"}, metadata ${call.metadata ?? "missing"}, collect log payload ${call.collectLogPayload ?? "missing"}, skip cache ${call.skipCache ?? "missing"}, session affinity ${call.sessionAffinity ?? "missing"}`;
 
 const replyTimeout = "30 seconds";
 
@@ -129,6 +127,7 @@ export const requestReply = ({
   expireApprovals,
   reminderCheck,
   remoteBrowser = false,
+  anthropicKey,
   costLimit,
   failures = false,
   traces = false,
@@ -146,7 +145,9 @@ export const requestReply = ({
   workerLogs = false,
 }: RequestOptions) =>
   Effect.gen(function* requestReplyEffect() {
+    const { secrets, modelVarsOf } = localInstanceOf(anthropicKey);
     const fakes = yield* startLocalFakes({
+      anthropicApiKey: secrets.ANTHROPIC_API_KEY,
       reviewAnswers,
       logValues,
       inputTokens,
@@ -154,7 +155,6 @@ export const requestReply = ({
     });
     const metricSink = metrics ? yield* startOperatorMetricSink() : undefined;
     const fakeMcp = mcp ? yield* startFakeMcpServer() : undefined;
-    const secrets = temporarySecrets();
     const { harness, url } = yield* startInspectableWorker({
       ...workerMainOf({
         messages,
@@ -167,7 +167,7 @@ export const requestReply = ({
         : { operatorMetricSinkUrl: metricSink.url }),
       vars: {
         TELEGRAM_API_URL: fakes.telegramApiUrl,
-        AI_GATEWAY_URL: fakes.aiGatewayUrl,
+        ...modelVarsOf(fakes),
         ...(fakeMcp === undefined ? {} : { MCP_TEST_SERVER_URL: fakeMcp.url }),
         ...edgePublicUrlVarsWhen(pairPhone || openPage),
       },
@@ -391,7 +391,7 @@ export const requestReply = ({
     if (contains === undefined) {
       lines.push(
         ...(yield* approvalLines),
-        ...fakes.modelCalls().map(aiGatewayCallLine),
+        ...fakes.modelCalls().map(modelCallLine),
         `Telegram sendMessage calls in total: ${fakes.sentTelegramMessages().length}`,
         `Telegram setMessageReaction calls in total: ${fakes.reactions().length}`,
         ...(yield* closingLines),
@@ -399,7 +399,7 @@ export const requestReply = ({
       );
       return lines.join("\n");
     }
-    lines.push(...fakes.modelCalls().map(aiGatewayCallLine));
+    lines.push(...fakes.modelCalls().map(modelCallLine));
     if (!replyPartsContain(replyParts, contains)) {
       return yield* new ReplyMissing({ contains, reply: replyParts.join("") });
     }

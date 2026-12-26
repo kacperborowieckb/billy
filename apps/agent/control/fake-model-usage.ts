@@ -7,6 +7,7 @@ import type { FakeModelPurpose, FakeModelUsage } from "./fake-model-call.ts";
 type ChatMessages = (typeof ChatCompletionBodySchema.Type)["messages"];
 
 export interface LocalFakesOptions {
+  readonly anthropicApiKey?: string | undefined;
   readonly judgeVerdicts?: readonly FakeJudgeVerdict[];
   readonly reviewAnswers?: readonly ReviewAnswer[];
   readonly logValues?: readonly string[];

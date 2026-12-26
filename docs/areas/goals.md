@@ -138,6 +138,7 @@ A plan has the field `webSearch`:
 | `allowed`, `refused` | The Owner answered, with a tap or in words | Yes, no |
 
 - When the Owner stopped `research` for the goal ([what Billy learns](#what-billy-learns)), no look searches, whatever the value is.
+- When Web Search is off for the Instance ([Web Search](mcp-connections.md#web-search)), no look searches, Billy asks no question about a search, and no `research` job starts or is planned. A request for one in the chat gets the answer that Web Search is off. The rules for a `draft` job do not change: its goal still needs its topic, and a goal with `ask_first` gets no draft job.
 - The topic call sees only the words of the goal. When it is not sure, its instruction says not to answer `other`.
 - Code opens the question only when the work call answers `needs_web_search`, and at most once for each goal. An answer counts for that goal only.
 - A change of the goal itself clears the value. An undo does not bring back an earlier yes.
@@ -265,6 +266,7 @@ The goal step, the Quiet Looks, the Goal Job, and the labels of its help are wor
 
 ## Known limits
 
+- With Web Search off, a goal about health, money, or a relationship gets no Goal Job until the Owner permits it in words, because Billy asks no question about a search. A look can still write a draft for it.
 - A Routine is evidence one time for each plan. After Keep going, only an Owner message can open the question again.
 - A Forget of a Profile fact finds a plan by its link or by the words of the goal in the fact. The tool text tells the model to pick a plan in other words too.
 - Code compares words. The model decides if two goals in other words or languages are the same.

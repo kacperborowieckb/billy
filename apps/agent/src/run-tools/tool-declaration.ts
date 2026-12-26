@@ -57,7 +57,10 @@ export interface ToolDeclaration {
   readonly name: string;
   readonly facts: ToolFacts;
   readonly offerable?: true;
-  readonly make: (run: ToolRun, beside: ToolsBesideThis) => AgentTool;
+  readonly make: (
+    run: ToolRun,
+    beside: ToolsBesideThis
+  ) => AgentTool | undefined;
 }
 
 const partOf = <Part>(part: Part | undefined, name: string): Part => {

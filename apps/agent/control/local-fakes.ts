@@ -5,6 +5,11 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { Effect, Schema } from "effect";
 
 import {
+  anthropicApiUrlOn,
+  fakeAnthropicApi,
+  isAnthropicApiMessage,
+} from "./fake-anthropic-api.ts";
+import {
   AnthropicMessagesBodySchema,
   anthropicMessageOf,
   chatCompletionOfMessages,
@@ -82,9 +87,12 @@ const messagesPath = "/ai-gateway/messages";
 const transcriptionPath = "/workers-ai/transcription";
 const unavailableModelPrefix = "model unavailable: ";
 
+const unavailableModelMessage =
+  "The fake model is unavailable for this message";
+
 const sendUnavailable = (response: ServerResponse) =>
   sendJson(response, 429, {
-    error: { message: "The fake model is unavailable for this message" },
+    error: { message: unavailableModelMessage },
   });
 
 const textOfContent = (content: unknown) =>
@@ -99,6 +107,7 @@ export const startLocalFakes = Effect.fnUntraced(function* startLocalFakes(
   options: LocalFakesOptions = {}
 ) {
   const {
+    anthropicApiKey,
     judgeVerdicts = [],
     reviewAnswers = [],
     logValues = [],
@@ -117,6 +126,7 @@ export const startLocalFakes = Effect.fnUntraced(function* startLocalFakes(
   const buttons = yield* fakeTelegramButtons();
   const telegramFiles = fakeTelegramFiles();
   let transcriptions = 0;
+  const anthropicApi = fakeAnthropicApi(anthropicApiKey);
 
   const answerTranscription = (body: unknown, response: ServerResponse) => {
     const { audio } = Schema.decodeUnknownSync(TranscriptionBodySchema)(body);
@@ -221,6 +231,8 @@ export const startLocalFakes = Effect.fnUntraced(function* startLocalFakes(
     const message = answerOf(completion, purpose, body);
     const usage = fakeUsageOf(purpose, options, completion.messages);
     modelCalls.push({
+      api: isAnthropicApiMessage(request) ? "Anthropic API" : "AI Gateway",
+      anthropicVersion: headerValue(request, "anthropic-version"),
       model: completion.model,
       gatewayId: headerValue(request, "cf-aig-gateway-id"),
       metadata: headerValue(request, "cf-aig-metadata"),
@@ -281,10 +293,7 @@ export const startLocalFakes = Effect.fnUntraced(function* startLocalFakes(
     );
     const problem = toolReferenceProblemOf(messagesBody);
     if (problem !== undefined) {
-      sendJson(response, 400, {
-        type: "error",
-        error: { type: "invalid_request_error", message: problem },
-      });
+      anthropicApi.sendError(response, "invalid_request_error", problem);
       return;
     }
     const completion = chatCompletionOfMessages(messagesBody);
@@ -293,7 +302,11 @@ export const startLocalFakes = Effect.fnUntraced(function* startLocalFakes(
       body,
     });
     if (answer === undefined) {
-      sendUnavailable(response);
+      anthropicApi.sendError(
+        response,
+        "rate_limit_error",
+        unavailableModelMessage
+      );
       return;
     }
     sendJson(
@@ -344,7 +357,10 @@ export const startLocalFakes = Effect.fnUntraced(function* startLocalFakes(
         answerTranscription(body, response);
         return;
       }
-      if (request.url === messagesPath) {
+      if (anthropicApi.refuseWrongKey(request, response)) {
+        return;
+      }
+      if (request.url === messagesPath || isAnthropicApiMessage(request)) {
         answerMessages(request, body, response);
         return;
       }
@@ -375,6 +391,7 @@ export const startLocalFakes = Effect.fnUntraced(function* startLocalFakes(
   return {
     telegramApiUrl: `${origin}/telegram`,
     aiGatewayUrl: `${origin}/ai-gateway`,
+    anthropicApiUrl: anthropicApiUrlOn(origin),
     transcriptionUrl: `${origin}${transcriptionPath}`,
     keepTelegramFile: telegramFiles.keep,
     fileReads,

@@ -194,6 +194,12 @@ export const request = Command.make(
       ),
       Flag.withDefault(false)
     ),
+    anthropicKey: Flag.Boolean("anthropic-key").pipe(
+      Flag.withDescription(
+        "Start the Worker as an Instance with only an Anthropic key: model calls go to a fake Anthropic API, there is no AI Gateway token, and Web Search is off."
+      ),
+      Flag.withDefault(false)
+    ),
     expireApprovals: Flag.Boolean("expire-approvals").pipe(
       Flag.withDescription(
         "Start the Worker with an Approval expiry of 2 seconds, so an Approval expires before the next message. Use it with --mcp and a message that starts with 'mcp-archive: ', then 'brief soon', to see the Brief name the expired Approval."
@@ -229,6 +235,7 @@ export const request = Command.make(
     expireApprovals,
     reminderCheck,
     remoteBrowser,
+    anthropicKey,
     costLimit,
     inputTokens,
     historyTokens,
@@ -265,6 +272,7 @@ export const request = Command.make(
       expireApprovals,
       reminderCheck: Option.getOrUndefined(reminderCheck),
       remoteBrowser,
+      anthropicKey,
       costLimit: Option.getOrUndefined(costLimit),
       failures: showFailures,
       forward: Option.getOrUndefined(forward),

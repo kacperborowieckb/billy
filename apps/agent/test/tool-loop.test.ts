@@ -20,6 +20,7 @@ import {
 import { TurnProgress } from "../src/personal-agent/turn-progress.ts";
 import { Redactor, redactedMark } from "../src/tracing/redactor.ts";
 import { TurnTraces } from "../src/tracing/turn-trace.ts";
+import { testAiGatewayToken } from "./ai-gateway-token.ts";
 import { advanceWhile, useFakeClock } from "./fake-clock.ts";
 import {
   fakeMetrics,
@@ -256,7 +257,7 @@ describe("Tool loop", () => {
     scriptModel([{ say: "Kept" }]);
 
     await telegramWebhook(
-      textUpdate({ fromUserId: 100_539, text: `keep ${env.AI_GATEWAY_TOKEN}` })
+      textUpdate({ fromUserId: 100_539, text: `keep ${testAiGatewayToken}` })
     );
     await waitForReplies(1);
 
@@ -264,27 +265,27 @@ describe("Tool loop", () => {
       ownerId,
       Conversation.pipe(Effect.flatMap((conversation) => conversation.history))
     );
-    expect(JSON.stringify(history)).not.toContain(env.AI_GATEWAY_TOKEN);
+    expect(JSON.stringify(history)).not.toContain(testAiGatewayToken);
     expect(JSON.stringify(history)).toContain(redactedMark);
   });
 
   it("redacts secrets in the Trace steps and in the stored history", async () => {
     const ownerId = await addOwner(100_534);
-    scriptModel([keepWord(env.AI_GATEWAY_TOKEN), { say: "Kept" }]);
+    scriptModel([keepWord(testAiGatewayToken), { say: "Kept" }]);
 
     await telegramWebhook(textUpdate({ fromUserId: 100_534, text: "keep it" }));
     await waitForReplies(1);
 
     const [stored] = await tracesOf(ownerId);
     expect(JSON.stringify(stored?.trace.steps)).not.toContain(
-      env.AI_GATEWAY_TOKEN
+      testAiGatewayToken
     );
     expect(JSON.stringify(stored?.trace.steps)).toContain(redactedMark);
     const history = await inPersonalAgent(
       ownerId,
       Conversation.pipe(Effect.flatMap((conversation) => conversation.history))
     );
-    expect(JSON.stringify(history)).not.toContain(env.AI_GATEWAY_TOKEN);
+    expect(JSON.stringify(history)).not.toContain(testAiGatewayToken);
   });
 
   it("counts steps and tool calls in the Operator metrics without content", async () => {

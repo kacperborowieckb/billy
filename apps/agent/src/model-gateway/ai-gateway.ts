@@ -5,10 +5,7 @@ import { Effect, Layer, Schema } from "effect";
 
 import type { OwnerId } from "../owner-id.ts";
 import { sha256Hex } from "../sha256-hex.ts";
-import { anthropicCachedMessages } from "./anthropic-cached-messages.ts";
-import { anthropicCachedSystemText } from "./anthropic-cached-system-text.ts";
-import { anthropicToolCallIds } from "./anthropic-tool-call-ids.ts";
-import { anthropicToolReferences } from "./anthropic-tool-references.ts";
+import { anthropicMessagesModel } from "./anthropic-messages-model.ts";
 import { ModelProvider } from "./model-provider.ts";
 import type { ResolvedRoute } from "./model-provider.ts";
 import { routeOf, supportsToolReferences } from "./model-routes.ts";
@@ -31,8 +28,6 @@ export interface ModelCredentials {
 }
 
 const openAiProviderName = "cloudflare-ai-gateway";
-
-export const anthropicDefaultMaxOutputTokens = 16_000;
 
 const billingHeaders = (billing: BillingMode): Record<string, string> =>
   billing === "byok" ? { "cf-aig-no-wholesale": "true" } : {};
@@ -102,24 +97,8 @@ const anthropicFormatModels = ({
     headers,
     ...fetchOption(config),
   });
-  return ({ model, reasoningEffort }: AnthropicRoute) =>
-    wrapLanguageModel({
-      model: provider.languageModel(model),
-      middleware: [
-        anthropicToolReferences,
-        anthropicToolCallIds,
-        anthropicCachedSystemText,
-        anthropicCachedMessages,
-        defaultSettingsMiddleware({
-          settings: {
-            maxOutputTokens: anthropicDefaultMaxOutputTokens,
-            providerOptions: {
-              anthropic: { effort: reasoningEffort },
-            },
-          },
-        }),
-      ],
-    });
+  return (route: AnthropicRoute) =>
+    anthropicMessagesModel(provider.languageModel(route.model), route);
 };
 
 export const aiGatewayModelProvider = (

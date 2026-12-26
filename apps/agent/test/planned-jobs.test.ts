@@ -505,6 +505,28 @@ describe("the permission for a Planned Job", { timeout: 60_000 }, () => {
   });
 });
 
+describe("a goal with Web Search off", { timeout: 60_000 }, () => {
+  it("gets no research job, no question about a search, and an honest answer in the chat", async () => {
+    const userId = 1_118_091;
+    fakeWebSearch.turnOff();
+    const ownerId = await ownerWithGoal(userId);
+    scriptPlanning([plans()]);
+
+    await startsJob(ownerId, [searches(), finishes()]);
+    const { id: goalPlanId } = await goalSubject(ownerId);
+    await says(userId, `Tomorrow, ${plannedTask}`, [
+      asksForPlannedJob("plan", { goalPlanId, ...ownerJob() }),
+      { say: "I cannot search the web." },
+    ]);
+
+    expect(lastPromptText()).toContain("Web search is off here");
+    expect(await jobsOf(ownerId)).toEqual([]);
+    expect(await plannedRowsOf(ownerId)).toEqual([]);
+    expect(await partCardsOf(ownerId)).toEqual([]);
+    expect(fakeWebSearch.queries).toEqual([]);
+  });
+});
+
 describe("the limits of a Planned Job", { timeout: 60_000 }, () => {
   it("hold the planning and the job in a pause of own work, and a resume does not repeat the missed job", async () => {
     const userId = 1_118_030;

@@ -67,6 +67,7 @@ describe("a repeating event of the calendar", () => {
       ]),
       now,
       timeZone,
+      webSearchIsOn: true,
     }).filter(({ about }) => about === "event");
 
   it("is one entry, new each year and not each week", () => {

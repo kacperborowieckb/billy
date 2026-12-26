@@ -16,8 +16,8 @@ import { agentTool } from "../src/model-gateway/agent-tool.ts";
 import {
   aiGatewayHeaders,
   aiGatewayModelProvider,
-  anthropicDefaultMaxOutputTokens,
 } from "../src/model-gateway/ai-gateway.ts";
+import { anthropicDefaultMaxOutputTokens } from "../src/model-gateway/anthropic-messages-model.ts";
 import {
   callRunnerOf,
   toolNotInTurnReason,
@@ -35,6 +35,7 @@ import type { TurnGate } from "../src/model-gateway/tool-approval.ts";
 import { UsageLedger } from "../src/model-gateway/usage-ledger.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { decodeTurnEnv } from "../src/personal-agent/turn-services.ts";
+import { testAiGatewayToken } from "./ai-gateway-token.ts";
 import { advanceWhile, useFakeClock } from "./fake-clock.ts";
 import { fakeModel, fakePrices, resetFakes, scriptModel } from "./fakes.ts";
 import { ownerTurnHost, ungatedSdkToolOf } from "./tool-hosts.ts";
@@ -669,7 +670,7 @@ describe("Model Gateway transport", () => {
     expect(Exit.isFailure(exit)).toBe(true);
     const failure = JSON.stringify(exit);
     expect(failure).toContain("AI_GATEWAY_URL");
-    expect(failure).not.toContain(env.AI_GATEWAY_TOKEN);
+    expect(failure).not.toContain(testAiGatewayToken);
     expect(failure).not.toContain(env.TELEGRAM_BOT_TOKEN);
   });
 

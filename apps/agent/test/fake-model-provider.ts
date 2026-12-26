@@ -2,6 +2,7 @@ import { Layer } from "effect";
 
 import { ModelProvider } from "../src/model-gateway/model-provider.ts";
 import type { ModelTask } from "../src/model-gateway/model-provider.ts";
+import { anthropicApiRouteOf, fakeAnthropicApi } from "./fake-anthropic-api.ts";
 import { fakeJobModel } from "./fake-job-model.ts";
 import { fakeLookModel } from "./fake-look-model.ts";
 import { fakePageLookModel } from "./fake-page-look-model.ts";
@@ -50,10 +51,13 @@ const fakeModelFor = (task: ModelTask) => {
 };
 
 export const fakeModelProvider = Layer.succeed(ModelProvider, {
-  route: (task) => ({
-    model: fakeModelFor(task),
-    reasoningEffort: "none",
-    prices: fakePrices,
-    supportsToolReferences: fakeModelRoute.supportsToolReferences,
-  }),
+  route: (task) =>
+    fakeAnthropicApi.isOn
+      ? anthropicApiRouteOf(task)
+      : {
+          model: fakeModelFor(task),
+          reasoningEffort: "none",
+          prices: fakePrices,
+          supportsToolReferences: fakeModelRoute.supportsToolReferences,
+        },
 });

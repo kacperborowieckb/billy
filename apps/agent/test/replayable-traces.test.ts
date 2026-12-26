@@ -9,6 +9,7 @@ import { textAfterContextBlock } from "../src/personal-agent/context-labels.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { redactedMark } from "../src/tracing/redactor.ts";
 import { TurnTraces } from "../src/tracing/turn-trace.ts";
+import { testAiGatewayToken } from "./ai-gateway-token.ts";
 import { advanceWhile, useFakeClock } from "./fake-clock.ts";
 import {
   failModel,
@@ -51,7 +52,7 @@ const everythingStoredFor = async (ownerId: string) =>
   );
 
 const allSecrets = [
-  env.AI_GATEWAY_TOKEN,
+  testAiGatewayToken,
   env.TELEGRAM_BOT_TOKEN,
   env.TELEGRAM_WEBHOOK_SECRET,
   env.OPERATOR_TOKEN,

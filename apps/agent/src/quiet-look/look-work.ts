@@ -223,9 +223,10 @@ const workForGoal = Effect.fnUntraced(function* workForGoal(
     sources: { helps, now, timeZone },
   } = picked;
   const { behavior, event } = run;
-  const access = isStoppedByOwner(plan.helpRules, "research")
-    ? "not_allowed"
-    : accessOf(yield* webSearchRuleOf(run, services, plan), picked);
+  const access =
+    !services.webSearch.isOn || isStoppedByOwner(plan.helpRules, "research")
+      ? "not_allowed"
+      : accessOf(yield* webSearchRuleOf(run, services, plan), picked);
   const earlier = helpsOfGoal(helps, plan);
   const ownerContext = yield* ownerContextOf(behavior, {
     identity: yield* identityWithoutOffer,

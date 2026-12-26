@@ -79,7 +79,13 @@ const isSeen = (
 export type GoalFilter = (newestRun: WorkLogEntry | undefined) => boolean;
 
 export const goalToPlanOf = Effect.fnUntraced(function* goalToPlanOf(
-  { goalPlans, goalHelps, plannedJobs, workLog }: OwnerMessageToolServices,
+  {
+    goalPlans,
+    goalHelps,
+    plannedJobs,
+    webSearch,
+    workLog,
+  }: OwnerMessageToolServices,
   accepts: GoalFilter
 ) {
   const now = yield* DateTime.now;
@@ -87,7 +93,11 @@ export const goalToPlanOf = Effect.fnUntraced(function* goalToPlanOf(
   const jobsByGoal = yield* jobsByGoalIn((yield* AgentStorage).database);
   const seen = yield* (yield* QuietLooks).seen;
   for (const plan of oldestJobFirst(yield* goalPlans.list, jobsByGoal)) {
-    const kinds = openJobKindsOf(plan, { helps, now });
+    const kinds = openJobKindsOf(plan, {
+      helps,
+      now,
+      webSearchIsOn: webSearch.isOn,
+    });
     if (
       planningBarOf(plan, kinds) !== undefined ||
       hasRunningJob(plan, { jobsByGoal }) ||

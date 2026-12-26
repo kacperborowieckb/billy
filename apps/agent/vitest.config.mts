@@ -4,12 +4,13 @@ import { cloudflareTest, readD1Migrations } from "@cloudflare/vitest-plugin";
 import { defineConfig } from "vitest/config";
 import { experimental_readRawConfig } from "wrangler";
 
+import { testAiGatewayToken } from "./test/ai-gateway-token.ts";
 import { wranglerBindingNames } from "./test/wrangler-binding-names.ts";
 
 const testSecrets = {
   MCP_TEST_SERVER_URL: "https://mcp.test.example/mcp",
   EDGE_PUBLIC_URL: "https://edge.test.example",
-  AI_GATEWAY_TOKEN: "test-ai-gateway-token",
+  AI_GATEWAY_TOKEN: testAiGatewayToken,
   MCP_SEALING_KEYS:
     "test-1:AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=,test-0:Hx4dHBsaGRgXFhUUExIREA8ODQwLCgkIBwYFBAMCAQA=",
   OPERATOR_TOKEN: "test-operator-token",

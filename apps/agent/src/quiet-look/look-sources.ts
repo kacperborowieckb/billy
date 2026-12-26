@@ -88,5 +88,6 @@ export const lookSourcesOf = Effect.fnUntraced(function* lookSourcesOf(
     seen: yield* (yield* QuietLooks).seen,
     now,
     timeZone,
+    webSearchIsOn: services.webSearch.isOn,
   } satisfies LookSources;
 });

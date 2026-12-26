@@ -224,6 +224,7 @@ const endOfFire = Effect.fnUntraced(function* endOfFire(
   const kinds = openJobKindsOf(plan, {
     helps: yield* services.goalHelps.all,
     now: yield* DateTime.now,
+    webSearchIsOn: services.webSearch.isOn,
   });
   const bar = planningBarOf(
     plan,
