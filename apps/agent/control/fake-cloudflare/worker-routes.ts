@@ -96,6 +96,20 @@ export const workerRoutes: readonly Route[] = [
   },
   {
     method: "GET",
+    path: /^workers\/scripts\/(?<reference>[^/]+)\/subdomain$/u,
+    answer: withWorker(({ hasTriggers = true }) =>
+      accept({ enabled: hasTriggers, previews_enabled: false })
+    ),
+  },
+  {
+    method: "GET",
+    path: /^workers\/scripts\/(?<reference>[^/]+)\/schedules$/u,
+    answer: withWorker(({ hasTriggers = true }) =>
+      accept({ schedules: hasTriggers ? [{ cron: "23 * * * *" }] : [] })
+    ),
+  },
+  {
+    method: "GET",
     path: /^workers\/services\/(?<reference>[^/]+)$/u,
     answer: withWorker((worker, { account }) =>
       accept({

@@ -373,6 +373,23 @@ export const TelegramWebhookRemovalSchema = Schema.Struct({
 
 export type TelegramWebhookRemoval = typeof TelegramWebhookRemovalSchema.Type;
 
+export const SetTelegramWebhookRequestSchema = Schema.Struct({
+  replaceOtherAddress: Schema.Boolean,
+});
+
+export const TelegramWebhookSettingSchema = Schema.Union([
+  Schema.Struct({
+    webhook: Schema.Literal("set"),
+    botUsername: Schema.String,
+  }),
+  Schema.Struct({
+    webhook: Schema.Literal("other-address"),
+    address: Schema.String,
+  }),
+]);
+
+export type TelegramWebhookSetting = typeof TelegramWebhookSettingSchema.Type;
+
 export const ListDevicesRequestSchema = Schema.Struct({
   ownerId: Schema.String.pipe(Schema.check(Schema.isMinLength(1))),
 });

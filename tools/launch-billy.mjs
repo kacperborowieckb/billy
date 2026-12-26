@@ -10,6 +10,8 @@ const repository = fileURLToPath(new URL("../", import.meta.url));
 const agentRoot = nodePath.join(repository, "apps", "agent");
 
 const commands = {
+  setup:
+    "Set Billy up in your Cloudflare account. Add --name <name> to give it a different name than billy, for example for a second one.",
   delete:
     "Delete Billy from your Cloudflare account with all its resources. Add --name <name> when it does not have the name billy.",
 };

@@ -97,6 +97,14 @@ describe("the Cloudflare login of the commands", () => {
     expect(JSON.stringify(exit)).toContain("You are not logged in");
   });
 
+  it("says what to do when the person did not finish the login", async () => {
+    const { exit } = await logInWith([notLoggedIn, notLoggedIn]);
+
+    expect(JSON.stringify(exit)).toContain(
+      "did not finish. Run the command again."
+    );
+  });
+
   it("puts the token in no argument, no output, and no wrangler log file", async () => {
     const { seen, output } = await logInWith([
       notLoggedIn,

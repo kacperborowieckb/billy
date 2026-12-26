@@ -12,6 +12,11 @@ const wranglerBin = nodePath.join(
   "wrangler"
 );
 
+export const withoutSecretsInLogs = {
+  WRANGLER_WRITE_LOGS: "false",
+  WRANGLER_LOG: "log",
+};
+
 const wranglerCommand = (
   args: readonly string[],
   output: "inherit" | "pipe",
@@ -75,9 +80,12 @@ export const readWranglerOutput = Effect.fnUntraced(
 );
 
 export const runWranglerQuietly = Effect.fnUntraced(
-  function* runWranglerQuietly(args: readonly string[]) {
+  function* runWranglerQuietly(
+    args: readonly string[],
+    env: Readonly<Record<string, string>> = {}
+  ) {
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-    const handle = yield* spawner.spawn(wranglerCommand(args, "pipe"));
+    const handle = yield* spawner.spawn(wranglerCommand(args, "pipe", env));
     const output = yield* handle.all.pipe(Stream.decodeText(), Stream.mkString);
     const exitCode = yield* handle.exitCode;
     if (exitCode !== 0) {

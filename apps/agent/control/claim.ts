@@ -35,6 +35,7 @@ const firstMessageFailureLine = (failure: FailedTurn | null) =>
 type ClaimFailureReason =
   | "has_owner"
   | "refused"
+  | "not_found"
   | "unavailable"
   | "unknown_answer"
   | "link_not_usable"
@@ -46,6 +47,13 @@ export class ClaimFailed extends Data.TaggedError("ClaimFailed")<{
   readonly message: string;
 }> {}
 
+const failureReasonOfStatus = (status: number): ClaimFailureReason => {
+  if (status === 404) {
+    return "not_found";
+  }
+  return status >= 500 ? "unavailable" : "refused";
+};
+
 const claimFailureOfStatus = (status: number, detail: string) => {
   if (status === 409) {
     return new ClaimFailed({
@@ -55,7 +63,7 @@ const claimFailureOfStatus = (status: number, detail: string) => {
     });
   }
   return new ClaimFailed({
-    reason: status >= 500 ? "unavailable" : "refused",
+    reason: failureReasonOfStatus(status),
     message: `The Worker refused the claim request (${status}): ${detail}`,
   });
 };

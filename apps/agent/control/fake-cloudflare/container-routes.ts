@@ -3,7 +3,7 @@ import type { FakeAccount } from "./account.ts";
 import { accept, answerJson, decline, refusals } from "./answers.ts";
 import { registryPasswordOf } from "./registry-password.ts";
 import { whenFound } from "./route.ts";
-import type { ChangeCall, Route } from "./route.ts";
+import type { ChangeCall, Route, RouteCall } from "./route.ts";
 
 const shownApplication = (
   account: FakeAccount,
@@ -67,7 +67,7 @@ export const containerRoutes: readonly Route[] = [
   {
     method: "POST",
     path: /^containers\/registries\/registry\.cloudflare\.com\/credentials$/u,
-    answer: ({ account, body }) =>
+    answer: ({ account, body }: RouteCall) =>
       answerJson(
         {
           success: true,

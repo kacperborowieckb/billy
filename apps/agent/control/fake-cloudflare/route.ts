@@ -31,7 +31,7 @@ interface ReadRoute {
 }
 
 interface ChangeRoute {
-  readonly method: "DELETE" | "PUT";
+  readonly method: "DELETE" | "POST" | "PUT";
   readonly path: RegExp;
   readonly changes: ChangeKind;
   readonly answer: (call: ChangeCall) => Response;

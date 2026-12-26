@@ -50,6 +50,7 @@ import { owner } from "./owner-command.ts";
 import { queryMisses } from "./query-misses-command.ts";
 import { request } from "./request-command.ts";
 import { runningVersion } from "./running-version-command.ts";
+import { setupCommand } from "./setup/setup-command.ts";
 import { checkTraceSelection } from "./trace-selection.ts";
 import {
   readNewestTraces,
@@ -327,6 +328,7 @@ const control = Command.make("control").pipe(
     goalsReportSeed,
     wakeReasons,
     runningVersion,
+    setupCommand,
     deleteCommand,
     costLimit,
     trace,

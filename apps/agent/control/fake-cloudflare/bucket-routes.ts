@@ -65,7 +65,23 @@ const deleteBucket = withBucket((files, call: ChangeCall) => {
   return accept({});
 });
 
+const makeBucket = whenR2IsOn(({ account, body, change }: ChangeCall) => {
+  const { name } = body as { readonly name: string };
+  const { contents } = account;
+  if (contents.buckets.includes(name)) {
+    return decline(refusals.bucketExists);
+  }
+  change(name, { ...contents, buckets: [...contents.buckets, name] });
+  return accept({ name, storage_class: "Standard" });
+});
+
 export const bucketRoutes: readonly Route[] = [
+  {
+    method: "POST",
+    path: /^r2\/buckets$/u,
+    changes: "r2-bucket",
+    answer: makeBucket,
+  },
   {
     method: "GET",
     path: /^r2\/buckets$/u,

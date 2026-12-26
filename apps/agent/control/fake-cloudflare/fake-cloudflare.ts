@@ -1,3 +1,5 @@
+import { contentsTogether } from "./account-contents.ts";
+import type { AccountContents } from "./account-contents.ts";
 import { fakeAccountOf, resourceLines } from "./account.ts";
 import type { FakeAccount, FakeAccountShape } from "./account.ts";
 import { accept, decline, refusals } from "./answers.ts";
@@ -24,6 +26,9 @@ const accountRoutes: readonly Route[] = [
 
 const fakeToken = "fake-cloudflare-login";
 
+const modelSearchPath =
+  /^\/client\/v4\/accounts\/(?<accountId>[^/]+)\/ai\/models\/search$/u;
+
 const accountPath =
   /^\/client\/v4\/accounts(?:\/(?<accountId>[^/]+)\/(?<rest>.+))?$/u;
 const manifestPath =
@@ -46,7 +51,10 @@ const listAccounts = (accounts: readonly FakeAccount[]) =>
     }
   );
 
-export const createFakeCloudflare = (shapes: readonly FakeAccountShape[]) => {
+export const createFakeCloudflare = (
+  shapes: readonly FakeAccountShape[],
+  { modelToken }: { readonly modelToken?: string } = {}
+) => {
   const accounts = shapes.map(fakeAccountOf);
   const changes: string[] = [];
   const refusedKinds = new Set<ChangeKind>();
@@ -103,7 +111,22 @@ export const createFakeCloudflare = (shapes: readonly FakeAccountShape[]) => {
     });
   };
 
+  const isModelSearch = (request: Request) => {
+    const { pathname } = new URL(request.url);
+    const accountId = pathname.match(modelSearchPath)?.groups?.["accountId"];
+    return accounts.some(({ id }) => id === accountId);
+  };
+
+  const answerModelSearch = (request: Request) =>
+    modelToken !== undefined &&
+    request.headers.get("Authorization") === `Bearer ${modelToken}`
+      ? accept([])
+      : decline(refusals.wrongModelToken);
+
   const answerApi = (request: Request) => {
+    if (isModelSearch(request)) {
+      return answerModelSearch(request);
+    }
     if (request.headers.get("Authorization") !== `Bearer ${fakeToken}`) {
       return decline(refusals.wrongToken);
     }
@@ -163,6 +186,32 @@ export const createFakeCloudflare = (shapes: readonly FakeAccountShape[]) => {
     changes: changes as readonly string[],
     accountIdOf: (name: string) => accountNamed(name).id,
     resourcesOf: (name: string) => resourceLines(accountNamed(name)),
+    addTo: (name: string, added: Partial<AccountContents>) => {
+      const account = accountNamed(name);
+      account.contents = contentsTogether([account.contents, added]);
+    },
+    addTriggers: (name: string, added: Partial<AccountContents>) => {
+      const account = accountNamed(name);
+      account.contents = contentsTogether([
+        {
+          ...account.contents,
+          workers: account.contents.workers.map((worker) => ({
+            ...worker,
+            hasTriggers: true,
+          })),
+        },
+        added,
+      ]);
+    },
+    migrateDatabase: (name: string, databaseId: string) => {
+      const account = accountNamed(name);
+      account.contents = {
+        ...account.contents,
+        databases: account.contents.databases.map((database) =>
+          database.id === databaseId ? { owners: 0, ...database } : database
+        ),
+      };
+    },
     refuse: (kind: ChangeKind) => {
       refusedKinds.add(kind);
     },
