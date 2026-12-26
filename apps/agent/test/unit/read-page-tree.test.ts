@@ -4,6 +4,7 @@ import type { PageNode } from "../../src/browser/page-snapshot.ts";
 import { readPageTree } from "../../src/browser/read-page-tree.ts";
 
 interface NodePlan {
+  readonly id?: number;
   readonly name?: string;
   readonly text?: string;
   readonly attributes?: Readonly<Record<string, string>>;
@@ -16,6 +17,7 @@ interface NodePlan {
 
 const nodeOf = (
   {
+    id = 1,
     name = "#text",
     text = "",
     attributes = {},
@@ -30,7 +32,7 @@ const nodeOf = (
   const node: PageNode = {
     name,
     isText: name === "#text",
-    backendNodeId: 1,
+    backendNodeId: id,
     parent,
     children: [],
     attributes: new Map(Object.entries(attributes)),
@@ -69,6 +71,12 @@ const crossedOut = { "text-decoration-line": "line-through" };
 const transparentText = (content: string): NodePlan => ({
   text: content,
   styles: { color: "rgba(0, 0, 0, 0)" },
+});
+
+const namedButton = (id: number, text: string): NodePlan => ({
+  id,
+  name: "button",
+  children: [{ text }],
 });
 
 describe(readPageTree, () => {
@@ -130,6 +138,30 @@ describe(readPageTree, () => {
       2,
       "The end",
     ]);
+  });
+
+  it("gives all elements of the part that covers an element, and no element beside it", () => {
+    const page = readPageTree(
+      nodeOf({
+        id: 10,
+        name: "body",
+        children: [
+          { id: 11, name: "main", children: [namedButton(12, "Book")] },
+          {
+            id: 13,
+            name: "div",
+            children: [
+              { id: 14, name: "p", children: [{ text: "Cookies" }] },
+              { id: 15, name: "div", children: [namedButton(16, "Reject")] },
+            ],
+          },
+        ],
+      })
+    );
+
+    expect(page.elementsCovering(14, 12).map(({ name }) => name)).toStrictEqual(
+      ["Reject"]
+    );
   });
 
   it("leaves out text with a transparent color, unless a background paints it", () => {

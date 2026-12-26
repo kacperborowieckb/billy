@@ -14,6 +14,7 @@ import {
 } from "../src/approval/browse-request.ts";
 import { finishJobToolName } from "../src/background-job/job-turn-tools.ts";
 import { startBackgroundJobToolName } from "../src/background-job/start-background-job-tool-name.ts";
+import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { runBrowserTaskToolName } from "../src/browser-task/browser-task-names.ts";
 import {
   blockReasonTexts,
@@ -492,6 +493,43 @@ describe("A Browser Task", { timeout: 60_000 }, () => {
       expect(captions()).toEqual([`Source: ${siteUrl}/late`])
     );
     expect(promptsOfBrowser()).toHaveLength(1);
+  });
+
+  it("ends no errand by the number of its moves while each move brings something new", async () => {
+    const ownerId = await addOwner(9470);
+    const prices = Array.from({ length: 30 }, (_, index) => 1000 + index);
+    await runJob(
+      9470,
+      [
+        browse("flats"),
+        ...prices.map((price) => typeText(1, String(price))),
+        finish("found", ["Flat by the park: 2 rooms, 2800 zł"]),
+      ],
+      "Flat by the park costs 2800 zł."
+    );
+
+    const { outcome, steps } = await recordedTask(ownerId);
+    expect(outcome).toBe("found");
+    expect(steps).toHaveLength(1 + prices.length);
+  });
+
+  it("ends early with the reason and the link when the same step fails again and again", async () => {
+    const ownerId = await addOwner(9471);
+    const limit = defaultBehaviorConfig.browserTaskMaxMovesWithNothingNew;
+    await runJob(
+      9471,
+      [browse("calendar"), ...Array.from({ length: limit }, () => click(3))],
+      "The site did not react, so I have no answer."
+    );
+
+    expect(promptsOfBrowser()).toHaveLength(limit);
+    expect(lastJobPrompt()).toContain(failureReasonTexts.no_progress);
+    expect(lastJobPrompt()).toContain(`${siteUrl}/calendar`);
+    expect(await recordedTask(ownerId)).toMatchObject({
+      host: "site.test",
+      outcome: "failed",
+      reason: "no_progress",
+    });
   });
 
   it("connects again after a dropped connection and answers only from a new look", async () => {

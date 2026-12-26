@@ -1,14 +1,19 @@
-import { Clock, Data, Effect, Fiber, Schedule } from "effect";
+import { Clock, Data, Effect, Fiber, Option, Schedule } from "effect";
 import type { Scope } from "effect";
 
 import type { RecordMachineTime } from "../browser/browser-engine.ts";
 import type { OpenBrowser } from "./browser-task-queue.ts";
 import type { BrowserTaskFailureReason } from "./browser-task-result.ts";
 
+export type MoneyLimit = Extract<
+  BrowserTaskFailureReason,
+  "cost_limit" | "job_cost_limit"
+>;
+
 export interface BrowserTaskControl {
   readonly turn: Effect.Effect<void, never, Scope.Scope>;
   readonly untilEnded: Effect.Effect<void>;
-  readonly reachedCostLimit: Effect.Effect<boolean>;
+  readonly reachedMoneyLimit: Effect.Effect<Option.Option<MoneyLimit>>;
   readonly isJobRunning: Effect.Effect<boolean>;
   readonly recordMachineTime: RecordMachineTime;
   readonly whileOpen: (
@@ -19,10 +24,7 @@ export interface BrowserTaskControl {
 export class BrowserTaskNotStarted extends Data.TaggedError(
   "BrowserTaskNotStarted"
 )<{
-  readonly reason: Extract<
-    BrowserTaskFailureReason,
-    "cost_limit" | "time_limit"
-  >;
+  readonly reason: MoneyLimit | "time_limit";
 }> {}
 
 const stopCheckInterval = "1 second";
@@ -41,12 +43,13 @@ export const beforeDeadline = Effect.fnUntraced(function* beforeDeadline<
 });
 
 export const taskTurn = Effect.fnUntraced(function* taskTurn(
-  { turn, reachedCostLimit }: BrowserTaskControl,
+  { turn, reachedMoneyLimit }: BrowserTaskControl,
   deadlineAtMillis: number
 ) {
   yield* beforeDeadline(turn, deadlineAtMillis);
-  if (yield* reachedCostLimit) {
-    return yield* new BrowserTaskNotStarted({ reason: "cost_limit" });
+  const reached = yield* reachedMoneyLimit;
+  if (Option.isSome(reached)) {
+    return yield* new BrowserTaskNotStarted({ reason: reached.value });
   }
 });
 

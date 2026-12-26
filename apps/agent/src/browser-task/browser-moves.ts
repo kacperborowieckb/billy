@@ -117,7 +117,7 @@ const moves: Readonly<Record<string, MoveDefinition>> = {
     (input) => stepOf({ _tag: "Click", element: input.element }, input)
   ),
   type_text: moveDefinition(
-    "Replace the text of a field. A date field takes the form 2026-12-31, and a time field the form 18:30.",
+    "Replace the text of a field. The field needs no click before. A date field takes the form 2026-12-31, and a time field the form 18:30.",
     Schema.Struct({ element, text: Schema.String, note, show }),
     (input) =>
       stepOf({ _tag: "Type", element: input.element, text: input.text }, input)

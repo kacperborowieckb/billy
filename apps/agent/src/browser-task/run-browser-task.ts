@@ -1,12 +1,13 @@
 import { Clock, Effect, Option } from "effect";
 
 import type { BrowserEngine } from "../browser/browser-engine.ts";
-import { BrowserFailed } from "../browser/browser-failed.ts";
-import type { BrowserFailureReason } from "../browser/browser-failed.ts";
+import type {
+  BrowserFailed,
+  BrowserFailureReason,
+} from "../browser/browser-failed.ts";
 import type { BrowserLook } from "../browser/browser-look.ts";
 import type { BrowserStep } from "../browser/browser-step.ts";
 import { isOnExcludedSite } from "../browser/excluded-sites.ts";
-import { isWebAddress } from "../page-read/page-url.ts";
 import type { BrowserMove, NextMove } from "./browser-moves.ts";
 import {
   beforeDeadline,
@@ -22,25 +23,27 @@ import type {
 } from "./browser-task-prompt.ts";
 import { kindOfStep } from "./browser-task-result.ts";
 import type {
-  BrowserStepKind,
   BrowserTaskEnd,
   BrowserTaskFailureReason,
   BrowserTaskResult,
 } from "./browser-task-result.ts";
+import {
+  endOfBlockIn,
+  lookAgain,
+  lookNow,
+  newTaskState,
+} from "./browser-task-state.ts";
+import type { TaskState } from "./browser-task-state.ts";
 import { quotesWithoutMarks, refusalOfFound } from "./found-answer.ts";
 import { lookOnlySessionOf } from "./look-only-session.ts";
-import type { LookOnlySession } from "./look-only-session.ts";
-import { blockReasonOf, lookPastBlock } from "./look-past-block.ts";
-import { openRuleOf } from "./open-rule.ts";
-import type { OpenRule } from "./open-rule.ts";
 import { clicksHumanProof, pageProblemOf } from "./page-problem.ts";
 import { appearedOn } from "./page-view.ts";
-import { notKeptNote, showPageNow, shownPagesOf } from "./shown-pages.ts";
-import type { ShownPages, ShowPage } from "./shown-pages.ts";
+import { notKeptNote, showPageNow } from "./shown-pages.ts";
+import type { ShowPage } from "./shown-pages.ts";
 import { doingTextOf, readingText, stepTextOf } from "./step-text.ts";
 
 export interface BrowserTaskLimits {
-  readonly maxSteps: number;
+  readonly maxMovesWithNothingNew: number;
   readonly deadlineAtMillis: number;
   readonly latePageWaitMillis: number;
 }
@@ -56,28 +59,6 @@ export interface BrowserTaskRequest {
 }
 
 type FinishMove = Extract<BrowserMove, { readonly _tag: "Finish" }>;
-
-interface TaskState {
-  readonly openRule: OpenRule;
-  readonly latePageWaitMillis: number;
-  readonly history: string[];
-  readonly steps: BrowserStepKind[];
-  readonly shown: ShownPages;
-  doing: string;
-  session: LookOnlySession;
-  moveCount: number;
-  look: BrowserLook | undefined;
-  appeared: BrowserTaskView["appeared"];
-  address: string | undefined;
-  isUnreachable: boolean;
-}
-
-const noBrowser = Effect.fail(
-  new BrowserFailed({
-    reason: "engine_unavailable",
-    detail: "no browser is open",
-  })
-);
 
 const failuresOfOneStep: ReadonlySet<BrowserFailureReason> = new Set([
   "page_unreachable",
@@ -96,36 +77,8 @@ const openRefusedNote =
 const reconnectedNote =
   "The connection to the browser dropped. A new browser opened the last page again. Typed text, chosen options, and cookies are gone.";
 
-const lookNow = Effect.fnUntraced(function* lookNow(
-  state: TaskState,
-  screenshot: boolean
-) {
-  const look = yield* state.session.look({ screenshot });
-  const seen =
-    look.text === "" && look.screenshot === undefined
-      ? yield* state.session.look({ screenshot: true })
-      : look;
-  state.look = seen;
-  if (isWebAddress(seen.url)) {
-    state.address = seen.url;
-  }
-  return seen;
-});
-
-const lookAgain = (state: TaskState, screenshot: boolean) =>
-  lookPastBlock(lookNow(state, screenshot), state.latePageWaitMillis);
-
-const endOfBlockIn = Effect.fnUntraced(function* endOfBlockIn(
-  state: TaskState,
-  seen: BrowserLook
-) {
-  if (blockReasonOf(seen) === undefined) {
-    return;
-  }
-  const look = yield* lookNow(state, true);
-  const reason = blockReasonOf(look);
-  return reason === undefined ? undefined : blockedEnd(reason, pageOf(look));
-});
+const nothingChangedNote =
+  "The text and the elements of the page stayed the same.";
 
 const runStep = Effect.fnUntraced(function* runStep(
   state: TaskState,
@@ -175,8 +128,13 @@ const runStep = Effect.fnUntraced(function* runStep(
   );
   const before = state.look;
   const look = yield* lookAgain(state, false);
+  const stepRan = ran._tag === "Ran";
+  const { isSameAsBefore } = yield* state.progress.sawPage(look, { stepRan });
+  if (stepRan && isSameAsBefore) {
+    state.history.push(nothingChangedNote);
+  }
   state.appeared = appearedOn(look, before);
-  if (ran._tag === "Ran") {
+  if (stepRan) {
     state.openRule.sawPage(look.url);
   }
   return yield* endOfBlockIn(state, look);
@@ -256,6 +214,7 @@ const runNotedStep = Effect.fnUntraced(function* runNotedStep(
     state.history.push(`your note: ${note}`);
   }
   if (show !== undefined) {
+    const picturesBefore = state.shown.lines.length;
     yield* showPageNow(state, show).pipe(
       Effect.catchTag("BrowserFailed", (failure) => {
         if (!failuresOfOneStep.has(failure.reason)) {
@@ -265,6 +224,9 @@ const runNotedStep = Effect.fnUntraced(function* runNotedStep(
         return Effect.void;
       })
     );
+    if (state.shown.lines.length > picturesBefore) {
+      state.progress.broughtNews();
+    }
   }
   return yield* runStep(state, step);
 });
@@ -288,7 +250,7 @@ const runMove = (
 
 const runMoves = Effect.fnUntraced(function* runMoves(
   state: TaskState,
-  { task, limits, nextMove }: BrowserTaskRequest
+  { task, limits, control, nextMove }: BrowserTaskRequest
 ) {
   if (state.address !== undefined) {
     const ended = yield* runStep(state, { _tag: "Open", url: state.address });
@@ -296,10 +258,19 @@ const runMoves = Effect.fnUntraced(function* runMoves(
       return ended;
     }
   }
-  for (; state.moveCount < limits.maxSteps; state.moveCount += 1) {
+  while (!state.progress.hasStopped()) {
     if ((yield* Clock.currentTimeMillis) >= limits.deadlineAtMillis) {
       return failedEnd("time_limit", state);
     }
+    const reached = yield* control.reachedMoneyLimit;
+    if (Option.isSome(reached)) {
+      return failedEnd(reached.value, state);
+    }
+    const hint = state.progress.hint();
+    if (hint !== undefined) {
+      state.history.push(hint);
+    }
+    state.progress.startMove();
     const move = yield* nextMove({
       look: state.look,
       appeared: state.appeared,
@@ -314,7 +285,7 @@ const runMoves = Effect.fnUntraced(function* runMoves(
       return ended;
     }
   }
-  return failedEnd("step_limit", state);
+  return failedEnd("no_progress", state);
 });
 
 const browse = (state: TaskState, request: BrowserTaskRequest) =>
@@ -345,6 +316,7 @@ const browseAfterDrop = (state: TaskState, request: BrowserTaskRequest) => {
   }
   state.look = undefined;
   state.appeared = [];
+  state.progress.startOver();
   state.history.push(reconnectedNote);
   return browse(state, request);
 };
@@ -361,7 +333,7 @@ export const runBrowserTask = (
   request: BrowserTaskRequest
 ): Effect.Effect<BrowserTaskResult> =>
   Effect.gen(function* runBrowserTaskEffect() {
-    const { task, knownUrls, limits, engine } = request;
+    const { task, limits, engine } = request;
     const { startUrl } = task;
     if (
       startUrl !== undefined &&
@@ -369,26 +341,7 @@ export const runBrowserTask = (
     ) {
       return { ...blockedEnd("excluded_site", { url: startUrl }), steps: [] };
     }
-    const state: TaskState = {
-      openRule: openRuleOf(knownUrls),
-      latePageWaitMillis: limits.latePageWaitMillis,
-      history: [],
-      steps: [],
-      shown: shownPagesOf(
-        task.pictures === "none" ? undefined : request.showPage
-      ),
-      doing: readingText,
-      session: {
-        look: () => noBrowser,
-        picture: noBrowser,
-        run: () => noBrowser,
-      },
-      moveCount: 0,
-      look: undefined,
-      appeared: [],
-      address: startUrl,
-      isUnreachable: false,
-    };
+    const state = newTaskState(request);
     const end = yield* Effect.gen(function* browseInTurn() {
       yield* taskTurn(request.control, limits.deadlineAtMillis);
       return yield* browse(state, request).pipe(

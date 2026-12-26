@@ -45,7 +45,7 @@ import type { BackgroundJob } from "./background-jobs.ts";
 import { stopsWithoutSubject } from "./end-due-waits.ts";
 import { waitsForBudget } from "./job-budget-wait.ts";
 import { onceForEachCall } from "./job-card-asking.ts";
-import { pausedAtJobLimit } from "./job-limits.ts";
+import { jobMoneyCheckOf, pausedAtJobLimit } from "./job-limits.ts";
 import { waitsAfterStep } from "./job-owner-wait.ts";
 import { keepJobTurnReceipt } from "./job-receipt.ts";
 import { jobTrustOf, jobTurnTrustSourceOf } from "./job-trust.ts";
@@ -269,6 +269,7 @@ export const openJobTurn = Effect.fnUntraced(function* openJobTurn({
         trustLevel: () => trust.current(),
         ownerWords: ownerWordsOfJob(steeredJob),
         isJobRunning,
+        isJobMoneySpent: yield* jobMoneyCheckOf(jobId, behavior),
         onMessageWaits,
       },
     },

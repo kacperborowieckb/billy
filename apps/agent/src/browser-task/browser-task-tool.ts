@@ -24,6 +24,7 @@ import { currentTimeText } from "../time/local-time.ts";
 import { refusedWhenPrivate } from "../web-search/private-query-refusal.ts";
 import type { PrivateQueryRefusalOf } from "../web-search/private-query-refusal.ts";
 import { maxWebSearchQueryCharacters } from "../web-search/web-search.ts";
+import type { MoneyLimit } from "./browser-task-control.ts";
 import { nextMoveFromModel } from "./browser-task-model.ts";
 import { runBrowserTaskToolName } from "./browser-task-names.ts";
 import {
@@ -116,7 +117,7 @@ export interface BrowserTaskToolServices extends Omit<
   readonly behavior: Pick<
     BehaviorConfig,
     | "browserLatePageWaitMillis"
-    | "jobTurnMaxToolSteps"
+    | "browserTaskMaxMovesWithNothingNew"
     | "pageReadMaxCharacters"
   >;
 }
@@ -127,6 +128,7 @@ export interface BrowserTaskScope {
   readonly deadlineAtMillis: number;
   readonly ownerWords: string;
   readonly isJobRunning: Effect.Effect<boolean>;
+  readonly isJobMoneySpent: Effect.Effect<boolean>;
   readonly onMessageWaits: () => void;
   readonly sendsPictures: boolean;
 }
@@ -186,6 +188,18 @@ const journalTask = (
         Effect.logError("The Browser Task was not journaled", cause)
       )
     );
+
+const reachedMoneyLimitOf = Effect.fnUntraced(function* reachedMoneyLimitOf(
+  reachedCostLimit: Effect.Effect<boolean>,
+  isJobMoneySpent: Effect.Effect<boolean>
+) {
+  if (yield* reachedCostLimit) {
+    return Option.some<MoneyLimit>("cost_limit");
+  }
+  return (yield* isJobMoneySpent)
+    ? Option.some<MoneyLimit>("job_cost_limit")
+    : Option.none<MoneyLimit>();
+});
 
 interface PageToKeep extends PagePicture {
   readonly caption: string;
@@ -293,7 +307,7 @@ export const browserTaskTool = (
           task,
           knownUrls: knownUrlsOf(input),
           limits: {
-            maxSteps: behavior.jobTurnMaxToolSteps,
+            maxMovesWithNothingNew: behavior.browserTaskMaxMovesWithNothingNew,
             deadlineAtMillis,
             latePageWaitMillis: behavior.browserLatePageWaitMillis,
           },
@@ -301,7 +315,10 @@ export const browserTaskTool = (
           control: {
             turn: browserTaskQueue.turn,
             untilEnded: browserTaskQueue.untilEnded,
-            reachedCostLimit,
+            reachedMoneyLimit: reachedMoneyLimitOf(
+              reachedCostLimit,
+              scope.isJobMoneySpent
+            ),
             isJobRunning: scope.isJobRunning,
             whileOpen: (browser) =>
               browserTaskQueue.whileOpen({ ...browser, jobId: scope.jobId }),
