@@ -1,16 +1,35 @@
-import { penBilly } from "./pen-billy";
+import { restingBoxOf } from "../paper/scale";
+import { Sheet } from "../paper/sheet";
+import { isStill } from "../window/motion";
+import { PenBilly } from "./pen-billy";
 
-const canvas = document.querySelector("canvas") as HTMLCanvasElement;
-const billy = penBilly(canvas, { size: 96, mood: "think" });
+const size = 152;
+const longestFrame = 0.05;
 
-if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
-  billy.paint();
-} else {
+const sheet = new Sheet(document.body);
+const billy = new PenBilly(sheet, "think");
+const stage = document.querySelector(".stage") as HTMLElement;
+
+const paint = () => {
+  const { left, top, width, height } = restingBoxOf(stage);
+  billy.paint({ x: left + width / 2, line: top + height });
+};
+
+const layOut = () => {
+  sheet.fit();
+  billy.fit(size);
+  paint();
+};
+
+layOut();
+addEventListener("resize", layOut);
+
+if (!isStill) {
   let before = performance.now();
   const live = (now: number) => {
-    billy.rig.advance((now - before) / 1000);
+    billy.rig.advance(Math.min(longestFrame, (now - before) / 1000));
     before = now;
-    billy.paint();
+    paint();
     requestAnimationFrame(live);
   };
   requestAnimationFrame(live);

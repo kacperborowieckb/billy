@@ -1,13 +1,19 @@
-import { lengthOf } from "../billy/acts";
-import type { Mood } from "../billy/acts";
-import { clamp, lerp } from "../billy/curves";
-import { penBilly } from "../billy/pen-billy";
+import { lengthOf } from "@repo/pen-billy/acts";
+import type { Mood } from "@repo/pen-billy/acts";
+import { clamp, lerp } from "@repo/pen-billy/curves";
+import { popAir, popHeight } from "@repo/pen-billy/errands";
 
-const figureSize = 72;
-const topSpeed = 90;
-const roomAtTheCorners = 54;
-const roomForTheHeadline = 246;
+import { PenBilly } from "../billy/pen-billy";
+import type { Box } from "../paper/scale";
+import type { Sheet } from "../paper/sheet";
+
+const wideSize = 112;
+const phoneSize = 92;
+const topSpeed = 130;
+const roomAtTheCorners = 66;
+const roomForTheHeadline = 256;
 const besideHeadline = matchMedia("(max-width: 700px)");
+const feetAboveEdge = 2;
 const reach = 240;
 const actSeconds = 4;
 const pastimeAfter = 6;
@@ -20,29 +26,28 @@ interface Point {
 }
 
 export interface Performer {
+  stand: (frame: Box) => void;
+  comeOut: () => void;
   goTo: (share: number) => void;
   act: (mood: Mood, seconds?: number) => void;
   hold: (mood: Mood) => void;
   advance: (seconds: number) => void;
 }
 
-const onPixel = (length: number) =>
-  Math.round(length * devicePixelRatio) / devicePixelRatio;
-
 export const performerOn = (
-  frame: HTMLElement,
-  canvas: HTMLCanvasElement,
+  sheet: Sheet,
+  touched: HTMLElement,
   startsAt: number
 ): Performer => {
-  const billy = penBilly(canvas, { size: figureSize, mood: "idle" });
-  const { x: footX, y: footY } = billy.foot;
+  const billy = new PenBilly(sheet, "idle");
+  let frame: Box = { left: 0, top: 0, width: 0, height: 0 };
   const placeOf = (share: number) =>
     besideHeadline.matches
-      ? lerp(roomForTheHeadline, frame.offsetWidth - 42, share)
-      : lerp(roomAtTheCorners, frame.offsetWidth - roomAtTheCorners, share);
+      ? lerp(roomForTheHeadline, frame.width - 50, share)
+      : lerp(roomAtTheCorners, frame.width - roomAtTheCorners, share);
 
   let share = startsAt;
-  let x = placeOf(share);
+  let x = 0;
   let speed = 0;
   let isWalking = false;
   let facing = -1;
@@ -53,17 +58,19 @@ export const performerOn = (
   let pastime = 0;
   let pointer: Point | undefined;
   let pointerRestedFor = 0;
+  let outFor = 0;
+  let isOut = false;
 
   const paint = () => {
-    const width = Math.abs(turned) < 0.08 ? 0.08 : turned;
     const isTurning = Math.abs(turned - facing) > 0.01;
-    const center = onPixel(billy.side / 2);
-    const flip = isTurning ? width : facing;
-    const exactLeft = x - center - (footX - center) * flip;
-    const left = isWalking || isTurning ? exactLeft : onPixel(exactLeft);
-    canvas.style.transformOrigin = `${center}px 0`;
-    canvas.style.transform = `translate(${left}px, ${onPixel(-footY)}px) scaleX(${flip})`;
-    billy.paint();
+    const narrow = Math.abs(turned) < 0.08 ? 0.08 : turned;
+    billy.paint({
+      x: frame.left + x,
+      line: frame.top - feetAboveEdge,
+      rise: popHeight(clamp(outFor / popAir)) * billy.scale,
+      flip: isTurning ? narrow : facing,
+    });
+    touched.style.translate = `${x}px`;
   };
 
   const act = (next: Mood, seconds = lengthOf[next] ?? actSeconds) => {
@@ -76,7 +83,7 @@ export const performerOn = (
   };
 
   const faceTheMiddle = () => {
-    facing = x > frame.offsetWidth / 2 ? -1 : 1;
+    facing = x > frame.width / 2 ? -1 : 1;
   };
 
   const walk = (seconds: number) => {
@@ -96,7 +103,7 @@ export const performerOn = (
     );
     const step = Math.min(Math.abs(away), speed * seconds);
     x += facing * step;
-    billy.rig.walk(step / figureSize);
+    billy.rig.walk(step / billy.size);
   };
 
   const stay = (seconds: number) => {
@@ -119,31 +126,52 @@ export const performerOn = (
     if (!pointer || pointerRestedFor > watchesPointerFor) {
       return [0.35, 0.85];
     }
-    const { left, top } = frame.getBoundingClientRect();
     return [
-      clamp((facing * (pointer.x - left - x)) / reach, -1, 1),
-      clamp((pointer.y - top + figureSize * 0.6) / reach, -1, 1),
+      clamp((facing * (pointer.x - frame.left - x)) / reach, -1, 1),
+      clamp((pointer.y - frame.top + billy.size * 0.5) / reach, -1, 1),
     ];
   };
 
-  addEventListener("pointermove", ({ clientX, clientY, pointerType }) => {
+  addEventListener("pointermove", ({ pageX, pageY, pointerType }) => {
     if (pointerType !== "touch") {
-      pointer = { x: clientX, y: clientY };
+      pointer = { x: pageX, y: pageY };
       pointerRestedFor = 0;
     }
   });
 
   return {
+    stand: (box) => {
+      frame = box;
+      x = placeOf(share);
+      billy.fit(besideHeadline.matches ? phoneSize : wideSize);
+      faceTheMiddle();
+      if (isOut) {
+        paint();
+      }
+    },
+    comeOut: () => {
+      if (!isOut) {
+        isOut = true;
+        act("pop", popAir * 2);
+      }
+    },
     goTo: (next) => {
       share = next;
       isWalking = true;
     },
     act,
     hold: (next) => {
+      isOut = true;
+      outFor = popAir;
+      turned = facing;
       billy.rig.hold(next);
       paint();
     },
     advance: (seconds) => {
+      if (!isOut) {
+        return;
+      }
+      outFor += seconds;
       pointerRestedFor += seconds;
       (isWalking ? walk : stay)(seconds);
       turned = lerp(turned, facing, 1 - Math.exp(-seconds * 14));

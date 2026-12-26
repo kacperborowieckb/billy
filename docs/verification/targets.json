@@ -5,6 +5,10 @@
       "guide": "docs/verification/agent.md"
     },
     {
+      "workspace": "apps/launch-video",
+      "guide": "docs/verification/launch-video.md"
+    },
+    {
       "workspace": "apps/mobile",
       "guide": "docs/verification/mobile.md"
     },
@@ -23,6 +27,14 @@
     {
       "workspace": "packages/mascot",
       "guide": "docs/verification/mascot.md"
+    },
+    {
+      "workspace": "packages/pen-billy",
+      "guide": "docs/verification/pen-billy.md"
+    },
+    {
+      "workspace": "packages/pen-paper",
+      "guide": "docs/verification/pen-paper.md"
     },
     {
       "workspace": "packages/tokens",
