@@ -14,6 +14,7 @@ import { mcpCatalogFor } from "../src/mcp/mcp-catalog-for-env.ts";
 import { mcpHubClient } from "../src/mcp/mcp-hub-client.ts";
 import { agentTool, ToolFailed } from "../src/model-gateway/agent-tool.ts";
 import type { AgentTool, AgentTools } from "../src/model-gateway/agent-tool.ts";
+import { modelSecretsOf } from "../src/model-gateway/model-access.ts";
 import {
   ModelAttemptTimeout,
   ModelRetryDelay,
@@ -27,10 +28,12 @@ import type { TurnServices } from "../src/personal-agent/turn-services-type.ts";
 import { changing } from "../src/receipt/tool-change.ts";
 import { OperatorMetrics } from "../src/tracing/operator-metrics.ts";
 import { Redactor } from "../src/tracing/redactor.ts";
+import { testAiGatewayToken } from "./ai-gateway-token.ts";
 import {
   isSilencedPersonalAgent,
   recordBuiltPersonalAgent,
 } from "./built-durable-objects.ts";
+import { testAnthropicApiKey } from "./fake-anthropic-api.ts";
 import { fakeChannels } from "./fake-channels.ts";
 import { fakeJobLimits } from "./fake-job-model.ts";
 import { fakeModelProvider } from "./fake-model-provider.ts";
@@ -71,7 +74,10 @@ export const fakeTurnServicesOf = (ownerId: OwnerId): TurnServices =>
     OperatorMetrics.layer(fakeMetrics.dataset),
     Redactor.layer([
       env.TELEGRAM_BOT_TOKEN,
-      env.AI_GATEWAY_TOKEN,
+      ...modelSecretsOf({
+        AI_GATEWAY_TOKEN: testAiGatewayToken,
+        ANTHROPIC_API_KEY: testAnthropicApiKey,
+      }),
       env.TELEGRAM_WEBHOOK_SECRET,
       env.OPERATOR_TOKEN,
     ]),

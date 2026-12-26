@@ -17,7 +17,9 @@ const searchThrough = (
   Effect.runPromise(
     WebSearch.pipe(
       Effect.flatMap((webSearch) =>
-        webSearch.search({ query: "ferry", limit, timeoutMillis })
+        webSearch.isOn
+          ? webSearch.search({ query: "ferry", limit, timeoutMillis })
+          : Effect.die("Web Search is off")
       ),
       Effect.map((results) => ({ results })),
       Effect.catchTag("WebSearchFailed", ({ reason }) =>

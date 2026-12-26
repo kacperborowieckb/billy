@@ -23,6 +23,8 @@ export interface FakeModelMessage {
 }
 
 export interface FakeModelCall {
+  readonly api: "AI Gateway" | "Anthropic API";
+  readonly anthropicVersion: string | undefined;
   readonly model: string;
   readonly gatewayId: string | undefined;
   readonly metadata: string | undefined;

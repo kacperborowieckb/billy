@@ -11,6 +11,8 @@ import { runWranglerAttached, runWranglerQuietly } from "./wrangler.ts";
 
 const devWorkerMain = "control/dev-worker.ts";
 
+const fakeGatewayToken = "local-fake-gateway";
+
 const localState = [".wrangler/state"];
 
 const renderSent = (message: FakeTelegramMessage) =>
@@ -63,6 +65,8 @@ export const runLocalWorker = Effect.fnUntraced(function* runLocalWorker({
       `TELEGRAM_API_URL:${fakes.telegramApiUrl}`,
       "--var",
       `AI_GATEWAY_URL:${fakes.aiGatewayUrl}`,
+      "--var",
+      `AI_GATEWAY_TOKEN:${fakeGatewayToken}`,
       "--var",
       `LOCAL_BROWSER_URL:${localBrowserUrl}`,
       ...(lan ? ["--ip", allInterfaces] : []),

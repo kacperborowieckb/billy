@@ -7,6 +7,7 @@ import {
   reviewWithin,
 } from "../src/auto-review/reviewer.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
+import { modelSecretsOf } from "../src/model-gateway/model-access.ts";
 import type { Usage } from "../src/model-gateway/usage-ledger.ts";
 import type { OwnerId } from "../src/owner-id.ts";
 import {
@@ -43,7 +44,7 @@ export const reviewPlannedCall = Effect.fnUntraced(function* reviewPlannedCall(
             : {
                 detail: modelFailureDetail(
                   modelCall,
-                  secretScrubberOf([config.AI_GATEWAY_TOKEN]).redact
+                  secretScrubberOf(modelSecretsOf(env)).redact
                 ),
               }),
         },

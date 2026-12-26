@@ -138,6 +138,7 @@ A plan has the field `webSearch`:
 | `allowed`, `refused` | The Owner answered, with a tap or in words | Yes, no |
 
 - When the Owner stopped `research` for the goal ([what Billy learns](#what-billy-learns)), no look searches, whatever the value is.
+- When Web Search is off for the Instance ([Web Search](mcp-connections.md#web-search)), no look searches, no topic call runs, Billy asks no question about a search, and no `research` job starts or is planned. A request for one in the chat gets the answer that Web Search is off. Drafts go on.
 - The topic call sees only the words of the goal. When it is not sure, its instruction says not to answer `other`.
 - Code opens the question only when the work call answers `needs_web_search`, and at most once for each goal. An answer counts for that goal only.
 - A change of the goal itself clears the value. An undo does not bring back an earlier yes.

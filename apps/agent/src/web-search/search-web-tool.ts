@@ -21,7 +21,7 @@ import {
   maxWebSearchQueryCharacters,
   maxWebSearchResults,
 } from "./web-search.ts";
-import type { WebSearch, WebSearchResult } from "./web-search.ts";
+import type { WebSearchEngine, WebSearchResult } from "./web-search.ts";
 
 export const webSearchFailedMessage =
   "The web search failed. Tell the Owner that the search failed, and never answer as if you had a result.";
@@ -63,7 +63,7 @@ export interface SearchWebToolServices extends Omit<
   RecordedToolServices,
   "eventId"
 > {
-  readonly webSearch: WebSearch["Service"];
+  readonly webSearch: WebSearchEngine;
   readonly privateQueryRefusalOf?: PrivateQueryRefusalOf;
   readonly recordToolCost: RecordToolCost;
   readonly journal: Journal["Service"];
@@ -80,7 +80,7 @@ const untrustedResultOf = ({ url, title, description }: WebSearchResult) => ({
 });
 
 export const searchWebOutputOf = (
-  provider: WebSearch["Service"]["provider"],
+  provider: WebSearchEngine["provider"],
   results: readonly WebSearchResult[]
 ) => ({
   provider,
@@ -92,7 +92,7 @@ type SearchOutput = ReturnType<typeof searchWebOutputOf>;
 
 const keepScriptSearch = (
   scriptRead: ScriptReadSink | undefined,
-  provider: WebSearch["Service"]["provider"],
+  provider: WebSearchEngine["provider"],
   results: readonly WebSearchResult[]
 ) =>
   scriptRead?.keep(

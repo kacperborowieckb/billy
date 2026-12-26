@@ -37,7 +37,10 @@ const evalBehaviorOf = (env: Env): BehaviorConfig => {
 };
 
 const withModelDown = (env: Env): Env =>
-  Object.assign(Object.create(env), { AI_GATEWAY_URL: "http://127.0.0.1:9" });
+  Object.assign(Object.create(env), {
+    AI_GATEWAY_URL: "http://127.0.0.1:9",
+    ANTHROPIC_API_URL: "http://127.0.0.1:9",
+  });
 
 const evalTurnServices = (env: Env, ownerId: OwnerId) =>
   Layer.mergeAll(

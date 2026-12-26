@@ -6,6 +6,8 @@ Date: 2026-11-13
 
 Supersedes the Model Credentials paragraph of [0003](0003-runtime-and-model-stack.md) ("A self-host Instance uses the Operator's own provider key, stored as a Worker secret").
 
+Superseded in part by [0153](0153-a-second-model-path-with-an-anthropic-key.md): an Instance can also call the Anthropic API directly with its own key.
+
 ## Decision
 
 ### Transport

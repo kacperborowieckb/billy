@@ -36,6 +36,7 @@ import { TraceRetentionDaysSchema } from "../src/tracing/trace-retention-days.ts
 import { WebSearchFailed } from "../src/web-search/web-search-failed.ts";
 import { WebSearch } from "../src/web-search/web-search.ts";
 import type {
+  WebSearchEngine,
   WebSearchQuery,
   WebSearchResult,
 } from "../src/web-search/web-search.ts";
@@ -1414,6 +1415,7 @@ export const fakeWebSearchResults: readonly WebSearchResult[] = [
 }));
 
 const fakeWebSearchState = {
+  isOn: true,
   queries: [] as WebSearchQuery[],
   results: fakeWebSearchResults,
   failure: undefined as WebSearchFailed["reason"] | undefined,
@@ -1431,12 +1433,16 @@ export const fakeWebSearch = {
   failWith: (reason: WebSearchFailed["reason"]) => {
     fakeWebSearchState.failure = reason;
   },
+  turnOff: () => {
+    fakeWebSearchState.isOn = false;
+  },
   holdAnswers: () => {
     const { promise, resolve } = Promise.withResolvers<undefined>();
     fakeWebSearchState.hold = promise;
     return () => resolve(undefined);
   },
   reset: () => {
+    fakeWebSearchState.isOn = true;
     fakeWebSearchState.hold = Promise.resolve(undefined);
     fakeWebSearchState.queries = [];
     fakeWebSearchState.results = fakeWebSearchResults;
@@ -1444,7 +1450,7 @@ export const fakeWebSearch = {
   },
 };
 
-export const fakeWebSearchLayer = Layer.succeed(WebSearch, {
+const answeringWebSearch: WebSearchEngine = {
   provider: fakeWebSearch.provider,
   search: (query) =>
     Effect.suspend(() => {
@@ -1458,7 +1464,14 @@ export const fakeWebSearchLayer = Layer.succeed(WebSearch, {
         )
       );
     }),
-});
+};
+
+const currentWebSearch = (): WebSearch["Service"] =>
+  fakeWebSearchState.isOn
+    ? { isOn: true, ...answeringWebSearch }
+    : { isOn: false };
+
+export const fakeWebSearchLayer = Layer.sync(WebSearch, currentWebSearch);
 
 export const burstInputTexts = (...texts: readonly string[]) =>
   texts.map(

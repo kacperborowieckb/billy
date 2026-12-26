@@ -74,6 +74,27 @@ describe("doctor", () => {
     expect(report).not.toContain(secretValues.TELEGRAM_BOT_TOKEN);
   });
 
+  it("needs the Anthropic key and no AI Gateway token on the anthropic path", () => {
+    const { AI_GATEWAY_TOKEN: _token, ...others } = secretValues;
+    const config = readFileSync(wranglerConfigPath, "utf-8").replace(
+      '"MODEL_PATH": "ai-gateway",',
+      '"MODEL_PATH": "anthropic",'
+    );
+    const key = "value-of-anthropic-api-key-8c4d";
+    const withKey = diagnose(
+      instanceWith({ config, devVars: { ...others, ANTHROPIC_API_KEY: key } })
+    );
+    const withoutKey = diagnose(instanceWith({ config, devVars: others }));
+
+    expect(isHealthy(withKey)).toBe(true);
+    expect(renderDiagnosis(withKey)).toContain("ANTHROPIC_API_KEY is set");
+    expect(renderDiagnosis(withKey)).not.toContain("AI_GATEWAY_TOKEN");
+    expect(renderDiagnosis(withKey)).not.toContain(key);
+    expect(renderDiagnosis(withoutKey)).toContain(
+      "problem  ANTHROPIC_API_KEY is missing"
+    );
+  });
+
   it.each([
     {
       name: "no Workers AI binding",
@@ -83,7 +104,12 @@ describe("doctor", () => {
     {
       name: "no Web Search provider",
       change: ['"WEB_SEARCH_PROVIDER": "exa",', ""],
-      line: "problem  WEB_SEARCH_PROVIDER: missing or not one of ceramic, exa, linkup",
+      line: "problem  WEB_SEARCH_PROVIDER: missing or not one of ceramic, exa, linkup, off",
+    },
+    {
+      name: "an unknown model path",
+      change: ['"MODEL_PATH": "ai-gateway",', '"MODEL_PATH": "openai",'],
+      line: "problem  MODEL_PATH: missing or not one of ai-gateway, anthropic",
     },
     {
       name: "an unknown Browser Engine",

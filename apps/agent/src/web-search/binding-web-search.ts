@@ -56,6 +56,7 @@ export const bindingWebSearch = (
   { gatewayId, provider }: WebSearchRoute
 ) =>
   Layer.succeed(WebSearch, {
+    isOn: true,
     provider,
     search: ({ query, limit, timeoutMillis }: WebSearchQuery) =>
       responseOf(binding, { gatewayId, provider, query, limit }).pipe(

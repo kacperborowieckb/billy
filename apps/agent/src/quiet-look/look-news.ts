@@ -43,6 +43,7 @@ export interface LookSources {
   readonly seen: ReadonlyMap<string, SeenSubject>;
   readonly now: DateTime.Utc;
   readonly timeZone: DateTime.TimeZone.Named;
+  readonly webSearchIsOn: boolean;
 }
 
 export const planSubjectOf = ({

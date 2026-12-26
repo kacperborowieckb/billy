@@ -61,6 +61,8 @@
   ],
   "vars": {
     "TELEGRAM_API_URL": "https://api.telegram.org",
+    "MODEL_PATH": "ai-gateway",
+    "ANTHROPIC_API_URL": "https://api.anthropic.com/v1",
     "AI_GATEWAY_URL": "",
     "AI_GATEWAY_ID": "assistant",
     "WEB_SEARCH_PROVIDER": "exa",
@@ -178,7 +180,6 @@
     "required": [
       "TELEGRAM_BOT_TOKEN",
       "TELEGRAM_WEBHOOK_SECRET",
-      "AI_GATEWAY_TOKEN",
       "OPERATOR_TOKEN",
       "MCP_SEALING_KEYS",
       "OWNER_PROOF_TOKEN_KEY",

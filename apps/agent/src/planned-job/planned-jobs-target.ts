@@ -8,6 +8,7 @@ import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import type { NoteToolServices } from "../notes/note-tool-services.ts";
 import type { GoalHelps } from "../quiet-look/goal-helps.ts";
 import { instantOfLocalDueTime } from "../time/local-due-time.ts";
+import type { WebSearch } from "../web-search/web-search.ts";
 import type { WorkLog } from "../work-log/work-log.ts";
 import type { PlannedJob } from "./planned-job.ts";
 import type { PlannedJobsCall } from "./planned-jobs-input.ts";
@@ -31,6 +32,9 @@ export const noTimeZoneMessage =
 export const unknownFindingMessage =
   "The Work Log of this goal has no finding with one of these ids. Nothing changed.";
 
+const webSearchOffMessage =
+  "Web search is off here, so Billy cannot do research for a goal. Tell the Owner. Nothing changed.";
+
 const kindStoppedMessage =
   "Billy does not start this kind of help for the goal, because the Owner stopped it or did not use it. Tell the Owner. Nothing changed.";
 
@@ -52,6 +56,7 @@ export interface PlannedJobsTargetServices {
   readonly plannedJobs: PlannedJobs["Service"];
   readonly workLog: Pick<WorkLog["Service"], "byIds" | "recordIdsReadIn">;
   readonly ownerTimeZone: NoteToolServices["ownerTimeZone"];
+  readonly webSearch: Pick<WebSearch["Service"], "isOn">;
 }
 
 export interface WorkToPlan {
@@ -111,13 +116,17 @@ const ensureFindings = Effect.fnUntraced(function* ensureFindings(
 });
 
 const ensurePermitted = Effect.fnUntraced(function* ensurePermitted(
-  { goalHelps }: PlannedJobsTargetServices,
+  { goalHelps, webSearch }: PlannedJobsTargetServices,
   plan: GoalPlan,
   kind: GoalJobKind
 ) {
+  if (kind === "research" && !webSearch.isOn) {
+    return yield* failed(webSearchOffMessage);
+  }
   const kinds = openJobKindsOf(plan, {
     helps: yield* goalHelps.all,
     now: yield* DateTime.now,
+    webSearchIsOn: webSearch.isOn,
   });
   const bar = planningBarOf(plan, kinds);
   if (bar !== undefined) {

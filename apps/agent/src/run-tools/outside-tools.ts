@@ -93,7 +93,10 @@ export const webTools: readonly ToolDeclaration[] = [
     name: searchWebToolName,
     facts: { reads: ["web pages"], changes: [] },
     offerable: true,
-    make: ({ services, eventId }) => searchWebTool(services, eventId),
+    make: ({ services: { webSearch, ...services }, eventId }) =>
+      webSearch.isOn
+        ? searchWebTool({ ...services, webSearch }, eventId)
+        : undefined,
   },
   {
     name: readPageToolName,

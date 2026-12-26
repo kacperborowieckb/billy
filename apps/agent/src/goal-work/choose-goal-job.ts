@@ -32,15 +32,17 @@ export interface GoalJobChoice {
   readonly work: GoalWork;
 }
 
+type JobKindSources = Pick<LookSources, "helps" | "now" | "webSearchIsOn">;
+
 export const openJobKindsOf = (
   plan: GoalPlan,
-  { helps, now }: Pick<LookSources, "helps" | "now">
+  { helps, now, webSearchIsOn }: JobKindSources
 ): readonly GoalJobKind[] => {
   const open = openHelpKindsOf(plan, { helps, now });
   return goalJobKinds.filter(
     (kind) =>
       open.includes(kind) &&
-      (kind === "research" || plan.webSearch !== "ask_first")
+      (kind === "research" ? webSearchIsOn : plan.webSearch !== "ask_first")
   );
 };
 

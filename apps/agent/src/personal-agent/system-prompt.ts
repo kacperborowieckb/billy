@@ -63,6 +63,7 @@ import { setScheduleToolName } from "../schedule/set-schedule-tool.ts";
 import { setTimeZoneCall, settingsWith } from "../settings/settings-names.ts";
 import { learnStyleToolName } from "../style-writer/learn-style-tool-name.ts";
 import { triggerToolName } from "../trigger/trigger-values.ts";
+import { webSearchOffRulesFor } from "../web-search/web-search-off-rule.ts";
 import { abilitiesListOf } from "./abilities-list.ts";
 import { answerFormRule, pageMakingRule } from "./answer-form-rule.ts";
 import { codeStatusOpening } from "./approval-status-row.ts";
@@ -141,6 +142,7 @@ const abilityRules = (behavior: BehaviorConfig, tools: AgentTools) => [
   "- A question that a connected service asks during a call, also during a tap, gets a button for each answer, and Decline. After such a question of a tap, code makes no later change of that button. A call inside a scheduled or proactive run gets no such question buttons.",
   `- Withdraw an open Proposal of yours, or a Batch of your calls that waits for Approval: call ${withdrawProposalToolName} with its id as pendingApprovalId, for example after the Owner answered it in words, or when the offer no longer fits. A scheduled or proactive run cannot withdraw.`,
   `You can read a public web page: call ${readPageToolName} with its URL as url. ${pageLimitRuleOf(tools)} You cannot send email or act in other apps, except through a connected service. Say so plainly when the Owner asks for something that you cannot do.`,
+  ...webSearchOffRulesFor(tools),
 ];
 
 interface SystemPromptParts {

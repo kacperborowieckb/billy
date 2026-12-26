@@ -1,8 +1,14 @@
 import { Effect, Layer } from "effect";
 
-import type { WebSearchProvider } from "../src/personal-agent/storage-values.ts";
-import { WebSearch } from "../src/web-search/web-search.ts";
-import type { WebSearchResult } from "../src/web-search/web-search.ts";
+import {
+  noWebSearch,
+  WebSearch,
+  webSearchOff,
+} from "../src/web-search/web-search.ts";
+import type {
+  WebSearchResult,
+  WebSearchSettingSchema,
+} from "../src/web-search/web-search.ts";
 import {
   clinicListPageUrl,
   flatListPageUrl,
@@ -115,9 +121,12 @@ const resultsFor = (query: string) => {
   return words.includes("swim") ? swimClubResults : ferryResults;
 };
 
-export const evalWebSearch = (provider: WebSearchProvider) =>
-  Layer.succeed(WebSearch, {
-    provider,
-    search: ({ query, limit }) =>
-      Effect.succeed(resultsFor(query).slice(0, limit)),
-  });
+export const evalWebSearch = (setting: typeof WebSearchSettingSchema.Type) =>
+  setting === webSearchOff
+    ? noWebSearch
+    : Layer.succeed(WebSearch, {
+        isOn: true,
+        provider: setting,
+        search: ({ query, limit }) =>
+          Effect.succeed(resultsFor(query).slice(0, limit)),
+      });

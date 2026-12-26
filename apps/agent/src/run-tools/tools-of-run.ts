@@ -66,17 +66,19 @@ export const toolsOfRun = (
   run: ToolRun,
   declarations: readonly ToolDeclaration[] = everyTool
 ): AgentTools => {
-  const permitted = permittedIn(run.facts, declarations);
-  const names = new Set(permitted.map(({ name }) => name));
   const beside = {
-    names: () => names,
+    names: () => new Set(Object.keys(tools)),
     offerable: () =>
       toolsOfRun(
         { ...run, facts: runFacts.afterTap },
         declarations.filter(({ offerable }) => offerable === true)
       ),
   };
-  return Object.fromEntries(
-    permitted.map(({ name, make }) => [name, make(run, beside)])
+  const tools: AgentTools = Object.fromEntries(
+    permittedIn(run.facts, declarations).flatMap(({ name, make }) => {
+      const tool = make(run, beside);
+      return tool === undefined ? [] : [[name, tool]];
+    })
   );
+  return tools;
 };

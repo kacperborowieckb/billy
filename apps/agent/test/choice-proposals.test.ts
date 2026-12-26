@@ -55,6 +55,7 @@ import { ownerAskingOf } from "../src/personal-agent/approval-step.ts";
 import { changedTargetReason } from "../src/personal-agent/changed-targets.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { Redactor } from "../src/tracing/redactor.ts";
+import { testAiGatewayToken } from "./ai-gateway-token.ts";
 import {
   mainConversationRulePhrases,
   fakeBurstWait,
@@ -933,7 +934,7 @@ describe("a Proposal that make_proposal offers", multiTurnTimeout, () => {
       ownerId,
       texts
     );
-    const secret = env.AI_GATEWAY_TOKEN;
+    const secret = testAiGatewayToken;
     const close = closeAction(noteId);
     const refusals: readonly (readonly [unknown[], string])[] = [
       [[], proposalShapeRefusal],

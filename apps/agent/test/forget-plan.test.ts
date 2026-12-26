@@ -575,6 +575,7 @@ describe("the Forget Plan", () => {
       outbox: {},
       progress: {},
       redactor: {},
+      webSearch: { isOn: false },
       forgetPlans: { preview: () => Effect.die("not run") },
       scriptRuns: { reachedCostLimitOf: () => Effect.die("not run") },
     } as never;

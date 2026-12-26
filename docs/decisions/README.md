@@ -90,3 +90,4 @@ A record gives the reason for a choice. The current rules of an area are in [doc
 - [0150: A change of a Billy Page is the next version, and its undo brings the old one back](0150-a-change-of-a-billy-page-is-the-next-version-and-its-undo-brings-the-old-one-back.md)
 - [0151: A job gets the results of earlier jobs, and a result from the web keeps its sources](0151-a-job-gets-the-results-of-earlier-jobs-and-a-web-result-keeps-its-sources.md)
 - [0152: The Brief is permanent, and goal news does not depend on it](0152-the-brief-is-permanent.md)
+- [0153: A second model path: Anthropic direct, with the key as a Worker secret](0153-a-second-model-path-with-an-anthropic-key.md)

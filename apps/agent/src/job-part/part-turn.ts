@@ -37,6 +37,7 @@ import { ownerCurrentTimeText } from "../time/owner-current-time.ts";
 import type { Redactor } from "../tracing/redactor.ts";
 import type { TurnTraces } from "../tracing/turn-trace.ts";
 import { webSearchDestination } from "../web-search/web-search-names.ts";
+import { webSearchOffRulesFor } from "../web-search/web-search-off-rule.ts";
 import { FinishPartInputOf } from "./finish-part-tool.ts";
 import type { JobPart } from "./job-parts.ts";
 import {
@@ -214,6 +215,7 @@ const runOfPart = Effect.fnUntraced(function* runOfPart(
     keepTrust: Effect.void,
     isRunning,
   });
+  const system = [partSystemText, ...webSearchOffRulesFor(tools)].join("\n");
   const turn: OpenPartTurn = {
     partRun,
     job,
@@ -222,7 +224,7 @@ const runOfPart = Effect.fnUntraced(function* runOfPart(
     part: partRun.partNumber,
     eventId,
     behavior,
-    system: partSystemText,
+    system,
     messages: [input],
     earlierSteps,
     tools,
@@ -236,7 +238,7 @@ const runOfPart = Effect.fnUntraced(function* runOfPart(
     _tag: "Run",
     request: {
       task: "background_job",
-      system: partSystemText,
+      system,
       messages: [input, ...earlierSteps],
       stepLimit: behavior.jobTurnMaxToolSteps,
       deadlineAtMillis,

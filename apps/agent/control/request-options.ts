@@ -20,6 +20,7 @@ export interface RequestOptions {
   readonly expireApprovals?: boolean;
   readonly reminderCheck?: ReminderCheckMode | undefined;
   readonly remoteBrowser?: boolean;
+  readonly anthropicKey?: boolean;
   readonly costLimit?: string | undefined;
   readonly failures?: boolean;
   readonly traces?: boolean;

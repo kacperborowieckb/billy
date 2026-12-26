@@ -24,6 +24,13 @@ const AnthropicRouteSchema = Schema.Struct({
   toolReferences: Schema.optionalKey(Schema.Boolean),
 });
 
+const ClaudeRouteSchema = Schema.Struct({
+  ...AnthropicRouteSchema.fields,
+  model: Schema.String.pipe(
+    Schema.check(Schema.isPattern(/^anthropic\/claude-[a-z\d.-]+$/u))
+  ),
+});
+
 const ModelRouteSchema = Schema.Union([
   OpenAiRouteSchema,
   AnthropicRouteSchema,
@@ -35,17 +42,29 @@ export type AnthropicRoute = typeof AnthropicRouteSchema.Type;
 
 const RouteNameSchema = Schema.Literals(["primary", "secondary", "reviewer"]);
 
-export const ModelRouteTableSchema = Schema.Struct({
-  primary: ModelRouteSchema,
-  secondary: ModelRouteSchema,
-  reviewer: ModelRouteSchema,
-  tasks: Schema.Record(Schema.Literals(modelTasks), RouteNameSchema),
-});
+const routeTableOf = <RouteSchema extends Schema.Top>(route: RouteSchema) =>
+  Schema.Struct({
+    primary: route,
+    secondary: route,
+    reviewer: route,
+    tasks: Schema.Record(Schema.Literals(modelTasks), RouteNameSchema),
+  });
+
+export const ModelRouteTableSchema = routeTableOf(ModelRouteSchema);
 
 export type ModelRouteTable = typeof ModelRouteTableSchema.Type;
+
+export const ClaudeRouteTableSchema = routeTableOf(ClaudeRouteSchema);
+
+export type ClaudeRouteTable = typeof ClaudeRouteTableSchema.Type;
 
 export const supportsToolReferences = (route: ModelRoute) =>
   route.format === "anthropic" && route.toolReferences !== false;
 
-export const routeOf = (table: ModelRouteTable, task: ModelTask): ModelRoute =>
-  table[table.tasks[task]];
+type RoutesByName<Route extends ModelRoute> = Pick<ModelRouteTable, "tasks"> &
+  Readonly<Record<typeof RouteNameSchema.Type, Route>>;
+
+export const routeOf = <Route extends ModelRoute>(
+  table: RoutesByName<Route>,
+  task: ModelTask
+): Route => table[table.tasks[task]];
