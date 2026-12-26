@@ -126,17 +126,17 @@ export const mergeSettings = ({
   const recorded = record?.settings ?? {};
   const merged: Record<string, unknown> = { ...next };
   const kept: KeptSetting[] = [];
+  const replacedByEdit: string[] = [];
 
   for (const [name, value] of Object.entries(now)) {
     const isEditedInClone = !isSameValue(next[name], inCommit[name]);
-    const isOfOperator = recorded[name] !== hashOf(value);
+    const isOfOperator =
+      recorded[name] !== hashOf(value) && !isSameValue(value, next[name]);
     if (instanceVars.has(name)) {
       merged[name] = value;
-    } else if (
-      !isEditedInClone &&
-      isOfOperator &&
-      !isSameValue(value, next[name])
-    ) {
+    } else if (isOfOperator && isEditedInClone) {
+      replacedByEdit.push(name);
+    } else if (isOfOperator) {
       merged[name] = value;
       kept.push({
         name,
@@ -146,5 +146,5 @@ export const mergeSettings = ({
       });
     }
   }
-  return { vars: varsOf(merged), kept };
+  return { vars: varsOf(merged), kept, replacedByEdit };
 };

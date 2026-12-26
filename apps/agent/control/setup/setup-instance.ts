@@ -29,6 +29,7 @@ import {
   finishedText,
   nameFromBeforeSetupText,
   newVersionSilentText,
+  silentVersionText,
 } from "./setup-texts.ts";
 import type { SetupResult } from "./setup-texts.ts";
 import { updateInstance } from "./update-instance.ts";
@@ -72,21 +73,21 @@ const updateAndConnect = Effect.fnUntraced(function* updateAndConnect(
     questions,
     changesModel,
   });
+  const adviceWhenSilent =
+    update.change === "updated"
+      ? newVersionSilentText(names, update.earlierVersionId)
+      : silentVersionText(names);
   const token = yield* connectToExistingWorker({
     api,
     worker: worker.name,
     workerUrl,
     folder,
-    advice: adviceToWait(instance),
+    advice: adviceWhenSilent,
   });
   const running = { workerUrl, token: Redacted.value(token) };
   const commit = deployedCommitOf(release);
   if (update.change === "updated" && commit !== "") {
-    yield* waitUntilCommitRuns(
-      running,
-      commit,
-      newVersionSilentText(names, update.earlierVersionId)
-    );
+    yield* waitUntilCommitRuns(running, commit, adviceWhenSilent);
   }
   return { running, mayMoveBot: false, change: update.change };
 });

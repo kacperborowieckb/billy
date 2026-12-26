@@ -16,14 +16,17 @@ const configSettings = [
   "limits",
   "placement",
   "tail_consumers",
+  "streaming_tail_consumers",
 ] as const;
 
-const settingsIn = (config: Readonly<Record<string, unknown>>) =>
-  Object.fromEntries(
+const settingsIn = (config: Readonly<Record<string, unknown>>) => ({
+  ...Object.fromEntries(
     configSettings
       .filter((name) => config[name] !== undefined)
       .map((name) => [name, config[name]])
-  );
+  ),
+  ...(config["cache"] === undefined ? {} : { cache_options: config["cache"] }),
+});
 
 const keepsContainer = (args: readonly string[]) =>
   args.join(" ").includes("--containers-rollout none");
@@ -72,6 +75,8 @@ export const workerAfterDeploy = (
     })),
     runtimeSettings: settingsIn(config as Readonly<Record<string, unknown>>),
     hasTriggers: earlier?.hasTriggers ?? false,
+    hasPreviewUrls:
+      (config as { readonly preview_urls?: boolean }).preview_urls ?? true,
     ...(earlier?.crons === undefined ? {} : { crons: earlier.crons }),
     ...(earlier?.container !== undefined && keepsContainer(args)
       ? { container: earlier.container }

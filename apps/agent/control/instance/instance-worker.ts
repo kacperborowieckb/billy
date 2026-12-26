@@ -20,17 +20,32 @@ type Binding = typeof BindingSchema.Type;
 const settingWhenSet = <A>(schema: Schema.Codec<A, unknown>) =>
   Schema.optionalKey(Schema.NullOr(schema));
 
+const TailConsumersSchema = Schema.Array(
+  Schema.Struct({ service: Schema.String })
+);
+
+const placementTarget = {
+  region: Schema.optionalKey(Schema.String),
+  host: Schema.optionalKey(Schema.String),
+  hostname: Schema.optionalKey(Schema.String),
+};
+
+const PlacementSchema = Schema.Struct({
+  mode: Schema.optionalKey(Schema.String),
+  hint: Schema.optionalKey(Schema.String),
+  ...placementTarget,
+  target: Schema.optionalKey(Schema.Array(Schema.Struct(placementTarget))),
+});
+
 const WorkerSettingsSchema = Schema.Struct({
   bindings: Schema.Array(BindingSchema),
   observability: settingWhenSet(Schema.Record(Schema.String, Schema.Unknown)),
   logpush: settingWhenSet(Schema.Boolean),
-  tail_consumers: settingWhenSet(
-    Schema.Array(Schema.Struct({ service: Schema.String }))
-  ),
+  tail_consumers: settingWhenSet(TailConsumersSchema),
+  streaming_tail_consumers: settingWhenSet(TailConsumersSchema),
   limits: settingWhenSet(Schema.Record(Schema.String, Schema.Unknown)),
-  placement: settingWhenSet(
-    Schema.Struct({ mode: Schema.optionalKey(Schema.String) })
-  ),
+  placement: settingWhenSet(PlacementSchema),
+  cache_options: settingWhenSet(Schema.Record(Schema.String, Schema.Unknown)),
 });
 
 type WorkerSettings = typeof WorkerSettingsSchema.Type;
@@ -40,12 +55,26 @@ const isFilled = (value: unknown) =>
   value !== undefined &&
   (typeof value !== "object" || Object.keys(value).length > 0);
 
+const configPlacementOf = (placement: WorkerSettings["placement"]) => {
+  if (placement === null || placement === undefined) {
+    return placement;
+  }
+  const { target = [], ...others } = placement;
+  return target.length === 1 ? { ...others, ...target[0] } : others;
+};
+
 const runtimeSettingsOf = ({
   bindings: _bindings,
+  placement,
+  cache_options: cache,
   ...settings
 }: WorkerSettings): Readonly<Record<string, unknown>> =>
   Object.fromEntries(
-    Object.entries(settings).filter(([, value]) => isFilled(value))
+    Object.entries({
+      ...settings,
+      placement: configPlacementOf(placement),
+      cache,
+    }).filter(([, value]) => isFilled(value))
   );
 
 const varsOf = (bindings: readonly Binding[]) =>

@@ -203,13 +203,16 @@ describe("The settings of the Operator", () => {
       observability: { enabled: true, head_sampling_rate: 1 },
       logpush: true,
       limits: { cpu_ms: 100_000 },
-      placement: { mode: "smart" },
+      placement: { mode: "smart", hint: "weur" },
       tail_consumers: [{ service: "my-tail" }],
+      streaming_tail_consumers: [{ service: "my-stream" }],
+      cache_options: { enabled: true },
     };
     setVars(world, operatorVars);
     world.changeWorker(instance, (worker) => ({
       ...worker,
       runtimeSettings,
+      hasPreviewUrls: false,
       bindings: [
         ...worker.bindings,
         { name: "MCP_OAUTH_CLIENTS", type: "secret_text" },
@@ -234,10 +237,54 @@ describe("The settings of the Operator", () => {
       DEPLOYED_COMMIT: commitOf(3),
     });
     expect(world.workerOf(instance)?.runtimeSettings).toEqual(runtimeSettings);
+    expect(world.workerOf(instance)?.hasPreviewUrls).toBe(false);
     expect(world.workerOf(instance)?.bindings).toContainEqual({
       name: "MCP_OAUTH_CLIENTS",
       type: "secret_text",
     });
+  });
+
+  it.each([
+    { region: "aws:eu-central-1" },
+    { host: "db.example.com:5432" },
+    { hostname: "db.example.com" },
+  ])("keep the placement near %o, in both forms of the API", async (target) => {
+    const world = await deployedWorld();
+    const mode = "targeted";
+    const updateFrom = (placement: Values, version: number) => {
+      world.changeWorker(instance, (worker) => ({
+        ...worker,
+        runtimeSettings: { placement },
+      }));
+      return world.setUp({ folder, release: fakeRelease({ version }) });
+    };
+
+    const flat = await updateFrom({ mode, ...target }, 2);
+    const afterFlat = world.workerOf(instance)?.runtimeSettings;
+    const listed = await updateFrom({ mode, target: [target] }, 3);
+    const afterListed = world.workerOf(instance)?.runtimeSettings;
+
+    expect([flat.failure, listed.failure]).toEqual([undefined, undefined]);
+    for (const settings of [afterFlat, afterListed]) {
+      expect(settings).toMatchObject({ placement: { mode, ...target } });
+    }
+  });
+
+  it("are named when an edit in the clone replaces them", async () => {
+    const world = await deployedWorld();
+    setVars(world, { BROWSER_EXCLUDED_SITES: ["mine.com"] });
+    const edited = fakeRelease({
+      shipped: shippedWith({ BROWSER_EXCLUDED_SITES: ["edit.com"] }),
+      committed: shippedWith(),
+      isClean: false,
+    });
+
+    const { output } = await world.setUp({ folder, release: edited });
+
+    expect(output).toContain(
+      "replaces the value of the Instance: BROWSER_EXCLUDED_SITES."
+    );
+    expect(runningVars(world)["BROWSER_EXCLUDED_SITES"]).toEqual(["edit.com"]);
   });
 
   it("win over a new shipped value, and the other shipped values change", async () => {
@@ -395,6 +442,23 @@ describe("An update that fails", () => {
     expect(failure).toContain(
       `wrangler rollback ${fakeUuid("billy-one-agent version 1")} --name billy-one-agent`
     );
+  });
+});
+
+describe("A new version that answers with errors", () => {
+  it("gives the way back, also on the next run", async () => {
+    const world = await deployedWorld({ billy: { isNewVersionBroken: true } });
+
+    const first = await world.setUp({ folder, release: updateOf() });
+    const second = await world.setUp({ folder, release: updateOf() });
+
+    expect(first.failure).toContain(
+      `wrangler rollback ${fakeUuid("billy-one-agent version 1")} --name billy-one-agent`
+    );
+    expect(second.failure).toContain(
+      "wrangler deployments list --name billy-one-agent"
+    );
+    expect(second.failure).toContain("wrangler rollback <version id>");
   });
 });
 

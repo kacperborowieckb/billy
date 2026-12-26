@@ -31,6 +31,10 @@ The Worker itself keeps what the last setup shipped, in the variable `SETUP_RECO
 ## Consequences
 
 - `MODEL_ROUTES` is compared for each route and each task, so one changed route does not stop the others.
-- An Instance with no record keeps each value that differs from the version.
-- A clone that is older than the Instance is refused, because an older version cannot always read the data of a newer one.
 - An update never changes the engine or the container of the Owner Computer.
+
+## Revisit if
+
+- `SETUP_RECORD` comes near 5 KB, the limit of one variable. It has about 1.1 KB now.
+- Operators ask often for the shipped value after a conflict. Then a flag that takes all shipped values can be better than a step in the dashboard.
+- Billy gets settings that are not in variables of the Worker.

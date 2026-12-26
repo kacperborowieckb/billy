@@ -7,6 +7,7 @@ export interface FakeBillyBehavior {
   readonly hasOwner?: boolean;
   readonly firstMessage?: "sent" | "failed" | "waiting";
   readonly requestsBeforeNewVersion?: number;
+  readonly isNewVersionBroken?: boolean;
 }
 
 export const createFakeBilly = ({
@@ -18,6 +19,7 @@ export const createFakeBilly = ({
     hasOwner = false,
     firstMessage = "sent",
     requestsBeforeNewVersion = 2,
+    isNewVersionBroken = false,
   },
 }: {
   readonly url: string;
@@ -100,6 +102,9 @@ export const createFakeBilly = ({
       requests += 1;
       if (requests <= requestsBeforeAddressWorks) {
         return new Response(null, { status: 404 });
+      }
+      if (isNewVersionBroken && commits.length > 1) {
+        return new Response(null, { status: 500 });
       }
       if (
         request.headers.get("Authorization") !==

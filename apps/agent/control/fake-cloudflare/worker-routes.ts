@@ -136,8 +136,8 @@ export const workerRoutes: readonly Route[] = [
   {
     method: "GET",
     path: /^workers\/scripts\/(?<reference>[^/]+)\/subdomain$/u,
-    answer: withWorker(({ hasTriggers = true }) =>
-      accept({ enabled: hasTriggers, previews_enabled: false })
+    answer: withWorker(({ hasTriggers = true, hasPreviewUrls = false }) =>
+      accept({ enabled: hasTriggers, previews_enabled: hasPreviewUrls })
     ),
   },
   {

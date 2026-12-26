@@ -81,6 +81,9 @@ export const keptSettingsText = (kept: readonly KeptSetting[]) => {
   ].join("\n");
 };
 
+export const replacedByEditText = (names: readonly string[]) =>
+  `Your edit of wrangler.jsonc in this clone replaces the value of the Instance: ${names.join(", ")}.`;
+
 export const earlierVersionRunsText = (instance: string) =>
   `The new version did not start. The earlier version of Billy still runs with all its data and settings. Run ${commandsOf(instance).setup} again.`;
 
@@ -90,13 +93,29 @@ export const unfinishedUpdateText = (instance: string) =>
 export const unknownStateText = (instance: string) =>
   `Cloudflare did not say which version runs now. Run ${commandsOf(instance).setup} again. It goes on from what it finds.`;
 
+interface DeployedNames {
+  readonly instance: string;
+  readonly worker: string;
+}
+
+const lateRollbackWarning =
+  "Do not do this later: after Billy worked with the new version, the earlier one cannot always read his data.";
+
+export const silentVersionText = ({ instance, worker }: DeployedNames) =>
+  [
+    `Wait a minute, and then run ${commandsOf(instance).setup} again.`,
+    `If it fails again right after an update, find the id of the earlier version and go back to it. ${lateRollbackWarning}`,
+    `  cd apps/agent && pnpm exec wrangler deployments list --name ${worker}`,
+    `  cd apps/agent && pnpm exec wrangler rollback <version id> --name ${worker}`,
+  ].join("\n");
+
 export const newVersionSilentText = (
-  { instance, worker }: { readonly instance: string; readonly worker: string },
+  { instance, worker }: DeployedNames,
   earlierVersionId: string
 ) =>
   [
     `The new version is deployed, but Billy does not answer with it. Wait a minute, and then run ${commandsOf(instance).setup} again.`,
-    "If it fails again, go back to the earlier version at once. Do not do this later: after Billy worked with the new version, the earlier one cannot always read his data.",
+    `If it fails again, go back to the earlier version at once. ${lateRollbackWarning}`,
     `  cd apps/agent && pnpm exec wrangler rollback ${earlierVersionId} --name ${worker}`,
   ].join("\n");
 

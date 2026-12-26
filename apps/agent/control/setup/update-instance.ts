@@ -9,6 +9,7 @@ import type { ModelPath } from "../../src/model-gateway/model-access.ts";
 import type { AccountApi } from "../cloudflare/cloudflare-api.ts";
 import type { InstanceNames } from "../instance/instance-names.ts";
 import type { InstanceWorker } from "../instance/instance-worker.ts";
+import { hasPreviewUrls } from "../instance/worker-address.ts";
 import { askForModel } from "./ask-for-values.ts";
 import { stopWhenCloneIsOlder } from "./check-version.ts";
 import {
@@ -43,7 +44,11 @@ import {
 } from "./running-deployment.ts";
 import { SetupFailed } from "./setup-failed.ts";
 import type { SetupQuestions } from "./setup-questions.ts";
-import { commandsOf, keptSettingsText } from "./setup-texts.ts";
+import {
+  commandsOf,
+  keptSettingsText,
+  replacedByEditText,
+} from "./setup-texts.ts";
 
 export interface InstanceUpdate {
   readonly api: AccountApi;
@@ -140,7 +145,7 @@ const planUpdate = Effect.fnUntraced(function* planUpdate(
   update: InstanceUpdate
 ) {
   const { api, worker, release } = update;
-  const { vars: settings, kept } = settingsAfterUpdate(update);
+  const { vars: settings, kept, replacedByEdit } = settingsAfterUpdate(update);
   const model = yield* askForNewModel(update, settings);
   const vars = Option.match(model, {
     onNone: () => settings,
@@ -156,7 +161,12 @@ const planUpdate = Effect.fnUntraced(function* planUpdate(
     ...(yield* ownSecretsMissingFrom(worker.secretNames)),
     ...Option.match(model, { onNone: () => ({}), onSome: modelSecretOf }),
   };
-  return { vars: withReleaseVars(vars, release), secrets, kept };
+  return {
+    vars: withReleaseVars(vars, release),
+    secrets,
+    kept,
+    replacedByEdit,
+  };
 });
 
 type UpdatePlan = Effect.Success<ReturnType<typeof planUpdate>>;
@@ -183,8 +193,11 @@ export const updateInstance = Effect.fnUntraced(function* updateInstance(
   );
   const databaseId = yield* databaseIdOf(worker);
   const plan = yield* planUpdate(update);
-  const { vars, secrets, kept } = plan;
-  const config = configOf(update, { databaseId, vars });
+  const { vars, secrets, kept, replacedByEdit } = plan;
+  const config = {
+    ...configOf(update, { databaseId, vars }),
+    preview_urls: yield* hasPreviewUrls(api, worker.name),
+  };
 
   if (hasNothingToDeploy(update, plan)) {
     yield* finishStoppedDeploy(
@@ -199,6 +212,9 @@ export const updateInstance = Effect.fnUntraced(function* updateInstance(
     yield* Console.log(
       "This clone has changes that are in no commit. Setup deploys them too."
     );
+  }
+  if (replacedByEdit.length > 0) {
+    yield* Console.log(replacedByEditText(replacedByEdit));
   }
   if (kept.length > 0) {
     yield* Console.log(keptSettingsText(kept));
