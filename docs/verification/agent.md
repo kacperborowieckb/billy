@@ -1050,6 +1050,8 @@ The root lint rules let only `src/personal-agent` and the MCP Hub (`src/mcp/mcp-
 Vitest runs three projects.
 
 - `worker`: tests in `test/` (not `test/unit/`) run inside workerd with `@cloudflare/vitest-plugin`. They use real Durable Objects with SQLite storage and a real local D1 database. The `worker` project runs with `isolate: false`: files that run in the same Vitest worker share one workerd instance and the module state of the fakes.
+- Test runtime version. The `worker` project runs on the `workerd` version that `@cloudflare/vitest-plugin` installs. This version can be newer than the `workerd` version of `wrangler`.
+- Type version pin. `apps/agent` pins `@cloudflare/workers-types` to the version that agrees with `worker-configuration.d.ts`. Then `drizzle-orm` and the Worker code use the same Durable Object types. After a `wrangler` upgrade, run `pnpm typecheck` and change the pin if it fails.
 - Fresh storage for each file. Before each `worker` file, `test/fresh-storage-per-file.ts` calls `reset()` of `cloudflare:test`. It deletes the Directory database and the storage and alarms of each Personal Agent and MCP Hub, and it stops each Durable Object.
 - Fresh fakes for each file. After the reset, the setup resets the fakes of `test/fakes.ts`.
 - Why the storage is fresh. Before #600, an expired Pending Approval or a running Turn of an earlier file sent Telegram messages and wrote metric points while a later file ran. The later file then failed.
@@ -1236,8 +1238,6 @@ What the tests prove now:
   - A Durable Object reset after `close_open_loop` and before the reply, followed by the same call, writes one `OpenLoopClosed` and returns `alreadyClosed`
   - the same reset after an `update_note` that changes the text, adds a link, and opens an Open Loop leaves the Note row and the links as they were after the first call (also the last-checked date) and writes one `NoteUpdated` and one `OpenLoopOpened`. A forwarded (untrusted) message can keep a Note with an Open Loop
   - that Turn gets every tool, also `close_open_loop` and `update_note`, and the gate decides each call (see Approval requests below).
-  - `patches/@cloudflare__vitest-plugin@1.8.2.patch` makes the test pool answer `fetchWarmModules` with no snapshot: without it, `@cloudflare/vitest-plugin` puts every warm module into one WebSocket reply, which passes the 1 MiB message limit of workerd and stops the pool at the second test file of each worker.
-  - Vitest then fetches each module alone.
   - The migration adds the columns with `ALTER TABLE` (a rebuild of `notes` would delete `note_links` rows through the cascade). Known limit: no real-model Eval measures whether the model gives a task an Open Loop and a fact none (parent issue #97 names this as a temporary path).
 - Default Brief (`test/default-brief.test.ts`, decision [0019](../decisions/archive/0019-proactivity.md)): a scripted call of `settings` with op `time_zone` creates one active Daily `RunPrompt` Schedule with `setBy: agent` at 08:00 local in the time zone of the Owner and one `BriefCreated` Journal Entry.
 - A second time zone change creates no second Brief and moves the first to the new zone.
