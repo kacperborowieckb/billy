@@ -2,7 +2,7 @@
 
 The current rules for how an Instance gets its first Owner, and how the Operator adds a friend as a new Owner and removes them. The reasons are in [decision 0116](../decisions/0116-invited-friends-share-the-instance.md) and [decision 0117](../decisions/0117-removal-and-forget-me-for-the-account.md). Terms follow [CONTEXT.md](../../CONTEXT.md). The code of the claim is in `src/directory/claim-directory.ts` and `src/edge/operator-claim-routes.ts` of `apps/agent`. The code of the invites is in `src/directory/invite-directory.ts` and `src/edge/operator-invite-routes.ts`. Both share `src/directory/owner-join.ts` and `src/edge/telegram-owner-link.ts`. The code of the removal is in `src/directory/removal-directory.ts`, `src/edge/operator-removal-routes.ts`, and `src/owner-removal/`.
 
-Built: make, open, join, list, and cancel ([#1000](https://github.com/kacperborowieckb/billy/issues/1000)), and remove a friend, undo the removal, and delete the data ([#1001](https://github.com/kacperborowieckb/billy/issues/1001)). The claim of the first Owner ([#1238](https://github.com/kacperborowieckb/billy/issues/1238)). `./billy setup` ([#1239](https://github.com/kacperborowieckb/billy/issues/1239)) does not use it yet.
+Built: make, open, join, list, and cancel ([#1000](https://github.com/kacperborowieckb/billy/issues/1000)), and remove a friend, undo the removal, and delete the data ([#1001](https://github.com/kacperborowieckb/billy/issues/1001)). The claim of the first Owner ([#1238](https://github.com/kacperborowieckb/billy/issues/1238)). `./billy setup` ([#1239](https://github.com/kacperborowieckb/billy/issues/1239)) uses it.
 
 ## Why
 

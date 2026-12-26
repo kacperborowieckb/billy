@@ -31,7 +31,7 @@ Billy helps the Owner to:
 
 1. **The repository owner now.** One Owner on the production Instance, in daily use ([#190](https://github.com/kacperborowieckb/billy/issues/190)).
 2. **2 or 3 testers next.** Friends of the repository owner. They join the same Instance by invite. Each tester is a separate Owner with a separate Personal Agent and separate data. The Operator pays their model cost, limited by a cost Budget for each Owner. They use Telegram first.
-3. **Self-hosters later.** Technical people who deploy their own Instance for personal use. They need the setup command ([#189](https://github.com/kacperborowieckb/billy/issues/189)) and a license. The license is not decided yet.
+3. **Self-hosters.** People who run their own Instance for personal use. They clone the repository and run one command ([Self-hosting](../areas/self-hosting.md), [#189](https://github.com/kacperborowieckb/billy/issues/189)). Personal and other noncommercial use is free, and commercial use needs a separate license from the repository owner ([decision 0158](../decisions/0158-the-license-is-polyform-noncommercial.md)).
 4. **A hosted product later.** People who cannot deploy software. No decision now may block it.
 
 ## Value
@@ -85,7 +85,6 @@ These directions are wanted, but each one needs its own grilling session and dec
 - **Browser:** reads and watchers ("tell me when the price drops") exist: a read is a read binding of a Script, and a watcher is a Trigger ([decision 0107](../decisions/0107-code-mode-and-read-only-compute.md)). Next, Billy finishes look-ups on public sites in a Browser Task, which clicks and filters and submits nothing ([decision 0129](../decisions/0129-the-browser-task-and-its-step-classes.md), [#1080](https://github.com/kacperborowieckb/billy/issues/1080)). Actions with Approval and logins come later.
 - **A computer for each Owner:** a Linux machine in the cloud, and the base of the browser. Its first ability is a visible Chrome ([decision 0128](../decisions/0128-the-owner-computer-and-the-browser-engine.md)). A shell and files come when a real use needs them.
 - **More integrations:** more MCP Catalog servers, and servers that the Owner adds ([#252](https://github.com/kacperborowieckb/billy/issues/252)).
-- **Self-hosting:** the setup command and a license for personal use.
 - **Hosted paid product:** accounts, billing, and onboarding for non-technical Owners.
 
 ## Non-goals

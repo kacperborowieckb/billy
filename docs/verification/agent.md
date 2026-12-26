@@ -732,7 +732,7 @@ Retention (decision 0034): `traceRetentionDays` of the Behavior Config (first va
 - The send result of the same Event is in the Journal (`ReplySent` or `ReplyFailed`), found by the Event id, so a Turn whose send failed has a `model_replied` Trace and a `ReplyFailed` Journal Entry.
 - The Trace has private content and never leaves the Personal Agent.
 
-The Operator metrics go to the Analytics Engine dataset `assistant_operator_metrics` (binding `OPERATOR_METRICS`). Each data point has:
+The Operator metrics go to the Analytics Engine dataset `billy_operator_metrics` (binding `OPERATOR_METRICS`). Each data point has:
 
 | Field | Value |
 | --- | --- |
@@ -932,7 +932,7 @@ No place below shows text of the Owner. Run the commands in `apps/agent`.
 
    ```sql
    SELECT blob7 AS failure_kind, count(DISTINCT blob5) AS failed_events
-   FROM assistant_operator_metrics
+   FROM billy_operator_metrics
    WHERE timestamp > NOW() - INTERVAL '24' HOUR
      AND blob1 IN ('turn', 'reminder') AND blob7 != ''
    GROUP BY failure_kind
@@ -987,7 +987,7 @@ The Cloudflare GraphQL Analytics API (`durableObjectsInvocationsAdaptiveGroups`,
         limit: 200
         orderBy: [date_ASC]
         filter: {
-          scriptName: "assistant-agent"
+          scriptName: "billy-agent"
           type: "alarm"
           datetime_geq: "<ISO time>"
         }
@@ -3431,7 +3431,7 @@ From `apps/agent`, with `--url <Worker URL> --owner <Owner Id>` on each command 
 5. `For my goal "<the goal>": plan the next job today at <time>, kind research, with exactly this task: "Read my trip note. Search with start_part only: <topic>, city and quarter of the note. log_work the best one as found, key = its web address. Then wait_until <time in some hours> today, then finish."` A task has at most 200 characters. Without the goal in the message, the plan waits for a card.
 6. After the due time, `device show` has the card `Search the web: <text>`, and `trace` shows no web call yet. `device show --approve`. The Trace of the Part follows, then the next Job Turn, which starts the Wait.
 7. To see a sleeping instance too, start one job in the chat that offers a Part, and do not tap its card.
-8. `pnpm exec wrangler workflows instances list assistant-background-job` and `instances describe assistant-background-job <id>` before and after a second deploy of the same commit.
+8. `pnpm exec wrangler workflows instances list billy-background-job` and `instances describe billy-background-job <id>` before and after a second deploy of the same commit.
 9. After the end of the Wait, `trace` shows the next Job Turn, and `wake-reasons` shows `planned`. Tap the card of step 7. Its job goes on in the same instance.
 10. Plan the second job with the task `Call log_work first: kind found, key "<the first key>". Read its mark. When it is seen, skip it and finish with nothing_useful.` Ask for the entries of the Work Log.
 11. Plan one more job, send `/pause`, and wait past its time: there is no Trace and no cost, and `wake-reasons` shows `paused`. Send `/resume`: the job does not run.
@@ -3683,13 +3683,13 @@ Local proof with no network: `control/auto-review/review-set.test.ts` checks the
 - `MODEL_PATH`: how the Model Gateway reaches the models (decision [0153](../decisions/0153-a-second-model-path-with-an-anthropic-key.md)). A Turn needs only the values of the chosen path, and a missing or unknown path fails and names the value.
   - `ai-gateway` (the shipped value) needs `AI_GATEWAY_URL`, `AI_GATEWAY_ID`, `MODEL_BILLING`, and the secret `AI_GATEWAY_TOKEN`.
   - `anthropic` needs `ANTHROPIC_API_URL` and the secret `ANTHROPIC_API_KEY`. Each route of `MODEL_ROUTES` must be a Claude route. The request has the same body as on the other path, with the model name of the direct API: `anthropic/claude-haiku-5.5` goes out as `claude-haiku-5-5`. Usage keeps the name of the route.
-  - An Instance with only a key also sets `WEB_SEARCH_PROVIDER` to `off`: a deploy gets `--var MODEL_PATH:anthropic --var WEB_SEARCH_PROVIDER:off`.
+  - An Instance with only a key also sets `WEB_SEARCH_PROVIDER` to `off`. `./billy setup` sets both.
 - `ANTHROPIC_API_URL`: the base URL of the Anthropic API, `https://api.anthropic.com/v1`. `request --anthropic-key` replaces it with the local fake.
-- `AI_GATEWAY_URL`: the AI Gateway REST base URL, `https://api.cloudflare.com/client/v4/accounts/<account id>/ai/v1`. It is empty in the repository, because it names the Operator's account. Set it before a deploy. A Turn with an empty value fails and names the value. `dev` and `request` replace it with the local fake.
+- `AI_GATEWAY_URL`: the AI Gateway REST base URL, `https://api.cloudflare.com/client/v4/accounts/<account id>/ai/v1`. It is empty in the repository, because it names the Operator's account. `./billy setup` sets it. A Turn with an empty value fails and names the value. `dev` and `request` replace it with the local fake.
 - `EDGE_PUBLIC_URL`: the public HTTPS origin of the Edge, for example `https://agent.example.workers.dev`, with no trailing slash. The Telegram Channel builds the `login_url` of the Connect button from it. Set the same domain in BotFather with `/setdomain` for the bot (see [Set up MCP Connections](#set-up-mcp-connections)). Empty means that no Connect button can be sent.
-- `DEPLOYED_COMMIT`: the full Git commit that the Worker was deployed from. It is empty in the repository, and the [deploy command](#deploy-an-instance) and `./billy setup` set it. The Operator route `GET /operator/running-version` reads it, and setup reads it when an Instance has no `SETUP_RECORD`. With an empty value the Worker works as usual, and the route answers with a null commit.
+- `DEPLOYED_COMMIT`: the full Git commit that the Worker was deployed from. It is empty in the repository, and `./billy setup` sets it. The Operator route `GET /operator/running-version` reads it, and setup reads it when an Instance has no `SETUP_RECORD`. With an empty value the Worker works as usual, and the route answers with a null commit.
 - `SETUP_RECORD`: what the last `./billy setup` shipped, as JSON with the commit and a short hash of each value. Only setup writes and reads it, to find the [settings that the Operator changed](../areas/self-hosting.md#update). It is not in `wrangler.jsonc`.
-- `AI_GATEWAY_ID`: the gateway that the request names in `cf-aig-gateway-id`. A Web Search goes through the same gateway, so the id is also necessary on the path `anthropic` when Web Search is on.
+- `AI_GATEWAY_ID`: the gateway that the request names in `cf-aig-gateway-id`. The value is `default`, which Cloudflare makes at the first request. `pnpm control eval` and `review-set` use it too: with `MODEL_BILLING` `byok`, the provider key must be stored in this gateway. A Web Search goes through the same gateway, so the id is also necessary on the path `anthropic` when Web Search is on.
 - `WEB_SEARCH_PROVIDER`: the one search provider of Web Search, `exa` (the shipped value), `ceramic`, or `linkup` for zero data retention (decision [0110](../decisions/0110-web-search-ships-exa.md)), or `off` for an Instance with no Cloudflare credits: Billy then has no search tool and says so ([Web Search](../areas/mcp-connections.md#web-search)). A Turn with a missing or unknown value fails and names the value. The search uses the AI Gateway credits, or the provider key that the gateway stores as `default`.
 - `BROWSER_EXCLUDED_SITES`: a list of domains that the Browser Engine does not open ([Excluded Site](../areas/browser.md#when-a-site-or-the-connection-stops-billy)). The shipped list has the domains of Amazon. A domain includes its subdomains. The list can be empty. A Turn with a missing or wrong list fails and names the value.
 - `BROWSER_ENGINE`: the Browser Engine, `computer` (the shipped value, the [Owner Computer](../areas/browser.md#the-owner-computer)) or `browser-run`. A Turn with a missing or unknown value fails and names the value, and nothing falls back to the other engine.
@@ -3752,34 +3752,27 @@ For local dev, put them in `apps/agent/.dev.vars`. Git ignores this file. Never 
 
 ### Operator token
 
-Cloudflare does not show the value of a Worker secret after you set it. Keep a private copy of the `OPERATOR_TOKEN` of each deployed Instance.
+Cloudflare does not show the value of a Worker secret after you set it. `./billy setup` makes the token, sets it, and keeps the only copy in `~/.config/billy/<account id>/<name>/operator-token`. When the file is lost, the next setup makes a new token. To use the token in a shell, run `export OPERATOR_TOKEN="$(cat ~/.config/billy/<account id>/<name>/operator-token)"`, then the command with `--url`, then `unset OPERATOR_TOKEN`.
+
+For a Worker that setup did not make, keep a private copy:
 
 1. **Create.** Run `openssl rand -base64 32`. Save the output in a password manager.
-2. **Set.** A new Worker gets it in the `--secrets-file` of its first deploy. For a deployed Worker, run `pnpm exec wrangler secret put OPERATOR_TOKEN` in `apps/agent` and enter the value at the hidden prompt. The command deploys a new version of the Worker at once.
+2. **Set.** For a deployed Worker, run `pnpm exec wrangler secret put OPERATOR_TOKEN --name <name>-agent` in `apps/agent` and enter the value at the hidden prompt. The command deploys a new version of the Worker at once.
 3. **Use.** `owner add`, `failures`, `query-misses`, `running-version`, and `mcp-fingerprints` read the token from the environment, or else from `.dev.vars`. For a Worker on this machine they can also read the throwaway value of `dev`. For a deployed Instance, run `read -rs OPERATOR_TOKEN && export OPERATOR_TOKEN`. The shell shows no prompt and hides the input. Enter the value. This keeps the value out of the shell history. Run the command with `--url`, and then run `unset OPERATOR_TOKEN`. Keep `.dev.vars` for the local token.
 4. **Replace.** When the copy is lost, or another person can have the value, do steps 1 and 2 again. The new version accepts only the new token. The Worker stores no data that depends on the old one.
 
 ## Deploy an Instance
 
-This is the one procedure to deploy `apps/agent` to an Instance that `./billy setup` did not make. An Instance from setup is made and updated by [`./billy setup`](#set-up-an-instance). A deploy is a protected action: an agent deploys only when the repository owner asks for it ([decision 0037](../decisions/0037-agent-merge-and-automations.md)). Run the commands in `apps/agent`.
+`./billy setup` is the one procedure to deploy `apps/agent` to an Instance, also to the production Instance `billy`. It keeps the settings of the Operator ([Update](../areas/self-hosting.md#update)). A deploy is a protected action: an agent deploys only when the repository owner asks for it ([decision 0037](../decisions/0037-agent-merge-and-automations.md)).
 
-1. **Commit.** Use a commit of `main` with a passing `Verify`. In a checkout of that commit, `git status --porcelain` prints nothing, because `DEPLOYED_COMMIT` is true only for a clean checkout. Run `pnpm install --frozen-lockfile`.
-2. **Machine.** The deploy builds the image of the Owner Computer, so check Docker and the rights of the login ([Deploy the Owner Computer](#deploy-the-owner-computer)).
-3. **Vars.** A deploy replaces all vars with the values of `wrangler.jsonc` and `--var`. Find the running version with `pnpm exec wrangler deployments status`, and read its vars with `pnpm exec wrangler versions view <version id> --json`. Keep its `AI_GATEWAY_URL` and `EDGE_PUBLIC_URL` for step 5. With an empty `AI_GATEWAY_URL` each Turn fails, and with an empty `EDGE_PUBLIC_URL` no Connect button can be sent. If another var differs from `wrangler.jsonc` and the change is not intended, pass it with `--var` too. When `secrets.required` of `wrangler.jsonc` has a secret that the Worker does not have (`pnpm exec wrangler secret list`), set it before the deploy ([Secrets](#secrets)). Do the same for the secret of the model path, which no list checks.
-4. **Migrations.** `pnpm exec wrangler d1 migrations list DIRECTORY --remote` shows the Directory migrations that are not applied. Apply them before the deploy with `pnpm exec wrangler d1 migrations apply DIRECTORY --remote`. The migrations of the Personal Agent run in code.
-5. **Deploy.**
-
-   ```sh
-   pnpm exec wrangler deploy \
-     --var "AI_GATEWAY_URL:<AI Gateway URL>" \
-     --var "EDGE_PUBLIC_URL:https://<Edge domain>" \
-     --var "DEPLOYED_COMMIT:$(git rev-parse HEAD)" \
-     --message "main $(git rev-parse --short HEAD): <summary>"
-   ```
-
-6. **Check.** Set `OPERATOR_TOKEN` of the Instance as [Operator token](#operator-token) says, and run `pnpm control running-version --url https://<Edge domain>`. It must print the commit of `git rev-parse HEAD`. A new version can need up to 20 seconds before each request gets it, so run the check again after that time when it prints the earlier commit. `unknown` means that step 5 ran without `DEPLOYED_COMMIT`.
+1. **Commit.** Use a clone of `main` with a passing `Verify`, and run `git pull`. `git status --porcelain` must print nothing: setup deploys changes that are in no commit too, and the Instance then does not know its commit.
+2. **Machine.** Start Docker when the files in `apps/agent/owner-computer` changed ([Deploy the Owner Computer](#deploy-the-owner-computer)). Without Docker, the earlier Chrome stays.
+3. **Deploy.** Run `./billy setup` in the root of the clone. It applies the Directory migrations, adds a missing secret that it can make itself, deploys, and waits until the Worker answers with the new commit. An Instance that has an Owner needs no answer from a person, except the choice of the account when the login has more than one.
+4. **Check.** The last screen says "Billy is updated" or "Billy is up to date". To ask again later, set the [Operator token](#operator-token) and run `pnpm control running-version --url https://billy-agent.<subdomain>.workers.dev` in `apps/agent`. It prints the commit of `git rev-parse HEAD`. `unknown` means that the clone had changes that are in no commit.
 
 The check proves which code answers at the Edge. It does not prove a changed feature, and it calls no model and no Personal Agent. When a Turn fails after the deploy, see [Find why a Turn failed](#find-why-a-turn-failed).
+
+**Never run a plain `wrangler deploy` for an Instance.** `wrangler.jsonc` has the names of the Instance `billy`, so this command reaches the production Instance and replaces all its variables with the values of the repository. [Self-hosting](../areas/self-hosting.md#names) says what breaks and how to repair it. A test Worker needs a copy of `wrangler.jsonc` with its own names.
 
 ## Deploy the Owner Computer
 
@@ -3794,25 +3787,14 @@ A deploy of the Worker also deploys the Owner Computer: the Durable Object class
 - **Chrome updates.** The image takes the current Chrome at its build. For a new Chrome, build without the cache (`docker builder prune`) and deploy. `./billy setup` builds without the cache, but only when the files in `owner-computer` changed.
 - **A deploy with no Docker for the same image.** `wrangler deploy --containers-rollout none` skips the build and keeps the image of the last deploy. It worked for a trial Worker that already had the image. The first deploy cannot use it, because no image exists yet.
 
-### Deploy to an Instance from before the Owner Computer
+### The way back
 
-These steps are for an Instance that runs a version with the migrations `v1` and `v2`, such as `f0046fea`. A trial Worker went from `f0046fea` to this code in 36 seconds, and its old Owner still worked.
-
-1. Check the machine: `docker info` works, and `pnpm exec wrangler whoami` shows `containers:write`.
-2. Read the vars of the running Worker. Pass each one that differs from `wrangler.jsonc` with `--var`, because a deploy replaces all vars. The new vars `BROWSER_ENGINE` (`computer`) and `BROWSER_EXCLUDED_SITES` come from `wrangler.jsonc`. No new secret is necessary, and the old secrets stay.
-3. Check the D1 migrations with `pnpm exec wrangler d1 migrations list DIRECTORY --remote`. From `f0046fea` to the Owner Computer there is no new one.
-4. Run `pnpm control doctor`, then deploy as [Deploy an Instance](#deploy-an-instance) says. The deploy builds and pushes the image, applies migration `v3`, and makes the container application `<Worker name>-ownercomputer`.
-5. Check: `pnpm exec wrangler containers list` shows the application with 0 live instances. Then ask Billy in the chat for one look-up. The first start can take about 2 minutes.
-
-**The way back.** After `v3`, the version from before it cannot run again in the usual ways. Both were tried on the trial Worker:
+After the migration `v3`, the version from before it cannot run again in the usual ways. Both were tried on a trial Worker:
 
 - `wrangler rollback` to a version before `v3` fails with the code 10210. A rollback between versions that have `v3` works.
 - A deploy of the old code with its own `wrangler.jsonc` fails with the code 10074. Nothing changes.
 
-What works:
-
-- **To stop only the machine,** set `BROWSER_ENGINE` to `browser-run` and deploy. This is the first choice, and it loses nothing.
-- **To go back to the old code,** add `v3` and `{ "tag": "v4", "deleted_classes": ["OwnerComputer"] }` to the `migrations` of the old `wrangler.jsonc`, and deploy the old code. The data of the Owners stays. The Owner Computer stores nothing, so nothing is lost. The container application stays until `wrangler containers delete <id>`. A later deploy of the Owner Computer then needs `v4` and a new migration that makes the class again. Delete the old container application before it, because else the engine fails with `engine_unavailable`.
+To stop only the machine, set the variable `BROWSER_ENGINE` to `browser-run` in the dashboard. It loses nothing, and setup keeps it.
 
 ## Set up an Instance
 
@@ -3877,8 +3859,10 @@ The run of 2026-12-26 for [#1236](https://github.com/kacperborowieckb/billy/issu
 
 The MCP Catalog comes from the [Reviewed Profiles](../../apps/agent/src/mcp/profiles/README.md), one data file for each server. That page says how to add and re-review a server. The catalog has the Notion, the Google Calendar, and the Gmail profiles. A Notion connection needs no app registration at Notion, because the Edge serves a client metadata document. For an entry that needs a pre-registered client, do the steps of [Pre-registered OAuth clients](#pre-registered-oauth-clients) too. Do these steps one time for an Instance. Deploying and setting secrets need the repository owner's approval (decision 0037). Run the commands in `apps/agent`.
 
+`./billy setup` does steps 1, 2, and 4 for an Instance. Do step 3, and then the check.
+
 1. **Sealing key.** Create a key with `openssl rand -base64 32`. Store the secret `MCP_SEALING_KEYS` with the value `key-1:<output>`: run `pnpm exec wrangler secret put MCP_SEALING_KEYS` and enter the value at the hidden prompt. A new Worker gets it in the `--secrets-file` of its first deploy. Keep a private copy: a lost key makes every Owner connect again. Do this before the deploy, because the secret is required.
-2. **Edge origin.** Deploy with the public origin of the Edge in `EDGE_PUBLIC_URL`, as [Deploy an Instance](#deploy-an-instance) says. The deploy also creates the `McpHub` Durable Object class.
+2. **Edge origin.** Deploy with the public origin of the Edge in `EDGE_PUBLIC_URL`. The deploy also creates the `McpHub` Durable Object class.
 3. **BotFather.** In Telegram, send `/setdomain` to `@BotFather`, choose the bot of the Instance, and send the Edge domain (the host only, the same as in `EDGE_PUBLIC_URL`). BotFather accepts a `workers.dev` domain. Without this step Telegram refuses the Connect button.
 4. **Button presses.** The Telegram webhook must receive `callback_query` updates (`allowed_updates` is `["message", "callback_query"]`), for Approve, Reject, and Details.
 5. **Check.** Write "connect Notion" to the bot. A "Connect Notion" button comes. The button opens the consent page of the Edge, and after the sign-in at Notion the bot writes "Connected Notion (account <workspace name>)". The part in parentheses is absent when Notion sends no workspace name.
@@ -3897,7 +3881,7 @@ Some authorization servers register no client by themselves. For a catalog entry
    - Leave out `client_secret` for a public client.
    - When the provider registered the client for one method only, add `"token_endpoint_auth_method"` with `client_secret_basic` or `client_secret_post`.
    - Use no other key.
-   - Run `pnpm exec wrangler secret put MCP_OAUTH_CLIENTS` and enter the whole object at the hidden prompt, because the command replaces the value.
+   - Run `pnpm exec wrangler secret put MCP_OAUTH_CLIENTS --name billy-agent` (or `<name>-agent`) and enter the whole object in one line at the hidden prompt, because the command replaces the value.
    - Setting a secret needs the repository owner's approval (decision 0037).
 3. **Change.** A change of `issuer`, `client_id`, `client_secret`, or `token_endpoint_auth_method` in a readable client moves each Connection of that entry to `needs sign-in` at its next request, so each Owner signs in again. To add or remove `client_secret` or `token_endpoint_auth_method` is such a change.
 4. **Mistake.** A value that the hub cannot read, for example a client with no `issuer` or no `client_id`, or an unknown key, asks for no sign-in. The hub keeps the tokens, fails the calls of each Connection that uses a pre-registered client, and records `operator_client_unavailable`. Set a correct value, and the calls work again.
@@ -3941,7 +3925,7 @@ Do these steps in the [Google Cloud console](https://console.cloud.google.com/).
    5. Click **Create**.
    6. Copy the **Client ID** and the **Client Secret** to a password manager. The console does not show the secret again.
 5. **Publish.** An External app in **Testing** allows only its test users. Add them on **Audience** > **Test users** > **Add users**. Google ends the sign-in of a test user seven days after the consent. This also ends the refresh token, so the Owner must sign in again each week. To stop this, click **Publish app** on **Audience**. The status changes to **In production**. Until Google verifies the app, the Owner sees an "unverified app" warning at the sign-in. Also, the project can have only 100 users in its life.
-6. **Secret.** Add the client to `MCP_OAUTH_CLIENTS`. Keep the other clients of the Instance in the same object: `{"google_calendar": {"issuer": "https://accounts.google.com", "client_id": "<Client ID>", "client_secret": "<Client Secret>"}}`. Run `pnpm exec wrangler secret put MCP_OAUTH_CLIENTS` and enter the whole object at the hidden prompt. See [Pre-registered OAuth clients](#pre-registered-oauth-clients). To set a secret, you need the approval of the repository owner (decision 0037).
+6. **Secret.** Add the client to `MCP_OAUTH_CLIENTS`. Keep the other clients of the Instance in the same object: `{"google_calendar": {"issuer": "https://accounts.google.com", "client_id": "<Client ID>", "client_secret": "<Client Secret>"}}`. Run `pnpm exec wrangler secret put MCP_OAUTH_CLIENTS --name billy-agent` and enter the whole object at the hidden prompt. See [Pre-registered OAuth clients](#pre-registered-oauth-clients). To set a secret, you need the approval of the repository owner (decision 0037).
 7. **Check.** Write "connect Google Calendar" to the bot. Tap the button and sign in at Google. The bot writes "Connected Google Calendar (account <name>)". The entry asks for `access_type=offline` and `prompt=consent`. Thus Google gives a refresh token, and the Owner does not sign in again each hour.
 8. **Review.** After the first connect, run the draft of [Reviewed Profiles](../../apps/agent/src/mcp/profiles/README.md) for `google_calendar`. Then review the diff. The pins in the file come from the tool list that the server gives with no sign-in. If the signed-in list is different, the diff shows it.
 
@@ -3977,7 +3961,7 @@ The `gmail` entry uses Google's Gmail MCP server `https://gmailmcp.googleapis.co
    }
    ```
 
-   Keep each other client of the Instance in the object too. Run `pnpm exec wrangler secret put MCP_OAUTH_CLIENTS` and enter the object at the hidden prompt. The Calendar stays connected when its values do not change. To set a secret, you need the approval of the repository owner (decision 0037).
+   Keep each other client of the Instance in the object too. Run `pnpm exec wrangler secret put MCP_OAUTH_CLIENTS --name billy-agent` and enter the object at the hidden prompt. The Calendar stays connected when its values do not change. To set a secret, you need the approval of the repository owner (decision 0037).
 
 6. **Check.** Write "connect Gmail" to the bot. Billy first says where the mail text goes, then sends the button. Sign in at Google. The bot writes "Connected Gmail (account <address>)". Ask about one mail.
 7. **Review.** Run the draft of [Reviewed Profiles](../../apps/agent/src/mcp/profiles/README.md) for `gmail` and review the diff, as for the Calendar.

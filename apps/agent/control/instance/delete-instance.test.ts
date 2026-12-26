@@ -321,6 +321,23 @@ describe("the delete of an Instance", () => {
     expect(existsSync(folder)).toBe(true);
   });
 
+  it("deletes an Instance from before the webhook route and says what to do with its bot", async () => {
+    const cloudflare = accountWith();
+
+    const { isDeleted, output } = await deleteInFakeAccount({
+      cloudflare,
+      instance: "assistant",
+      folder: nodePath.join(workFolder, "assistant"),
+      workerAnswer: { status: 404, body: "Not Found" },
+    });
+
+    expect(isDeleted).toBe(true);
+    expect(output).toContain("Could not remove the webhook");
+    expect(output).toContain("answer yes when it asks to move the bot");
+    expect(output).toContain("delete the bot in BotFather");
+    expect(cloudflare.resourcesOf("Home")).toContain("worker assistant-site");
+  });
+
   describe("with names that only the Worker knows", () => {
     const renamedBilly: AccountContents = {
       ...billy,

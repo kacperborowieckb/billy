@@ -60,7 +60,7 @@ The MVP limits scope, not quality (vision principle 11). Each part in scope is b
 - Proposals and Choices: offers that wait for a tap ([Proposals and Choices](../areas/proposals.md)).
 - MCP Connections: remote MCP servers from a typed MCP Catalog, connected from the chat ([MCP Connections](../areas/mcp-connections.md)). Reviewed servers: Notion, Google Calendar, and Gmail with its reads, label changes, trash, drafts, and the card of a mail. The other Gmail parts come with [#1058](https://github.com/kacperborowieckb/billy/issues/1058).
 - Web Search ([Web Search](../areas/mcp-connections.md#web-search)).
-- Production: one Instance on Cloudflare, deployed from `main` after verification.
+- Production: one Instance on Cloudflare, deployed from `main` after verification with [`./billy setup`](../verification/agent.md#deploy-an-instance), as each self-hosted Instance.
 
 ## Starter Eval set
 
@@ -79,7 +79,7 @@ The MVP limits scope, not quality (vision principle 11). Each part in scope is b
 ## Out of scope
 
 - The Mobile Channel is not a condition of the MVP. Its work started on 2026-12-04, in parallel with the MVP ([#578](https://github.com/kacperborowieckb/billy/issues/578), [decision 0092](../decisions/0092-mobile-channel.md)), and it comes to the same functions as Telegram ([vision, Channels](vision.md#channels)).
-- Self-hosting for other people: the setup command ([#189](https://github.com/kacperborowieckb/billy/issues/189)) and a license.
+- Self-hosting for other people is not a condition of the MVP. It is built ([#189](https://github.com/kacperborowieckb/billy/issues/189)): `./billy setup`, `./billy delete`, and a license ([Self-hosting](../areas/self-hosting.md), [decision 0158](../decisions/0158-the-license-is-polyform-noncommercial.md)). The first run with a real bot and a real model is open ([#1242](https://github.com/kacperborowieckb/billy/issues/1242)).
 - Web chat and any web app for Owners. A single [Billy Page](../areas/billy-pages.md) that opens from a card is not a web app ([decision 0143](../decisions/0143-a-billy-page-opens-as-a-single-live-page-on-the-web.md)). The marketing site and `apps/platform` (accounts, billing, open Registration).
 - The email Channel. Gmail as a connected service is in scope.
 - MCP servers that the Owner adds by URL ([#252](https://github.com/kacperborowieckb/billy/issues/252)).

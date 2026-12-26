@@ -2,7 +2,7 @@
 
 The rules of the commands that an Operator runs from a clone of this repository, spec [#189](https://github.com/kacperborowieckb/billy/issues/189). Terms follow [CONTEXT.md](../../CONTEXT.md): Operator and Instance.
 
-Built: the launcher, `./billy setup` for a new Instance ([#1239](https://github.com/kacperborowieckb/billy/issues/1239)) and for an [update](#update) ([#1240](https://github.com/kacperborowieckb/billy/issues/1240)), the [Chrome](#chrome) of Billy ([#1241](https://github.com/kacperborowieckb/billy/issues/1241)), and `./billy delete` ([#1236](https://github.com/kacperborowieckb/billy/issues/1236)).
+Built: the launcher, `./billy setup` for a new Instance ([#1239](https://github.com/kacperborowieckb/billy/issues/1239)) and for an [update](#update) ([#1240](https://github.com/kacperborowieckb/billy/issues/1240)), the [Chrome](#chrome) of Billy ([#1241](https://github.com/kacperborowieckb/billy/issues/1241)), and `./billy delete` ([#1236](https://github.com/kacperborowieckb/billy/issues/1236)). The steps for a person are in the [README](../../README.md#run-your-own-billy). The first run with a real bot and a real model is open ([#1242](https://github.com/kacperborowieckb/billy/issues/1242)).
 
 The code is in `billy`, `tools/launch-billy.mjs`, and, in `apps/agent/control`, `setup/`, `instance/`, and `cloudflare/`. The reasons are in decisions [0154](../decisions/0154-self-hosting-is-a-clone-and-one-command.md), [0155](../decisions/0155-the-person-makes-the-telegram-bot-in-botfather.md), [0156](../decisions/0156-an-update-keeps-the-settings-of-the-operator.md), and [0157](../decisions/0157-setup-adds-the-real-chrome-after-the-first-message.md). The facts about Cloudflare are in the [record of 2026-12-26](../research/2026-12-26-cloudflare-instance-delete.md).
 
@@ -25,6 +25,8 @@ An Instance has a name, `billy` by default, and `--name` gives a different one. 
 | Container application | `<name>-agent-ownercomputer` |
 | Image repository | `<name>-agent-ownercomputer-chrome` |
 | Files on the computer of the Operator | `~/.config/billy/<account id>/<name>/` (or under `XDG_CONFIG_HOME`) |
+
+`wrangler.jsonc` has the names of the Instance `billy`, but it is not the configuration of an Instance. A plain `wrangler deploy` updates the code of `billy` and replaces all its variables with the values of the repository. So the Connect buttons stop, the model path and the engine change, and `SETUP_RECORD` is gone. The next setup then keeps the wrong values as if the Operator had set them. To repair it, delete these variables in the dashboard and run `./billy setup`: `EDGE_PUBLIC_URL`, `AI_GATEWAY_URL`, `MODEL_BILLING`, `MODEL_PATH`, and `WEB_SEARCH_PROVIDER`. The data and the secrets stay.
 
 ## Setup
 
@@ -75,10 +77,10 @@ After the last screen, setup gives Billy his own Chrome: the [Owner Computer](br
 - **A Worker that is not Billy.** When the Worker with the name has no Personal Agent, the command stops and changes nothing.
 - **The confirmation.** It shows the account, the Instance, and each part with its size where known. It changes nothing before the Operator types the name of the Instance. There is no undo, no export, and no flag that skips the question.
 - **The order.** The Telegram webhook, then the Worker with its secrets and its Durable Objects, then the container application, the Workflow, the D1 database, the files with their bucket, and each image. The files on the computer go last, when nothing else is left. A D1 database or a bucket with a name that is not in the table above goes before the Worker, because only the Worker knows it. When one of them or the Worker cannot be deleted, all other parts stay, and the next run finds them.
-- **The Telegram webhook.** Only the Worker has the bot token. The command gives the Worker a new random Operator token and asks it to remove the webhook (`POST /operator/telegram-webhook/remove`). The Worker removes only a webhook that points to itself. When this does not work, the command says so and goes on.
+- **The Telegram webhook.** Only the Worker has the bot token. The command gives the Worker a new random Operator token and asks it to remove the webhook (`POST /operator/telegram-webhook/remove`). The Worker removes only a webhook that points to itself. When this does not work, the command says so and goes on. A Worker from before [#1236](https://github.com/kacperborowieckb/billy/issues/1236) has no such route, so its webhook always stays. Then Telegram sends the messages to an address that does not exist, and nobody reads them. The person has two ways: setup with the same bot, which shows the old address and asks to move the bot, or a delete of the bot in BotFather.
 - **The check at the end.** The command reads the account again, also for resources that only have the names of the Instance. It waits up to 25 seconds for lists that are late. It names each part that is left and exits with 1. The next run goes on with what is left.
 - **The last screen** lists what only the Operator can remove, with links. It also says that unused image layers can stay: Cloudflare has only one call for them, and it cleans the whole account.
-- **The old names.** `./billy delete --name assistant` deletes an Instance with the old names. No other name reaches it. The marketing site `assistant-site` matches no name of a resource above.
+- **The old names.** `./billy delete --name assistant` deletes an Instance with the old names. No other name reaches it. Since [#1242](https://github.com/kacperborowieckb/billy/issues/1242), `main` cannot update such an Instance: the configuration names the stores of `billy`, so a deploy with `--name assistant-agent` would take the Instance away from its data. The marketing site `assistant-site` matches no name of a resource above.
 - **No secret value** is in the output, a log, a process argument, or a tracked file.
 
 ## Why

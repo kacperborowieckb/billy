@@ -6,7 +6,7 @@ A term gives a meaning, not the built status. The built status of a feature has 
 
 ## Product
 
-- **Billy**: the name of the product and of its mascot, Billy the Beaver. Billy is the face of the Personal Agent in the app and on the site. Use "Billy" in copy for the Owner; use "Personal Agent" and "Instance" for the runtime parts. The Cloudflare resources still use the old working name `assistant` until [#159](https://github.com/kacperborowieckb/billy/issues/159).
+- **Billy**: the name of the product and of its mascot, Billy the Beaver. Billy is the face of the Personal Agent in the app and on the site. Use "Billy" in copy for the Owner; use "Personal Agent" and "Instance" for the runtime parts. Only the Cloudflare Worker of the marketing site still has the old working name `assistant` ([#159](https://github.com/kacperborowieckb/billy/issues/159)).
 
 ## People
 

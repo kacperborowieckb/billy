@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "assistant-agent",
+  "name": "billy-agent",
   "main": "src/index.ts",
   "compatibility_date": "2026-11-13",
   "compatibility_flags": ["nodejs_compat"],
@@ -27,19 +27,19 @@
   "d1_databases": [
     {
       "binding": "DIRECTORY",
-      "database_name": "assistant-directory",
+      "database_name": "billy-directory",
       "migrations_dir": "src/directory/migrations",
       "migrations_pattern": "src/directory/migrations/*/migration.sql",
     },
   ],
   "triggers": { "crons": ["23 * * * *"] },
-  "r2_buckets": [{ "binding": "FILES", "bucket_name": "assistant-files" }],
+  "r2_buckets": [{ "binding": "FILES", "bucket_name": "billy-files" }],
   "ai": { "binding": "AI" },
   "browser": { "binding": "BROWSER" },
   "worker_loaders": [{ "binding": "SCRIPT_LOADER" }],
   "workflows": [
     {
-      "name": "assistant-background-job",
+      "name": "billy-background-job",
       "binding": "BACKGROUND_JOBS",
       "class_name": "BackgroundJob",
     },
@@ -57,14 +57,14 @@
     },
   ],
   "analytics_engine_datasets": [
-    { "binding": "OPERATOR_METRICS", "dataset": "assistant_operator_metrics" },
+    { "binding": "OPERATOR_METRICS", "dataset": "billy_operator_metrics" },
   ],
   "vars": {
     "TELEGRAM_API_URL": "https://api.telegram.org",
     "MODEL_PATH": "ai-gateway",
     "ANTHROPIC_API_URL": "https://api.anthropic.com/v1",
     "AI_GATEWAY_URL": "",
-    "AI_GATEWAY_ID": "assistant",
+    "AI_GATEWAY_ID": "default",
     "WEB_SEARCH_PROVIDER": "exa",
     "BROWSER_ENGINE": "computer",
     "BROWSER_EXCLUDED_SITES": [
