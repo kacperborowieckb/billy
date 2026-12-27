@@ -5,11 +5,8 @@ import {
   secondTestMcpCatalogId,
   testMcpCatalogId,
 } from "../src/mcp/mcp-test-catalog.ts";
-import {
-  sampleTelegramUserId,
-  sayAfterPress,
-  sendAfterPress,
-} from "./after-press.ts";
+import { sendAfterPressOrReport } from "./after-press-report.ts";
+import { sampleTelegramUserId, sayAfterPress } from "./after-press.ts";
 import {
   renderAnswerWithoutText,
   renderChatActions,
@@ -335,9 +332,21 @@ export const requestReply = ({
       fakeMcp,
       turnOnSiteSwitch: requestChrome.turnOn,
     };
+    const later = yield* laterReplyWhen(waitForLaterMessage, {
+      nextMessage: fakes.nextTelegramMessage,
+      unprompted,
+      sentMessages: fakes.sentTelegramMessages,
+      replyParts,
+      contains,
+      timeout: laterTimeout,
+    });
     const closingLines = Effect.gen(function* closingLinesEffect() {
       return [
-        ...(yield* sendAfterPress({ messages: afterPress, ...toWorker })),
+        ...(yield* sendAfterPressOrReport({
+          messages: afterPress,
+          seenMessages: later.seenMessages,
+          ...toWorker,
+        })),
         ...(yield* requestChrome.lines),
         ...(yield* pairPhoneLinesWhen(pairPhone, {
           workerUrl: url,
@@ -371,13 +380,6 @@ export const requestReply = ({
           ? []
           : renderDataPoints(yield* metricSink.writtenPoints())),
       ];
-    });
-    const later = yield* laterReplyWhen(waitForLaterMessage, {
-      nextMessage: fakes.nextTelegramMessage,
-      unprompted,
-      replyParts,
-      contains,
-      timeout: laterTimeout,
     });
     ({ replyParts } = later);
     lines.push(

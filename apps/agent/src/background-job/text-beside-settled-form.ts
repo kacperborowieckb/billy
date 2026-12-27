@@ -5,7 +5,7 @@ import type { FinishedJob } from "./job-turn-tools.ts";
 
 type Written = Pick<FinishedJob, "result">;
 
-const hasText = ({ result }: Written) =>
+export const hasText = ({ result }: Written) =>
   typeof result === "string" || result.some((item) => "text" in item);
 
 export const settledFormsAfterText = (

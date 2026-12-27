@@ -24,17 +24,20 @@ export class LaterMessageMissing extends Data.TaggedError(
 export const waitForLaterReply = Effect.fnUntraced(function* waitForLaterReply({
   nextMessage,
   unprompted,
+  sentMessages,
   replyParts,
   contains,
   timeout = laterMessageTimeout,
 }: {
   readonly nextMessage: Effect.Effect<FakeTelegramMessage>;
   readonly unprompted: FakeTelegramMessage[];
+  readonly sentMessages: () => readonly FakeTelegramMessage[];
   readonly replyParts: readonly string[];
   readonly contains: string | undefined;
   readonly timeout?: LaterMessageTimeout;
 }) {
   const lines: string[] = [];
+  let seenMessages: number | undefined;
   let parts = replyParts;
   const found = () =>
     contains === undefined
@@ -49,6 +52,10 @@ export const waitForLaterReply = Effect.fnUntraced(function* waitForLaterReply({
       break;
     }
     parts = [later.value.text];
+    seenMessages =
+      sentMessages().findIndex(
+        ({ messageId }) => messageId === later.value.messageId
+      ) + 1;
     lines.push(
       `Telegram sendMessage to chat ${later.value.chatId}, no message to reply to: "${later.value.text}"`
     );
@@ -56,7 +63,7 @@ export const waitForLaterReply = Effect.fnUntraced(function* waitForLaterReply({
   if (contains === undefined && lines.length === 0) {
     return yield* new LaterMessageMissing({ waited: timeout });
   }
-  return { replyParts: parts, lines };
+  return { replyParts: parts, lines, seenMessages };
 });
 
 export const laterReplyWhen = (
@@ -65,7 +72,11 @@ export const laterReplyWhen = (
 ) =>
   waited
     ? waitForLaterReply(reply)
-    : Effect.succeed({ replyParts: reply.replyParts, lines: [] });
+    : Effect.succeed({
+        replyParts: reply.replyParts,
+        lines: [],
+        seenMessages: undefined,
+      });
 
 export const laterMcpCallLines = (
   waited: boolean,
