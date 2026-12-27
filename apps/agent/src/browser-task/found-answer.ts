@@ -12,8 +12,14 @@ type FoundAnswer = Pick<
 const picturesAnswerHint =
   "The person has the pictures that you showed. When the answer is on more than one page, those pictures are the answer: finish with found, with no quotes and no answer.";
 
-const wrongWordsOf = (
+const unknownNumbersOf = (
   { goal, currentTime }: BrowserTaskGoal,
+  look: BrowserLook,
+  answer: string
+) => numbersNotIn(look, answer, [look.url, goal, currentTime]);
+
+const wrongWordsOf = (
+  task: BrowserTaskGoal,
   look: BrowserLook,
   { quotes, answer = "" }: FoundAnswer
 ) => {
@@ -24,11 +30,7 @@ const wrongWordsOf = (
   if (notUsable.length > 0) {
     return `these quotes are not in the page as it is now, or they are crossed out or disabled: ${JSON.stringify(notUsable)}`;
   }
-  const unknownNumbers = numbersNotIn(look, answer, [
-    look.url,
-    goal,
-    currentTime,
-  ]);
+  const unknownNumbers = unknownNumbersOf(task, look, answer);
   return unknownNumbers.length === 0
     ? undefined
     : `these numbers of the answer are not in the page as it is now, or they are crossed out or disabled: ${unknownNumbers.join(", ")}`;
@@ -57,3 +59,16 @@ export const quotesWithoutMarks = (
       ? quote
       : withoutNumberMarks(quote)
   );
+
+export const closestAnswerOf = (
+  task: BrowserTaskGoal,
+  look: BrowserLook,
+  { quotes, answer = "" }: FoundAnswer
+) => ({
+  closest: quotesWithoutMarks(look, quotes).filter(
+    (quote) => quotesNotUsableIn(look, [quote]).length === 0
+  ),
+  ...(answer === "" || unknownNumbersOf(task, look, answer).length > 0
+    ? {}
+    : { answer }),
+});

@@ -46,19 +46,39 @@ const sends = Schema.optionalKey(
   )
 );
 
+const FormFinishInput = Schema.Struct({
+  result: Schema.Literals(["not_found", "blocked"]),
+  quotes: Schema.optionalKey(
+    Schema.Array(Schema.String).pipe(
+      Schema.annotate({
+        description:
+          "For not_found: the parts of the page as it is now that show what the site has that comes closest to the goal or why the goal is not possible, such as the times that are free or the largest group. The name of a field alone says nothing. Copy each one exactly and keep it short. The person then knows what they can choose.",
+      })
+    )
+  ),
+  answer: Schema.optionalKey(
+    Schema.String.pipe(
+      Schema.annotate({
+        description:
+          "For not_found: one or two short sentences that say why the site does not have it and what it has, such as which times are free or how many people one booking can have. Take each number from the page, exactly as it shows it.",
+      })
+    )
+  ),
+});
+
 const FinishInput = Schema.Struct({
   result: Schema.Literals(["found", "not_found", "blocked"]),
   quotes: Schema.Array(Schema.String).pipe(
     Schema.annotate({
       description:
-        "For found: the parts of the page that hold the answer, copied exactly from the page as it is now, each one short. Leave the list empty only when the pictures are the whole answer. Give parts that stand apart on the page as separate quotes, such as a day and a time in a calendar. Otherwise an empty list.",
+        "For found: the parts of the page that hold the answer, copied exactly from the page as it is now, each one short. Leave the list empty only when the pictures are the whole answer. Give parts that stand apart on the page as separate quotes, such as a day and a time in a calendar. For not_found: the parts that show what the site has that comes closest to the goal or why the goal is not possible, such as the times that are free or the largest group. Otherwise an empty list.",
     })
   ),
   answer: Schema.optionalKey(
     Schema.String.pipe(
       Schema.annotate({
         description:
-          "For found: the answer in short sentences that say which quotes belong together, such as which time is on which day at which doctor. Take each number from the quotes, exactly as they show it. Leave it out when the pictures are the whole answer.",
+          "For found: the answer in short sentences that say which quotes belong together, such as which time is on which day at which doctor. Take each number from the quotes, exactly as they show it. Leave it out when the pictures are the whole answer. For not_found: why the site does not have it and what it has.",
       })
     )
   ),
@@ -275,8 +295,8 @@ const formMoves = {
   ),
   finish: moveDefinition(
     "End the task with no form: not_found when the site does not have what the person wants, and blocked when the site refuses you.",
-    Schema.Struct({ result: Schema.Literals(["not_found", "blocked"]) }),
-    ({ result }) => ({ _tag: "Finish", result, quotes: [] })
+    FormFinishInput,
+    ({ quotes = [], ...input }) => ({ _tag: "Finish", quotes, ...input })
   ),
 } satisfies Readonly<Record<string, MoveDefinition | undefined>>;
 

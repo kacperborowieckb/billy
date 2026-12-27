@@ -325,6 +325,30 @@ describe("A Browser Task", { timeout: 60_000 }, () => {
     expect(toolResult).not.toContain("09:00");
   });
 
+  it("tells the job what the site has when the wish is not there, but no crossed-out time", async () => {
+    const ownerId = await addOwner(9472);
+    await runJob(
+      9472,
+      [
+        browse("calendar"),
+        click(2),
+        move("finish", {
+          result: "not_found",
+          quotes: ["14:15", "10:00", "19:45"],
+          answer: "On Tuesday 14:15 is the last free time.",
+        }),
+      ],
+      "Dr Nowak has no evening time. 14:15 on Tuesday is free."
+    );
+
+    expect(await recordedTask(ownerId)).toMatchObject({ outcome: "not_found" });
+    const result = lastJobPrompt();
+    expect(result).toContain("what the site has that comes closest");
+    expect(result).toContain("On Tuesday 14:15 is the last free time.");
+    expect(result).not.toContain("10:00");
+    expect(result).not.toContain("19:45");
+  });
+
   const commitSteps: readonly {
     readonly reason: CommitReason;
     readonly page: string;

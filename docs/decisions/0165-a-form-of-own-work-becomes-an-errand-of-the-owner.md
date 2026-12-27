@@ -12,7 +12,7 @@ Issue [#1262](https://github.com/kacperborowieckb/billy/issues/1262), part of th
 2. **The card says why it comes.** The Owner did not ask at that moment, so the message names the task, the watch, or the goal.
 3. **A Goal Job changes its end when the Owner knows its form.** Before that, it ends with help for the Brief. After the Owner saw a question about the form, tapped its card, or sent words to the job, it is an **errand**: it ends as each other job, with a message at once, and a failure also has a message.
 4. **The result of a tap passes the Pause.** Each message with `answers_tap` is work of an Approval tap, which the Pause never held. All other messages of own work wait.
-5. **Billy judges the next step.** The instruction gives one principle for "nothing fits" and for a confirmed form: the one step that helps this Owner most now, and nothing when nothing helps. It has no list of steps.
+5. **Billy judges the next step.** The instruction gives one principle for "nothing fits" and for a confirmed form: the one step that helps this Owner most now, and nothing when nothing helps. It has no list of steps. A `not_found` result of the browser says why and what the site has in its place. After a confirmed form, code adds no state line to the text of the job, because the message of the send stands above it.
 6. **No errand ends in silence after new words.** Code refuses the first end while no form holds the new words, also an end with no text. When the job then ends with only the withdrawn form, code says that nothing was sent.
 
 ## Reasons

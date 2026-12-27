@@ -36,7 +36,11 @@ import {
 } from "./browser-task-state.ts";
 import type { TaskState } from "./browser-task-state.ts";
 import { handOver, prepare } from "./form-errand.ts";
-import { quotesWithoutMarks, refusalOfFound } from "./found-answer.ts";
+import {
+  closestAnswerOf,
+  quotesWithoutMarks,
+  refusalOfFound,
+} from "./found-answer.ts";
 import type { FormOnPage, HeldPage } from "./held-page.ts";
 import { lookOnlySessionOf } from "./look-only-session.ts";
 import { pageProblemOf } from "./page-problem.ts";
@@ -83,8 +87,9 @@ const problemOfUnfinished = (
 const finish = Effect.fnUntraced(function* finish(
   state: TaskState,
   task: BrowserTaskGoal,
-  { result, quotes, answer, show }: FinishMove
+  move: FinishMove
 ): Effect.fn.Return<BrowserTaskEnd | undefined, BrowserFailed> {
+  const { result, quotes, answer, show } = move;
   if (state.look === undefined) {
     state.history.push("finish - refused: no page is open yet.");
     return undefined;
@@ -118,7 +123,7 @@ const finish = Effect.fnUntraced(function* finish(
     }
     return result === "blocked"
       ? blockedEnd("block_page", page)
-      : { outcome: result, page };
+      : { outcome: result, page, ...closestAnswerOf(task, look, move) };
   }
   const found = {
     quotes: quotesWithoutMarks(look, quotes),
