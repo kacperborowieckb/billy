@@ -701,6 +701,7 @@ const routineReversals: Readonly<Record<RoutineOp, UndoInverse["_tag"]>> = {
 const dueTime = { localDueTime: "2099-01-01T09:00" };
 
 const localChanges: Readonly<Record<string, readonly LocalChange[]>> = {
+  offer_form: [{ input: { form: 1 }, reversal: "cannot be undone" }],
   capture_note: [{ input: { text: "a" }, reversal: "RemoveNote" }],
   update_note: [{ input: { noteId: "a", text: "b" }, reversal: "RestoreNote" }],
   close_open_loop: [
@@ -842,6 +843,7 @@ const readTools = [
   "keep_working",
   "wait_until",
   "finish_job",
+  "complete_form_details",
   "routines",
   "run_script",
   "find_mcp_tools",
