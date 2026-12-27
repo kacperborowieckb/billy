@@ -104,7 +104,7 @@ export class PageControls {
       kind,
       names,
       personalFields,
-      leadsToAddress: this.#leadsToAddress(node, kind, personalFields),
+      leadsToAddress: this.#leadsToAddress(node, personalFields),
       submits: this.#submitsOf(node),
       opensPart: opensPart(node),
       isOption: isOptionRole(node.attributes.get("role")),
@@ -146,12 +146,11 @@ export class PageControls {
 
   #leadsToAddress(
     node: PageNode,
-    kind: ElementKind,
     personalFields: ControlTraits["personalFields"]
   ) {
     const href = node.attributes.get("href")?.trim();
     if (href === undefined) {
-      return kind === "link";
+      return false;
     }
     if (opensOtherProgram(href)) {
       return true;

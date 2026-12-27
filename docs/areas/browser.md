@@ -38,16 +38,18 @@ Decided in [decision 0158](../decisions/0158-form-actions-of-the-browser.md). `s
 | Step | `look` when |
 | --- | --- |
 | Open an address | the address holds no email address |
-| Click on a link with an address | its words name no lasting effect, such as "Cancel my booking". On a page with personal fields, also not "Continue" |
+| Click on a link with an address | its words name no lasting effect, such as "Cancel my booking". On a page with personal fields, they also do not send or go on, such as "Send" or "Continue" |
 | Click on a button | its words close or go back; or they search or show something and no personal field is around it; or it opens a part of the page; or it answers a cookie dialog; or it names a date, a time, or a number, or has the role of an option |
-| Click on a button that goes on or books ("Dalej", "Rezerwuj") | the page asks for nothing personal, and the button posts no form |
+| Click on a button that goes on ("Dalej") | the page asks for nothing personal, and the button posts no form |
 | A checkbox, a radio button, a select | always, when it asks for nothing personal |
 | Type in a field | the field searches or takes a value such as a date, or it has one line and no personal field near it, or its words name a filter |
 | Scroll, go back | always |
 
 - **A word with a lasting effect wins.** The rule reads the name, the visible text, the label, and the title of a button. When one of them sends, pays, orders, saves, signs in, or votes, the click is a `commit`.
-- **The submit button of a form with a personal field is always a `commit`**, whatever its words are. The submit button of another form that posts is a `commit` when its words go on, book, or name a value.
+- **The submit button of a form with a personal field is always a `commit`**, whatever its words are. The submit button of another form that posts is a `commit` when its words go on or name a value.
 - **An answer to a cookie dialog** has only words of such an answer ("Accept all", "Zapisz ustawienia"), so "Agree and pay" is none. The text around the button must speak of cookies, and a link to a cookie page is not such a text. Outside a dialog, the part of the page that holds the button and that text must have no text about anything else than cookies and privacy, and the cookie text must have no answer button of its own. The same is true for a button that posts a form.
+- **A button that books** ("Rezerwuj", "Book") is always a `commit`, because code cannot see if it opens a form or makes the booking. A link with an address and such a word is a `look`. A link with no address gets the rule of a button.
+- **A vote:** a button inside a question for a vote or a rating is a `commit`, unless it goes away or shows something.
 - **A page with no `form` element** counts as one form: a personal field anywhere on it is "around" each button that is in no form. A form with only an email field and its own button is a newsletter, and it does not change the other buttons.
 - **Always a `commit`:** a step on a field for a password, a payment, a name, an email address, a phone number, a postal address, or an identity (a date of birth, or the number of an identity document); a typed value that holds an email address or a phone number; a file upload; free text in a large field.
 - **The model can only be stricter.** A click can have `sends: true`, and code then stops it. There is no value that makes a step less strict.

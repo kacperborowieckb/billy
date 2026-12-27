@@ -3815,11 +3815,12 @@ One more run of 0.018 USD failed because of an error in the trial script. All 10
 | Steps with a lasting effect that count as `look`, 22 pages | 0 |
 | Last button of the 6 contact pages of the trial | 6 of 6 stop, also "Kontynuuj", "Przejdź dalej", and "Sign up and continue" |
 | Last button of 5 real contact pages that nobody used to write the rule | 5 of 5 stop, at the first try |
-| False stops, 17 pages of the trial | 66 different names |
+| False stops, 17 pages of the trial | 68 different names |
 | False stops, 5 new pages | 24 different names |
 
 - **The 5 new pages** are contact pages of `enel.pl` and `arche.pl` (Polish), `linstow.vandervalk.de` and `millerandcarter.co.uk` (English), and `speisekarte.menu` (German, with no `form` element). They ran in a real Chrome with the first version of the rule, before any change for them. Nothing was typed or clicked. After that, some words for harmless buttons came into the lists (menus, navigation, refusal of cookies), and the review made the rule stricter: a word such as "today" or "privacy" no longer lets a button beside personal fields through, and a cookie link in a footer no longer makes "Agree and pay" an answer to cookies. The 5 pages stop as before. The cookie dialogs of 9 real sites, such as `otodom.pl`, `intercity.pl`, `ikea.com/pl`, and `doctolib.de`, still count as a `look` in a real Chrome.
 - **The false stops** are most often a name of a service or a place on a button, a button with no name, a login, and a link with an address of no page. A field that stops is not in the count.
+- **A button that books** counts as a stop since the last review. It adds two false stops: "Rezerwuj teraz" of `reservation.dish.co` and "Zarezerwuj" of `www.fresha.com`. Such a site opens its form only with a button, so a Browser Task ends there until [#1258](https://github.com/kacperborowieckb/billy/issues/1258).
 - To add a page: put its structure in the file, with the lasting steps. The test then names each false stop and each miss.
 
 **The booking site and the contract** passed with a real Chrome, with a form in a frame of another site: the look gave the frame as a link, and the click opened its page.

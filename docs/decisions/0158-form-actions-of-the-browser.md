@@ -31,7 +31,7 @@ Spec [#1253](https://github.com/kacperborowieckb/billy/issues/1253). Terms follo
 
 `tap-reason.ts` decides from facts of the page: the words of the element, its form and the method of the form, the personal fields around it, the cookie dialog or the vote that it is in, and its role. `control-words.ts` holds the words in Polish, English, and German. A button whose words are in no list is unknown, so it stops. A link with an address is the exception: it is a `look` unless its words name a lasting effect, because a link opens a page.
 
-A button that books ("Rezerwuj", "Book") is a `look` on a page that asks for nothing personal and does not post a form. Real sites use this word to open their form, and with no personal detail there is nothing to book for. When the model says that the click books, it stops.
+A button that books ("Rezerwuj", "Book") always needs a tap. Some sites open their form with this word, but others use it on the last button, and a page can know the visitor by its address. The words do not tell code which one it is. A link with an address and such a word opens a page and stays a `look`.
 
 ## Rejected options
 
@@ -44,7 +44,7 @@ A button that books ("Rezerwuj", "Book") is a `look` on a page that asks for not
 
 ## Known limits
 
-- **False stops.** On the 22 pages of the fixed set, 90 names of buttons and links stop with no lasting effect. Most are names of a service or a place on a button ("Strzyżenie męskie"), a button with no name, and a login. The numbers are in [the verification guide](../verification/agent.md#the-step-rule-on-real-pages).
+- **False stops.** On the 22 pages of the fixed set, 92 names of buttons and links stop with no lasting effect. Most are names of a service or a place on a button ("Strzyżenie męskie"), a button with no name, a login, and a button that opens a booking form. The numbers are in [the verification guide](../verification/agent.md#the-step-rule-on-real-pages).
 - **A refused step still ends the task.** The model sees `stops` at such an element before it chooses, so it can take a different way.
 - A link with an address can have an effect that its words do not name, for example in another language.
 - A page can put a harmless word on a button that has an effect. The effect is then one with no personal data of the Owner.

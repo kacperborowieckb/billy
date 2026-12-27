@@ -832,7 +832,7 @@
     "forwardButton": "Rezerwuj teraz",
     "usedForRule": true,
     "lastingSteps": [],
-    "falseStops": [],
+    "falseStops": ["Rezerwuj teraz"],
     "forms": [
       {
         "method": "get",
@@ -1163,6 +1163,7 @@
       "5 Kensington High Street, Greater, London",
       "Udostępnij",
       "",
+      "Zarezerwuj",
       "AAfy",
       "Zamknięte"
     ],

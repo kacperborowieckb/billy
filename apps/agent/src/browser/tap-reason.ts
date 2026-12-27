@@ -59,8 +59,7 @@ const buttonIsHarmless = ({
   return (
     meaning === "names_value" ||
     isOption ||
-    (personalFields === "none" &&
-      (meaning === "goes_on" || meaning === "books"))
+    (personalFields === "none" && meaning === "goes_on")
   );
 };
 

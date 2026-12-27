@@ -33,6 +33,9 @@ const tapReasonIn = (name: string, ...children: readonly NodePlan[]) => {
   return element.element.tapReason;
 };
 
+const linkWithNoAddress = (name: string) =>
+  part("span", { role: "link" }, words(name));
+
 const tapReasonOfPost = (name: string) =>
   tapReasonIn(name, part("form", { method: "post" }, submit(name)));
 
@@ -245,6 +248,21 @@ describe("the tap reason of an element", () => {
     expect(
       tapReasonIn("Close", button("Send order", { "aria-label": "Close" }))
     ).toBe("unknown_effect");
+  });
+
+  it.each(["Rezerwuj", "Book now", "Kostenpflichtig buchen"])(
+    "stops the button %s also on a page that asks for nothing personal",
+    (name) => {
+      expect(tapReasonIn(name, button(name))).toBe("unknown_effect");
+      expect(tapReasonIn(name, link(name, "/book"))).toBeUndefined();
+    }
+  );
+
+  it("reads a link with no address as a button", () => {
+    expect(tapReasonIn("Wyślij", linkWithNoAddress("Wyślij"))).toBe(
+      "unknown_effect"
+    );
+    expect(tapReasonIn("Szukaj", linkWithNoAddress("Szukaj"))).toBeUndefined();
   });
 
   it("looks at a link with an address, and reads a script link as a button", () => {
