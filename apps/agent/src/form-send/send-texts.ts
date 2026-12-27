@@ -103,6 +103,32 @@ export const missingDetailsTextOf = (
 ) =>
   `To send the form to ${host}, I need your ${joinedWords(missing.map((name) => contactDetailWords[name]))}.`;
 
+export const earlierSendTextOf = (
+  host: string,
+  outcome: SendOutcomeName | undefined
+) => {
+  switch (outcome) {
+    case "unconfirmed":
+    case "asks_code": {
+      return `I already sent a form to ${host}, and it is not confirmed. A tap now can make a second one.`;
+    }
+    case "confirmed":
+    case "requested": {
+      return `I already sent a form to ${host} for you. A tap now sends one more.`;
+    }
+    case "failed":
+    case "changed":
+    case "expired":
+    case "withdrawn":
+    case undefined: {
+      return;
+    }
+    default: {
+      return outcome satisfies never;
+    }
+  }
+};
+
 export const formCardsText = "This is ready. Nothing is sent before you tap.";
 
 export const outcomeWords: Readonly<Record<SendOutcomeName, string>> = {
@@ -113,4 +139,5 @@ export const outcomeWords: Readonly<Record<SendOutcomeName, string>> = {
   failed: "nothing was sent",
   changed: "nothing was sent, because the form changed",
   expired: "nothing was sent, because the card expired",
+  withdrawn: "nothing was sent, because the Owner wrote new words",
 };

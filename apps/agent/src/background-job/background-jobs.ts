@@ -19,7 +19,10 @@ import { forgottenJobsOf } from "./forgotten-jobs.ts";
 import { InstanceDeleteRetry } from "./instance-delete-retry.ts";
 import { jobAllowanceQueriesOf } from "./job-allowances.ts";
 import { deleteFormsOf, jobFormsOf } from "./job-forms.ts";
-import { jobMessageQueueOf } from "./job-message-queue.ts";
+import {
+  jobMessageQueueOf,
+  takeBackCardMessagesOf,
+} from "./job-message-queue.ts";
 import type { JobMessage } from "./job-message-queue.ts";
 import { jobPlacesOf } from "./job-places.ts";
 import type { JobPlace } from "./job-places.ts";
@@ -67,6 +70,7 @@ export interface JobContinuation {
   readonly foundUrls: readonly string[];
   readonly cards: JobMessage | undefined;
   readonly wait?: NewWait | undefined;
+  readonly wordsRead?: readonly string[];
 }
 
 const makeBackgroundJobs = (ownerId: OwnerId, behavior: () => BehaviorConfig) =>
@@ -208,7 +212,7 @@ const makeBackgroundJobs = (ownerId: OwnerId, behavior: () => BehaviorConfig) =>
     const recordContinued = (
       jobId: string,
       stepNumber: number,
-      { notepad, foundUrls, cards, wait }: JobContinuation
+      { notepad, foundUrls, cards, wait, wordsRead = [] }: JobContinuation
     ) =>
       database.transaction(() =>
         Effect.gen(function* recordContinuedEffect() {
@@ -220,6 +224,10 @@ const makeBackgroundJobs = (ownerId: OwnerId, behavior: () => BehaviorConfig) =>
           if (row === undefined) {
             return false;
           }
+          yield* steering.markRead(jobId, {
+            eventIds: wordsRead,
+            inStep: stepNumber,
+          });
           if (wait !== undefined) {
             yield* database
               .update(backgroundJobs)
@@ -387,6 +395,7 @@ const makeBackgroundJobs = (ownerId: OwnerId, behavior: () => BehaviorConfig) =>
       pictures,
       forms,
       madeForOwner,
+      takeBackCardMessages: takeBackCardMessagesOf(database),
       queuePictures: pictureQueueOf(database, pictures, insertMessage),
       inSendingTurn: sendingTurn.withPermits(1),
       raiseTrust,

@@ -123,9 +123,10 @@ export const jobControlTools: readonly ToolDeclaration[] = [
       changes: ["Background Jobs"],
       needsOwner: "in the chat",
     },
-    make: ({ services, eventId }) =>
+    make: ({ services, eventId, burst }) =>
       stopBackgroundJobTool({
         ...services,
+        burst,
         ownerTimeZone: ownerTimeZoneOf(services),
         eventId,
         stopJob: (jobId, stoppedBy) =>

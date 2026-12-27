@@ -1,5 +1,5 @@
 import { mostAlbumPictures } from "../channels/channel.ts";
-import { isSettledForm } from "../form-send/form-lines.ts";
+import { isSettledForm, isToldForm } from "../form-send/form-lines.ts";
 import { formMessageOf } from "../prepared-form/form-message.ts";
 import type { JobForm } from "./job-forms.ts";
 import type { FinishedJob, PlacedPicture } from "./job-turn-tools.ts";
@@ -94,7 +94,7 @@ const formTextsOf = (forms: readonly JobForm[]) =>
     .map(({ report }) => formMessageOf(report));
 
 export const untoldFormTextsOf = (forms: readonly JobForm[]) =>
-  forms.some(isSettledForm) ? [] : formTextsOf(forms);
+  forms.some(isToldForm) ? [] : formTextsOf(forms);
 
 const formTextOf = (placed: number, forms: readonly JobForm[]) =>
   formTextsOf(forms.filter(({ formNumber }) => formNumber === placed));

@@ -5,6 +5,7 @@ import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { askedPageSection } from "../billy-page/page-asked-about.ts";
 import { Channel } from "../channels/channel.ts";
 import { fileNoticesOf, withFileNotices } from "../file/file-notices.ts";
+import { repliedCardSection } from "../form-send/replied-form-cards.ts";
 import { noTools } from "../model-gateway/agent-tool.ts";
 import type { AgentTools } from "../model-gateway/agent-tool.ts";
 import { ensureNightReviewScheduleWithoutFailing } from "../night-review/night-review-schedule.ts";
@@ -156,6 +157,7 @@ const answer = (
     const channel = yield* Channel;
     const preparation = yield* connectedProactivePreparation(behavior, burst);
     const openApprovals = yield* openApprovalsSection;
+    const repliedCards = yield* repliedCardSection(burst);
     const undoItems = yield* undoItemsSection(behavior, repliedToIdsOf(burst));
     const askedPage = yield* askedPageSection(burst);
     const jobStates = yield* jobStatesSection(behavior, burst);
@@ -204,6 +206,7 @@ const answer = (
           carriedSituation: openApprovals.carriedSituation,
           situation: [
             ...openApprovals.situation,
+            ...repliedCards,
             ...ownWork,
             ...undoItems,
             ...askedPage,

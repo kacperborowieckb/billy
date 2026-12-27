@@ -9,6 +9,8 @@ import { stopJobForOwner } from "../background-job/job-stop.ts";
 import type { StopJobForOwner } from "../background-job/job-stop.ts";
 import { startJob } from "../background-job/start-job.ts";
 import type { JobRequest } from "../background-job/start-job.ts";
+import { steerJobForOwner } from "../background-job/steer-job.ts";
+import type { SteerJob } from "../background-job/steer-job.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { BillyPages } from "../billy-page/billy-pages.ts";
 import { lookAtPageWith } from "../billy-page/look-at-page.ts";
@@ -24,6 +26,8 @@ import { OwnerCostLimits } from "../cost-limit/owner-cost-limits.ts";
 import { Files } from "../file/files.ts";
 import { ForgetExecutor } from "../forget/forget-executor.ts";
 import { ForgetPlans } from "../forget/forget-plans.ts";
+import { repliedJobsOf } from "../form-send/replied-form-cards.ts";
+import type { RepliedJobsOf } from "../form-send/replied-form-cards.ts";
 import { GoalPlans } from "../goal-plan/goal-plans.ts";
 import { Journal } from "../journal/journal.ts";
 import { McpConnections } from "../mcp/mcp-connections.ts";
@@ -195,6 +199,24 @@ const jobStopper = Effect.map(
       )
 );
 
+const jobSteerer = Effect.map(
+  Effect.context<Effect.Services<ReturnType<typeof steerJobForOwner>>>(),
+  (steerServices): SteerJob =>
+    (jobId, steering) =>
+      steerJobForOwner(jobId, steering).pipe(
+        Effect.provideContext(steerServices)
+      )
+);
+
+const repliedJobsReader = Effect.map(
+  PendingApprovals,
+  (pendingApprovals): RepliedJobsOf =>
+    (burst) =>
+      repliedJobsOf(burst).pipe(
+        Effect.provideService(PendingApprovals, pendingApprovals)
+      )
+);
+
 export const toolCostRecorder = Effect.map(
   UsageLedger,
   (ledger): RecordToolCost =>
@@ -246,6 +268,8 @@ export const agentToolServices = Effect.gen(
       browserTaskQueue: yield* BrowserTaskQueue,
       startJob: yield* jobStarter,
       stopJob: yield* jobStopper,
+      steerJob: yield* jobSteerer,
+      repliedJobsOf: yield* repliedJobsReader,
       inbox: yield* Inbox,
       triggers: yield* Triggers,
       storedScripts: yield* StoredScripts,

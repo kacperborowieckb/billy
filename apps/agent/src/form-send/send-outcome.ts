@@ -12,6 +12,7 @@ export const sendOutcomeNames = [
   "failed",
   "changed",
   "expired",
+  "withdrawn",
 ] as const;
 
 export type SendOutcomeName = (typeof sendOutcomeNames)[number];

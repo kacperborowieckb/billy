@@ -59,6 +59,7 @@ const longWork = {
       eventId: "job-1:1",
       deadlineAtMillis: 0,
       ownerWords: "hello",
+      newestWords: { text: "" },
       trustLevel: () => "owner" as const,
       isJobRunning: Effect.succeed(true),
       isJobMoneySpent: Effect.succeed(false),

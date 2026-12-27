@@ -51,6 +51,7 @@ import { onceForEachCall } from "./job-card-asking.ts";
 import { jobMoneyCheckOf, pausedAtJobLimit } from "./job-limits.ts";
 import { waitsAfterStep } from "./job-owner-wait.ts";
 import { keepJobTurnReceipt } from "./job-receipt.ts";
+import { wordsAndFormsOf } from "./job-steering.ts";
 import { jobTrustOf, jobTurnTrustSourceOf } from "./job-trust.ts";
 import { committedEnd, endingOfReply } from "./job-turn-commit.ts";
 import type { JobTurnEnding } from "./job-turn-commit.ts";
@@ -87,7 +88,7 @@ interface OpenJobTurn extends TracedJobTurn {
   readonly services: OwnerMessageToolServices;
   readonly goal: GoalTurn | undefined;
   readonly urlsOfJob: readonly string[];
-  readonly steeringRead: number;
+  readonly wordsRead: readonly string[];
   readonly onMessageWaits: () => void;
   readonly hold: RunHold;
 }
@@ -197,11 +198,8 @@ export const openJobTurn = Effect.fnUntraced(function* openJobTurn({
     { ...job, trust: parts.trust },
     behavior
   );
-  const steering = yield* jobs.steering.ofJob(jobId);
-  const steeredJob = {
-    ...job,
-    steering: steering.map(({ text }) => text),
-  };
+  const { words, forms } = yield* wordsAndFormsOf(jobs, jobId);
+  const steeredJob = { ...job, steering: words.texts };
   const agentServices = { ...(yield* agentToolServices), behavior };
   const goal = yield* goalTurnOf(agentServices, job);
   const { ownerContext, jobContext } = yield* jobTurnMessages(behavior, {
@@ -209,7 +207,8 @@ export const openJobTurn = Effect.fnUntraced(function* openJobTurn({
     stepNumber,
     workLog: logOfTurn.section,
     partLines: [...parts.lines, ...parts.pictureLines],
-    formLines: formLinesOf(yield* jobs.forms.ofJob(jobId)),
+    formLines: formLinesOf(forms),
+    wordsInLastForm: words.inLastForm,
     goalLines: goal?.lines ?? [],
     waitLines:
       endedWait === undefined ? [] : yield* waitLinesOf(endedWait, behavior),
@@ -258,7 +257,7 @@ export const openJobTurn = Effect.fnUntraced(function* openJobTurn({
       { jobs, workLog },
       {
         job: steeredJob,
-        steeringEventIds: steering.map((message) => message.eventId),
+        steeringEventIds: words.eventIds,
         eventId,
         trust,
         urlsOfJob,
@@ -273,6 +272,7 @@ export const openJobTurn = Effect.fnUntraced(function* openJobTurn({
         deadlineAtMillis,
         trustLevel: () => trust.current(),
         ownerWords: ownerWordsOfJob(steeredJob),
+        newestWords: words.newest,
         isJobRunning,
         isJobMoneySpent: yield* jobMoneyCheckOf(jobId, behavior),
         onMessageWaits,
@@ -375,7 +375,7 @@ export const openJobTurn = Effect.fnUntraced(function* openJobTurn({
     services: agentServices,
     goal,
     urlsOfJob,
-    steeringRead: steeredJob.steering.length,
+    wordsRead: words.eventIds,
     onMessageWaits,
     hold,
   };

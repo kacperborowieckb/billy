@@ -1,8 +1,10 @@
 import type { JobForm } from "../background-job/job-forms.ts";
 import { finishJobToolName } from "../background-job/job-turn-tools.ts";
+import { planOfReport } from "../browser-task/form-to-change.ts";
+import { markUntrustedContent } from "../notes/note.ts";
 import type { FormReport } from "../prepared-form/prepared-form.ts";
 import type { SendOutcomeName } from "./send-outcome.ts";
-import { outcomeWords } from "./send-texts.ts";
+import { earlierSendTextOf, outcomeWords } from "./send-texts.ts";
 
 const hostOfReport = (report: FormReport) =>
   report._tag === "Prepared" ? (report.forms[0]?.host ?? "") : report.host;
@@ -23,19 +25,44 @@ export const outcomeOfForm = ({
 export const isSettledForm = (form: SettledForm) =>
   outcomeOfForm(form) !== undefined;
 
+export const isToldForm = (form: SettledForm) => {
+  const outcome = outcomeOfForm(form);
+  return outcome !== undefined && outcome !== "withdrawn";
+};
+
+export const earlierSendTextsOf = (forms: readonly SettledForm[]) => [
+  ...new Set(
+    forms.flatMap((form) => {
+      const text = earlierSendTextOf(
+        hostOfReport(form.report),
+        outcomeOfForm(form)
+      );
+      return text === undefined ? [] : [text];
+    })
+  ),
+];
+
 export const settledFormWordsOf = (forms: readonly SettledForm[]) =>
-  forms.flatMap((form) => {
+  forms.filter(isToldForm).flatMap((form) => {
     const outcome = outcomeOfForm(form);
     return outcome === undefined
       ? []
       : [`the form at ${hostOfReport(form.report)}: ${outcomeWords[outcome]}`];
   });
 
+const planLineOf = (report: FormReport) => {
+  const plan = planOfReport(report);
+  return plan === "" ? "" : ` It holds: ${markUntrustedContent(plan)}`;
+};
+
 const stateLineOf = (form: SettledForm) => {
   const { formNumber, report } = form;
   const outcome = outcomeOfForm(form);
+  if (outcome === "withdrawn") {
+    return `- form ${formNumber}: ${outcomeWords.withdrawn}, so code withdrew its card.${planLineOf(report)}`;
+  }
   if (outcome === undefined) {
-    return `- form ${formNumber}: ${report._tag === "Prepared" ? "ready, not sent" : "stopped before the last step"}`;
+    return `- form ${formNumber}: ${report._tag === "Prepared" ? "ready, not sent." : "stopped before the last step"}${planLineOf(report)}`;
   }
   return `- form ${formNumber}: ${outcomeWords[outcome]}. Code told the Owner.`;
 };
@@ -44,7 +71,7 @@ export const formLinesOf = (forms: readonly SettledForm[]) => [
   ...(forms.length === 0
     ? []
     : ["Forms of this job:", ...forms.map(stateLineOf)]),
-  ...(forms.some(isSettledForm)
+  ...(forms.some(isToldForm)
     ? [
         `The Owner has the message about each form that code told about. Say nothing about it again. When nothing else is left to do, end with ${finishJobToolName} and place only that form: code then sends no message.`,
       ]

@@ -182,6 +182,7 @@ export const backgroundJobSteering = sqliteTable(
     eventId: text("event_id").notNull(),
     text: text("text").notNull(),
     receivedAt: text("received_at").notNull(),
+    readInStep: integer("read_in_step"),
   },
   (table) => [primaryKey({ columns: [table.jobId, table.eventId] })]
 );

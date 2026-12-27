@@ -152,7 +152,10 @@ describe("During the Wait", slow, () => {
     await jobWaits(ownerId);
 
     await tellsOwner(userId, "It must have a balcony", [
-      { callTool: messageBackgroundJobToolName, input: {} },
+      {
+        callTool: messageBackgroundJobToolName,
+        input: { withMessageBefore: false },
+      },
       { say: "The job knows it." },
     ]);
     await jobEndsAs(ownerId, "done");
@@ -172,7 +175,10 @@ describe("During the Wait", slow, () => {
       finishJob("One flat with a balcony."),
     ]);
     await tellsOwner(userId, "It must have a balcony", [
-      { callTool: messageBackgroundJobToolName, input: {} },
+      {
+        callTool: messageBackgroundJobToolName,
+        input: { withMessageBefore: false },
+      },
       { say: "The job knows it." },
     ]);
     release();

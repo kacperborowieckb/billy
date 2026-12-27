@@ -179,7 +179,10 @@ const steerJob = (
   input: { readonly jobId?: string } = {}
 ) => {
   scriptModel([
-    { callTool: messageBackgroundJobToolName, input },
+    {
+      callTool: messageBackgroundJobToolName,
+      input: { withMessageBefore: false, ...input },
+    },
     { say: steerReply },
   ]);
   return say(telegramUserId, text, messageId);
@@ -262,6 +265,7 @@ describe("Steering a running Background Job", { timeout: 60_000 }, () => {
         event_id: expect.any(String),
         text: steering,
         received_at: expect.any(String),
+        read_in_step: null,
       },
     ]);
     expect(jobPromptsWith(goal).join("")).not.toContain(steering);

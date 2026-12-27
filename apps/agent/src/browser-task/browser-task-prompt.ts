@@ -75,6 +75,7 @@ export interface BrowserTaskGoal {
   readonly currentTime: string;
   readonly pictures: ShownPictures | "none";
   readonly form?: FormErrand;
+  readonly lastPlan?: string | undefined;
 }
 
 export interface BrowserTaskView {
@@ -104,6 +105,14 @@ const pageTextOf = (
 const ownTextLine =
   "The person has a text of their own for the form. You do not see it. Give its field as textField in prepare_form.";
 
+const lastPlanLinesOf = (lastPlan: string | undefined) =>
+  lastPlan === undefined || lastPlan === ""
+    ? []
+    : [
+        "A form was ready for the person, and the goal is what they want to change in it. Keep every other choice of that form. It held:",
+        markUntrustedContent(lastPlan),
+      ];
+
 const goalLinesOf = ({
   goal,
   startUrl,
@@ -112,8 +121,10 @@ const goalLinesOf = ({
   currentTime,
   pictures,
   form,
+  lastPlan,
 }: BrowserTaskGoal) => [
   `Goal: ${goal}`,
+  ...lastPlanLinesOf(lastPlan),
   ...(startUrl === undefined ? [] : [`Start page: ${startUrl}`]),
   `Language of the browser: ${locale}. Time zone: ${timeZone}.`,
   currentTime,

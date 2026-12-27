@@ -13,7 +13,7 @@ export const withdrawalRefusalMessages: Readonly<
   Record<WithdrawalRefusal, string>
 > = {
   not_an_open_proposal: notWithdrawn(
-    "No open Proposal or Batch of yours has this id. You can withdraw only your own Proposal or a Batch of your own calls. A single Approval and a question of a service wait for the Owner's buttons."
+    "No open Proposal or Batch of yours has this id. You can withdraw only your own Proposal or a Batch of your own calls. A single Approval and a question of a service wait for the Owner's buttons, and a Form Card closes when you pass new words of the Owner to its Background Job or stop that job."
   ),
   answered: notWithdrawn(
     "The Owner already answered this with a button, so what that button does is not undone. Tell the Owner."

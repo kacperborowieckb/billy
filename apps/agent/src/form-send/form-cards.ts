@@ -1,4 +1,4 @@
-import { DateTime, Effect, Option, Schema } from "effect";
+import { DateTime, Effect, Option } from "effect";
 
 import type { ApprovalRunOutcome } from "../approval/approval-answering.ts";
 import {
@@ -16,20 +16,12 @@ import { toolNamesOfOffer } from "../approval/proposal.ts";
 import { BackgroundJobs } from "../background-job/background-jobs.ts";
 import { ContactDetails } from "../contact-details/contact-details.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
+import { decodeFrozenForm } from "./form-approvals.ts";
 import { offerFormToolName } from "./form-tool-names.ts";
 import { settleLostSend, tappedFormOf } from "./run-tapped-send.ts";
 import type { FrozenSend } from "./run-tapped-send.ts";
 import { expiredTextOf } from "./send-texts.ts";
 import { runOutcomeOfSend } from "./settle-send.ts";
-
-const decodeFrozenForm = Schema.decodeUnknownOption(
-  Schema.Struct({
-    form: Schema.Int,
-    option: Schema.Int,
-    details: Schema.Array(Schema.String),
-    until: Schema.String,
-  })
-);
 
 export const holdsFormCard = (drafts: readonly DraftApproval[]) =>
   drafts.some(

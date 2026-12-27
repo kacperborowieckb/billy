@@ -3,6 +3,7 @@ import { DateTime, Duration, Effect, Option } from "effect";
 
 import type { SendOutcomeName } from "../form-send/send-outcome.ts";
 import type { AgentStorage } from "../personal-agent/agent-storage.ts";
+import { formsOfReport } from "../prepared-form/prepared-form.ts";
 import type { FormReport } from "../prepared-form/prepared-form.ts";
 import {
   backgroundJobForms,
@@ -10,6 +11,7 @@ import {
   backgroundJobSteering,
 } from "./background-job-schema.ts";
 import type { InsertJobMessage, JobMessage } from "./job-message-queue.ts";
+import { stepNumberOfTurnEventId } from "./job-turn-event-id.ts";
 
 type Database = AgentStorage["Service"]["database"];
 
@@ -23,6 +25,18 @@ export interface NewJobForm {
   readonly report: FormReport;
 }
 
+export const lastReadyFormOf = (forms: readonly JobForm[]) => {
+  const lastReady = forms.findLast(
+    ({ report }) => formsOfReport(report).length > 0
+  );
+  return (
+    lastReady && {
+      formNumber: lastReady.formNumber,
+      preparedInStep: stepNumberOfTurnEventId(lastReady.preparedInEventId),
+    }
+  );
+};
+
 const longestQuestion = Duration.days(7);
 
 export const deleteFormsOf = (database: Database, jobIds: readonly string[]) =>
@@ -34,6 +48,13 @@ const isForm = ({ jobId, formNumber }: FormKey) =>
   and(
     eq(backgroundJobForms.jobId, jobId),
     eq(backgroundJobForms.formNumber, formNumber)
+  );
+
+const isNotSent = (jobId: string, formNumbers: readonly number[]) =>
+  and(
+    eq(backgroundJobForms.jobId, jobId),
+    inArray(backgroundJobForms.formNumber, [...formNumbers]),
+    isNull(backgroundJobForms.sendStartedAt)
   );
 
 const nowIso = Effect.map(DateTime.now, DateTime.formatIso);
@@ -89,6 +110,28 @@ export const jobFormsOf = (
 
   const remove = (key: FormKey) =>
     database.delete(backgroundJobForms).where(isForm(key));
+
+  const withdraw = (jobId: string, formNumbers: readonly number[]) =>
+    database
+      .update(backgroundJobForms)
+      .set({ sendOutcome: "withdrawn" })
+      .where(
+        and(
+          isNotSent(jobId, formNumbers),
+          isNull(backgroundJobForms.sendOutcome)
+        )
+      );
+
+  const offerAgain = ({ jobId, formNumber }: FormKey) =>
+    database
+      .update(backgroundJobForms)
+      .set({ sendOutcome: null })
+      .where(
+        and(
+          isNotSent(jobId, [formNumber]),
+          eq(backgroundJobForms.sendOutcome, "withdrawn")
+        )
+      );
 
   const askOwner = (key: FormKey, message: JobMessage) =>
     database.transaction(() =>
@@ -215,6 +258,8 @@ export const jobFormsOf = (
   return {
     keep,
     remove,
+    withdraw,
+    offerAgain,
     ofJob,
     byKey,
     askOwner,

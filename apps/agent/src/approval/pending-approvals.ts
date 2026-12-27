@@ -18,6 +18,7 @@ import type {
 } from "./approval-answering.ts";
 import { outcomeResultText, runRecordOf } from "./approval-run-record.ts";
 import type { AnswerLabels } from "./approval-summary.ts";
+import { approvalsOfMessageIn } from "./approvals-of-message.ts";
 import { callsOneOf } from "./calls-of-tools.ts";
 import { draftApprovalOf } from "./draft-approval-of.ts";
 import { insertDraft } from "./draft-insert.ts";
@@ -401,6 +402,7 @@ const makePendingApprovals = Effect.gen(function* makePendingApprovalsEffect() {
     joinDrafts,
     settleApproved,
     forTurn,
+    ofMessage: approvalsOfMessageIn(database),
     hasProposalWithAction,
     openDrafts,
     dropDrafts,

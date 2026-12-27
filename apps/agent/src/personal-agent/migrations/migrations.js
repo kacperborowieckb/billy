@@ -159,6 +159,7 @@ import m0157 from "./20261224195620_salty_hemingway/migration.sql";
 import m0158 from "./20261226225124_shallow_martin_li/migration.sql";
 import m0159 from "./20261227105407_job_forms/migration.sql";
 import m0160 from "./20261227141544_curved_zuras/migration.sql";
+import m0161 from "./20261227154938_known_overlord/migration.sql";
 
 export default {
   migrations: {
@@ -323,5 +324,6 @@ export default {
     "20261226225124_shallow_martin_li": m0158,
     "20261227105407_job_forms": m0159,
     "20261227141544_curved_zuras": m0160,
+    "20261227154938_known_overlord": m0161,
   },
 };

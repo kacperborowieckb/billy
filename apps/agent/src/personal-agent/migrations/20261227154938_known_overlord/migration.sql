@@ -1,0 +1,1 @@
+ALTER TABLE `background_job_steering` ADD `read_in_step` integer;

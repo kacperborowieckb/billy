@@ -1,4 +1,5 @@
 import { listBackgroundJobsToolName } from "../src/background-job/list-background-jobs-tool-name.ts";
+import { messageBackgroundJobToolName } from "../src/background-job/message-background-job-tool-name.ts";
 import { startBackgroundJobToolName } from "../src/background-job/start-background-job-tool-name.ts";
 import { stopBackgroundJobToolName } from "../src/background-job/stop-background-job-tool-name.ts";
 import { maxPdfPages } from "../src/file/file-limits.ts";
@@ -27,6 +28,8 @@ export const fakeJobPrefix = "job: ";
 export const fakeJobWatchPrefix = "watch with job: ";
 
 export const fakeJobStartReply = "I am on it. The result comes as a message.";
+
+const fakeJobWordsPrefix = "tell the job: ";
 
 export const fakeJobStopRequest = "stop that job";
 
@@ -100,6 +103,16 @@ const fakeJobStopMessage = (toolResult: string | undefined) =>
         content: toolResult.includes('"stopped":true')
           ? "I stopped that work."
           : `I stopped nothing: ${toolResult}`,
+      };
+
+const fakeJobWordsMessage = (toolResult: string | undefined) =>
+  toolResult === undefined
+    ? callOf(0, messageBackgroundJobToolName, { withMessageBefore: false })
+    : {
+        role: "assistant",
+        content: toolResult.includes('"passedToJob":true')
+          ? "I look for that."
+          : `I passed nothing on: ${toolResult}`,
       };
 
 const fakeRunningJobsMessage = (toolResult: string | undefined) =>
@@ -344,6 +357,9 @@ export const fakeBackgroundJobMessage = (messages: Messages) => {
   const request = withoutBurstLabel(lastOwnerText(messages));
   if (request === fakeJobStopRequest) {
     return fakeJobStopMessage(toolResultOf(messages));
+  }
+  if (request.startsWith(fakeJobWordsPrefix)) {
+    return fakeJobWordsMessage(toolResultOf(messages));
   }
   if (request === fakeRunningJobsRequest) {
     return fakeRunningJobsMessage(toolResultOf(messages));

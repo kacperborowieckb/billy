@@ -9,6 +9,7 @@ import type { ContactDetails } from "../contact-details/contact-details.ts";
 import type { TrustLevel } from "../notes/note.ts";
 import type { AgentStorage } from "../personal-agent/agent-storage.ts";
 import type { PreparedForm } from "../prepared-form/prepared-form.ts";
+import { earlierSendTextsOf } from "./form-lines.ts";
 import { formOfferOf, noCardReasonOf } from "./form-offer.ts";
 import type { FormOffer } from "./form-offer.ts";
 import { offerFormToolName } from "./form-tool-names.ts";
@@ -52,7 +53,7 @@ const proposalOf = ({ cardText, choices }: FormOffer) => ({
 
 const draftNewCard = Effect.fnUntraced(function* draftNewCard(
   { backgroundJobs, contactDetails, draftProposal }: SettleServices,
-  { jobId, stepNumber, until, trustLevel }: TappedForm,
+  { jobId, stepNumber, formNumber, until, trustLevel }: TappedForm,
   form: PreparedForm
 ) {
   const { known, missing } = yield* contactDetails.known(form.details);
@@ -77,6 +78,11 @@ const draftNewCard = Effect.fnUntraced(function* draftNewCard(
     forms: [form],
     details: known,
     until,
+    earlierSends: earlierSendTextsOf(
+      (yield* backgroundJobs.forms.ofJob(jobId)).filter(
+        (other) => other.formNumber !== formNumber
+      )
+    ),
   });
   if (offer === undefined) {
     yield* backgroundJobs.forms.remove({ jobId, formNumber: kept.value });
@@ -160,7 +166,8 @@ export const runOutcomeOfSend = (
     }
     case "failed":
     case "changed":
-    case "expired": {
+    case "expired":
+    case "withdrawn": {
       return { result: "failed", reason: nothingSentReason };
     }
     default: {

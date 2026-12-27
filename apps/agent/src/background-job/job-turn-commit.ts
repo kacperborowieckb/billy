@@ -13,6 +13,7 @@ import type { GoalJobAnswer } from "../goal-work/finish-goal-job-tool.ts";
 import type { GoalTurn } from "../goal-work/goal-turn.ts";
 import { keepGoalAnswer } from "../goal-work/keep-goal-answer.ts";
 import type { ModelReply } from "../model-gateway/model-gateway.ts";
+import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import type { OwnerMessageToolServices } from "../personal-agent/owner-message-tool-services.ts";
 import { instantOfLocalDueTime } from "../time/local-due-time.ts";
 import { ownerTimeZone } from "../time/owner-current-time.ts";
@@ -23,7 +24,10 @@ import {
   callsOfJobStep,
   expiredCallsText,
 } from "./job-call-outcomes.ts";
-import { withdrawCardsOfRunningJob } from "./job-cards-withdraw.ts";
+import {
+  showWithdrawnCards,
+  withdrawStepCardsOf,
+} from "./job-cards-withdraw.ts";
 import {
   isTextItem,
   itemsOfFinishedJob,
@@ -49,6 +53,7 @@ import {
   waitUntilToolName,
 } from "./wait-until-tool.ts";
 import type { WaitUntilInput } from "./wait-until-tool.ts";
+import { withdrawFormCardsOf } from "./withdraw-form-cards.ts";
 
 export interface JobTurnCommit {
   readonly job: BackgroundJob;
@@ -56,7 +61,7 @@ export interface JobTurnCommit {
   readonly eventId: string;
   readonly drafts: readonly DraftApproval[];
   readonly trust: TurnTrust;
-  readonly steeringRead: number;
+  readonly wordsRead: readonly string[];
   readonly behavior: BehaviorConfig;
   readonly services: OwnerMessageToolServices;
   readonly goal: GoalTurn | undefined;
@@ -78,6 +83,8 @@ export type JobTurnEnding =
     }
   | ({ readonly _tag: "Wait" } & WaitUntilInput)
   | { readonly _tag: "Failed"; readonly reason: string };
+
+type KeptEnding = Exclude<JobTurnEnding, { readonly _tag: "Failed" }>;
 
 const decodeJsonWith =
   <Value>(schema: Schema.Codec<Value, unknown>) =>
@@ -138,7 +145,7 @@ export const endingOfReply = (
 
 const newWaitOf = Effect.fnUntraced(function* newWaitOf(
   { until, watchId }: WaitUntilInput,
-  { behavior, steeringRead }: JobTurnCommit
+  { behavior, wordsRead }: JobTurnCommit
 ) {
   const timeZone = yield* ownerTimeZone(behavior);
   return Option.flatMap(timeZone, (zone) =>
@@ -147,7 +154,7 @@ const newWaitOf = Effect.fnUntraced(function* newWaitOf(
     Option.map((instant): NewWait => ({
       until: DateTime.formatIso(instant),
       triggerId: watchId,
-      steeringRead,
+      steeringRead: wordsRead.length,
     }))
   );
 });
@@ -179,16 +186,51 @@ const cardsTextOf = Effect.fnUntraced(function* cardsTextOf({
   return goal === undefined ? jobCardsText : goalCardsText;
 });
 
-const draftsAtTheEnd = Effect.fnUntraced(function* draftsAtTheEnd({
-  job,
-  stepNumber,
+const isErrandWithNewWords = Effect.fnUntraced(function* isErrandWithNewWords({
+  job: { jobId },
+  wordsRead,
+}: JobTurnCommit) {
+  const { forms, steering } = yield* BackgroundJobs;
+  return (
+    (yield* forms.ofJob(jobId)).length > 0 &&
+    (yield* steering.hasNewWords(jobId, wordsRead))
+  );
+});
+
+const notepadBeforeNewWords = (
+  { job: { notepad }, behavior: { jobNotepadMaxCharacters } }: JobTurnCommit,
+  { result }: FinishedJob
+) =>
+  [
+    `The last step wanted to end the job, but the Owner wrote again. Its result was not sent: ${typeof result === "string" ? result : JSON.stringify(result)}`,
+    ...(notepad === null ? [] : [notepad]),
+  ]
+    .join("\n")
+    .slice(0, jobNotepadMaxCharacters);
+
+const endingAfterNewWords = Effect.fnUntraced(function* endingAfterNewWords(
+  turn: JobTurnCommit,
+  ending: KeptEnding
+) {
+  if (!(yield* isErrandWithNewWords(turn))) {
+    return ending;
+  }
+  yield* withdrawFormCardsOf(turn.eventId, {
+    jobId: turn.job.jobId,
+    turnEventIds: [turn.eventId],
+  });
+  return ending._tag === "Finish"
+    ? ({
+        _tag: "Continue",
+        notepad: notepadBeforeNewWords(turn, ending.finished),
+      } satisfies KeptEnding)
+    : ending;
+});
+
+const keptDraftsOf = Effect.fnUntraced(function* keptDraftsOf({
   eventId,
   drafts,
 }: JobTurnCommit) {
-  yield* withdrawCardsOfRunningJob(eventId, {
-    jobId: job.jobId,
-    stepsDone: stepNumber - 1,
-  });
   const kept = new Set(
     (yield* (yield* PendingApprovals).forTurn(eventId)).map(
       ({ pendingApprovalId }) => pendingApprovalId
@@ -198,14 +240,10 @@ const draftsAtTheEnd = Effect.fnUntraced(function* draftsAtTheEnd({
 });
 
 const joinedDraftsOf = Effect.fnUntraced(function* joinedDraftsOf(
-  turn: JobTurnCommit,
-  ending: JobTurnEnding
+  turn: JobTurnCommit
 ) {
   const pendingApprovals = yield* PendingApprovals;
-  const drafts =
-    ending._tag === "Finish" || ending._tag === "FinishGoal"
-      ? yield* draftsAtTheEnd(turn)
-      : turn.drafts;
+  const drafts = yield* keptDraftsOf(turn);
   yield* markDraftsFromFileText(turn.trust, drafts);
   return drafts.length > 1
     ? yield* pendingApprovals.joinDrafts(turn.eventId, drafts)
@@ -269,7 +307,7 @@ const foundUrlsIn = (
 
 const recordEnding = Effect.fnUntraced(function* recordEnding(
   turn: JobTurnCommit,
-  ending: Exclude<JobTurnEnding, { readonly _tag: "Failed" }>,
+  ending: KeptEnding,
   {
     wait,
     hasCards,
@@ -306,30 +344,50 @@ const recordEnding = Effect.fnUntraced(function* recordEnding(
     foundUrls: foundUrlsIn(ending.notepad, turn),
     cards,
     wait,
+    wordsRead: turn.wordsRead,
   });
+});
+
+const commitEnding = Effect.fnUntraced(function* commitEnding(
+  turn: JobTurnCommit,
+  written: KeptEnding,
+  wait: NewWait | undefined
+) {
+  const ending = yield* endingAfterNewWords(turn, written);
+  const withdrawn =
+    ending._tag === "Finish" || ending._tag === "FinishGoal"
+      ? yield* withdrawStepCardsOf(turn.eventId, {
+          jobId: turn.job.jobId,
+          stepsDone: turn.stepNumber - 1,
+        })
+      : [];
+  const hasCards = (yield* joinedDraftsOf(turn)).length > 0;
+  const committed = yield* recordEnding(turn, ending, { wait, hasCards });
+  return { ending, withdrawn, hasCards, committed };
 });
 
 export const committedEnd = Effect.fnUntraced(function* committedEnd(
   turn: JobTurnCommit,
-  ending: JobTurnEnding
+  written: JobTurnEnding
 ) {
+  const { database } = yield* AgentStorage;
   const jobs = yield* BackgroundJobs;
   const { jobId } = turn.job;
-  if (ending._tag === "Failed") {
-    return { _tag: "Failed", reason: ending.reason } satisfies JobTurnEnd;
+  if (written._tag === "Failed") {
+    return { _tag: "Failed", reason: written.reason } satisfies JobTurnEnd;
   }
   const wait =
-    ending._tag === "Wait"
-      ? yield* newWaitOf(ending, turn)
+    written._tag === "Wait"
+      ? yield* newWaitOf(written, turn)
       : Option.none<NewWait>();
-  if (ending._tag === "Wait" && Option.isNone(wait)) {
+  if (written._tag === "Wait" && Option.isNone(wait)) {
     return { _tag: "Failed", reason: noTimeZoneRefusal } satisfies JobTurnEnd;
   }
-  const hasCards = (yield* joinedDraftsOf(turn, ending)).length > 0;
-  const committed = yield* recordEnding(turn, ending, {
-    wait: Option.getOrUndefined(wait),
-    hasCards,
-  });
+  const { ending, withdrawn, hasCards, committed } =
+    yield* database.transaction(() =>
+      commitEnding(turn, written, Option.getOrUndefined(wait))
+    );
+  yield* showWithdrawnCards(withdrawn);
   if (committed && (hasCards || ending._tag !== "Continue")) {
     turn.onMessageWaits();
   }

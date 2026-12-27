@@ -22,6 +22,7 @@ const firstMessageId = 2000;
 const replyTimeout = "30 seconds";
 const pollInterval = "100 millis";
 const pressPrefix = "press: ";
+const pressFirstPrefix = "press first: ";
 const pressForMessagePrefix = "press for a message: ";
 const waitEditPrefix = "wait-edit: ";
 const waitSecondsPrefix = "wait-seconds: ";
@@ -86,11 +87,16 @@ const pressShownButton = Effect.fnUntraced(function* pressShownButton(
     secrets,
     fakes,
     answersWith = "edit",
-  }: AfterPress & { readonly answersWith?: "edit" | "message" }
+    onFirstMessage = false,
+  }: AfterPress & {
+    readonly answersWith?: "edit" | "message";
+    readonly onFirstMessage?: boolean;
+  }
 ) {
-  const message = fakes
+  const withButton = fakes
     .sentTelegramMessages()
-    .findLast(({ buttons = [] }) => buttons.some(({ text }) => text === label));
+    .filter(({ buttons = [] }) => buttons.some(({ text }) => text === label));
+  const message = withButton.at(onFirstMessage ? 0 : -1);
   const button = message?.buttons?.find(({ text }) => text === label);
   const readAnswer = pressAnswerReader(fakes);
   const sentBefore = fakes.sentTelegramMessages().length;
@@ -250,6 +256,16 @@ export const sendAfterPress = Effect.fnUntraced(function* sendAfterPress(
         ...(yield* waitForEdit(
           Number(text.slice(waitEditPrefix.length)),
           afterPress
+        ))
+      );
+      continue;
+    }
+    if (text.startsWith(pressFirstPrefix)) {
+      lines.push(
+        ...(yield* pressShownButton(
+          text.slice(pressFirstPrefix.length),
+          index,
+          { ...afterPress, onFirstMessage: true }
         ))
       );
       continue;

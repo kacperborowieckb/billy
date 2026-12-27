@@ -31,7 +31,7 @@ export const showWithdrawnCards = (pendingApprovalIds: readonly string[]) =>
     { discard: true }
   );
 
-export const withdrawCardsOfRunningJob = (
+export const withdrawStepCardsOf = (
   eventId: string,
   { jobId, stepsDone }: EndedJob
 ) =>
@@ -42,6 +42,8 @@ export const withdrawCardsOfRunningJob = (
         jobTurnEventIdsUpTo(jobId, stepsDone + 1),
         [startPartToolName, offerFormToolName]
       )
-    ),
-    Effect.flatMap(showWithdrawnCards)
+    )
   );
+
+export const withdrawCardsOfRunningJob = (eventId: string, job: EndedJob) =>
+  withdrawStepCardsOf(eventId, job).pipe(Effect.flatMap(showWithdrawnCards));
