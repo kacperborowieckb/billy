@@ -3836,10 +3836,10 @@ One more run of 0.018 USD failed because of an error in the trial script. All 10
 | Restaurant tables | Sonnet 5.5 | Haiku 5.5: 18, `not_found`; 2, `timed_out` | 7, 45 s, 0.056 | `found` |
 
 - **Two runs stopped at a step with no effect.** After the change of the review, the doctor look-up ended as `needs_owner` (`unknown_effect`) at "Potwierdź swoje ustawienia", an answer of the cookie dialog of `znanylekarz.pl` that has two answers. The rule now knows such a dialog, and the next run ended as `found` (9 moves, 0.008 USD). The trains (10, 0.005) and the price filter (11, 0.016) also ended as `found` after that change. The model never set `sends`.
-- **The second stop came after the last fixes.** The flats, from the home page of `otodom.pl`, ended as `needs_owner` (`unknown_effect`) at the button "Kraków" (5 moves, 0.003 USD). It only opens a list of links, but nothing on the page says so. In the run of the table, the model used a link with the same name. From the list of results, as before, the flats ended as `found` (1 move, 0.002 USD). The tables also ended as `found` (7 moves, 0.056 USD).
+- **The second stop came after the last fixes.** The flats, from the home page of `otodom.pl`, ended as `needs_owner` (`unknown_effect`) at the button "Kraków" (5 moves, 0.003 USD). It only opens a list of links, but nothing on the page says so. In the run of the table, the model used a link with the same name. From the list of results, as before, the flats ended as `found` (1 move, 0.002 USD). The tables also ended as `found` (7 moves, 0.056 USD). On the final rule, the doctor (10 moves, 0.009 USD), the trains (10, 0.005), and the price filter (8, 0.011) ended as `found` too.
 - The flats started on the home page of `otodom.pl` here, and on the list of results before, so the moves are not comparable.
 - **Restaurant tables needed 3 runs.** In the first two (0.087 USD), the site answered 403 to the page of results. It gave the same to a plain visit from this machine with no model, so the rule is not the cause. The third run used the engine `browser-run` through a temporary Worker, which is deleted.
-- The table has the runs before the review. All 14 runs cost 0.27 USD of model calls and about 0.002 USD of browser time. The answers were not compared with the pictures.
+- The table has the runs before the review. All 17 runs cost 0.30 USD of model calls and about 0.002 USD of browser time. The answers were not compared with the pictures.
 
 ## Auto-review set
 
