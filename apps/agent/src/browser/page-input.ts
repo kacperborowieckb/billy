@@ -4,7 +4,7 @@ const scrollPixels = 700;
 
 export const browserWindow = { width: 1366, height: 900 };
 
-interface Point {
+export interface Point {
   readonly x: number;
   readonly y: number;
 }
@@ -21,8 +21,11 @@ export class PageInput {
     this.#send = send;
   }
 
-  async click(point: Point) {
-    await this.#mouse("mouseMoved", point);
+  moveTo(point: Point) {
+    return this.#mouse("mouseMoved", point);
+  }
+
+  async press(point: Point) {
     await this.#mouse("mousePressed", point);
     await this.#mouse("mouseReleased", point);
   }

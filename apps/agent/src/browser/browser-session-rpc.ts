@@ -5,6 +5,7 @@ import { BrowserFailed, browserFailedOf } from "./browser-failed.ts";
 import type { BrowserFailureReason } from "./browser-failed.ts";
 import type { BrowserLook, PagePicture } from "./browser-look.ts";
 import type { BrowserStep } from "./browser-step.ts";
+import type { SendClick, SendReport, ValueHold } from "./send-click.ts";
 
 export type BrowserAnswer<Value> =
   | { readonly _tag: "Answered"; readonly value: Value }
@@ -19,6 +20,8 @@ export interface BrowserSessionRpc {
   readonly look: (options: LookOptions) => Promise<BrowserAnswer<BrowserLook>>;
   readonly picture: () => Promise<BrowserAnswer<PagePicture>>;
   readonly run: (step: BrowserStep) => Promise<BrowserAnswer<null>>;
+  readonly holdValues: (hold: ValueHold) => Promise<BrowserAnswer<null>>;
+  readonly send: (click: SendClick) => Promise<BrowserAnswer<SendReport>>;
 }
 
 export const browserAnswerOf = async <Value>(
@@ -58,4 +61,6 @@ export const browserSessionOf = (
   look: (options) => askedOf(() => session.look(options)),
   picture: askedOf(() => session.picture()),
   run: (step) => Effect.asVoid(askedOf(() => session.run(step))),
+  holdValues: (hold) => Effect.asVoid(askedOf(() => session.holdValues(hold))),
+  send: (click) => askedOf(() => session.send(click)),
 });

@@ -23,6 +23,11 @@ import { isOnExcludedSite } from "../../src/browser/excluded-sites.ts";
 import type { ExcludedSites } from "../../src/browser/excluded-sites.ts";
 import { isSecret, personalDataOf } from "../../src/browser/personal-data.ts";
 import { frameNameOf } from "../../src/browser/read-page-tree.ts";
+import type {
+  SendClick,
+  SendReport,
+  ValueHold,
+} from "../../src/browser/send-click.ts";
 import { offeredOnly } from "../../src/browser/settled-text.ts";
 import { tapReasonOf } from "../../src/browser/tap-reason.ts";
 import type { ControlTraits, TapReason } from "../../src/browser/tap-reason.ts";
@@ -59,6 +64,12 @@ const fakeScreenshot = Uint8Array.from(
   atob(grayJpeg),
   (character) => character.codePointAt(0) ?? 0
 );
+
+interface FakeSend {
+  readonly accepts: string | undefined;
+  hasSent: boolean;
+  question?: string;
+}
 
 interface FakeElement {
   readonly element: Omit<BrowserElement, "number">;
@@ -227,6 +238,8 @@ class FakeTab {
   #visitedBefore = false;
   #elements: readonly FakeElement[] = [];
   #isDropped = false;
+  #hold: ValueHold | undefined;
+  #send: FakeSend | undefined;
 
   constructor(excludedSites: ExcludedSites, bookingSite: BookingSite) {
     this.#excludedSites = excludedSites;
@@ -274,6 +287,10 @@ class FakeTab {
 
   #isStopped({ method }: Pick<SiteRequest, "method">) {
     if (this.#stoppedSends === undefined || method === "GET") {
+      return false;
+    }
+    if (this.#send !== undefined && !this.#send.hasSent) {
+      this.#send.hasSent = true;
       return false;
     }
     this.#stoppedSends += 1;
@@ -370,6 +387,37 @@ class FakeTab {
     } finally {
       this.#elements = [];
     }
+  }
+
+  holdValues(hold: ValueHold) {
+    this.#failWhenDropped();
+    this.#stoppedSends ??= 0;
+    this.#hold = hold;
+  }
+
+  send({ element, accepts }: SendClick): SendReport {
+    this.#failWhenDropped();
+    const hold = this.#hold;
+    this.#hold = undefined;
+    if (hold === undefined) {
+      return { _tag: "NotClicked", detail: "nothing is ready to send" };
+    }
+    const send: FakeSend = { accepts, hasSent: false };
+    try {
+      const { click } = this.#usable(element);
+      this.#send = send;
+      click();
+    } catch (error) {
+      return { _tag: "NotClicked", detail: String(error) };
+    } finally {
+      this.#send = undefined;
+      this.#elements = [];
+    }
+    return {
+      _tag: "Clicked",
+      mayHaveSent: send.hasSent,
+      ...(send.question === undefined ? {} : { question: send.question }),
+    };
   }
 
   #act(step: BrowserStep) {
@@ -708,21 +756,26 @@ class FakeTab {
   }
 
   #submit({ action, controls, method, question, layerOverSubmit }: SiteForm) {
-    if (question !== undefined && layerOverSubmit === undefined) {
+    if (layerOverSubmit !== undefined) {
+      throw failed("element_not_usable", "a layer covers this element");
+    }
+    if (question !== undefined && question !== this.#send?.accepts) {
+      if (this.#send !== undefined) {
+        this.#send.question = question;
+      }
       return;
     }
-    const target = layerOverSubmit?.action ?? action;
     const fields = controls
       .filter(
         (control) => control.kind !== "checkbox" || this.#isTicked(control)
       )
       .map((control) => [control.name, this.#valueOf(control)] as const);
     if (method === "post") {
-      this.#open(target, { fields });
+      this.#open(action, { fields });
       return;
     }
     const query = new URLSearchParams(fields.map(([...field]) => field));
-    this.#open(`${target}?${query}`);
+    this.#open(`${action}?${query}`);
   }
 }
 
@@ -744,6 +797,8 @@ const fakeSession = (
     look: ({ screenshot }) => attempt(() => tab.look(screenshot)),
     picture: attempt(() => tab.picture()),
     run: (step) => attempt(() => tab.run(step)),
+    holdValues: (hold) => attempt(() => tab.holdValues(hold)),
+    send: (click) => attempt(() => tab.send(click)),
   };
 };
 

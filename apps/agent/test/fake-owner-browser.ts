@@ -6,6 +6,7 @@ import { BrowserEngine } from "../src/browser/browser-engine.ts";
 import { BrowserFailed } from "../src/browser/browser-failed.ts";
 import type { BrowserStep } from "../src/browser/browser-step.ts";
 import type { ExcludedSites } from "../src/browser/excluded-sites.ts";
+import type { SendClick } from "../src/browser/send-click.ts";
 
 interface Hold {
   readonly arrived: PromiseWithResolvers<undefined>;
@@ -13,6 +14,10 @@ interface Hold {
 }
 
 const heldStarts: Hold[] = [];
+
+const heldSends: Hold[] = [];
+
+const heldAfterSend: Hold[] = [];
 
 const heldSteps = new Map<BrowserStep["_tag"], Hold>();
 
@@ -48,6 +53,11 @@ export const fakeOwnerBrowser = {
     heldStarts.push(hold);
     return held;
   },
+  holdNextSend: (when: "before_the_click" | "after_the_click") => {
+    const { hold, ...held } = newHold();
+    (when === "before_the_click" ? heldSends : heldAfterSend).push(hold);
+    return held;
+  },
   holdNext: (step: BrowserStep["_tag"]) => {
     const { hold, ...held } = newHold();
     heldSteps.set(step, hold);
@@ -63,6 +73,8 @@ export const fakeOwnerBrowser = {
     });
     fakeOwnerBrowser.bookingSite.reset();
     heldStarts.length = 0;
+    heldSends.length = 0;
+    heldAfterSend.length = 0;
     heldSteps.clear();
   },
 };
@@ -118,6 +130,14 @@ export const fakeOwnerBrowserLayer = (shippedSites: ExcludedSites) =>
           picture: session.picture,
           run: (step: BrowserStep) =>
             Effect.andThen(stepArrives(step._tag), session.run(step)),
+          holdValues: session.holdValues,
+          send: (click: SendClick) =>
+            Effect.gen(function* sendEffect() {
+              yield* passing(heldSends.shift());
+              const report = yield* session.send(click);
+              yield* passing(heldAfterSend.shift());
+              return report;
+            }),
         };
       }),
     }))

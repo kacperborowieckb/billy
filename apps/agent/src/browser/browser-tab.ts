@@ -8,37 +8,31 @@ import type { BrowserStep } from "./browser-step.ts";
 import type { CdpConnection } from "./cdp-connection.ts";
 import { coveredDetailOf } from "./covered-element.ts";
 import type { ExcludedSites } from "./excluded-sites.ts";
+import { FormSender } from "./form-sender.ts";
 import { PageActivity } from "./page-activity.ts";
 import { browserWindow, PageInput } from "./page-input.ts";
 import { elementFailed, PageNodes } from "./page-nodes.ts";
 import { PageReader } from "./page-reader.ts";
 import { pageScreenshotOf } from "./page-screenshot.ts";
-import { attachToPage, blankPage, closeOtherPages } from "./page-target.ts";
+import { attachToPage, closeOtherPages } from "./page-target.ts";
 import type { FoundElement } from "./read-page-tree.ts";
 import { RequestGuard } from "./request-guard.ts";
 import { actsAlike, isSameElement } from "./same-element.ts";
+import type { SendClick, ValueHold } from "./send-click.ts";
 import { SocketGuard } from "./socket-guard.ts";
 import { steadyPictureOf } from "./steady-picture.ts";
+import { TabHistory } from "./tab-history.ts";
 
 const startingChromeFailures: ReadonlySet<string> = new Set([
   "net::ERR_CERT_VERIFIER_CHANGED",
   "net::ERR_NETWORK_CHANGED",
 ]);
 
+const hoverMillis = 100;
+
 const NavigationSchema = Schema.Struct({
   errorText: Schema.optional(Schema.String),
 });
-const HistorySchema = Schema.Struct({
-  currentIndex: Schema.Number,
-  entries: Schema.Array(
-    Schema.Struct({
-      id: Schema.Number,
-      url: Schema.String,
-      title: Schema.String,
-    })
-  ),
-});
-
 export interface TabRules {
   readonly excludedSites: ExcludedSites;
   readonly canStopSending: boolean;
@@ -58,7 +52,10 @@ export class BrowserTab {
     this.#send(method, params)
   );
   readonly #reader: PageReader;
-  readonly #errorPages = new Set<number>();
+  readonly #history = new TabHistory((method, params) =>
+    this.#send(method, params)
+  );
+  readonly #sender: FormSender;
   #found: readonly FoundElement[] = [];
 
   private constructor(
@@ -84,6 +81,13 @@ export class BrowserTab {
     this.#guard = guard;
     this.#sockets = sockets;
     this.#reader = new PageReader(connection, sessionId);
+    this.#sender = new FormSender({
+      connection,
+      guard,
+      activity,
+      input: this.#input,
+      placeOf: (element) => this.#sendPlaceOf(element),
+    });
   }
 
   static async open(
@@ -147,7 +151,7 @@ export class BrowserTab {
   picture() {
     return this.#guard.whileOnPermittedSites(() =>
       steadyPictureOf({
-        page: () => this.#currentPage(),
+        page: () => this.#history.currentPage(),
         screenshot: () => this.#screenshot(),
       })
     );
@@ -157,10 +161,38 @@ export class BrowserTab {
     return this.#guard.whileOnPermittedSites(() => this.#run(step));
   }
 
+  holdValues(hold: ValueHold) {
+    return this.#guard.whileOnPermittedSites(async () => {
+      await this.#stopSending();
+      this.#sender.holdValues(hold);
+    });
+  }
+
+  send(click: SendClick) {
+    return this.#guard.whileOnPermittedSites(async () => {
+      try {
+        return await this.#sender.sendOnce(click);
+      } finally {
+        this.#found = [];
+      }
+    });
+  }
+
+  async #sendPlaceOf(element: number) {
+    const target = await this.#usable(element);
+    if (target.formAddress !== undefined) {
+      throw elementFailed(
+        "element_not_usable",
+        "this element opens a form and does not send it"
+      );
+    }
+    return await this.#hoverOver(target);
+  }
+
   async #look({ screenshot }: LookOptions): Promise<BrowserLook> {
     const { text, parts, settledText, asksHumanProof, found } =
       await this.#reader.read();
-    const { url, title } = await this.#currentPage();
+    const { url, title } = await this.#history.currentPage();
     this.#found = found;
     const { status } = this.#activity;
     const { stoppedSends } = this.#guard;
@@ -214,7 +246,7 @@ export class BrowserTab {
         break;
       }
       case "Back": {
-        await this.#back();
+        await this.#history.back();
         break;
       }
       default: {
@@ -248,22 +280,14 @@ export class BrowserTab {
     const leavesPage = Schema.is(
       Schema.Struct({ type: Schema.Literal("beforeunload") })
     )(params);
+    const isAccepted = this.#sender.acceptsQuestion(params);
     try {
-      await this.#send("Page.handleJavaScriptDialog", { accept: leavesPage });
+      await this.#send("Page.handleJavaScriptDialog", {
+        accept: leavesPage || isAccepted,
+      });
     } catch (error) {
       console.warn("A dialog of a page was not answered", error);
     }
-  }
-
-  async #history() {
-    return Schema.decodeUnknownSync(HistorySchema)(
-      await this.#send("Page.getNavigationHistory")
-    );
-  }
-
-  async #currentPage() {
-    const { currentIndex, entries } = await this.#history();
-    return entries[currentIndex] ?? { id: -1, url: blankPage, title: "" };
   }
 
   #screenshot() {
@@ -285,15 +309,15 @@ export class BrowserTab {
   }
 
   async #navigate(url: string) {
-    const before = await this.#currentPage();
+    const before = await this.#history.currentPage();
     const { errorText } = Schema.decodeUnknownSync(NavigationSchema)(
       await this.#send("Page.navigate", { url })
     );
     if (errorText !== undefined) {
       await this.#activity.settled();
-      const errorPage = await this.#currentPage();
+      const errorPage = await this.#history.currentPage();
       if (errorPage.id !== before.id) {
-        this.#errorPages.add(errorPage.id);
+        this.#history.markErrorPage(errorPage.id);
       }
     }
     return errorText;
@@ -330,9 +354,17 @@ export class BrowserTab {
       : this.#open(found.formAddress));
   }
 
-  async #clickOn({ backendNodeId, element }: FoundElement) {
-    const { point, hitNodeId, undoScroll } =
-      await this.#nodes.clickPointOf(backendNodeId);
+  async #clickOn(found: FoundElement) {
+    const { point, undoScroll } = await this.#hoverOver(found);
+    await this.#input.press(point);
+    await undoScroll();
+  }
+
+  async #hoverOver({ backendNodeId, element }: FoundElement) {
+    const { point, undoScroll } = await this.#nodes.clickPointOf(backendNodeId);
+    await this.#input.moveTo(point);
+    await scheduler.wait(hoverMillis);
+    const hitNodeId = await this.#nodes.nodeAt(point);
     const page = await this.#reader.readAgain();
     if (!page.isInside(hitNodeId, backendNodeId)) {
       throw elementFailed(
@@ -347,8 +379,7 @@ export class BrowserTab {
         "a click on this element reaches a different element"
       );
     }
-    await this.#input.click(point);
-    await undoScroll();
+    return { point, undoScroll };
   }
 
   async #type(number: number, text: string) {
@@ -377,22 +408,6 @@ export class BrowserTab {
       );
     }
     await this.#nodes.chooseOption(backendNodeId, option);
-  }
-
-  async #back() {
-    const { currentIndex, entries } = await this.#history();
-    const earlier = entries
-      .slice(0, currentIndex)
-      .findLast(
-        ({ id, url }) => url !== blankPage && !this.#errorPages.has(id)
-      );
-    if (earlier === undefined) {
-      throw new BrowserFailed({
-        reason: "no_earlier_page",
-        detail: "this is the first page",
-      });
-    }
-    await this.#send("Page.navigateToHistoryEntry", { entryId: earlier.id });
   }
 
   async #followNewWindow() {

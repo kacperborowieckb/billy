@@ -130,10 +130,8 @@ export class PageNodes {
         );
       }
     );
-    const point = await this.#restingPointOf(backendNodeId);
     return {
-      point,
-      hitNodeId: await this.#nodeAt(point),
+      point: await this.#restingPointOf(backendNodeId),
       undoScroll: () => ignoreRefused(undo()),
     };
   }
@@ -216,7 +214,7 @@ export class PageNodes {
     ).cssLayoutViewport;
   }
 
-  async #nodeAt({ x, y }: Point) {
+  async nodeAt({ x, y }: Point) {
     const { pageX, pageY } = await this.#window();
     return Schema.decodeUnknownSync(HitSchema)(
       await unlessRefused(
