@@ -94,6 +94,6 @@ A record gives the reason for a choice. The current rules of an area are in [doc
 - [0154: Self-hosting is a clone and one command](0154-self-hosting-is-a-clone-and-one-command.md)
 - [0155: The person makes the Telegram bot in BotFather](0155-the-person-makes-the-telegram-bot-in-botfather.md)
 - [0156: An update keeps the settings of the Operator](0156-an-update-keeps-the-settings-of-the-operator.md)
-- [0157: Setup adds the real Chrome after the first message](0157-setup-adds-the-real-chrome-after-the-first-message.md)
 - [0158: Form actions of the browser: a step with an unknown effect needs a tap, and a Form Card sends one exact form](0158-form-actions-of-the-browser.md)
 - [0159: Contact Details are a store of their own](0159-contact-details-are-a-store-of-their-own.md)
+- [0160: Chrome starts from a machine snapshot, with no Docker](0160-chrome-starts-from-a-machine-snapshot.md)

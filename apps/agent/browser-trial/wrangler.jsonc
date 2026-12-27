@@ -12,11 +12,7 @@
     "BROWSER_EXCLUDED_SITES": ["excluded.test"],
   },
   "containers": [
-    {
-      "class_name": "OwnerComputer",
-      "scheduling_policy": "durable_object",
-      "images": { "chrome": { "dockerfile": "../owner-computer/Dockerfile" } },
-    },
+    { "class_name": "OwnerComputer", "scheduling_policy": "durable_object" },
   ],
   "dev": { "enable_containers": false },
   "durable_objects": {

@@ -70,19 +70,13 @@ const readRun = ({ args, options }: ChildProcess.StandardCommand) => {
 };
 
 export const createFakeWrangler = (
-  answer: (run: WranglerRun) => WranglerAnswer,
-  answerDocker: (args: readonly string[]) => WranglerAnswer
+  answer: (run: WranglerRun) => WranglerAnswer
 ) => {
   const runs: WranglerRun[] = [];
   return {
     runs: runs as readonly WranglerRun[],
     spawner: ChildProcessSpawner.make((command) =>
       Effect.sync(() => {
-        const { command: program, args } =
-          command as ChildProcess.StandardCommand;
-        if (program === "docker") {
-          return handleOf(answerDocker(args.map(String)));
-        }
         const run = readRun(command as ChildProcess.StandardCommand);
         runs.push(run);
         return handleOf(answer(run));

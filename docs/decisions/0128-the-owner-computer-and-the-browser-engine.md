@@ -16,7 +16,7 @@ This record moves "a computer for each Owner" in the [vision](../product/vision.
 4. **Billy's code controls each engine from the Worker side** through the Chrome DevTools Protocol. The machine has no code of Billy that decides something. So one driver serves each engine.
 5. **Chrome runs with its own sandbox on**, as a user without root rights. The flag `--no-sandbox` is not permitted.
 6. **The Durable Object holds the browser connection itself**, inside the call that does the work. It does not pass the connection to a different client (see Dropped connections).
-7. **A machine snapshot is not a store of Owner data.** A Worker cannot delete a snapshot, a snapshot works only with its own image version, and it expires after 30 days.
+7. **A machine snapshot is not a store of Owner data.** A Worker cannot delete a snapshot, and it expires after 30 days. The machine starts from a snapshot that holds only Chrome ([0160](0160-chrome-starts-from-a-machine-snapshot.md)).
 8. **`read_page` stays on Browser Run** ([0111](0111-page-read-and-found-url.md)). It is cheaper and faster for plain text.
 
 ## What the trial showed
@@ -83,8 +83,6 @@ The machine and Chrome were ready 2 to 10 seconds after a cold start. The first 
 
 - The site results come from one place, one day, and a few visits to each site. A site can change its rules on any day. Later on the same day, Ceneo, Etsy, and TheFork also asked for a human check, so 19 of 23 sites opened ([Browser](../verification/agent.md#browser-with-real-engines)).
 - The container policy that lets a Durable Object pick the image (`durable_object`) is in public beta.
-- A deploy needs Docker, or an image that is already in a registry.
-- We must update Chrome ourselves: a new image for each Chrome release.
 
 ## Revisit if
 
@@ -94,4 +92,4 @@ The machine and Chrome were ready 2 to 10 seconds after a cold start. The first 
 
 ## Rollback
 
-Set the engine to `browser-run`, and delete the container application and its images.
+Set the engine to `browser-run`.

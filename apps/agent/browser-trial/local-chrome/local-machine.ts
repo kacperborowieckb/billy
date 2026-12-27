@@ -28,9 +28,9 @@ const startChrome = async (
 };
 
 export class LocalMachine {
-  readonly images = { chrome: "local-chrome" };
   readonly #chromesUrl: string;
   #chromeId: Promise<string> | undefined;
+  #stopped = Promise.withResolvers<undefined>();
 
   constructor(chromesUrl: string) {
     this.#chromesUrl = chromesUrl;
@@ -41,7 +41,12 @@ export class LocalMachine {
   }
 
   start({ env }: ContainerStartupOptions) {
+    this.#stopped = Promise.withResolvers<undefined>();
     this.#chromeId = startChrome(this.#chromesUrl, env);
+  }
+
+  monitor() {
+    return this.#stopped.promise;
   }
 
   // oxlint-disable-next-line class-methods-use-this
@@ -52,6 +57,7 @@ export class LocalMachine {
   async destroy() {
     const chromeId = this.#chromeId;
     this.#chromeId = undefined;
+    this.#stopped.resolve(undefined);
     if (chromeId === undefined) {
       return;
     }

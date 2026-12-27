@@ -1,10 +1,8 @@
 import type {
-  FakeImage,
   FakeWorker,
   WorkerBinding,
 } from "../fake-cloudflare/account-contents.ts";
 import { fakeId } from "../fake-cloudflare/fake-ids.ts";
-import { digestOf } from "../fake-cloudflare/image-reference.ts";
 import type { WranglerRun } from "./fake-wrangler.ts";
 
 const varBinding = ([name, value]: readonly [string, unknown]): WorkerBinding =>
@@ -30,38 +28,17 @@ const settingsIn = (config: Readonly<Record<string, unknown>>) => ({
   ...(config["cache"] === undefined ? {} : { cache_options: config["cache"] }),
 });
 
-const imageIn = (
-  { containers }: WranglerRun["config"],
-  images: readonly FakeImage[]
-) => {
-  const reference = containers?.[0]?.images.chrome.image;
-  return images.find((image) =>
-    reference?.endsWith(`/${image.repository}@${digestOf(image)}`)
-  );
-};
-
-const keepsContainer = (args: readonly string[]) =>
-  args.join(" ").includes("--containers-rollout none");
-
-const containerAfterDeploy = (
-  { args, config }: Pick<WranglerRun, "args" | "config">,
-  earlier: FakeWorker | undefined,
-  images: readonly FakeImage[]
-): Pick<FakeWorker, "container"> => {
-  const image = imageIn(config, images);
-  if (!keepsContainer(args) && image !== undefined) {
-    const applicationName = `${config.name}-ownercomputer`;
-    return { container: { applicationName, image } };
-  }
-  return keepsContainer(args) && earlier?.container !== undefined
-    ? { container: earlier.container }
-    : {};
-};
+const containerIn = ({
+  name,
+  containers,
+}: WranglerRun["config"]): Pick<FakeWorker, "container"> =>
+  containers === undefined
+    ? {}
+    : { container: { applicationName: `${name}-ownercomputer` } };
 
 export const workerAfterDeploy = (
-  { args, config, secrets }: WranglerRun,
-  earlier: FakeWorker | undefined,
-  images: readonly FakeImage[]
+  { config, secrets }: WranglerRun,
+  earlier: FakeWorker | undefined
 ): FakeWorker => {
   const { name, vars } = config;
   const objects = config.durable_objects?.bindings ?? [];
@@ -106,7 +83,7 @@ export const workerAfterDeploy = (
     hasPreviewUrls:
       (config as { readonly preview_urls?: boolean }).preview_urls ?? true,
     ...(earlier?.crons === undefined ? {} : { crons: earlier.crons }),
-    ...containerAfterDeploy({ args, config }, earlier, images),
+    ...containerIn(config),
     deployments: (earlier?.deployments ?? 0) + 1,
   };
 };

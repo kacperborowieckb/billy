@@ -1,10 +1,10 @@
 # 0157: Setup adds the real Chrome after the first message
 
-Status: accepted
+Status: superseded by [0160](../0160-chrome-starts-from-a-machine-snapshot.md)
 
 Date: 2026-12-26
 
-Issue [#1241](https://github.com/kacperborowieckb/billy/issues/1241), part of the spec [#189](https://github.com/kacperborowieckb/billy/issues/189). The current rules are in [Self-hosting](../areas/self-hosting.md#chrome). This replaces the consequence of [0156](0156-an-update-keeps-the-settings-of-the-operator.md) that an update never changes the container of the Owner Computer.
+Issue [#1241](https://github.com/kacperborowieckb/billy/issues/1241), part of the spec [#189](https://github.com/kacperborowieckb/billy/issues/189). The current rules are in [Self-hosting](../../areas/self-hosting.md#chrome). This replaces the consequence of [0156](../0156-an-update-keeps-the-settings-of-the-operator.md) that an update never changes the container of the Owner Computer.
 
 ## Decision
 

@@ -8,6 +8,7 @@ export interface FakeBillyBehavior {
   readonly firstMessage?: "sent" | "failed" | "waiting";
   readonly requestsBeforeNewVersion?: number;
   readonly isNewVersionBroken?: boolean;
+  readonly chrome?: "cut" | "failed" | "ready";
 }
 
 export const createFakeBilly = ({
@@ -20,6 +21,7 @@ export const createFakeBilly = ({
     firstMessage = "sent",
     requestsBeforeNewVersion = 2,
     isNewVersionBroken = false,
+    chrome = "ready",
   },
 }: {
   readonly url: string;
@@ -75,6 +77,21 @@ export const createFakeBilly = ({
     return Response.json({ webhook: "set", botUsername: bot.username });
   };
 
+  let isChromeCut = chrome === "cut";
+
+  const answerChrome = () => {
+    if (isChromeCut) {
+      isChromeCut = false;
+      throw new TypeError("The connection was cut.");
+    }
+    return chrome === "failed"
+      ? Response.json(
+          { error: "Chrome could not be installed" },
+          { status: 502 }
+        )
+      : Response.json({ chrome: "ready" });
+  };
+
   const answers: Readonly<
     Record<string, (request: Request) => Promise<Response> | Response>
   > = {
@@ -86,6 +103,7 @@ export const createFakeBilly = ({
       return Response.json({ commit: commits.at(-1) || null });
     },
     "/operator/telegram-webhook/set": answerWebhook,
+    "/operator/chrome/prepare": answerChrome,
     "/operator/claim": ({ method }) => answerClaim(method),
   };
 

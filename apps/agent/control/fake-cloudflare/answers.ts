@@ -63,6 +63,11 @@ export const refusals = {
     code: 1609,
     message: '{"error":"APPLICATION_NOT_FOUND"}',
   },
+  snapshotMissing: {
+    status: 404,
+    code: 1000,
+    message: '{"error":"SNAPSHOT_NOT_FOUND"}',
+  },
   bucketMissing: {
     status: 404,
     code: 10_006,

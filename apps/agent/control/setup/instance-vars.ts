@@ -4,7 +4,6 @@ import {
   browserEngineVar,
   BrowserEngineNameSchema,
 } from "../../src/browser/browser-engine-name.ts";
-import type { BrowserEngineName } from "../../src/browser/browser-engine-name.ts";
 import {
   ExcludedSitesSchema,
   excludedSitesVar,
@@ -19,11 +18,7 @@ import {
   webSearchProviderVar,
   WebSearchSettingSchema,
 } from "../../src/web-search/web-search.ts";
-import {
-  readSetupRecord,
-  setupRecordOf,
-  setupRecordVar,
-} from "./instance-settings.ts";
+import { setupRecordOf, setupRecordVar } from "./instance-settings.ts";
 import type { Values } from "./instance-settings.ts";
 import { modelVarsOf } from "./model-choice.ts";
 import { deployedCommitOf } from "./release.ts";
@@ -34,10 +29,6 @@ import { unusableSettingText } from "./setup-texts.ts";
 export const publicUrlVar = "EDGE_PUBLIC_URL";
 
 export const deployedCommitVar = "DEPLOYED_COMMIT";
-
-const engineWithNoContainer: BrowserEngineName = "browser-run";
-
-const engineWithOwnChrome: BrowserEngineName = "computer";
 
 export const varsOfInstance: ReadonlySet<string> = new Set([
   browserEngineVar,
@@ -69,7 +60,6 @@ export const firstVarsOf = ({
   readonly workerUrl: string;
 }): Values => ({
   ...without(varsOfRelease, shipped.vars ?? {}),
-  [browserEngineVar]: engineWithNoContainer,
   ...modelVarsOf(modelPath, accountId),
   [publicUrlVar]: workerUrl,
 });
@@ -84,27 +74,6 @@ export const withReleaseVars = (vars: Values, release: Release): Values => ({
     without(varsOfInstance, withoutReleaseVars(release.committed.vars ?? {})),
     release.commit
   ),
-});
-
-const withChromeImage = (vars: Values, chromeImage: string): Values => ({
-  ...vars,
-  [setupRecordVar]: {
-    ...(readSetupRecord(vars) ?? { settings: {} }),
-    chromeImage,
-  },
-});
-
-export const withChromeImageOf = (running: Values, vars: Values) => {
-  const chromeImage = readSetupRecord(running)?.chromeImage;
-  return chromeImage === undefined ? vars : withChromeImage(vars, chromeImage);
-};
-
-export const usesOwnChrome = (vars: Values) =>
-  vars[browserEngineVar] === engineWithOwnChrome;
-
-export const withOwnChrome = (vars: Values, chromeImage: string): Values => ({
-  ...withChromeImage(vars, chromeImage),
-  [browserEngineVar]: engineWithOwnChrome,
 });
 
 const modelSecretNames: ReadonlySet<string> = new Set(

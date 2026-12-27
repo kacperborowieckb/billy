@@ -1,10 +1,9 @@
 import { DurableObject } from "cloudflare:workers";
-import { Schema } from "effect";
 
 import { KeyedQueue } from "../mcp/keyed-queue.ts";
 import type { BrowserVisitor } from "./browser-engine.ts";
 import { BrowserFailed } from "./browser-failed.ts";
-import { browserAnswerOf } from "./browser-session-rpc.ts";
+import { browserAnswerOf, valueOfAnswer } from "./browser-session-rpc.ts";
 import type {
   BrowserAnswer,
   BrowserSessionRpc,
@@ -12,20 +11,20 @@ import type {
 import { BrowserTabSession } from "./browser-tab-session.ts";
 import { BrowserTab } from "./browser-tab.ts";
 import { CdpConnection } from "./cdp-connection.ts";
+import { ChromeSnapshots } from "./chrome-snapshots.ts";
+import { stopMachine } from "./computer-machine.ts";
 import { devtoolsSocketOf } from "./devtools-socket.ts";
 import type { ExcludedSites } from "./excluded-sites.ts";
 import { SessionEnd } from "./session-end.ts";
+import {
+  MachineLostError,
+  startChromeMachine,
+} from "./start-chrome-machine.ts";
 
 const machineQueue = "machine";
-const imageName = "chrome";
-const devtoolsPort = 8080;
-const machine = { vcpu: 2, memoryMib: 6144, diskMb: 8000 };
-const inactivityTimeoutMillis = 60_000;
-const startTimeoutMillis = 4 * 60 * 1000;
-const readyTimeoutMillis = 1500;
-const readyRetryMillis = 500;
+const startTimeoutMillis = 60_000;
 
-const VersionSchema = Schema.Struct({ webSocketDebuggerUrl: Schema.String });
+const snapshotKeeperName = "chrome-snapshot-keeper";
 
 export interface ComputerVisit extends BrowserVisitor {
   readonly excludedSites: ExcludedSites;
@@ -37,8 +36,14 @@ export interface BrowserUser {
   readonly use: (session: BrowserSessionRpc) => Promise<void>;
 }
 
+export interface ComputerBindings {
+  readonly OWNER_COMPUTER: DurableObjectNamespace<OwnerComputer>;
+}
+
+export const chromeSnapshotKeeperOf = ({ OWNER_COMPUTER }: ComputerBindings) =>
+  OWNER_COMPUTER.getByName(snapshotKeeperName);
+
 interface MachineSession {
-  readonly container: Container;
   readonly visit: ComputerVisit;
   readonly user: BrowserUser;
   readonly session: SessionEnd;
@@ -52,48 +57,16 @@ const endWithItsUser = async (user: BrowserUser, session: SessionEnd) => {
   }
 };
 
-const debuggerPathOf = async (port: Fetcher) => {
-  const response = await port.fetch("http://localhost/json/version", {
-    signal: AbortSignal.timeout(readyTimeoutMillis),
-  });
-  const { webSocketDebuggerUrl } = Schema.decodeUnknownSync(VersionSchema)(
-    await response.json()
-  );
-  return new URL(webSocketDebuggerUrl).pathname;
-};
-
-const startMachine = async (
-  container: Container,
-  { locale, timeZone }: BrowserVisitor
-) => {
-  const image = container.images[imageName];
-  if (image === undefined) {
-    throw new BrowserFailed({
-      reason: "engine_unavailable",
-      detail: `the Worker configuration names no image "${imageName}"`,
-    });
-  }
-  container.start({
-    image,
-    instance: machine,
-    enableInternet: true,
-    env: { TZ: timeZone, BROWSER_LOCALE: locale },
-  });
-  await container.setInactivityTimeout(inactivityTimeoutMillis);
-};
-
-const stopMachine = async (container: Container) => {
-  if (container.running) {
-    await container.destroy();
-  }
-};
-
-export class OwnerComputer extends DurableObject<unknown> {
+export class OwnerComputer extends DurableObject<ComputerBindings> {
   protected readonly startTimeoutMillis: number = startTimeoutMillis;
 
   private readonly queue = new KeyedQueue();
 
   private readonly sessions = new Set<SessionEnd>();
+
+  private readonly snapshots = new ChromeSnapshots(this.ctx.storage, () =>
+    this.configuredMachine()
+  );
 
   protected machine(): Container | undefined {
     return this.ctx.container;
@@ -108,12 +81,22 @@ export class OwnerComputer extends DurableObject<unknown> {
     this.ctx.waitUntil(endWithItsUser(user, session).catch(() => null));
     try {
       return await browserAnswerOf(async () => {
-        await this.inTurn(session, () => this.runMachine(visit, user, session));
+        await this.inTurn(session, () =>
+          this.runMachine({ visit, user, session })
+        );
         return null;
       }, "engine_unavailable");
     } finally {
       this.sessions.delete(session);
     }
+  }
+
+  usableChromeSnapshot(lostId?: string): Promise<BrowserAnswer<string>> {
+    return this.untilMade(() => this.snapshots.usableId(lostId));
+  }
+
+  freshChromeSnapshot(): Promise<BrowserAnswer<string>> {
+    return this.untilMade(() => this.snapshots.freshId());
   }
 
   async destroyMachine(): Promise<void> {
@@ -126,6 +109,12 @@ export class OwnerComputer extends DurableObject<unknown> {
         await stopMachine(container);
       }
     });
+  }
+
+  private untilMade(snapshotId: () => Promise<string>) {
+    const answer = browserAnswerOf(snapshotId, "engine_unavailable");
+    this.ctx.waitUntil(answer);
+    return answer;
   }
 
   private async inTurn(session: SessionEnd, work: () => Promise<void>) {
@@ -141,19 +130,40 @@ export class OwnerComputer extends DurableObject<unknown> {
     ]);
   }
 
-  private async runMachine(
-    visit: ComputerVisit,
-    user: BrowserUser,
-    session: SessionEnd
+  private async runMachine(machineSession: MachineSession) {
+    const { session } = machineSession;
+    const snapshotId = await this.chromeSnapshotFor(session);
+    try {
+      await this.runFromSnapshot(snapshotId, machineSession);
+    } catch (error) {
+      if (!(error instanceof MachineLostError)) {
+        throw error;
+      }
+      const newId = await this.chromeSnapshotFor(session, snapshotId);
+      await this.runFromSnapshot(newId, machineSession);
+    }
+  }
+
+  private async chromeSnapshotFor(session: SessionEnd, lostId?: string) {
+    const answer = await Promise.race([
+      chromeSnapshotKeeperOf(this.env).usableChromeSnapshot(lostId),
+      session.promise,
+    ]);
+    session.throwIfEnded();
+    return valueOfAnswer(answer as BrowserAnswer<string>);
+  }
+
+  private async runFromSnapshot(
+    snapshotId: string,
+    machineSession: MachineSession
   ) {
     const container = this.configuredMachine();
     await stopMachine(container);
     try {
-      await user.machineStarts();
-      await startMachine(container, visit);
+      await machineSession.user.machineStarts();
       await Promise.race([
-        this.withConnection({ container, visit, user, session }),
-        session.promise,
+        this.withConnection(container, snapshotId, machineSession),
+        machineSession.session.promise,
       ]);
     } finally {
       await stopMachine(container);
@@ -171,14 +181,18 @@ export class OwnerComputer extends DurableObject<unknown> {
     return container;
   }
 
-  private async withConnection({
-    container,
-    visit: { excludedSites },
-    user,
-    session,
-  }: MachineSession) {
-    const port = container.getTcpPort(devtoolsPort);
-    const path = await this.waitForDebuggerPath(port, session);
+  private async withConnection(
+    container: Container,
+    snapshotId: string,
+    { visit, user, session }: MachineSession
+  ) {
+    const { port, path } = await startChromeMachine({
+      container,
+      snapshotId,
+      visitor: visit,
+      timeoutMillis: this.startTimeoutMillis,
+      session,
+    });
     session.throwIfEnded();
     const connection = new CdpConnection(
       devtoolsSocketOf(
@@ -189,7 +203,7 @@ export class OwnerComputer extends DurableObject<unknown> {
     );
     try {
       session.throwIfEnded();
-      const tab = await BrowserTab.open(connection, excludedSites);
+      const tab = await BrowserTab.open(connection, visit.excludedSites);
       await Promise.race([
         user.use(new BrowserTabSession(tab)),
         session.promise,
@@ -197,23 +211,5 @@ export class OwnerComputer extends DurableObject<unknown> {
     } finally {
       connection.close();
     }
-  }
-
-  private async waitForDebuggerPath(port: Fetcher, session: SessionEnd) {
-    const deadline = Date.now() + this.startTimeoutMillis;
-    while (Date.now() < deadline) {
-      session.throwIfEnded();
-      try {
-        // oxlint-disable-next-line no-await-in-loop
-        return await debuggerPathOf(port);
-      } catch {
-        // oxlint-disable-next-line no-await-in-loop
-        await scheduler.wait(readyRetryMillis);
-      }
-    }
-    throw new BrowserFailed({
-      reason: "engine_unavailable",
-      detail: "Chrome did not start on the Owner Computer",
-    });
   }
 }

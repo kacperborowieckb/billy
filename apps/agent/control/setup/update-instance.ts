@@ -7,6 +7,7 @@ import {
 } from "../../src/model-gateway/model-access.ts";
 import type { ModelPath } from "../../src/model-gateway/model-access.ts";
 import type { AccountApi } from "../cloudflare/cloudflare-api.ts";
+import { isLinkedToContainer } from "../instance/container-application.ts";
 import type { InstanceNames } from "../instance/instance-names.ts";
 import type { InstanceWorker } from "../instance/instance-worker.ts";
 import { askForModel } from "./ask-for-values.ts";
@@ -29,7 +30,6 @@ import {
   firstVarsOf,
   stopWhenVarIsUnusable,
   varsOfInstance,
-  withChromeImageOf,
   without,
   withoutReleaseVars,
   withReleaseVars,
@@ -134,7 +134,7 @@ const planUpdate = Effect.fnUntraced(function* planUpdate(
     ...Option.match(model, { onNone: () => ({}), onSome: modelSecretOf }),
   };
   return {
-    vars: withChromeImageOf(worker.vars, withReleaseVars(vars, release)),
+    vars: withReleaseVars(vars, release),
     secrets,
     kept,
     replacedByEdit,
@@ -169,7 +169,8 @@ export const updateInstance = Effect.fnUntraced(function* updateInstance(
 
   if (
     hasNothingToDeploy(update, plan) &&
-    (yield* runsNewestVersion(api, worker.name))
+    (yield* runsNewestVersion(api, worker.name)) &&
+    (yield* isLinkedToContainer(api, names))
   ) {
     yield* finishStoppedDeploy(
       api,

@@ -189,7 +189,6 @@ export const createFakeCloudflare = (
     changes: changes as readonly string[],
     accountIdOf: (name: string) => accountNamed(name).id,
     resourcesOf: (name: string) => resourceLines(accountNamed(name)),
-    imagesOf: (name: string) => accountNamed(name).contents.images,
     workerOf: (name: string, workerName: string) =>
       accountNamed(name).contents.workers.find(
         (worker) => worker.name === workerName

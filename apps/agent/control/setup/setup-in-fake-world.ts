@@ -12,7 +12,6 @@ import { createFakeCloudflare } from "../fake-cloudflare/fake-cloudflare.ts";
 import { instanceNamesOf } from "../instance/instance-names.ts";
 import { createFakeBilly } from "./fake-billy.ts";
 import type { FakeBilly, FakeBillyBehavior } from "./fake-billy.ts";
-import { createFakeDocker, taggedFakeImageOf } from "./fake-docker.ts";
 import { fakeRelease } from "./fake-release.ts";
 import { createFakeTelegram } from "./fake-telegram.ts";
 import type { FakeBot } from "./fake-telegram.ts";
@@ -78,7 +77,6 @@ export const createFakeWorld = ({
   const telegram = createFakeTelegram({ [goodValues.botToken]: theBot });
   const billys = new Map<string, FakeBilly>();
   const skipping = createSkippingClock(Date.parse("2026-12-26T10:00:00.000Z"));
-  const docker = createFakeDocker();
   let refusedWrangler:
     | {
         readonly output: string;
@@ -144,11 +142,7 @@ export const createFakeWorld = ({
   const deploy = (run: WranglerRun) => {
     const { name, vars } = run.config;
     const earlier = cloudflare.workerOf(accountName, name);
-    const worker = workerAfterDeploy(
-      run,
-      earlier,
-      cloudflare.imagesOf(accountName)
-    );
+    const worker = workerAfterDeploy(run, earlier);
     cloudflare.putWorker(accountName, worker);
     makeContainerApplication(worker);
     if (!stopsAfterUpload) {
@@ -174,13 +168,7 @@ export const createFakeWorld = ({
         ? { exitCode: 1, output: "The Worker was only partially updated." }
         : { exitCode: 0, output: "" };
     }
-    if (command === "containers") {
-      const image = taggedFakeImageOf(run.args[2] ?? "");
-      cloudflare.changeContents(accountName, (contents) => ({
-        ...contents,
-        images: [...contents.images, image],
-      }));
-    } else if (command === "triggers") {
+    if (command === "triggers") {
       deployTriggers(run);
     } else {
       cloudflare.migrateDatabase(
@@ -189,7 +177,7 @@ export const createFakeWorld = ({
       );
     }
     return { exitCode: 0, output: "" };
-  }, docker.answer);
+  });
 
   const takeNewSecret = async (request: Request) => {
     const worker = new URL(request.url).pathname.match(
@@ -317,7 +305,6 @@ export const createFakeWorld = ({
     cloudflare,
     bot: theBot,
     wrangler,
-    docker,
     setUp,
     billyOf: (instance: string) =>
       billys.get(
