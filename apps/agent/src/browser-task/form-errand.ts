@@ -9,6 +9,7 @@ import type {
   FormFact,
   FormStopReason,
 } from "../prepared-form/prepared-form.ts";
+import { lastClickedIn } from "../prepared-form/saved-path.ts";
 import type { HandOverMove, PrepareFormMove } from "./browser-moves.ts";
 import { pageOf } from "./browser-task-end.ts";
 import { isBlockReason } from "./browser-task-result.ts";
@@ -73,7 +74,9 @@ export const prepare = Effect.fnUntraced(function* prepare(
     errand,
     path: state.path,
     pathOnAddress: state.pathOnAddress,
-    nextStepNeedsData: state.nextStepNeedsData,
+    buttonThatNeedsData: state.nextStepNeedsData
+      ? lastClickedIn(state.path)
+      : undefined,
   });
   switch (result._tag) {
     case "Refused": {

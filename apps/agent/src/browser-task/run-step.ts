@@ -39,7 +39,7 @@ const lastStepNote =
   "this can be the last step, and the person does it. Call prepare_form with it as submit.";
 
 const sendingStoppedNote =
-  "The page tried to send data. Code stopped it, so the site got nothing.";
+  "The page tried to send data. Code stopped it, so the site got nothing. Go on when the page goes on. When it cannot, finish with blocked.";
 
 const refusedInFormNotes: Readonly<Partial<Record<CommitReason, string>>> = {
   asks_name: personalFieldNote,
@@ -123,7 +123,12 @@ const lookAfterRun = Effect.fnUntraced(function* lookAfterRun(
   if (isSameAsBefore) {
     state.history.push(nothingChangedNote);
   }
-  state.nextStepNeedsData = stoppedSendsOf(state) > stoppedBefore;
+  state.lastStepTriedToSend = stoppedSendsOf(state) > stoppedBefore;
+  state.nextStepNeedsData =
+    isSameAsBefore && (state.nextStepNeedsData || state.lastStepTriedToSend);
+  if (state.lastStepTriedToSend) {
+    state.history.push(sendingStoppedNote);
+  }
   state.openRule.sawPage(look.url);
   return look;
 });
@@ -171,9 +176,6 @@ export const runStep = Effect.fnUntraced(function* runStep(
   const look = yield* ran._tag === "Ran"
     ? lookAfterRun(state, ran.step)
     : lookAfterFailure(state);
-  if (state.nextStepNeedsData) {
-    state.history.push(sendingStoppedNote);
-  }
   state.appeared = appearedOn(look, before);
   return yield* endOfBlockIn(state, look);
 });

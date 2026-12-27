@@ -101,7 +101,10 @@ const finish = Effect.fnUntraced(function* finish(
     if (problem !== undefined) {
       return failedEnd(problem, state);
     }
-    if (state.nextStepNeedsData) {
+    if (
+      state.nextStepNeedsData ||
+      (result === "blocked" && state.lastStepTriedToSend)
+    ) {
       return { outcome: "needs_owner", reason: "sending_stopped", page };
     }
     return result === "blocked"
@@ -246,6 +249,7 @@ const browseAfterDrop = (state: TaskState, request: BrowserTaskRequest) => {
   state.appeared = [];
   state.path = [];
   state.nextStepNeedsData = false;
+  state.lastStepTriedToSend = false;
   state.progress.startOver();
   state.history.push(reconnectedNote);
   return browse(state, request);

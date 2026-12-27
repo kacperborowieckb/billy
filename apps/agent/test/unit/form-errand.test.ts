@@ -368,6 +368,16 @@ describe("a form errand", () => {
     expect(sent).toStrictEqual([]);
   });
 
+  it("does not blame a stopped request when the page went on", async () => {
+    const { result } = await errand(
+      timesUrl,
+      [click("19:00"), click("Book this table"), back, giveUp],
+      { switches: ["sends_before_form"] }
+    );
+
+    expect(result.outcome).toBe("not_found");
+  });
+
   it.each([
     [
       "login",

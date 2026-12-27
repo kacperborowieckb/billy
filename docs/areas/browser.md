@@ -64,7 +64,7 @@ Decided in [decision 0158](../decisions/0158-form-actions-of-the-browser.md#how-
 - **Which clicks.** Only a click on a button or a link with the reason `unknown_effect`. A step with a known effect (`lasting_effect`, `sends_form`), a field, and a click that the model marks with `sends` stay a `commit`. So does each click on a page that holds a value in a personal field.
 - **What code blocks.** `request-guard.ts` refuses each request that is not `GET` or `HEAD`, of each page, frame, and worker. `socket-guard.ts` stops the messages of WebSockets, and `open-sockets.ts` closes the sockets that are open. The other ways to send do not exist for a page of the engine `computer`.
 - **How long.** From before the click until the browser closes. No code and no model ends the block earlier.
-- **When the page needs data to go on.** The model sees that the page tried to send data. When no form opens, the task ends as `needs_owner` with the reason `sending_stopped`.
+- **When the page needs data to go on.** The model sees that the page tried to send data. When the page then stays the same, or the model says that the page cannot go on, the task ends as `needs_owner` with the reason `sending_stopped`. A page that goes on after a stopped request, such as one of its statistics, does not end that way.
 - **Which engine.** An engine says with `canStopSending` that it has the block. `browser-run` has none, so there an unknown effect ends the task.
 
 ## A form errand
@@ -188,6 +188,8 @@ The look-ups with the real model of [#1086](https://github.com/kacperborowieckb/
 - With `browser-run`, some sites that open with `computer` give no answer, for example the ticket search of PKP Intercity. The task ends as `failed` with `timed_out`.
 - A page that changes by itself, such as one with a clock, looks new after each step that ran. There, only a failed step counts as a move with nothing new, and the time and the money end the task.
 - There is no step for the Enter key or for a file upload.
+- When Chrome refuses a command that prepares a new frame or worker during the block, code only writes a warning. HTTP requests stay blocked, but that part could send a WebSocket message. It holds no value of the Owner.
+- One free time on a page, as a button with no other of its kind, counts as chosen in the settled text, because sites also show a chosen value as such a button.
 - A form can draw its boxes for the terms as plain buttons, as `mojstolik.pl` does. Then the message of a form errand does not name the terms. The model does not click them, because their words stop a step.
 - A page can mark a choice only with a color or with a class of its own. Code does not take that as a choice, so the choice is no fact, and the message names it as chosen on the way.
 - Local development runs with containers off, so there `computer` fails with `engine_unavailable`. Use `pnpm control browser` ([Browser](../verification/agent.md#browser)).

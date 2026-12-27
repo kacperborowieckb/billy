@@ -53,7 +53,7 @@ const prepare = (
       errand: {},
       path,
       pathOnAddress: path,
-      nextStepNeedsData: false,
+      buttonThatNeedsData: undefined,
     }
   );
 

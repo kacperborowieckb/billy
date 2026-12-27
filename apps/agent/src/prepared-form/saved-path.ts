@@ -59,6 +59,18 @@ export const savedElementOf = (
   };
 };
 
+export const lastClickedIn = (path: readonly SavedStep[]) =>
+  path.findLast((step) => step._tag === "Click")?.element;
+
+export const isSameSavedElement = (
+  one: SavedElement | undefined,
+  other: SavedElement | undefined
+) =>
+  one !== undefined &&
+  one.kind === other?.kind &&
+  one.name === other.name &&
+  one.occurrence === other.occurrence;
+
 export const savedStepOf = (
   step: BrowserStep,
   elements: readonly BrowserElement[]

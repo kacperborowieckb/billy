@@ -33,6 +33,7 @@ export interface TaskState {
   address: string | undefined;
   isUnreachable: boolean;
   nextStepNeedsData: boolean;
+  lastStepTriedToSend: boolean;
   path: readonly SavedStep[];
   pathOnAddress: readonly SavedStep[];
   prepared: readonly PreparedForm[];
@@ -71,6 +72,7 @@ export const newTaskState = ({
   address: task.startUrl,
   isUnreachable: false,
   nextStepNeedsData: false,
+  lastStepTriedToSend: false,
   path: [],
   pathOnAddress: [],
   prepared: [],

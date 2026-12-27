@@ -10,8 +10,8 @@ import type {
   FormStopReason,
   PreparedForm,
 } from "./prepared-form.ts";
-import { savedElementOf } from "./saved-path.ts";
-import type { SavedStep } from "./saved-path.ts";
+import { isSameSavedElement, savedElementOf } from "./saved-path.ts";
+import type { SavedElement, SavedStep } from "./saved-path.ts";
 
 export interface FormToPrepare {
   readonly facts: readonly FormFact[];
@@ -34,7 +34,7 @@ interface FormSituation {
   readonly errand: FormErrand;
   readonly path: readonly SavedStep[];
   readonly pathOnAddress: readonly SavedStep[];
-  readonly nextStepNeedsData: boolean;
+  readonly buttonThatNeedsData: SavedElement | undefined;
 }
 
 const stopsOfKinds: Readonly<
@@ -126,7 +126,7 @@ const notShownRefusal = (quotes: readonly string[]) =>
 const refusalOfSubmit = (
   submit: BrowserElement | undefined,
   form: readonly BrowserElement[],
-  { nextStepNeedsData }: FormSituation
+  { look, buttonThatNeedsData }: FormSituation
 ) => {
   if (
     submit === undefined ||
@@ -140,7 +140,10 @@ const refusalOfSubmit = (
   const asksDetails = form.some(({ asksFor }) => asksFor !== undefined);
   return submit.tapReason === "unknown_effect" &&
     !asksDetails &&
-    !nextStepNeedsData
+    !isSameSavedElement(
+      savedElementOf(look.elements, submit.number),
+      buttonThatNeedsData
+    )
     ? `code does not know that ${JSON.stringify(submit.name)} is the last step. Click it first: code stops each request with data while you do.`
     : undefined;
 };
