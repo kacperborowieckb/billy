@@ -129,6 +129,15 @@ describe("an offer at a time with no calendar date", () => {
     ).toBe(expected);
   });
 
+  it("binds a day in words beside a date that was chosen before it", () => {
+    expect(
+      isAtATimeWithNoDate({
+        facts: [{ kind: "time", quote: "Tomorrow, 19:00" }],
+        choices: ["Tue 30 Dec", "Tomorrow"],
+      })
+    ).toBe(true);
+  });
+
   it("does not bind a form with only a text", () => {
     expect(isAtATimeWithNoDate({ facts: [], choices: [] })).toBe(false);
   });

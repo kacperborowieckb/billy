@@ -388,6 +388,8 @@ describe("the answer of the site", () => {
     "Your table is reserved. Proceed to payment.",
     "Your table is reserved. Pay 50 PLN within 10 minutes.",
     "Your booking is reserved until 19:15.",
+    "Your table is reserved. Please pay in the next 30 minutes.",
+    "Your table is reserved. Kaucja 50 PLN.",
     "Your table is reserved for 10 minutes. Pay the deposit of 50 PLN to continue.",
   ])("does not read a confirmation in: %s", (text) => {
     expect(answerTo(text)).toBe("unconfirmed");

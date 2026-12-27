@@ -42,17 +42,23 @@ export interface OfferTexts {
   readonly choices: readonly string[];
 }
 
+const namesDayOnlyInWords = (text: string) =>
+  namesDayInWords(text) && !namesCalendarDate(text);
+
+const pageNamesDate = (facts: readonly FormFact[]) =>
+  facts.some(
+    ({ kind, quote }) => kindsWithTheDate.has(kind) && namesCalendarDate(quote)
+  );
+
 export const isAtATimeWithNoDate = ({ facts, choices }: OfferTexts) => {
+  if (pageNamesDate(facts)) {
+    return false;
+  }
   const texts = [...facts.map(({ quote }) => quote), ...choices];
-  const datedTexts = [
-    ...facts
-      .filter(({ kind }) => kindsWithTheDate.has(kind))
-      .map(({ quote }) => quote),
-    ...choices,
-  ];
   return (
-    !datedTexts.some(namesCalendarDate) &&
-    (facts.some(({ kind }) => kindsAtATime.has(kind)) ||
-      texts.some((text) => clockTime.test(text) || namesDayInWords(text)))
+    texts.some(namesDayOnlyInWords) ||
+    (!choices.some(namesCalendarDate) &&
+      (facts.some(({ kind }) => kindsAtATime.has(kind)) ||
+        texts.some((text) => clockTime.test(text))))
   );
 };

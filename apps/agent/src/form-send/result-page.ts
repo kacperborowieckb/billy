@@ -1,6 +1,7 @@
 import type { BrowserLook } from "../browser/browser-look.ts";
 import { plainWordsOf } from "../browser/plain-words.ts";
 import type { TextMask } from "../contact-details/contact-detail-mask.ts";
+import { asksForDeposit } from "../prepared-form/form-words.ts";
 import { numberOfSaved } from "../prepared-form/saved-path.ts";
 import type { SavedElement } from "../prepared-form/saved-path.ts";
 
@@ -36,13 +37,13 @@ const takenOrNotFinished =
   /\b(?:already|(?:an)?other (?:time|date|day|table|slot|guest|person|customer|option|one)|(?:choose|select|pick) (?:a|an|the|your|another|different)|fully booked|sold out|taken|occupied|(?:reserved|held) (?:\w+ ){0,3}(?:until|for (?:the next )?\d+ (?:min\w*|hours?))|to continue|juz|inn\w+ (?:termin\w*|godzin\w*|dat\w*|dzien|stolik\w*|gosc\w*|osob\w*)|wybierz|zajet\w*|aby kontynuowac|bereits|schon (?:gebucht|reserviert|vergeben|belegt)|ander\w+ (?:termin\w*|zeit\w*|uhrzeit\w*|tag\w*|tisch\w*|gast\w*)|wahlen sie|ausgebucht|vergeben|belegt|um fortzufahren)\b/u;
 
 const asksForMoney =
-  /\b(?:(?:pay|payments?)(?! (?:(?:is )?(?:at|on|upon|in) ))|deposit\w*|checkout|(?:zaplac\w*|zaplat\w*|oplac\w*|platnosc\w*)(?! na miejscu)|zalicz\w*|zadat\w*|anzahlung\w*|(?:bezahl\w*|zahl\w*)(?! vor ort))\b/u;
+  /\b(?:(?:pay|payments?)(?! (?:is )?(?:at|on|upon|in) (?:the )?(?:restaurant|place|venue|location|arrival|site|spot|desk|reception|cash|person|hotel|salon|studio|office|property|door|counter|check))|checkout|(?:zaplac\w*|zaplat\w*|oplac\w*|platnosc\w*)(?! na miejscu)|(?:bezahl\w*|zahl\w*)(?! vor ort))\b/u;
 
 const later =
   /\b(?:will (?:be |soon |then |shortly )?(?:confirm\w*|contact|call|email|write|reply|answer|get back|be in touch|respond|review)|(?:awaiting|waiting for|pending|subject to) (?:\w+ )?(?:confirmation|approval|review)|pending|(?:reservation|booking|table|appointment) request|request (?:is |was |has been )?(?:sent|received)|not yet confirmed|zostanie\w* (?:\w+ )?potwierdzon\w*|potwierdzimy|skontaktujemy|oddzwonimy|odpowiemy|oczekuj\w*|czeka na|prosb\w* o rezerwacj\w*|wird (?:\w+ ){0,3}(?:bestatigt|gepruft)|melden uns|bestatigen (?:wir|ihnen)|(?:reservierungs|buchungs)?anfrage)\b/u;
 
 const needsTheOwner =
-  /\b(?:to (?:confirm|complete|finish|finalise|finalize|activate)|(?:please )?(?:confirm|verify) (?:your|the|it)|click (?:on )?(?:the|this) link|aby (?:potwierdzic|dokonczyc|zakonczyc)|kliknij|potwierdz|um (?:\w+ ){0,4}zu bestatigen|bestatigen sie|klicken sie)\b/u;
+  /\b(?:complete (?:your|the) (?:booking|reservation|payment|order)|to (?:confirm|complete|finish|finalise|finalize|activate)|(?:please )?(?:confirm|verify) (?:your|the|it)|click (?:on )?(?:the|this) link|aby (?:potwierdzic|dokonczyc|zakonczyc)|kliknij|potwierdz|um (?:\w+ ){0,4}zu bestatigen|bestatigen sie|klicken sie)\b/u;
 
 const failed =
   /\b(?:not|cannot|can t|couldn t|wasn t|isn t|unable|unfortunately|sorry|error|failed|failure|problem|wrong|invalid|incorrect|missing|required|try again|expired|no longer|declined|rejected|unavailable|nie|niestety|blad\w*|brak|niepoprawn\w*|nieprawidlow\w*|wymagan\w*|sprobuj|leider|nicht|kein\w*|fehler\w*|ungultig\w*|fehlt|erforderlich)\b/u;
@@ -65,12 +66,14 @@ const linesOf = ({ title, text }: Pick<BrowserLook, "title" | "text">) => [
 const asksCode = ({ elements }: BrowserLook) =>
   elements.some(({ asksFor }) => asksFor === "code");
 
+const asksForMoneyIn = (text: string) =>
+  asksForMoney.test(plainWordsOf(text)) || asksForDeposit(text);
+
 const asksToPay = (after: BrowserLook, before: BrowserLook) => {
   const known = new Set(before.elements.map(({ name }) => name));
   return after.elements.some(
     ({ name, asksFor }) =>
-      !known.has(name) &&
-      (asksFor === "payment" || asksForMoney.test(plainWordsOf(name)))
+      !known.has(name) && (asksFor === "payment" || asksForMoneyIn(name))
   );
 };
 
@@ -118,7 +121,7 @@ export const resultOnPage = (
     numberOfSaved(submit, after.elements) !== undefined ||
     fresh.some(matching(needsTheOwner)) ||
     fresh.some(matching(takenOrNotFinished)) ||
-    fresh.some(matching(asksForMoney)) ||
+    fresh.some(asksForMoneyIn) ||
     asksToPay(after, before) ||
     fresh.some(
       (line) => matching(failed)(line) && !matching(lateConfirmed)(line)
