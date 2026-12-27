@@ -234,13 +234,22 @@ const refusalOfTextField = (
     readonly textField: number | undefined;
     readonly text: string | undefined;
   }
-) =>
-  text !== undefined &&
-  field?.kind !== "field" &&
-  (textField !== undefined ||
-    form.some(({ tapReason }) => tapReason === "writes_text"))
+) => {
+  if (text === undefined) {
+    return;
+  }
+  if (field?.asksFor !== undefined) {
+    return `the field ${textField} asks for something else than the text of the person. Leave textField out when no field is for a text.`;
+  }
+  return field?.kind !== "field" &&
+    (textField !== undefined ||
+      form.some(
+        ({ tapReason, asksFor }) =>
+          tapReason === "writes_text" && asksFor === undefined
+      ))
     ? "the person has a text for this form. Give textField, the number of the field for it."
     : undefined;
+};
 
 export const prepareForm = (
   { facts, submit, textField, laterQuote }: FormToPrepare,

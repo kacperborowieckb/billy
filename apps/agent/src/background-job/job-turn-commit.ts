@@ -42,6 +42,7 @@ import {
 import type { FinishedJob } from "./job-turn-tools.ts";
 import type { NewWait } from "./job-waits.ts";
 import { pagesToSendOf } from "./pages-of-job.ts";
+import { settledFormsAfterText } from "./text-beside-settled-form.ts";
 import {
   noTimeZoneRefusal,
   WaitUntilInputOf,
@@ -223,14 +224,17 @@ const resultMessageOf = Effect.fnUntraced(function* resultMessageOf(
 ) {
   const pageItems = pageItemsOf(yield* pagesToSendOf(turn.job.jobId));
   const made = yield* (yield* BackgroundJobs).madeForOwner(turn.job.jobId);
-  const expired = yield* expiredCallsOf(turn);
-  const items = itemsOfFinishedJob(finished, made, expired);
+  const after =
+    [yield* expiredCallsOf(turn), settledFormsAfterText(finished, made.forms)]
+      .filter((text) => text !== undefined)
+      .join("\n\n") || undefined;
+  const items = itemsOfFinishedJob(finished, made, after);
   if (items.length + pageItems.length === 0 && !hasCards) {
     return;
   }
   return {
     kind: "result",
-    text: writtenTextOf(finished, made, expired),
+    text: writtenTextOf(finished, made, after),
     items:
       hasCards && !items.some(isTextItem)
         ? [...items, { text: resultCardsText }, ...pageItems]

@@ -266,6 +266,20 @@ describe("a form errand", () => {
     }
   );
 
+  it("takes no field of a Contact Detail for the text", async () => {
+    const { result, history } = await errand(
+      detailsUrl,
+      [
+        prepare("Confirm booking", bookingFacts, "Full name"),
+        prepare("Confirm booking"),
+      ],
+      { form: { text: "A table at the window" } }
+    );
+
+    expect(history.join("\n")).toContain("prepare_form - refused");
+    expect(result.outcome).toBe("prepared");
+  });
+
   it("types nothing in the field for the text", async () => {
     const { sent } = await errand(
       contactUrl,

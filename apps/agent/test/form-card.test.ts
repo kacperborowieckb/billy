@@ -2,6 +2,7 @@ import { runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { SiteSwitch } from "../browser-trial/booking-site/booking-record.ts";
+import { finishJobToolName } from "../src/background-job/job-turn-tools.ts";
 import { stopBackgroundJobToolName } from "../src/background-job/stop-background-job-tool-name.ts";
 import { offerFormToolName } from "../src/form-send/form-tool-names.ts";
 import { resetJobModel } from "./fake-job-model.ts";
@@ -120,6 +121,19 @@ describe("A Form Card of a job", { timeout: 60_000 }, () => {
     await waitForJobEnd(ownerId);
     expect(receivedForms()).toHaveLength(1);
     expect(receivedForms()[0]?.values).toMatchObject({ time: "20:00" });
+  });
+
+  it("never lets the job say something else about a settled form", async () => {
+    const wrong = step(finishJobToolName, {
+      result: "The card waits for your tap. The menu has soup.",
+    });
+    const ownerId = await startFormJob(9819, [...offered, wrong, wrong]);
+    await tap(9819, await cardNumber(1));
+    await waitForText("The menu has soup.");
+    await waitForJobEnd(ownerId);
+    expect(sentTexts().at(-1)).toBe(
+      "The card waits for your tap. The menu has soup.\n\nThe form at booking.test: sent, and the site confirmed it."
+    );
   });
 
   it("sends a contact form with the full text of the Owner", async () => {

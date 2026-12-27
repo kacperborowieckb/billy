@@ -195,6 +195,42 @@ describe(sendForm, { timeout: 30_000 }, () => {
     expect(received.map(({ values }) => values["message"])).toEqual([question]);
   });
 
+  it("says on the card that a text has no field, and does not send it", async () => {
+    const { card, received } = await send({
+      errand: { ...booking, text: question },
+    });
+
+    expect(card).toContain(
+      `The form has no field for your text, so it is not sent: "${question}"`
+    );
+    expect(received).toHaveLength(1);
+    expect(JSON.stringify(received)).not.toContain("socket");
+  });
+
+  it("names each option by the time that is its own", async () => {
+    const other: PreparedForm = await Effect.runPromise(
+      preparedOn(booking).pipe(
+        Effect.provide(fakeBrowserEngine([], new BookingSite()))
+      )
+    );
+    const later = other.facts.map((fact) =>
+      fact.kind === "time" ? { ...fact, quote: "Time: 20:00" } : fact
+    );
+
+    expect(
+      formCardOf(
+        [
+          other,
+          {
+            ...other,
+            facts: [{ kind: "what", quote: "Your booking" }, ...later],
+          },
+        ],
+        details
+      )?.labels
+    ).toEqual(["19:00", "20:00"]);
+  });
+
   it.each<[SiteSwitch, string]>([
     [
       "time_changes",

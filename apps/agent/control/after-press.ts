@@ -32,9 +32,10 @@ const decodeSiteSwitch = Schema.decodeUnknownEffect(SiteSwitchSchema);
 
 export class PressNotShown extends Data.TaggedError("PressNotShown")<{
   readonly label: string;
+  readonly newest: string;
 }> {
   override get message() {
-    return `No message edit followed a press of the button "${this.label}"`;
+    return `No message has the button "${this.label}". The newest message: ${this.newest}`;
   }
 }
 
@@ -94,7 +95,11 @@ const pressShownButton = Effect.fnUntraced(function* pressShownButton(
   const readAnswer = pressAnswerReader(fakes);
   const sentBefore = fakes.sentTelegramMessages().length;
   if (message === undefined || button === undefined) {
-    return yield* new PressNotShown({ label });
+    const newest = fakes.sentTelegramMessages().at(-1);
+    return yield* new PressNotShown({
+      label,
+      newest: newest === undefined ? "none" : sentLine(newest),
+    });
   }
   yield* pressTelegramButton({
     workerUrl,

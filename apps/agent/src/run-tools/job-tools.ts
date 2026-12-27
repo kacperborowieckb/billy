@@ -25,6 +25,7 @@ import { startBackgroundJobToolName } from "../background-job/start-background-j
 import { startBackgroundJobTool } from "../background-job/start-background-job-tool.ts";
 import { stopBackgroundJobToolName } from "../background-job/stop-background-job-tool-name.ts";
 import { stopBackgroundJobTool } from "../background-job/stop-background-job-tool.ts";
+import { refusalOfFirstTextBesideForms } from "../background-job/text-beside-settled-form.ts";
 import {
   waitUntilTool,
   waitUntilToolName,
@@ -308,14 +309,14 @@ export const stepTools: readonly ToolDeclaration[] = [
         backgroundJobs,
         pageResearchOf(run)
       );
+      const textRefusalOf = refusalOfFirstTextBesideForms();
       return finishJobTool((finished) =>
         Effect.gen(function* refusalOfFinish() {
+          const made = yield* backgroundJobs.madeForOwner(scope.jobId);
           const refusal =
             (yield* refusalWhileFormWaits(run.services, scope)) ??
-            refusalOfFinished(
-              finished,
-              yield* backgroundJobs.madeForOwner(scope.jobId)
-            );
+            refusalOfFinished(finished, made) ??
+            textRefusalOf(finished, made.forms);
           return refusal === undefined
             ? yield* pageRefusalOf
             : Option.some(refusal);
