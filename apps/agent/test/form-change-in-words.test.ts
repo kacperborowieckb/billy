@@ -11,6 +11,7 @@ import { startBackgroundJobToolName } from "../src/background-job/start-backgrou
 import { stopBackgroundJobToolName } from "../src/background-job/stop-background-job-tool-name.ts";
 import { otherJobRepliedNote } from "../src/background-job/stop-background-job-tool.ts";
 import { runBrowserTaskToolName } from "../src/browser-task/browser-task-names.ts";
+import { stoppedFormTextOf } from "../src/form-send/send-texts.ts";
 import {
   fakeJobModel,
   jobTurnCalls,
@@ -551,12 +552,13 @@ describe("A change in words before the tap", { timeout: 60_000 }, () => {
     expect(shownCards()).toHaveLength(1);
   });
 
-  it("offers the same form again when the words change nothing in it, and ends with no message after a refusal", async () => {
+  it("offers the same form again when the words change nothing in it, and says that nothing was sent after a refusal", async () => {
     const ownerId = await startErrand(9909, [
       ...firstOffer,
       offerForm(1),
       keepWorking,
-      step(finishJobToolName, { result: [{ form: 1 }] }),
+      endQuietly(1),
+      endQuietly(1),
     ]);
     await cardNumber(1);
     await passWords(9909, { text: "is it near?", answer: "I ask the job." });
@@ -567,9 +569,46 @@ describe("A change in words before the tap", { timeout: 60_000 }, () => {
       answer: "Okay, I leave it.",
     });
     await waitForJobEnd(ownerId);
+    await waitForText(stoppedFormTextOf("booking.test"));
     expect(await cardStates(ownerId)).toEqual(["withdrawn", "withdrawn"]);
-    expect(sentTexts().at(-1)).toBe("Okay, I leave it.");
     expect(receivedForms()).toEqual([]);
+  });
+
+  it("does not take a change for a refusal in silence: the job is asked one time and then prepares the form", async () => {
+    const ownerId = await startErrand(9918, [
+      ...firstOffer,
+      endQuietly(1),
+      ...later(2),
+    ]);
+    await cardNumber(1);
+    await passWords(9918, { text: "one hour later", answer: "I look." });
+    const second = await cardNumber(2);
+    expect(second.text).toContain("Time: 20:00");
+    expect(await cardStates(ownerId)).toEqual(["withdrawn", "pending"]);
+  });
+
+  it("starts at the page of the last form, also when the model gives another page of the site", async () => {
+    await startFormJob(
+      9919,
+      [
+        ...firstOffer,
+        step(runBrowserTaskToolName, {
+          goal: "One hour later",
+          startUrl: bookingSiteUrl,
+          locale: "en-GB",
+          form: { changes: 1 },
+        }),
+        ...chooseTable({ time: "20:00" }),
+        offerForm(2),
+        keepWorking,
+      ],
+      { goal: `${goal} at ${bookingSiteUrl}` }
+    );
+    await cardNumber(1);
+    fakeOwnerBrowser.loseOpenPages();
+    await passWords(9919, { text: "one hour later", answer: "I look." });
+    const second = await cardNumber(2);
+    expect(second.text).toContain("Time: 20:00");
   });
 
   it("keeps the new words of a message that joins the same Turn", async () => {

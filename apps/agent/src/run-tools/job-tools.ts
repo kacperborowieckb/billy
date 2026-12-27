@@ -299,7 +299,21 @@ export const stepTools: readonly ToolDeclaration[] = [
       steps: "Background Job",
       needsGoal: true,
     },
-    make: (run) => finishGoalJobTool(goalFinishOf(run)),
+    make: (run) => {
+      const goalFinish = goalFinishOf(run);
+      return finishGoalJobTool({
+        ...goalFinish,
+        refusalOf: (answer) =>
+          refusalWhileFormWaits(run.services, jobWorkOf(run).scope).pipe(
+            Effect.orDie,
+            Effect.flatMap((refusal) =>
+              refusal === undefined
+                ? goalFinish.refusalOf(answer)
+                : Effect.succeed(Option.some(refusal))
+            )
+          ),
+      });
+    },
   },
   {
     name: finishJobToolName,
@@ -321,7 +335,7 @@ export const stepTools: readonly ToolDeclaration[] = [
           const refusal =
             (yield* refusalWhileFormWaits(run.services, scope)) ??
             refusalOfFinished(finished, made) ??
-            newWordsRefusalOf(finished, made.forms) ??
+            newWordsRefusalOf(made.forms) ??
             textRefusalOf(finished, made.forms);
           return refusal === undefined
             ? yield* pageRefusalOf

@@ -16,6 +16,9 @@ import type { BrowserTaskResult } from "./browser-task-result.ts";
 const pictureAnswerNotice =
   "The pictures are the whole answer. You did not see them, so say nothing about what the pages show beyond their comments.";
 
+const notFoundNotice =
+  "The site does not show the answer. Say so, name the URL that was looked at, and never make up an answer.";
+
 const quotesNotice =
   "The quotes are the exact text of the last page, and the answer says which of them belong together. Write the result only from them, and name the URL as the source. The site can have more results than the last page showed, so never say that there are no others.";
 
@@ -46,7 +49,9 @@ const noticeOf = (result: BrowserTaskResult) => {
       return result.quotes.length === 0 ? pictureAnswerNotice : quotesNotice;
     }
     case "not_found": {
-      return "The site does not show the answer. Say so, name the URL that was looked at, and never make up an answer.";
+      return result.closest.length === 0 && result.answer === undefined
+        ? notFoundNotice
+        : `${notFoundNotice} The quotes and the answer say why, and what the site has that comes closest. Tell the Owner what of it can help them.`;
     }
     case "blocked": {
       return `Billy could not look at the site. ${blockReasonTexts[result.reason]} Tell the Owner this reason and give the URL, so that they can continue themselves. Do not look at this site again with this or another tool, and never make up an answer.`;
@@ -100,6 +105,12 @@ export const browserTaskOutputOf = (
           : { answer: markUntrustedContent(result.answer) }),
         quotes: result.quotes.map(markUntrustedContent),
       }
+    : {}),
+  ...(result.outcome === "not_found" && result.closest.length > 0
+    ? { quotes: result.closest.map(markUntrustedContent) }
+    : {}),
+  ...(result.outcome === "not_found" && result.answer !== undefined
+    ? { answer: markUntrustedContent(result.answer) }
     : {}),
   ...(pictures.length === 0
     ? {}

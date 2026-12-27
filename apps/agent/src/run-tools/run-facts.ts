@@ -152,23 +152,27 @@ const ownJob = {
   ...job,
   startedBy: "billy",
   hasWorkLog: true,
-  preparesForms: false,
 } as const satisfies RunFacts;
 
 const withoutPages = <Area extends ReadArea | ChangeArea>(
   areas: readonly Area[]
 ) => areas.filter((area) => area !== "pages");
 
-const goalResearch = {
+const goalFormErrand = {
   ...ownJob,
   reads: withoutPages<ReadArea>(ownJob.reads),
   changes: withoutPages<ChangeArea>(ownJob.changes),
-  forGoal: true,
   sendsPictures: false,
+} as const satisfies RunFacts;
+
+const goalResearch = {
+  ...goalFormErrand,
+  forGoal: true,
 } as const satisfies RunFacts;
 
 const goalDraft = {
   ...goalResearch,
+  preparesForms: false,
   reads: ["Notes", "files", "record queries", "connected services", "watches"],
 } as const satisfies RunFacts;
 
@@ -222,6 +226,7 @@ export const runFacts = {
     steps: "Part",
   },
   goalResearch,
+  goalFormErrand,
   goalDraft,
   reminder: withNoTools("owner"),
   checkIn: withNoTools("billy"),

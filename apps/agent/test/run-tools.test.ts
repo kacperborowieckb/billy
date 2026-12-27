@@ -113,6 +113,7 @@ describe("The tools of each run", () => {
       "job",
       "ownJob",
       "goalResearch",
+      "goalFormErrand",
       "goalDraft",
       "forwardedMessage",
     ]);
@@ -122,12 +123,20 @@ describe("The tools of each run", () => {
       "job",
       "ownJob",
       "goalResearch",
+      "goalFormErrand",
       "goalDraft",
       "forwardedMessage",
     ]);
     expect(
       await runsWith({ reads: [], changes: [], takesMinutes: true })
-    ).toEqual(["job", "ownJob", "part", "goalResearch", "goalDraft"]);
+    ).toEqual([
+      "job",
+      "ownJob",
+      "part",
+      "goalResearch",
+      "goalFormErrand",
+      "goalDraft",
+    ]);
   });
 
   it("have the Script in each run that reads record queries, and the browser only in a job", async () => {
@@ -148,6 +157,7 @@ describe("The tools of each run", () => {
       "job",
       "ownJob",
       "goalResearch",
+      "goalFormErrand",
       "goalDraft",
       "forwardedMessage",
     ]);
@@ -156,6 +166,7 @@ describe("The tools of each run", () => {
       "ownJob",
       "part",
       "goalResearch",
+      "goalFormErrand",
     ]);
   });
 

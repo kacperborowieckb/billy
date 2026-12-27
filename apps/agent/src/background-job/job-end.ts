@@ -4,6 +4,7 @@ import { dropDraftsOf } from "../approval/pending-approvals.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { endLostCodeWaits } from "../form-send/code-wait.ts";
 import { settledFormWordsOf } from "../form-send/form-lines.ts";
+import { isFormErrandOfOwner } from "../goal-work/form-errand.ts";
 import { Journal } from "../journal/journal.ts";
 import { TurnProgress } from "../personal-agent/turn-progress.ts";
 import { Schedules } from "../schedule/schedules.ts";
@@ -59,16 +60,20 @@ const changesText = (
 };
 
 export const failedJobText = (
-  job: Pick<BackgroundJob, "startContext" | "stepsDone">,
+  job: Pick<BackgroundJob, "origin" | "startContext" | "stepsDone">,
   calls: readonly JobCall[],
   changes: ChangesOfJob
 ) => {
   const goal = quotedGoalOf(job);
+  const work =
+    job.origin === "goal_plan"
+      ? "the work that I started for your goal"
+      : "the work that you asked for";
   return [
     ...alertPartsOf(job),
     goal === ""
-      ? "I could not finish the work that you asked for."
-      : `I could not finish the work that you asked for: "${goal}".`,
+      ? `I could not finish ${work}.`
+      : `I could not finish ${work}: "${goal}".`,
     `I did ${stepsText(job.stepsDone)} of it, but I did not get to the result, so I have no result to send.`,
     changesText(
       callsWithoutForms(calls).filter(({ outcome }) => outcome === "done"),
@@ -96,8 +101,10 @@ export const failBackgroundJob = Effect.fnUntraced(function* failBackgroundJob(
   const pictureItems = unsentPictureItemsOf(made.pictures);
   const formItems = untoldFormTextsOf(made.forms).map((text) => ({ text }));
   const pageItems = pageItemsOf(yield* madePagesOf(jobId));
+  const wordsOfOwner = yield* jobs.steering.ofJob(jobId);
+  const isFormErrand = isFormErrandOfOwner(made.forms, wordsOfOwner);
   const failed = yield* jobs.recordFailed(jobId, (running) => {
-    if (running.origin === "goal_plan") {
+    if (running.origin === "goal_plan" && !isFormErrand) {
       return;
     }
     const text = [

@@ -49,7 +49,7 @@ export const formTaskSystemText = [
   "Leave each box for marketing, news, extra services, or insurance off, and click it off when it is on. Do not click a box for the terms: code tells the person about it.",
   "The facts of prepare_form are exact text of the page as it is now. A fact that the page does not show is not a fact, also when the goal says it. A button or a box that is not selected only offers something. The person decides from these facts, so give each one that matters to them. When the page does not show a choice of yours, leave it out: code tells the person what you chose on the way.",
   "When the page asks to sign in, for a code, for a payment or a deposit, for a date of birth or an identity number, or for a file, call hand_over. When you can go on as a guest, do that.",
-  "When the site does not have what the goal says, finish with not_found. Do not prepare something else in its place, unless the goal permits it.",
+  "When the site does not have what the goal says, finish with not_found, and say why and what the page has that comes closest. Do not prepare something else in its place, unless the goal permits it.",
   ...pageRules,
   fewestStepsRule,
   pictureRule,

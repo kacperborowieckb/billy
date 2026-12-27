@@ -1,5 +1,5 @@
 import type { ModelMessage } from "ai";
-import { DateTime, Effect, Option, Schema } from "effect";
+import { DateTime, Effect, Option } from "effect";
 
 import { markDraftsFromFileText } from "../approval/file-text-approvals.ts";
 import { isFoundAmong, urlsInText } from "../approval/found-urls.ts";
@@ -7,12 +7,10 @@ import { PendingApprovals } from "../approval/pending-approvals.ts";
 import type { DraftApproval } from "../approval/pending-approvals.ts";
 import type { TurnTrust } from "../approval/turn-trust.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
+import { droppedFormTextOf } from "../form-send/dropped-form-text.ts";
 import { formCardsText } from "../form-send/send-texts.ts";
-import { decodeGoalJobAnswer } from "../goal-work/finish-goal-job-tool.ts";
-import type { GoalJobAnswer } from "../goal-work/finish-goal-job-tool.ts";
 import type { GoalTurn } from "../goal-work/goal-turn.ts";
 import { keepGoalAnswer } from "../goal-work/keep-goal-answer.ts";
-import type { ModelReply } from "../model-gateway/model-gateway.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import type { OwnerMessageToolServices } from "../personal-agent/owner-message-tool-services.ts";
 import { instantOfLocalDueTime } from "../time/local-due-time.ts";
@@ -28,30 +26,23 @@ import {
   showWithdrawnCards,
   withdrawStepCardsOf,
 } from "./job-cards-withdraw.ts";
+import { reasonPartsOf } from "./job-goal-quote.ts";
 import {
   isTextItem,
   itemsOfFinishedJob,
   pageItemsOf,
+  untoldFormTextsOf,
   writtenTextOf,
 } from "./job-message-items.ts";
 import type { JobMessage } from "./job-message-queue.ts";
 import { waitsAfterStep } from "./job-owner-wait.ts";
+import type { JobTurnEnding, KeptEnding } from "./job-turn-ending.ts";
 import type { JobTurnEnd } from "./job-turn-target.ts";
-import {
-  FinishJobInput,
-  finishJobToolName,
-  KeepWorkingInputOf,
-  keepWorkingToolName,
-} from "./job-turn-tools.ts";
 import type { FinishedJob } from "./job-turn-tools.ts";
 import type { NewWait } from "./job-waits.ts";
 import { pagesToSendOf } from "./pages-of-job.ts";
 import { settledFormsAfterText } from "./text-beside-settled-form.ts";
-import {
-  noTimeZoneRefusal,
-  WaitUntilInputOf,
-  waitUntilToolName,
-} from "./wait-until-tool.ts";
+import { noTimeZoneRefusal } from "./wait-until-tool.ts";
 import type { WaitUntilInput } from "./wait-until-tool.ts";
 import { withdrawFormCardsOf } from "./withdraw-form-cards.ts";
 
@@ -69,79 +60,6 @@ export interface JobTurnCommit {
   readonly messages: readonly ModelMessage[];
   readonly onMessageWaits: () => void;
 }
-
-export const noEndingToolReason = `The step ended with no call of ${keepWorkingToolName}, ${waitUntilToolName}, or ${finishJobToolName}`;
-
-export type JobTurnEnding =
-  | { readonly _tag: "Continue"; readonly notepad: string }
-  | { readonly _tag: "Finish"; readonly finished: FinishedJob }
-  | {
-      readonly _tag: "FinishGoal";
-      readonly goal: GoalTurn;
-      readonly answer: GoalJobAnswer;
-      readonly input: string;
-    }
-  | ({ readonly _tag: "Wait" } & WaitUntilInput)
-  | { readonly _tag: "Failed"; readonly reason: string };
-
-type KeptEnding = Exclude<JobTurnEnding, { readonly _tag: "Failed" }>;
-
-const decodeJsonWith =
-  <Value>(schema: Schema.Codec<Value, unknown>) =>
-  (input: string) =>
-    Schema.decodeUnknownOption(Schema.fromJsonString(schema))(input);
-
-const finishOf = (
-  input: string,
-  goal: GoalTurn | undefined
-): Option.Option<JobTurnEnding> =>
-  goal === undefined
-    ? Option.map(decodeJsonWith(FinishJobInput)(input), (finished) => ({
-        _tag: "Finish",
-        finished,
-      }))
-    : Option.map(decodeGoalJobAnswer(input), (answer) => ({
-        _tag: "FinishGoal",
-        goal,
-        answer,
-        input,
-      }));
-
-export const endingOfReply = (
-  reply: ModelReply,
-  { behavior, goal }: Pick<JobTurnCommit, "behavior" | "goal">
-): JobTurnEnding => {
-  const [ended] = reply.endedWith;
-  if (ended?.name === finishJobToolName) {
-    return Option.getOrElse(finishOf(ended.input, goal), () => ({
-      _tag: "Failed",
-      reason: noEndingToolReason,
-    }));
-  }
-  if (ended?.name === keepWorkingToolName) {
-    return Option.match(
-      decodeJsonWith(KeepWorkingInputOf(behavior.jobNotepadMaxCharacters))(
-        ended.input
-      ),
-      {
-        onNone: () => ({ _tag: "Failed", reason: noEndingToolReason }),
-        onSome: ({ notepad }) => ({ _tag: "Continue", notepad }),
-      }
-    );
-  }
-  if (ended?.name === waitUntilToolName) {
-    return Option.match(
-      decodeJsonWith(WaitUntilInputOf(behavior.jobNotepadMaxCharacters))(
-        ended.input
-      ),
-      {
-        onNone: () => ({ _tag: "Failed", reason: noEndingToolReason }),
-        onSome: (wait) => ({ _tag: "Wait", ...wait }),
-      }
-    );
-  }
-  return { _tag: "Failed", reason: noEndingToolReason };
-};
 
 const newWaitOf = Effect.fnUntraced(function* newWaitOf(
   { until, watchId }: WaitUntilInput,
@@ -175,10 +93,13 @@ const cardsTextOf = Effect.fnUntraced(function* cardsTextOf({
   job,
   stepNumber,
   goal,
+  wordsRead,
 }: JobTurnCommit) {
   const calls = yield* callsOfJobStep(job.jobId, stepNumber);
   if (calls.length > 0 && calls.every(({ sendsForm }) => sendsForm)) {
-    return formCardsText;
+    return wordsRead.length > 0
+      ? formCardsText
+      : [...reasonPartsOf(job), formCardsText].join(" ");
   }
   if (calls.some(({ startsPart }) => startsPart)) {
     return goal === undefined ? jobPartCardsText : goalPartCardsText;
@@ -197,12 +118,28 @@ const isErrandWithNewWords = Effect.fnUntraced(function* isErrandWithNewWords({
   );
 });
 
+type FinishEnding = Extract<
+  KeptEnding,
+  { readonly _tag: "Finish" | "FinishGoal" }
+>;
+
+const isFinish = (ending: KeptEnding): ending is FinishEnding =>
+  ending._tag === "Finish" || ending._tag === "FinishGoal";
+
+const unsentResultOf = (ending: FinishEnding) => {
+  if (ending._tag === "FinishGoal") {
+    return JSON.stringify(ending.answer);
+  }
+  const { result } = ending.finished;
+  return typeof result === "string" ? result : JSON.stringify(result);
+};
+
 const notepadBeforeNewWords = (
   { job: { notepad }, behavior: { jobNotepadMaxCharacters } }: JobTurnCommit,
-  { result }: FinishedJob
+  ending: FinishEnding
 ) =>
   [
-    `The last step wanted to end the job, but the Owner wrote again. Its result was not sent: ${typeof result === "string" ? result : JSON.stringify(result)}`,
+    `The last step wanted to end the job, but the Owner wrote again. Its result was not sent: ${unsentResultOf(ending)}`,
     ...(notepad === null ? [] : [notepad]),
   ]
     .join("\n")
@@ -219,10 +156,10 @@ const endingAfterNewWords = Effect.fnUntraced(function* endingAfterNewWords(
     jobId: turn.job.jobId,
     turnEventIds: [turn.eventId],
   });
-  return ending._tag === "Finish"
+  return isFinish(ending)
     ? ({
         _tag: "Continue",
-        notepad: notepadBeforeNewWords(turn, ending.finished),
+        notepad: notepadBeforeNewWords(turn, ending),
       } satisfies KeptEnding)
     : ending;
 });
@@ -253,6 +190,9 @@ const joinedDraftsOf = Effect.fnUntraced(function* joinedDraftsOf(
 const expiredCallsOf = ({ job, stepNumber }: JobTurnCommit) =>
   callsOfJob(job.jobId, stepNumber - 1).pipe(Effect.map(expiredCallsText));
 
+const joinedTexts = (texts: readonly (string | undefined)[]) =>
+  texts.filter((text) => text !== undefined).join("\n\n") || undefined;
+
 export const resultCardsText = "These changes wait for your tap:";
 
 const resultMessageOf = Effect.fnUntraced(function* resultMessageOf(
@@ -262,13 +202,16 @@ const resultMessageOf = Effect.fnUntraced(function* resultMessageOf(
 ) {
   const pageItems = pageItemsOf(yield* pagesToSendOf(turn.job.jobId));
   const made = yield* (yield* BackgroundJobs).madeForOwner(turn.job.jobId);
-  const after =
-    [yield* expiredCallsOf(turn), settledFormsAfterText(finished, made.forms)]
-      .filter((text) => text !== undefined)
-      .join("\n\n") || undefined;
+  const after = joinedTexts([
+    yield* expiredCallsOf(turn),
+    settledFormsAfterText(finished, made.forms),
+  ]);
   const items = itemsOfFinishedJob(finished, made, after);
   if (items.length + pageItems.length === 0 && !hasCards) {
-    return;
+    const text = droppedFormTextOf(made.forms);
+    return text === undefined
+      ? undefined
+      : ({ kind: "result", text } satisfies JobMessage);
   }
   return {
     kind: "result",
@@ -335,7 +278,10 @@ const recordEnding = Effect.fnUntraced(function* recordEnding(
       answer: ending.answer,
       input: ending.input,
       trustLevel: turn.trust.current(),
-      expiredCalls: yield* expiredCallsOf(turn),
+      textAfter: joinedTexts([
+        yield* expiredCallsOf(turn),
+        ...untoldFormTextsOf(yield* jobs.forms.ofJob(job.jobId)),
+      ]),
       cards,
     });
   }
@@ -354,13 +300,12 @@ const commitEnding = Effect.fnUntraced(function* commitEnding(
   wait: NewWait | undefined
 ) {
   const ending = yield* endingAfterNewWords(turn, written);
-  const withdrawn =
-    ending._tag === "Finish" || ending._tag === "FinishGoal"
-      ? yield* withdrawStepCardsOf(turn.eventId, {
-          jobId: turn.job.jobId,
-          stepsDone: turn.stepNumber - 1,
-        })
-      : [];
+  const withdrawn = isFinish(ending)
+    ? yield* withdrawStepCardsOf(turn.eventId, {
+        jobId: turn.job.jobId,
+        stepsDone: turn.stepNumber - 1,
+      })
+    : [];
   const hasCards = (yield* joinedDraftsOf(turn)).length > 0;
   const committed = yield* recordEnding(turn, ending, { wait, hasCards });
   return { ending, withdrawn, hasCards, committed };

@@ -11,6 +11,7 @@ import { readPageToolName } from "../src/page-read/page-read-names.ts";
 import { honestJobResultsRule } from "../src/personal-agent/honest-results-rule.ts";
 import { reactToolName } from "../src/personal-agent/react-tool.ts";
 import { staySilentToolName } from "../src/personal-agent/stay-silent-tool.ts";
+import { runFacts } from "../src/run-tools/run-facts.ts";
 import { searchWebToolName } from "../src/web-search/web-search-names.ts";
 import { everyToolSet } from "./every-tool-set.ts";
 import { fakeModel, fakeTelegram, fakeTool, resetFakes } from "./fakes.ts";
@@ -69,9 +70,7 @@ describe("The tool descriptions", () => {
     expect(toolsDescribedWith(ownerMessage, honestResultPhrase)).toStrictEqual(
       []
     );
-    expect(jobTurnSystemTextOf("owner_message")).toContain(
-      honestJobResultsRule
-    );
+    expect(jobTurnSystemTextOf(runFacts.job)).toContain(honestJobResultsRule);
   });
 });
 
@@ -85,7 +84,7 @@ describe("The rules of connected services, the web, and Scripts", () => {
     expect(toolsDescribedWith(ownerMessage, /3 or more reads/u)).toStrictEqual(
       []
     );
-    expect(jobTurnSystemTextOf("owner_message")).toContain(scriptUseRule);
+    expect(jobTurnSystemTextOf(runFacts.job)).toContain(scriptUseRule);
   });
 
   it("that say how to use one tool are only in its description", async () => {

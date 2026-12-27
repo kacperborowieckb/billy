@@ -15,6 +15,7 @@ import type { Channels } from "../channels/channels.ts";
 import type { ContactDetails } from "../contact-details/contact-details.ts";
 import { holdsFormCard } from "../form-send/form-cards.ts";
 import { formLinesOf } from "../form-send/form-lines.ts";
+import { isFormErrandOfOwner } from "../goal-work/form-errand.ts";
 import { goalFinishOf, goalTurnOf } from "../goal-work/goal-turn.ts";
 import type { GoalTurn } from "../goal-work/goal-turn.ts";
 import { partBriefFactsOf } from "../job-part/part-brief-facts.ts";
@@ -48,19 +49,21 @@ import type { BackgroundJob } from "./background-jobs.ts";
 import { stopsWithoutSubject } from "./end-due-waits.ts";
 import { waitsForBudget } from "./job-budget-wait.ts";
 import { onceForEachCall } from "./job-card-asking.ts";
+import { isForgotten } from "./job-forgotten.ts";
 import { jobMoneyCheckOf, pausedAtJobLimit } from "./job-limits.ts";
 import { waitsAfterStep } from "./job-owner-wait.ts";
 import { keepJobTurnReceipt } from "./job-receipt.ts";
 import { wordsAndFormsOf } from "./job-steering.ts";
 import { jobTrustOf, jobTurnTrustSourceOf } from "./job-trust.ts";
-import { committedEnd, endingOfReply } from "./job-turn-commit.ts";
-import type { JobTurnEnding } from "./job-turn-commit.ts";
+import { committedEnd } from "./job-turn-commit.ts";
 import {
   ownerWordsOfJob,
   jobTurnMessages,
   jobTurnSystemTextOf,
   textThatAsksForEnding,
 } from "./job-turn-context.ts";
+import { endingOfReply } from "./job-turn-ending.ts";
+import type { JobTurnEnding } from "./job-turn-ending.ts";
 import { jobTurnEventIdOf } from "./job-turn-event-id.ts";
 import { jobTurnHost } from "./job-turn-host.ts";
 import { failedRunReason, modelOutcomeOf } from "./job-turn-outcome.ts";
@@ -92,17 +95,6 @@ interface OpenJobTurn extends TracedJobTurn {
   readonly onMessageWaits: () => void;
   readonly hold: RunHold;
 }
-
-export const isForgotten = (jobId: string) =>
-  BackgroundJobs.pipe(
-    Effect.flatMap((jobs) => jobs.byId(jobId)),
-    Effect.map(
-      Option.match({
-        onNone: () => true,
-        onSome: ({ status }) => status === "forgotten",
-      })
-    )
-  );
 
 const isRunAgain = ({ _tag }: JobTurnEnd) =>
   _tag === "Failed" || _tag === "OwnWorkPaused";
@@ -186,7 +178,9 @@ export const openJobTurn = Effect.fnUntraced(function* openJobTurn({
   if (yield* pausedAtJobLimit(job, behavior, onMessageWaits)) {
     return { _tag: "JobLimitReached" } satisfies JobTurnOpening;
   }
-  const facts = factsOfRunningJob(job);
+  const { words, forms } = yield* wordsAndFormsOf(jobs, jobId);
+  const isFormErrand = isFormErrandOfOwner(forms, words.texts);
+  const facts = factsOfRunningJob(job, { isFormErrand });
   const hold = yield* runHoldOf(facts.startedBy);
   const eventId = jobTurnEventIdOf(jobId, stepNumber);
   const deadlineAtMillis =
@@ -198,10 +192,9 @@ export const openJobTurn = Effect.fnUntraced(function* openJobTurn({
     { ...job, trust: parts.trust },
     behavior
   );
-  const { words, forms } = yield* wordsAndFormsOf(jobs, jobId);
   const steeredJob = { ...job, steering: words.texts };
   const agentServices = { ...(yield* agentToolServices), behavior };
-  const goal = yield* goalTurnOf(agentServices, job);
+  const goal = yield* goalTurnOf(agentServices, job, { isFormErrand });
   const { ownerContext, jobContext } = yield* jobTurnMessages(behavior, {
     job: steeredJob,
     stepNumber,
@@ -252,7 +245,7 @@ export const openJobTurn = Effect.fnUntraced(function* openJobTurn({
     },
     workLogRun: logOfTurn.run,
     goalFinish:
-      goal === undefined ? undefined : goalFinishOf(goal, trust, urlsOfJob),
+      goal === undefined ? undefined : goalFinishOf(goal, { trust, urlsOfJob }),
     pageResearch: pageResearchOfJob(
       { jobs, workLog },
       {
@@ -352,7 +345,7 @@ export const openJobTurn = Effect.fnUntraced(function* openJobTurn({
     | TurnTraces
   >();
   const system = [
-    jobTurnSystemTextOf(job.origin),
+    jobTurnSystemTextOf(facts),
     ...webSearchOffRulesFor(tools),
   ].join("\n");
   const turn: OpenJobTurn = {

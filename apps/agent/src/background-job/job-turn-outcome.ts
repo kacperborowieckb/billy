@@ -1,7 +1,7 @@
 import { ModelUnavailable } from "../model-gateway/model-unavailable.ts";
 import { StepLimitReached } from "../model-gateway/step-limit-reached.ts";
 import type { ModelOutcome } from "../personal-agent/turn-record.ts";
-import { noEndingToolReason } from "./job-turn-commit.ts";
+import { noEndingToolReason } from "./job-turn-ending.ts";
 import type { JobTurnRun } from "./job-turn-target.ts";
 
 export const modelOutcomeOf = (run: JobTurnRun): ModelOutcome => {

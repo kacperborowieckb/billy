@@ -126,16 +126,36 @@ describe("A Form Card of a job", { timeout: 60_000 }, () => {
     expect(receivedForms()[0]?.values).toMatchObject({ time: "20:00" });
   });
 
-  it("never lets the job say something else about a settled form", async () => {
-    const wrong = step(finishJobToolName, {
-      result: "The card waits for your tap. The menu has soup.",
+  it.each<{
+    name: string;
+    switches: readonly SiteSwitch[];
+    user: number;
+    stateLine: string;
+  }>([
+    {
+      name: "adds the state to a text beside a form that the site did not confirm",
+      switches: ["no_confirmation"],
+      user: 9819,
+      stateLine:
+        "\n\nThe form at booking.test: sent one time, but it is not confirmed.",
+    },
+    {
+      name: "lets the next step stand alone after a confirmed form",
+      switches: [],
+      user: 9820,
+      stateLine: "",
+    },
+  ])("$name", async ({ switches, user, stateLine }) => {
+    turnOn(...switches);
+    const text = step(finishJobToolName, {
+      result: "Do you want a reminder for the table?",
     });
-    const ownerId = await startFormJob(9819, [...offered, wrong, wrong]);
-    await tap(9819, await cardNumber(1));
-    await waitForText("The menu has soup.");
+    const ownerId = await startFormJob(user, [...offered, text, text]);
+    await tap(user, await cardNumber(1));
+    await waitForText("a reminder for the table");
     await waitForJobEnd(ownerId);
     expect(sentTexts().at(-1)).toBe(
-      "The card waits for your tap. The menu has soup.\n\nThe form at booking.test: sent, and the site confirmed it."
+      `Do you want a reminder for the table?${stateLine}`
     );
   });
 

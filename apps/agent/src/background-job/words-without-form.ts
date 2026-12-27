@@ -4,8 +4,6 @@ import type { JobForm } from "./job-forms.ts";
 import { lastReadyFormOf } from "./job-forms.ts";
 import type { NewestWords } from "./job-steering.ts";
 import { finishJobToolName } from "./job-turn-tools.ts";
-import type { FinishedJob } from "./job-turn-tools.ts";
-import { hasText } from "./text-beside-settled-form.ts";
 
 const isWithdrawn = (forms: readonly JobForm[], number: number) =>
   forms.some(
@@ -25,12 +23,9 @@ const formThatWordsWithdrew = (
 
 export const refusalOfFirstFinishBeforeNewForm = (words: NewestWords) => {
   let wasRefused = false;
-  return (
-    finished: Pick<FinishedJob, "result">,
-    forms: readonly JobForm[]
-  ): string | undefined => {
+  return (forms: readonly JobForm[]): string | undefined => {
     const form = formThatWordsWithdrew(words, forms);
-    if (form === undefined || wasRefused || !hasText(finished)) {
+    if (form === undefined || wasRefused) {
       return undefined;
     }
     wasRefused = true;

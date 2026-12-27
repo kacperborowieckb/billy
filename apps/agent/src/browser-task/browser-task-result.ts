@@ -79,7 +79,12 @@ export type BrowserTaskEnd =
       readonly quotes: readonly string[];
       readonly answer?: string;
     }
-  | { readonly outcome: "not_found"; readonly page: SeenPage }
+  | {
+      readonly outcome: "not_found";
+      readonly page: SeenPage;
+      readonly closest: readonly string[];
+      readonly answer?: string;
+    }
   | {
       readonly outcome: "blocked";
       readonly page: SeenPage;

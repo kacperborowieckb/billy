@@ -81,7 +81,7 @@ export const formLinesOf = (forms: readonly SettledForm[]) => [
     : ["Forms of this job:", ...forms.map(stateLineOf)]),
   ...(forms.some(isToldForm) && !forms.some(asksForCode)
     ? [
-        `The Owner has the message about each form that code told about. Say nothing about it again. When nothing else is left to do, end with ${finishJobToolName} and place only that form: code then sends no message.`,
+        `The Owner has the message about each form that code told about. Now this job has one task left: the next step. What does this Owner want now, after what happened with the form? When other work is left, do it. Then end with ${finishJobToolName}: the result is one or two short sentences that do or offer the next step, with nothing about the form itself. Only when no step can help this Owner, the result is only that form, and code sends no message.`,
       ]
     : []),
 ];
