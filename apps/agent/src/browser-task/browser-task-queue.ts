@@ -143,7 +143,7 @@ export class BrowserTaskQueue extends Context.Service<
               }
               held = Option.some(entry);
               return Effect.asVoid(Effect.forkDetach(closeAfterHold(entry)));
-            }),
+            }).pipe(Effect.uninterruptible),
           untilEnded: Effect.suspend(() => Effect.asVoid(Deferred.await(end))),
           endEveryTask: Effect.suspend(() => {
             const ended = end;
