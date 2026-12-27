@@ -17,6 +17,7 @@ import { appearedOn } from "./page-view.ts";
 import { showPageNow } from "./shown-pages.ts";
 import type { CommitReason } from "./step-class.ts";
 import { doingTextOf, readingText, stepTextOf } from "./step-text.ts";
+import { stoppedSendAfter } from "./stopped-send.ts";
 
 const failuresOfOneStep: ReadonlySet<BrowserFailureReason> = new Set([
   "page_unreachable",
@@ -123,14 +124,15 @@ const lookAfterRun = Effect.fnUntraced(function* lookAfterRun(
   if (isSameAsBefore) {
     state.history.push(nothingChangedNote);
   }
-  if (step._tag !== "Scroll") {
-    state.stoppedClick =
-      saved?._tag === "Click" && stoppedSendsOf(state) > stoppedBefore
-        ? { button: saved.element, pageStayedTheSame: isSameAsBefore }
-        : undefined;
-    if (state.stoppedClick !== undefined) {
-      state.history.push(sendingStoppedNote);
-    }
+  const triedToSend = stoppedSendsOf(state) > stoppedBefore;
+  state.stoppedSend = stoppedSendAfter(state.stoppedSend, {
+    step,
+    saved,
+    triedToSend,
+    pageStayedTheSame: isSameAsBefore,
+  });
+  if (triedToSend && step._tag !== "Scroll") {
+    state.history.push(sendingStoppedNote);
   }
   state.openRule.sawPage(look.url);
   return look;

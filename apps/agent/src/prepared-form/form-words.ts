@@ -31,10 +31,14 @@ export const namesExtra = (name: string) => extraWords.test(plainWordsOf(name));
 
 export const namesTerms = (name: string) => termsWords.test(plainWordsOf(name));
 
+const onlyWithDeposit =
+  /\b(?:until|unless|before|dopoki|chyba ze|bis|bevor)\b/u;
+
 const saysNoDeposit = (words: string) =>
   (negatedDeposit.test(words) || notNeeded.test(words)) &&
   words.match(negation)?.length === 1 &&
-  !givesBack.test(words);
+  !givesBack.test(words) &&
+  !onlyWithDeposit.test(words);
 
 export const asksForDeposit = (text: string) =>
   text.split(/[\n.,;:!?]/u).some((clause) => {

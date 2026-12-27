@@ -36,6 +36,7 @@ import { pageProblemOf } from "./page-problem.ts";
 import { runNotedStep, runStep } from "./run-step.ts";
 import { notKeptNote } from "./shown-pages.ts";
 import type { ShowPage } from "./shown-pages.ts";
+import { pageWaitsForData } from "./stopped-send.ts";
 
 export interface BrowserTaskLimits {
   readonly maxMovesWithNothingNew: number;
@@ -102,8 +103,8 @@ const finish = Effect.fnUntraced(function* finish(
       return failedEnd(problem, state);
     }
     if (
-      state.stoppedClick !== undefined &&
-      (result === "blocked" || state.stoppedClick.pageStayedTheSame)
+      pageWaitsForData(state.stoppedSend) ||
+      (result === "blocked" && state.stoppedSend !== undefined)
     ) {
       return { outcome: "needs_owner", reason: "sending_stopped", page };
     }
@@ -207,8 +208,7 @@ const runMoves = Effect.fnUntraced(function* runMoves(
       return ended;
     }
   }
-  return state.stoppedClick?.pageStayedTheSame === true &&
-    state.look !== undefined
+  return pageWaitsForData(state.stoppedSend) && state.look !== undefined
     ? ({
         outcome: "needs_owner",
         reason: "sending_stopped",
@@ -249,7 +249,7 @@ const browseAfterDrop = (state: TaskState, request: BrowserTaskRequest) => {
   state.look = undefined;
   state.appeared = [];
   state.path = [];
-  state.stoppedClick = undefined;
+  state.stoppedSend = undefined;
   state.progress.startOver();
   state.history.push(reconnectedNote);
   return browse(state, request);

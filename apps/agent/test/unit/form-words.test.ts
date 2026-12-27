@@ -16,6 +16,7 @@ describe(asksForDeposit, () => {
     "We cannot hold your table without a deposit of £20.",
     "Booking is not possible without a deposit",
     "Deposits are required for all bookings.",
+    "Bookings are not valid unless a deposit is paid",
     "Rezerwacja nie jest ważna bez wpłaty zadatku",
     "Ohne Anzahlung keine Reservierung",
   ])("sees the deposit in %j", (text) => {

@@ -16,6 +16,7 @@ import type { BrowserTaskEnd } from "./browser-task-result.ts";
 import { endOfBlockIn, lookAgain } from "./browser-task-state.ts";
 import type { TaskState } from "./browser-task-state.ts";
 import { quotesNotUsableIn } from "./page-quotes.ts";
+import { buttonThatNeedsData } from "./stopped-send.ts";
 
 const mostOptions = 3;
 
@@ -73,10 +74,7 @@ export const prepare = Effect.fnUntraced(function* prepare(
     errand,
     path: state.path,
     pathOnAddress: state.pathOnAddress,
-    buttonThatNeedsData:
-      state.stoppedClick?.pageStayedTheSame === true
-        ? state.stoppedClick.button
-        : undefined,
+    buttonThatNeedsData: buttonThatNeedsData(state.stoppedSend),
   });
   switch (result._tag) {
     case "Refused": {

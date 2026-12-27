@@ -4,7 +4,7 @@ import { BrowserFailed } from "../browser/browser-failed.ts";
 import type { BrowserLook } from "../browser/browser-look.ts";
 import { isWebAddress } from "../page-read/page-url.ts";
 import type { PreparedForm } from "../prepared-form/prepared-form.ts";
-import type { SavedElement, SavedStep } from "../prepared-form/saved-path.ts";
+import type { SavedStep } from "../prepared-form/saved-path.ts";
 import { blockedEnd, pageOf } from "./browser-task-end.ts";
 import type { BrowserTaskView } from "./browser-task-prompt.ts";
 import type { BrowserStepKind } from "./browser-task-result.ts";
@@ -16,13 +16,9 @@ import type { BrowserTaskRequest } from "./run-browser-task.ts";
 import { shownPagesOf } from "./shown-pages.ts";
 import type { ShownPages } from "./shown-pages.ts";
 import { readingText } from "./step-text.ts";
+import type { StoppedSend } from "./stopped-send.ts";
 import { taskProgressOf } from "./task-progress.ts";
 import type { TaskProgress } from "./task-progress.ts";
-
-export interface StoppedClick {
-  readonly button: SavedElement;
-  readonly pageStayedTheSame: boolean;
-}
 
 export interface TaskState {
   readonly openRule: OpenRule;
@@ -37,7 +33,7 @@ export interface TaskState {
   appeared: BrowserTaskView["appeared"];
   address: string | undefined;
   isUnreachable: boolean;
-  stoppedClick: StoppedClick | undefined;
+  stoppedSend: StoppedSend | undefined;
   path: readonly SavedStep[];
   pathOnAddress: readonly SavedStep[];
   prepared: readonly PreparedForm[];
@@ -75,7 +71,7 @@ export const newTaskState = ({
   appeared: [],
   address: task.startUrl,
   isUnreachable: false,
-  stoppedClick: undefined,
+  stoppedSend: undefined,
   path: [],
   pathOnAddress: [],
   prepared: [],
