@@ -6,7 +6,7 @@ import {
   backgroundJobs,
   backgroundJobSteering,
 } from "./background-job-schema.ts";
-import { lastFormStepOf } from "./job-forms.ts";
+import { lastReadyFormOf } from "./job-forms.ts";
 import type { JobForm, JobForms } from "./job-forms.ts";
 import { endOpenWait } from "./job-waits.ts";
 
@@ -18,6 +18,11 @@ export interface JobSteering {
 export interface WordsRead {
   readonly eventIds: readonly string[];
   readonly inStep: number;
+}
+
+export interface NewestWords {
+  readonly text: string;
+  readonly formWithoutThem?: number | undefined;
 }
 
 interface StoredWords extends JobSteering {
@@ -33,14 +38,19 @@ const wordsForTurn = (
   steering: readonly StoredWords[],
   forms: readonly JobForm[]
 ) => {
-  const lastFormStep = lastFormStepOf(forms);
+  const lastForm = lastReadyFormOf(forms);
   const notInForm = steering.filter(
-    ({ readInStep }) => readInStep === null || readInStep > lastFormStep
+    ({ readInStep }) =>
+      readInStep === null || readInStep > (lastForm?.preparedInStep ?? 0)
   );
   const newest =
     notInForm.length === 0 ? wordsOfLastReadStep(steering) : notInForm;
   return {
-    newest: newest.map(({ text }) => text).join("\n"),
+    newest: {
+      text: newest.map(({ text }) => text).join("\n"),
+      formWithoutThem:
+        notInForm.length === 0 ? undefined : lastForm?.formNumber,
+    } satisfies NewestWords,
     texts: steering.map(({ text }) => text),
     eventIds: steering.map(({ eventId }) => eventId),
     inLastForm: steering.length - notInForm.length,

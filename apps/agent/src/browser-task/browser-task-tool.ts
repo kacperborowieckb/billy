@@ -4,6 +4,7 @@ import type { BrowseRequest } from "../approval/browse-request.ts";
 import { isFoundAmong, urlsInText } from "../approval/found-urls.ts";
 import { resultSources } from "../approval/result-sources.ts";
 import type { BackgroundJobs } from "../background-job/background-jobs.ts";
+import type { NewestWords } from "../background-job/job-steering.ts";
 import type { TakenPicture } from "../background-job/taken-pictures.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { machineCostUsdOf } from "../browser/browser-engine.ts";
@@ -42,7 +43,7 @@ import type { BrowserTaskOutput } from "./browser-task-output.ts";
 import type { BrowserTaskGoal } from "./browser-task-prompt.ts";
 import type { BrowserTaskQueue } from "./browser-task-queue.ts";
 import type { BrowserTaskResult } from "./browser-task-result.ts";
-import { withFormToChange, withGoalOfChange } from "./form-to-change.ts";
+import { withChangeOfOwner, withFormToChange } from "./form-to-change.ts";
 import { runBrowserTask } from "./run-browser-task.ts";
 
 export const browserTaskFailedMessage =
@@ -94,7 +95,7 @@ export interface BrowserTaskScope {
   readonly eventId: string;
   readonly deadlineAtMillis: number;
   readonly ownerWords: string;
-  readonly newestWords: string;
+  readonly newestWords: NewestWords;
   readonly isJobRunning: Effect.Effect<boolean>;
   readonly isJobMoneySpent: Effect.Effect<boolean>;
   readonly onMessageWaits: () => void;
@@ -108,9 +109,10 @@ const knownUrlsOf = ({ goal, startUrl }: TaskInput) => [
 ];
 
 const browseRequestIn =
-  ({ ownerWords, newestWords }: BrowserTaskScope) =>
+  (scope: BrowserTaskScope) =>
   (given: TaskInput): BrowseRequest => {
-    const input = withGoalOfChange(given, newestWords);
+    const { ownerWords } = scope;
+    const input = withChangeOfOwner(given, scope);
     const urlsOfOwner = urlsInText(ownerWords);
     return {
       urlsToFind: knownUrlsOf(input).filter(
@@ -315,7 +317,7 @@ export const browserTaskTool = (
         const { input, lastPlan } = yield* withFormToChange(
           backgroundJobs,
           scope.jobId,
-          withGoalOfChange(given, scope.newestWords)
+          withChangeOfOwner(given, scope)
         );
         const task = {
           ...(yield* taskGoalOf(

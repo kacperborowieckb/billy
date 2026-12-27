@@ -25,13 +25,16 @@ export interface NewJobForm {
   readonly report: FormReport;
 }
 
-export const lastFormStepOf = (forms: readonly JobForm[]) => {
+export const lastReadyFormOf = (forms: readonly JobForm[]) => {
   const lastReady = forms.findLast(
     ({ report }) => formsOfReport(report).length > 0
   );
-  return lastReady === undefined
-    ? 0
-    : stepNumberOfTurnEventId(lastReady.preparedInEventId);
+  return (
+    lastReady && {
+      formNumber: lastReady.formNumber,
+      preparedInStep: stepNumberOfTurnEventId(lastReady.preparedInEventId),
+    }
+  );
 };
 
 const longestQuestion = Duration.days(7);

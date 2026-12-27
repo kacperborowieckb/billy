@@ -494,6 +494,28 @@ describe("A change in words before the tap", { timeout: 60_000 }, () => {
     ).toContain(String.raw`Goal: one hour later\nthree people`);
   });
 
+  it("takes a second look without the number of the form as a change of the last form", async () => {
+    const ownerId = await startErrand(9915, [
+      ...firstOffer,
+      step(runBrowserTaskToolName, {
+        goal: "Reserve the table at eight in the evening",
+        locale: "en-GB",
+        form: {},
+      }),
+      ...chooseTable({ time: "20:00" }),
+      offerForm(2),
+      keepWorking,
+    ]);
+    await cardNumber(1);
+    await passWords(9915, { text: "one hour later", answer: "I look." });
+    const second = await cardNumber(2);
+    expect(second.text).toContain("Time: 20:00");
+    expect(await cardStates(ownerId)).toEqual(["withdrawn", "pending"]);
+    expect(
+      JSON.stringify(fakeJobModel.doGenerateCalls.map((call) => call.prompt))
+    ).toContain("Goal: one hour later");
+  });
+
   it("offers the same form again when the words change nothing in it, and ends with no message after a refusal", async () => {
     const ownerId = await startErrand(9909, [
       ...firstOffer,

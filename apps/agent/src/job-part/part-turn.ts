@@ -202,7 +202,7 @@ const runOfPart = Effect.fnUntraced(function* runOfPart(
         deadlineAtMillis,
         trustLevel: () => trust.current(),
         ownerWords: brief,
-        newestWords: "",
+        newestWords: { text: "" },
         isJobRunning: isRunning,
         isJobMoneySpent: yield* jobMoneyCheckOf(jobId, behavior),
         onMessageWaits,
