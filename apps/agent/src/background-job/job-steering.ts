@@ -6,6 +6,8 @@ import {
   backgroundJobs,
   backgroundJobSteering,
 } from "./background-job-schema.ts";
+import { lastFormStepOf } from "./job-forms.ts";
+import type { JobForm, JobForms } from "./job-forms.ts";
 import { endOpenWait } from "./job-waits.ts";
 
 export interface JobSteering {
@@ -22,19 +24,41 @@ interface StoredWords extends JobSteering {
   readonly readInStep: number | null;
 }
 
-const newestWordsOf = (steering: readonly StoredWords[]) => {
-  const newestStep = steering.at(-1)?.readInStep;
-  return steering
-    .filter(({ readInStep }) => readInStep === newestStep)
-    .map(({ text }) => text)
-    .join("\n");
+const wordsOfLastReadStep = (steering: readonly StoredWords[]) => {
+  const lastStep = steering.at(-1)?.readInStep;
+  return steering.filter(({ readInStep }) => readInStep === lastStep);
 };
 
-export const wordsForTurn = (steering: readonly StoredWords[]) => ({
-  newest: newestWordsOf(steering),
-  texts: steering.map(({ text }) => text),
-  eventIds: steering.map(({ eventId }) => eventId),
-  readBefore: steering.filter(({ readInStep }) => readInStep !== null).length,
+const wordsForTurn = (
+  steering: readonly StoredWords[],
+  forms: readonly JobForm[]
+) => {
+  const lastFormStep = lastFormStepOf(forms);
+  const notInForm = steering.filter(
+    ({ readInStep }) => readInStep === null || readInStep > lastFormStep
+  );
+  const newest =
+    notInForm.length === 0 ? wordsOfLastReadStep(steering) : notInForm;
+  return {
+    newest: newest.map(({ text }) => text).join("\n"),
+    texts: steering.map(({ text }) => text),
+    eventIds: steering.map(({ eventId }) => eventId),
+    inLastForm: steering.length - notInForm.length,
+  };
+};
+
+interface WordsAndForms {
+  readonly steering: Pick<ReturnType<typeof jobSteeringStore>, "ofJob">;
+  readonly forms: Pick<JobForms, "ofJob">;
+}
+
+export const wordsAndFormsOf = Effect.fnUntraced(function* wordsAndFormsOf(
+  stores: WordsAndForms,
+  jobId: string
+) {
+  const forms = yield* stores.forms.ofJob(jobId);
+  const steering = yield* stores.steering.ofJob(jobId);
+  return { words: wordsForTurn(steering, forms), forms };
 });
 
 export type JobSteeringOutcome =

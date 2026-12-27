@@ -59,7 +59,7 @@ const stateLineOf = (form: SettledForm) => {
   const { formNumber, report } = form;
   const outcome = outcomeOfForm(form);
   if (outcome === "withdrawn") {
-    return `- form ${formNumber}: ${outcomeWords.withdrawn} before a tap, so code withdrew its card.${planLineOf(report)}`;
+    return `- form ${formNumber}: ${outcomeWords.withdrawn}, so code withdrew its card.${planLineOf(report)}`;
   }
   if (outcome === undefined) {
     return `- form ${formNumber}: ${report._tag === "Prepared" ? "ready, not sent." : "stopped before the last step"}${planLineOf(report)}`;

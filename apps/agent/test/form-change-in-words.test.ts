@@ -106,6 +106,8 @@ const startErrand = (
   steps: readonly ScriptedJobStep[]
 ) => startFormJob(telegramUserId, steps, { goal });
 
+const newWordsHeading = "New words of the Owner. The last ready form";
+
 const formHeld = "A form was ready for the person";
 
 const cardStates = async (ownerId: string) => {
@@ -222,9 +224,7 @@ describe("A change in words before the tap", { timeout: 60_000 }, () => {
     await passWords(9902, { text: "three people", answer: "I ask." });
     await cardNumber(3);
     const prompt = lastJobPrompt();
-    const newWords = prompt.indexOf(
-      "New words of the Owner since the last step"
-    );
+    const newWords = prompt.indexOf(newWordsHeading);
     expect(newWords).toBeGreaterThan(prompt.indexOf("one hour later"));
     expect(prompt.indexOf("three people")).toBeGreaterThan(newWords);
     expect(prompt).toContain("code withdrew its card");
@@ -440,6 +440,58 @@ describe("A change in words before the tap", { timeout: 60_000 }, () => {
     expect(second.text).toContain(
       "I already sent a form to booking.test, and it is not confirmed. A tap now can make a second one."
     );
+  });
+
+  it("reads words that come during a tapped send after it, and leaves no card for the old plan", async () => {
+    const ownerId = await startErrand(9913, [...firstOffer, ...later(3)]);
+    const first = await cardNumber(1);
+    turnOn("terms_change");
+    const site = fakeOwnerBrowser.holdNextStart();
+    await tap(9913, first);
+    await waitFor(() => expect(site.hasArrived()).toBe(true));
+    scriptModel([
+      {
+        callTool: messageBackgroundJobToolName,
+        input: { withMessageBefore: false },
+      },
+      { say: "I look at 20:00." },
+    ]);
+    await write(9913, "one hour later");
+    expect(await wordsOfJobs(ownerId)).toEqual([]);
+    site.release();
+    await waitForText("I look at 20:00.");
+    const last = await cardNumber(3);
+    expect(last.text).toContain("Time: 20:00");
+    expect(await cardStates(ownerId)).toEqual([
+      "failed",
+      "withdrawn",
+      "pending",
+    ]);
+    expect(receivedForms()).toEqual([]);
+  });
+
+  it("keeps a change that no form holds yet when the next change comes", async () => {
+    const { promise: held, resolve: release } =
+      Promise.withResolvers<undefined>();
+    await startErrand(9914, [
+      ...firstOffer,
+      { waitsFor: held },
+      keepWorking,
+      ...forThree(2),
+    ]);
+    await cardNumber(1);
+    await passWords(9914, { text: "one hour later", answer: "I look." });
+    await waitFor(() => expect(lastJobPrompt()).toContain("one hour later"));
+    await passWords(9914, { text: "three people", answer: "I ask." });
+    release(undefined);
+    await cardNumber(2);
+    const prompt = lastJobPrompt();
+    expect(prompt.indexOf("one hour later")).toBeGreaterThan(
+      prompt.indexOf(newWordsHeading)
+    );
+    expect(
+      JSON.stringify(fakeJobModel.doGenerateCalls.map((call) => call.prompt))
+    ).toContain(String.raw`Goal: one hour later\nthree people`);
   });
 
   it("offers the same form again when the words change nothing in it, and ends with no message after a refusal", async () => {

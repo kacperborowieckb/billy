@@ -3,6 +3,7 @@ import { DateTime, Duration, Effect, Option } from "effect";
 
 import type { SendOutcomeName } from "../form-send/send-outcome.ts";
 import type { AgentStorage } from "../personal-agent/agent-storage.ts";
+import { formsOfReport } from "../prepared-form/prepared-form.ts";
 import type { FormReport } from "../prepared-form/prepared-form.ts";
 import {
   backgroundJobForms,
@@ -10,6 +11,7 @@ import {
   backgroundJobSteering,
 } from "./background-job-schema.ts";
 import type { InsertJobMessage, JobMessage } from "./job-message-queue.ts";
+import { stepNumberOfTurnEventId } from "./job-turn-event-id.ts";
 
 type Database = AgentStorage["Service"]["database"];
 
@@ -22,6 +24,15 @@ export interface NewJobForm {
   readonly preparedInEventId: string;
   readonly report: FormReport;
 }
+
+export const lastFormStepOf = (forms: readonly JobForm[]) => {
+  const lastReady = forms.findLast(
+    ({ report }) => formsOfReport(report).length > 0
+  );
+  return lastReady === undefined
+    ? 0
+    : stepNumberOfTurnEventId(lastReady.preparedInEventId);
+};
 
 const longestQuestion = Duration.days(7);
 

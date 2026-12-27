@@ -8,5 +8,8 @@ export const jobTurnEventIdsUpTo = (jobId: string, lastStepNumber: number) =>
     jobTurnEventIdOf(jobId, index + 1)
   );
 
+export const stepNumberOfTurnEventId = (eventId: string) =>
+  Number(eventId.slice(eventId.lastIndexOf(":") + 1));
+
 export const jobIdOfTurnEventId = (eventId: string) =>
   eventId.slice(0, Math.max(eventId.lastIndexOf(":"), 0));

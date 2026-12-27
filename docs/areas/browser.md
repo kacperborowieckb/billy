@@ -98,18 +98,6 @@ Built in [#1259](https://github.com/kacperborowieckb/billy/issues/1259), decided
 
 - **After an earlier send.** When the job sent a form before, the card says so at the top. When that send is not confirmed, it says that a tap can make a second one.
 
-### A change in words before the tap
-
-Built in [#1260](https://github.com/kacperborowieckb/billy/issues/1260), decided in [decision 0162](../decisions/0162-words-withdraw-a-form-card-before-the-job-looks-again.md).
-
-- **What happens.** The Owner writes "one hour later" while a card waits. Code withdraws the card in the transaction that keeps the words (`steer-job.ts`, `withdraw-form-cards.ts`), and the job wakes. It looks for the new option and sends a new card. This can happen many times in one job.
-- **One send or one withdrawn card.** The tap and the words change the same row of `pending_approvals`, so only one of them wins. A tap on a withdrawn card sends nothing.
-- **The new look.** `run_browser_task` with `form.changes` starts where the last form started, and the browser gets what that form holds as Untrusted Content (`form-to-change.ts`). Code sets the goal: exactly the new words of the Owner, so the gate of a goal after outside text holds. The Job Turn sees which words are new, so it does not add the same hour two times.
-- **The same form again.** When the words change nothing in the form, `offer_form` with its number makes a new card.
-- **Which errand.** A reply to a card belongs to the job of that card, and code holds that (`replied-form-cards.ts`). With no reply, the chat model sees each open card with the id of its job. When the words fit more than one, Billy asks, and no card changes. With the answer to that question, the model sets `withMessageBefore`, and code also passes the message before it, but not a message that a job already has.
-- **A refusal.** "No, leave it" stops the job of the card. The job sends nothing more.
-- **A yes is not a tap.** No text sends a form. After a bare "yes", Billy says that the button sends it.
-
 **A missing detail.** `complete_form_details` takes a detail from a fact of the Profile that the model names. Code checks the value as the tool `contact_details` does ([Contact Details](contact-details.md#the-tool)). For the rest, code asks the Owner one time, and the job waits. It goes on when the Owner gives the detail in the chat. The card shows each value before anything is sent.
 
 **After the tap** (`send-form.ts`), with no model:
@@ -136,6 +124,18 @@ Built in [#1260](https://github.com/kacperborowieckb/billy/issues/1260), decided
 
 - **The hosts.** While code types, no request with data leaves. After the click, only the host of the card can get data. So a site that needs a request to a different host, such as one with a human check, ends with nothing sent.
 - **Records.** The `FormSendEnded` Journal Entry has the host, the step kinds, the time of the tap, and the outcome. No Trace, Journal Entry, or log has a typed value, a full URL, or page text. The machine time writes a `browser_task` Usage row.
+
+### A change in words before the tap
+
+Built in [#1260](https://github.com/kacperborowieckb/billy/issues/1260), decided in [decision 0162](../decisions/0162-words-withdraw-a-form-card-before-the-job-looks-again.md).
+
+- **What happens.** The Owner writes "one hour later" while a card waits. Code withdraws the card in the transaction that keeps the words (`steer-job.ts`, `withdraw-form-cards.ts`), and the job wakes. It looks for the new option and sends a new card. This can happen many times in one job.
+- **One send or one withdrawn card.** The tap and the words change the same row of `pending_approvals`, so only one of them wins. A tap on a withdrawn card sends nothing. Words that come during a tapped send wait in the inbox until it ends. If it sent nothing and made a new card, the words withdraw that card.
+- **The new look.** `run_browser_task` with `form.changes` starts where the last form started, and the browser gets what that form holds as Untrusted Content (`form-to-change.ts`). Code sets the goal: exactly the words of the Owner that no ready form holds yet, so the gate of a goal after outside text holds. The Job Turn sees which words are new, so it does not add the same hour two times.
+- **The same form again.** When the words change nothing in the form, `offer_form` with its number makes a new card.
+- **Which errand.** A reply to a card belongs to the job of that card, and code holds that (`replied-form-cards.ts`). With no reply, the chat model sees each open card with the id of its job. When the words fit more than one, Billy asks, and no card changes. With the answer to that question, the model sets `withMessageBefore`, and code also passes the message before it, but not a message that a job already has.
+- **A refusal.** "No, leave it" stops the job of the card. The job sends nothing more.
+- **A yes is not a tap.** No text sends a form. After a bare "yes", Billy says that the button sends it.
 
 ## Pictures
 

@@ -164,7 +164,7 @@ const formErrandInputOf = (form: string, text: string | undefined) => ({
 const formLinePattern = /^- form (?<number>\d+): (?<state>.*)$/gmu;
 
 const newWordsPattern =
-  /^New words of the Owner since the last step\..*\n(?<words>[^\n]+)$/mu;
+  /^New words of the Owner\. The last ready form.*\n(?<words>[^\n]+)$/mu;
 
 const lastFormIn = (jobContext: string) => {
   const last = [...jobContext.matchAll(formLinePattern)].at(-1)?.groups;

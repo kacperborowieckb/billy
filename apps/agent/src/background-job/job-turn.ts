@@ -51,7 +51,7 @@ import { onceForEachCall } from "./job-card-asking.ts";
 import { jobMoneyCheckOf, pausedAtJobLimit } from "./job-limits.ts";
 import { waitsAfterStep } from "./job-owner-wait.ts";
 import { keepJobTurnReceipt } from "./job-receipt.ts";
-import { wordsForTurn } from "./job-steering.ts";
+import { wordsAndFormsOf } from "./job-steering.ts";
 import { jobTrustOf, jobTurnTrustSourceOf } from "./job-trust.ts";
 import { committedEnd, endingOfReply } from "./job-turn-commit.ts";
 import type { JobTurnEnding } from "./job-turn-commit.ts";
@@ -198,7 +198,7 @@ export const openJobTurn = Effect.fnUntraced(function* openJobTurn({
     { ...job, trust: parts.trust },
     behavior
   );
-  const words = wordsForTurn(yield* jobs.steering.ofJob(jobId));
+  const { words, forms } = yield* wordsAndFormsOf(jobs, jobId);
   const steeredJob = { ...job, steering: words.texts };
   const agentServices = { ...(yield* agentToolServices), behavior };
   const goal = yield* goalTurnOf(agentServices, job);
@@ -207,8 +207,8 @@ export const openJobTurn = Effect.fnUntraced(function* openJobTurn({
     stepNumber,
     workLog: logOfTurn.section,
     partLines: [...parts.lines, ...parts.pictureLines],
-    formLines: formLinesOf(yield* jobs.forms.ofJob(jobId)),
-    earlierWords: words.readBefore,
+    formLines: formLinesOf(forms),
+    wordsInLastForm: words.inLastForm,
     goalLines: goal?.lines ?? [],
     waitLines:
       endedWait === undefined ? [] : yield* waitLinesOf(endedWait, behavior),

@@ -154,16 +154,17 @@ const startLinesOf = (origin: JobOrigin, start: JobStartContext) => [
 ];
 
 const newWordsHeading =
-  "New words of the Owner since the last step. The forms below have the older words in them already, so change the last plan only by these:";
+  "New words of the Owner. The last ready form below has the older words in it already, so change its plan only by these:";
 
 const steeringLinesOf = (
   steering: readonly string[],
-  readBefore: number | undefined
+  wordsInLastForm: number | undefined
 ) => {
   if (steering.length === 0) {
     return [];
   }
-  const newWords = readBefore === undefined ? [] : steering.slice(readBefore);
+  const newWords =
+    wordsInLastForm === undefined ? [] : steering.slice(wordsInLastForm);
   return [
     "Messages that the Owner sent to this job while it runs, in their own words, oldest first:",
     ...steering.slice(0, steering.length - newWords.length),
@@ -201,7 +202,7 @@ interface JobContextParts {
   readonly waitLines?: readonly string[];
   readonly partLines?: readonly string[];
   readonly formLines?: readonly string[];
-  readonly earlierWords?: number;
+  readonly wordsInLastForm?: number;
   readonly goalLines?: readonly string[];
 }
 
@@ -217,7 +218,7 @@ export const jobContextText = ({
   waitLines = [],
   partLines = [],
   formLines = [],
-  earlierWords = 0,
+  wordsInLastForm = 0,
   goalLines = [],
 }: JobContextParts) =>
   [
@@ -227,7 +228,7 @@ export const jobContextText = ({
     ...goalLines,
     ...steeringLinesOf(
       steering,
-      formLines.length === 0 ? undefined : earlierWords
+      formLines.length === 0 ? undefined : wordsInLastForm
     ),
     ...(workLog === undefined ? [] : [workLog]),
     "Job notepad:",
@@ -246,7 +247,7 @@ interface JobTurnInput {
   readonly waitLines: readonly string[];
   readonly partLines: readonly string[];
   readonly formLines: readonly string[];
-  readonly earlierWords: number;
+  readonly wordsInLastForm: number;
   readonly goalLines: readonly string[];
 }
 
@@ -259,7 +260,7 @@ export const jobTurnMessages = Effect.fnUntraced(function* jobTurnMessages(
     waitLines,
     partLines,
     formLines,
-    earlierWords,
+    wordsInLastForm,
     goalLines,
   }: JobTurnInput
 ) {
@@ -287,7 +288,7 @@ export const jobTurnMessages = Effect.fnUntraced(function* jobTurnMessages(
       waitLines,
       partLines,
       formLines,
-      earlierWords,
+      wordsInLastForm,
       goalLines,
     }),
   };
