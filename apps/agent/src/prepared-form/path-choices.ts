@@ -3,9 +3,11 @@ import { shapeOf } from "../browser/settled-text.ts";
 import type { FormFact } from "./prepared-form.ts";
 import type { SavedStep } from "./saved-path.ts";
 
-interface PathChoice {
+export interface PathChoice {
   readonly about: string;
   readonly choice: string;
+  readonly shown: string;
+  readonly isClear: boolean;
 }
 
 const numberToken = /\d+(?::\d+)?/gu;
@@ -13,21 +15,35 @@ const numberToken = /\d+(?::\d+)?/gu;
 const numbersIn = (text: string): readonly string[] =>
   text.match(numberToken) ?? [];
 
+const isBareNumber = (text: string) => /^\s*\d+\s*$/u.test(text);
+
+const valueOfField = (label: string, choice: string): PathChoice => ({
+  about: label,
+  choice,
+  shown: label.trim() === "" ? choice : `${label.trim()}: ${choice}`,
+  isClear: label.trim() !== "" || !isBareNumber(choice),
+});
+
 const choiceOf = (step: SavedStep): PathChoice | undefined => {
   switch (step._tag) {
     case "Click": {
       const { kind, name } = step.element;
       return kind === "checkbox" || numbersIn(name).length === 0
         ? undefined
-        : { about: shapeOf(name), choice: name };
+        : {
+            about: shapeOf(name),
+            choice: name,
+            shown: step.month === undefined ? name : `${name} ${step.month}`,
+            isClear: step.month !== undefined || !isBareNumber(name),
+          };
     }
     case "Type": {
       return numbersIn(step.text).length === 0
         ? undefined
-        : { about: step.element.name, choice: step.text };
+        : valueOfField(step.element.name, step.text);
     }
     case "Choose": {
-      return { about: step.element.name, choice: step.option };
+      return valueOfField(step.element.name, step.option);
     }
     case "Open":
     case "Scroll":
@@ -54,27 +70,38 @@ const stepsThatCount = (path: readonly SavedStep[]) => {
   return steps;
 };
 
-export const choicesOf = (path: readonly SavedStep[]): readonly string[] => {
-  const newest = new Map<string, string>();
+export const choicesOf = (
+  path: readonly SavedStep[]
+): readonly PathChoice[] => {
+  const newest = new Map<string, PathChoice>();
   for (const step of stepsThatCount(path)) {
     const found = choiceOf(step);
     if (found !== undefined) {
       newest.delete(found.about);
-      newest.set(found.about, found.choice);
+      newest.set(found.about, found);
     }
   }
   return [...newest.values()];
 };
 
+const kindsOfChoice: ReadonlySet<FormFact["kind"]> = new Set([
+  "what",
+  "date",
+  "time",
+  "people",
+  "other",
+]);
+
 export const choicesToCheck = (
   path: readonly SavedStep[],
   facts: readonly FormFact[]
 ) => {
-  const numbersOfFacts = new Set(
-    facts.flatMap(({ quote }) => numbersIn(quote))
-  );
-  const wordsOfFacts = plainWordsOf(facts.map(({ quote }) => quote).join("\n"));
-  return choicesOf(path).filter((choice) => {
+  const quotes = facts
+    .filter(({ kind }) => kindsOfChoice.has(kind))
+    .map(({ quote }) => quote);
+  const numbersOfFacts = new Set(quotes.flatMap(numbersIn));
+  const wordsOfFacts = plainWordsOf(quotes.join("\n"));
+  return choicesOf(path).filter(({ choice }) => {
     const numbers = numbersIn(choice);
     return numbers.length === 0
       ? !wordsOfFacts.includes(plainWordsOf(choice))

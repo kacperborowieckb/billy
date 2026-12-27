@@ -1,6 +1,7 @@
 import { Effect } from "effect";
 
 import { PendingApprovals } from "../approval/pending-approvals.ts";
+import { offerFormToolName } from "../form-send/form-tool-names.ts";
 import { startPartToolName } from "../job-part/part-values.ts";
 import { editApprovalMessage } from "../personal-agent/approval-message-edit.ts";
 import type { BackgroundJob } from "./background-jobs.ts";
@@ -30,7 +31,7 @@ export const showWithdrawnCards = (pendingApprovalIds: readonly string[]) =>
     { discard: true }
   );
 
-export const withdrawPartCardsOf = (
+export const withdrawCardsOfRunningJob = (
   eventId: string,
   { jobId, stepsDone }: EndedJob
 ) =>
@@ -39,7 +40,7 @@ export const withdrawPartCardsOf = (
       pendingApprovals.withdrawOpenOfTurns(
         eventId,
         jobTurnEventIdsUpTo(jobId, stepsDone + 1),
-        startPartToolName
+        [startPartToolName, offerFormToolName]
       )
     ),
     Effect.flatMap(showWithdrawnCards)

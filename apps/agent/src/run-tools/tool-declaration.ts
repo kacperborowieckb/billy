@@ -20,6 +20,7 @@ import type { ToolFacts } from "./tool-facts.ts";
 export interface CardServices {
   readonly database: AgentStorage["Service"]["database"];
   readonly draftCard: PendingApprovals["Service"]["draft"];
+  readonly draftProposal: PendingApprovals["Service"]["draftProposal"];
 }
 
 export interface JobWork {

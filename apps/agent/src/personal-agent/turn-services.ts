@@ -4,6 +4,7 @@ import { modelReviewerLayer } from "../auto-review/model-reviewer.ts";
 import { bindingPagePictures } from "../billy-page/binding-page-pictures.ts";
 import { BrowserEngineNameSchema } from "../browser/browser-engine-name.ts";
 import { ExcludedSitesSchema } from "../browser/excluded-sites.ts";
+import { FormSendsSchema } from "../browser/form-sends.ts";
 import { liveBrowserEngine } from "../browser/live-browser-engine.ts";
 import {
   channelEnvFields,
@@ -42,6 +43,7 @@ const CommonEnvSchema = Schema.Struct({
   ...channelEnvFields,
   BROWSER_ENGINE: BrowserEngineNameSchema,
   BROWSER_EXCLUDED_SITES: ExcludedSitesSchema,
+  BROWSER_FORM_SENDS: FormSendsSchema,
 });
 
 const WebSearchOffEnvSchema = Schema.Struct({
@@ -132,6 +134,7 @@ export const liveTurnServices = (env: Env, ownerId: OwnerId) =>
           {
             engine: config.common.BROWSER_ENGINE,
             excludedSites: config.common.BROWSER_EXCLUDED_SITES,
+            formSends: config.common.BROWSER_FORM_SENDS,
           },
           env,
           ownerId

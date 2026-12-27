@@ -15,6 +15,8 @@ export type ChromeSites = (typeof chromeSites)[number];
 
 const main = "control/local-chrome-worker.ts";
 
+const turnsOnNothing = (_name: SiteSwitch) => Effect.void;
+
 const receivedLines = ({ forms, requests }: BookingRecord) => {
   const withData = requests.filter(({ method }) => method !== "GET");
   return [
@@ -32,12 +34,18 @@ export const startRequestChrome = Effect.fnUntraced(
     switches: readonly SiteSwitch[] = []
   ) {
     if (sites === undefined) {
-      return { worker: {}, vars: {}, lines: Effect.succeed([]) };
+      return {
+        worker: {},
+        vars: {},
+        turnOn: turnsOnNothing,
+        lines: Effect.succeed([]),
+      };
     }
     if (sites === "web") {
       return {
         worker: { main },
         vars: { LOCAL_CHROMES_URL: yield* startLocalChromes(realWeb) },
+        turnOn: turnsOnNothing,
         lines: Effect.succeed([]),
       };
     }
@@ -52,6 +60,7 @@ export const startRequestChrome = Effect.fnUntraced(
           port,
         }),
       },
+      turnOn: desk.turnOn,
       lines: Effect.map(desk.record, receivedLines),
     };
   }

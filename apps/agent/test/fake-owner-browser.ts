@@ -9,6 +9,7 @@ import type { ExcludedSites } from "../src/browser/excluded-sites.ts";
 import type { SendClick } from "../src/browser/send-click.ts";
 
 interface Hold {
+  hasArrived: boolean;
   readonly arrived: PromiseWithResolvers<undefined>;
   readonly released: PromiseWithResolvers<undefined>;
 }
@@ -23,12 +24,14 @@ const heldSteps = new Map<BrowserStep["_tag"], Hold>();
 
 const newHold = () => {
   const hold: Hold = {
+    hasArrived: false,
     arrived: Promise.withResolvers<undefined>(),
     released: Promise.withResolvers<undefined>(),
   };
   return {
     hold,
     arrived: hold.arrived.promise,
+    hasArrived: () => hold.hasArrived,
     release: () => hold.released.resolve(undefined),
   };
 };
@@ -37,6 +40,7 @@ const passing = (hold: Hold | undefined) =>
   hold === undefined
     ? Effect.void
     : Effect.promise(() => {
+        hold.hasArrived = true;
         hold.arrived.resolve(undefined);
         return hold.released.promise;
       });
@@ -47,6 +51,7 @@ export const fakeOwnerBrowser = {
   running: 0,
   mostRunning: 0,
   hourCostUsd: 0,
+  maySendForms: true,
   dropsAt: undefined as BrowserStep["_tag"] | undefined,
   holdNextStart: () => {
     const { hold, ...held } = newHold();
@@ -69,6 +74,7 @@ export const fakeOwnerBrowser = {
       running: 0,
       mostRunning: 0,
       hourCostUsd: 0,
+      maySendForms: true,
       dropsAt: undefined,
     });
     fakeOwnerBrowser.bookingSite.reset();
@@ -113,6 +119,9 @@ export const fakeOwnerBrowserLayer = (shippedSites: ExcludedSites) =>
     BrowserEngine,
     Effect.map(BrowserEngine, (engine) => ({
       excludedSites: engine.excludedSites,
+      get maySendForms() {
+        return fakeOwnerBrowser.maySendForms;
+      },
       facts: {
         ...engine.facts,
         get hourCostUsd() {

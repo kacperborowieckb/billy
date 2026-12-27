@@ -4,11 +4,13 @@ import {
   choicesOf,
   choicesToCheck,
 } from "../../src/prepared-form/path-choices.ts";
+import type { PathChoice } from "../../src/prepared-form/path-choices.ts";
 import type { SavedStep } from "../../src/prepared-form/saved-path.ts";
 
-const click = (name: string): SavedStep => ({
+const click = (name: string, month?: string): SavedStep => ({
   _tag: "Click",
   element: { kind: "button", name, occurrence: 0 },
+  ...(month === undefined ? {} : { month }),
 });
 
 const bookingPath: readonly SavedStep[] = [
@@ -20,9 +22,12 @@ const bookingPath: readonly SavedStep[] = [
   click("13:00"),
 ];
 
+const shownOf = (choices: readonly PathChoice[]) =>
+  choices.map(({ shown }) => shown);
+
 describe("the choices on the way to a form", () => {
   it("keeps the newest choice of each kind", () => {
-    expect(choicesOf(bookingPath)).toStrictEqual([
+    expect(shownOf(choicesOf(bookingPath))).toStrictEqual([
       "13",
       "Wybierz 2 gości",
       "13:00",
@@ -31,7 +36,7 @@ describe("the choices on the way to a form", () => {
 
   it("forgets a choice that the browser went back from", () => {
     expect(
-      choicesOf([...bookingPath, { _tag: "Back" }, click("14:00")])
+      shownOf(choicesOf([...bookingPath, { _tag: "Back" }, click("14:00")]))
     ).toStrictEqual(["13", "Wybierz 2 gości", "14:00"]);
   });
 
@@ -58,10 +63,12 @@ describe("the choices on the way to a form", () => {
 
   it("asks to check only what the facts do not say", () => {
     expect(
-      choicesToCheck(bookingPath, [
-        { kind: "date", quote: "Sun, 13.12.2026" },
-        { kind: "time", quote: "3:00 - 15:00" },
-      ])
+      shownOf(
+        choicesToCheck(bookingPath, [
+          { kind: "date", quote: "Sun, 13.12.2026" },
+          { kind: "time", quote: "3:00 - 15:00" },
+        ])
+      )
     ).toStrictEqual(["Wybierz 2 gości", "13:00"]);
   });
 
@@ -77,6 +84,15 @@ describe("the choices on the way to a form", () => {
     expect(
       choicesToCheck(path, [{ kind: "other", quote: "Table in the garden" }])
     ).toStrictEqual([]);
-    expect(choicesToCheck(path, [])).toStrictEqual(["In the garden"]);
+    expect(shownOf(choicesToCheck(path, []))).toStrictEqual([
+      "Place: In the garden",
+    ]);
+  });
+
+  it("is clear about a bare day only with the month that the page showed", () => {
+    expect(
+      choicesOf([click("13"), click("14", "December 2026")])
+    ).toMatchObject([{ shown: "14 December 2026", isClear: true }]);
+    expect(choicesOf([click("13")])).toMatchObject([{ isClear: false }]);
   });
 });

@@ -1,5 +1,7 @@
-import { Data, Effect, Schedule } from "effect";
+import { Data, Effect, Schedule, Schema } from "effect";
 
+import { SiteSwitchSchema } from "../browser-trial/booking-site/booking-record.ts";
+import type { SiteSwitch } from "../browser-trial/booking-site/booking-record.ts";
 import { fileFieldsOf } from "./attached-file.ts";
 import { settledDelivery } from "./delivery.ts";
 import { EditNotShown } from "./edit-not-shown.ts";
@@ -24,6 +26,9 @@ const pressForMessagePrefix = "press for a message: ";
 const waitEditPrefix = "wait-edit: ";
 const waitSecondsPrefix = "wait-seconds: ";
 const waitMessagePrefix = "wait-message: ";
+const siteSwitchPrefix = "site-switch: ";
+
+const decodeSiteSwitch = Schema.decodeUnknownEffect(SiteSwitchSchema);
 
 export class PressNotShown extends Data.TaggedError("PressNotShown")<{
   readonly label: string;
@@ -48,6 +53,7 @@ export interface AfterPress {
     readonly modelRequestOwnerTexts: () => readonly string[];
     readonly keepTelegramFile: (fileId: string, bytes: Buffer) => void;
   };
+  readonly turnOnSiteSwitch?: (name: SiteSwitch) => Effect.Effect<void>;
   readonly fakeMcp: { readonly calls: () => readonly string[] } | undefined;
 }
 
@@ -188,6 +194,12 @@ export const sendAfterPress = Effect.fnUntraced(function* sendAfterPress(
           conversationId: String(sampleTelegramUserId),
         })
       );
+      continue;
+    }
+    if (text.startsWith(siteSwitchPrefix)) {
+      const name = yield* decodeSiteSwitch(text.slice(siteSwitchPrefix.length));
+      yield* afterPress.turnOnSiteSwitch?.(name) ?? Effect.void;
+      lines.push(`The booking site changed: ${name}`);
       continue;
     }
     if (text.startsWith(waitSecondsPrefix)) {

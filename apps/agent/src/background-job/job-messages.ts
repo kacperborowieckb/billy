@@ -341,11 +341,13 @@ export const sendDueJobMessages = Effect.fnUntraced(
       yield* database
         .update(backgroundJobMessages)
         .set({ sendAt: DateTime.formatIso(quietEnd.value) })
-        .where(dueNow);
-      return;
+        .where(and(dueNow, eq(backgroundJobMessages.answersTap, false)));
     }
     const localTime = localTimeText(now, timeZone);
-    for (const message of due) {
+    const toSend = Option.isSome(quietEnd)
+      ? due.filter(({ answersTap }) => answersTap)
+      : due;
+    for (const message of toSend) {
       yield* sendJobMessage(message, localTime, now).pipe(inPrimaryChannel);
     }
   },

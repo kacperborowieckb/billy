@@ -51,6 +51,7 @@ const prepare = (
         elements: [...elements, submit],
       },
       errand: {},
+      locale: "en-GB",
       path,
       pathOnAddress: path,
       buttonThatNeedsData: undefined,
@@ -78,6 +79,7 @@ const prepareBook = (sent: string | undefined) =>
         elements: [bookButton],
       },
       errand: {},
+      locale: "en-GB",
       path: [],
       pathOnAddress: [],
       buttonThatNeedsData:

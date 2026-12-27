@@ -5,6 +5,7 @@ import {
   browserTaskOutcomes,
   browserTaskReasons,
 } from "../browser-task/browser-task-result.ts";
+import { sendOutcomeNames } from "../form-send/send-outcome.ts";
 import {
   pageReadFailureReasons,
   pageReadStatuses,
@@ -12,7 +13,7 @@ import {
   webSearchProviders,
   webSearchStatuses,
 } from "../personal-agent/storage-values.ts";
-import { ContentText, IdText } from "./journal-field.ts";
+import { ContentText, IdText, TimeText } from "./journal-field.ts";
 
 export const webReadRecords = {
   WebSearched: {
@@ -35,5 +36,12 @@ export const webReadRecords = {
     steps: Schema.Array(Schema.Literals(browserStepKinds)),
     outcome: Schema.Literals(browserTaskOutcomes),
     reason: Schema.optionalKey(Schema.Literals(browserTaskReasons)),
+  },
+  FormSendEnded: {
+    eventId: IdText,
+    host: ContentText,
+    steps: Schema.Array(Schema.Literals(browserStepKinds)),
+    tappedAt: TimeText,
+    outcome: Schema.Literals(sendOutcomeNames),
   },
 } as const;

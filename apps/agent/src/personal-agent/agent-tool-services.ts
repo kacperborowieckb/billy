@@ -15,6 +15,7 @@ import { lookAtPageWith } from "../billy-page/look-at-page.ts";
 import { PagePictures } from "../billy-page/page-pictures.ts";
 import { refusedLooksOf } from "../billy-page/refused-looks.ts";
 import { BrowserTaskQueue } from "../browser-task/browser-task-queue.ts";
+import { BrowserEngine } from "../browser/browser-engine.ts";
 import { CoachingSignals } from "../coaching/coaching-signals.ts";
 import { recordScriptRunReads } from "../code-mode/script-run-reads.ts";
 import { ScriptRunner } from "../code-mode/script-runner.ts";
@@ -241,6 +242,7 @@ export const agentToolServices = Effect.gen(
       pairingButtons: yield* PairingButtons,
       devicesButtons: yield* DevicesButtons,
       backgroundJobs: yield* BackgroundJobs,
+      browserEngine: yield* BrowserEngine,
       browserTaskQueue: yield* BrowserTaskQueue,
       startJob: yield* jobStarter,
       stopJob: yield* jobStopper,

@@ -3,6 +3,7 @@ import { Schema } from "effect";
 import { blockReasons } from "../browser-task/browser-task-result.ts";
 import { commitReasons } from "../browser-task/step-class.ts";
 import { contactDetailNames } from "../contact-details/contact-detail-names.ts";
+import { DetailFieldSchema } from "./detail-fields.ts";
 import { SavedElementSchema, SavedPathSchema } from "./saved-path.ts";
 
 export const factKinds = [
@@ -29,13 +30,21 @@ export const PreparedFormSchema = Schema.Struct({
   facts: Schema.Array(FormFactSchema),
   options: Schema.Array(Schema.String),
   details: Schema.Array(Schema.Literals(contactDetailNames)),
+  detailFields: Schema.Array(DetailFieldSchema),
+  filled: Schema.Array(Schema.String),
   openFields: Schema.Array(Schema.String),
   text: Schema.optionalKey(Schema.String),
   textField: Schema.optionalKey(SavedElementSchema),
   terms: Schema.Array(Schema.String),
-  isConfirmedLater: Schema.Boolean,
+  termsByTheTap: Schema.Array(Schema.String),
+  unnamedTerms: Schema.Array(Schema.String),
+  conditions: Schema.Array(Schema.String),
+  laterQuote: Schema.optionalKey(Schema.String),
   choicesToCheck: Schema.Array(Schema.String),
+  hasUnclearChoice: Schema.Boolean,
+  question: Schema.optionalKey(Schema.String),
   linkKeepsChoices: Schema.Boolean,
+  locale: Schema.String,
   submit: SavedElementSchema,
   path: SavedPathSchema,
 });
@@ -59,3 +68,6 @@ export const FormReportSchema = Schema.Union([
 ]);
 
 export type FormReport = typeof FormReportSchema.Type;
+
+export const formsOfReport = (report: FormReport): readonly PreparedForm[] =>
+  report._tag === "Prepared" ? report.forms : [];

@@ -1,4 +1,8 @@
 import type { TakenPicture } from "../background-job/taken-pictures.ts";
+import {
+  completeFormDetailsToolName,
+  offerFormToolName,
+} from "../form-send/form-tool-names.ts";
 import { markUntrustedContent } from "../notes/note.ts";
 import { pageHostOf } from "../page-read/page-url.ts";
 import type { FormFact, FormReport } from "../prepared-form/prepared-form.ts";
@@ -14,6 +18,9 @@ const pictureAnswerNotice =
 
 const quotesNotice =
   "The quotes are the exact text of the last page, and the answer says which of them belong together. Write the result only from them, and name the URL as the source. The site can have more results than the last page showed, so never say that there are no others.";
+
+const readyFormNotice = (form: number) =>
+  `The form ${form} is ready, and nothing is sent. Call ${offerFormToolName} with form ${form} now: code writes the card, and one tap of the Owner sends the form. When it says that a detail is missing, complete the details with ${completeFormDetailsToolName}. When it says that code can make no card, the full result of the job is [{"form": ${form}}]: code then gives the Owner the facts and the link. Do not start this task again.`;
 
 const formNotice = (form: number) =>
   `Code wrote the message about this for the Owner: it gives the facts, what is left to do, and the link. The Owner reads it word for word, so a text of yours about the form only repeats it. When the job is only about the form, the full result of the job is [{"form": ${form}}]. Nothing is sent and nothing is booked. Do not start this task again.`;
@@ -59,10 +66,27 @@ const noticeOf = (result: BrowserTaskResult) => {
   }
 };
 
+export interface KeptFormOfTask {
+  readonly number: number;
+  readonly maySendForms: boolean;
+}
+
+const noticeFor = (
+  result: BrowserTaskResult,
+  form: KeptFormOfTask | undefined
+) => {
+  if (form === undefined) {
+    return noticeOf(result);
+  }
+  return result.outcome === "prepared" && form.maySendForms
+    ? readyFormNotice(form.number)
+    : formNotice(form.number);
+};
+
 export const browserTaskOutputOf = (
   result: BrowserTaskResult,
   pictures: readonly TakenPicture[],
-  form?: number
+  form?: KeptFormOfTask
 ) => ({
   outcome: result.outcome,
   ...("reason" in result ? { reason: result.reason } : {}),
@@ -86,9 +110,9 @@ export const browserTaskOutputOf = (
         })),
       }),
   ...formOutputOf(result),
-  ...(form === undefined ? {} : { form }),
+  ...(form === undefined ? {} : { form: form.number }),
   steps: result.steps,
-  notice: form === undefined ? noticeOf(result) : formNotice(form),
+  notice: noticeFor(result, form),
 });
 
 export type BrowserTaskOutput = ReturnType<typeof browserTaskOutputOf>;

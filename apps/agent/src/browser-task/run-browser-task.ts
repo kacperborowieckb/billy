@@ -151,7 +151,11 @@ const runMove = (
           return finish(state, task, found);
         }
         case "PrepareForm": {
-          return prepare(state, task.form ?? {}, found);
+          return prepare(
+            state,
+            { errand: task.form ?? {}, locale: task.locale },
+            found
+          );
         }
         case "HandOver": {
           return handOver(state, found);

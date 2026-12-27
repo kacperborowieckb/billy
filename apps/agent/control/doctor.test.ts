@@ -117,6 +117,11 @@ describe("doctor", () => {
       line: "problem  BROWSER_ENGINE: missing or not one of computer, browser-run",
     },
     {
+      name: "an unknown setting for the send of forms",
+      change: ['"BROWSER_FORM_SENDS": "on",', ""],
+      line: "problem  BROWSER_FORM_SENDS: missing or not one of on, off",
+    },
+    {
       name: "a list of excluded sites with an address in it",
       change: ['"amazon.com",', '"https://amazon.com",'],
       line: "problem  BROWSER_EXCLUDED_SITES: missing or not a list of domains such as example.com",

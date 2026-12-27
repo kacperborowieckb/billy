@@ -8,6 +8,7 @@ import type { PendingApproval } from "../approval/pending-approval.ts";
 import { PendingApprovals } from "../approval/pending-approvals.ts";
 import { ProposalActionRuns } from "../approval/proposal-action-runs.ts";
 import type { ShownActionState } from "../approval/proposal.ts";
+import { offerFormToolName } from "../form-send/form-tool-names.ts";
 import { startPartToolName } from "../job-part/part-values.ts";
 import type { PendingApprovalState } from "../personal-agent/storage-values.ts";
 import { jobTurnEventIdOf } from "./job-turn-event-id.ts";
@@ -32,6 +33,7 @@ export interface JobCall {
   readonly summary: string;
   readonly outcome: JobCallOutcome;
   readonly startsPart: boolean;
+  readonly sendsForm: boolean;
 }
 
 const outcomeOfApprovalState: Readonly<
@@ -75,6 +77,7 @@ const callsOfApproval = Effect.fnUntraced(function* callsOfApproval(
             ? "started"
             : outcomeOfApprovalState[approval.state],
         startsPart,
+        sendsForm: false,
       },
     ];
   }
@@ -84,15 +87,18 @@ const callsOfApproval = Effect.fnUntraced(function* callsOfApproval(
       ? approval.proposal.choices[0]
       : selected;
   const run = yield* (yield* ProposalActionRuns).endedRunOf(approval);
-  return (offered?.actions ?? []).map(({ summary }, actionIndex): JobCall => ({
-    stepNumber,
-    summary,
-    startsPart: false,
-    outcome:
-      run?.actionStates[actionIndex] === undefined
-        ? outcomeOfApprovalState[approval.state]
-        : outcomeOfActionState[run.actionStates[actionIndex]],
-  }));
+  return (offered?.actions ?? []).map(
+    ({ summary, toolName }, actionIndex): JobCall => ({
+      stepNumber,
+      summary,
+      startsPart: false,
+      sendsForm: toolName === offerFormToolName,
+      outcome:
+        run?.actionStates[actionIndex] === undefined
+          ? outcomeOfApprovalState[approval.state]
+          : outcomeOfActionState[run.actionStates[actionIndex]],
+    })
+  );
 });
 
 export const callsOfJobStep = Effect.fnUntraced(function* callsOfJobStep(
@@ -123,11 +129,16 @@ export const callsOfJob = Effect.fnUntraced(function* callsOfJob(
 export const waitsForOwner = (calls: readonly JobCall[]) =>
   calls.some(({ outcome }) => outcome === "waits for the Owner");
 
+export const callsWithoutForms = (calls: readonly JobCall[]) =>
+  calls.filter(({ sendsForm }) => !sendsForm);
+
 export const callOutcomeLine = ({ stepNumber, summary, outcome }: JobCall) =>
   `- step ${stepNumber}: ${summary}: ${outcome}`;
 
 export const expiredCallsText = (calls: readonly JobCall[]) => {
-  const expired = calls.filter(({ outcome }) => outcome === "expired");
+  const expired = callsWithoutForms(calls).filter(
+    ({ outcome }) => outcome === "expired"
+  );
   return expired.length === 0
     ? undefined
     : [

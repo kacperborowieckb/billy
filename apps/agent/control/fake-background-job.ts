@@ -7,7 +7,6 @@ import { readFilePagesToolName } from "../src/file/read-file-pages-tool-name.ts"
 import { logWorkToolName } from "../src/work-log/work-log-values.ts";
 import {
   fakeBrowseJobMessage,
-  fakeFormJobMessage,
   fakeShowJobMessage,
 } from "./fake-browser-task.ts";
 import type { ChatCompletionBodySchema } from "./fake-completion.ts";
@@ -17,6 +16,7 @@ import {
   toolResultsOf,
   withoutBurstLabel,
 } from "./fake-completion.ts";
+import { formJobMoveOf } from "./fake-form-errand.ts";
 import { fakePartJobMessage } from "./fake-job-part.ts";
 import { fakeResearchPageJobMessage } from "./fake-research-page.ts";
 
@@ -275,7 +275,13 @@ const fakeJobTurnMessage = (messages: Messages) => {
     return fakeShowJobMessage(fileWords, results[0]);
   }
   if (mode === "form") {
-    return fakeFormJobMessage(fileWords, formText, results[0]);
+    const [name, input] = formJobMoveOf({
+      jobContext,
+      form: fileWords,
+      text: formText,
+      results,
+    });
+    return callOf(results.length + 1, name, input);
   }
   if (mode === "note") {
     return noteJobTurnMessage(fileWords, results);

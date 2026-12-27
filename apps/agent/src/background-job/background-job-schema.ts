@@ -11,6 +11,7 @@ import {
 
 import type { PageUpdate } from "../billy-page/page-update.ts";
 import { valueIn } from "../check-values.ts";
+import type { SendOutcomeName } from "../form-send/send-outcome.ts";
 import type { PartResult } from "../job-part/part-result.ts";
 import { partStatuses } from "../job-part/part-values.ts";
 import type { OwnerId } from "../owner-id.ts";
@@ -111,6 +112,9 @@ export const backgroundJobMessages = sqliteTable(
     receipt: text("receipt"),
     items: text("items", { mode: "json" }).$type<readonly JobMessageItem[]>(),
     itemsSent: integer("items_sent").notNull().default(0),
+    answersTap: integer("answers_tap", { mode: "boolean" })
+      .notNull()
+      .default(false),
   },
   (table) => [
     index("background_job_messages_job").on(table.jobId),
@@ -164,6 +168,9 @@ export const backgroundJobForms = sqliteTable(
     formNumber: integer("form_number").notNull(),
     preparedInEventId: text("prepared_in_event_id").notNull(),
     report: text("report", { mode: "json" }).$type<FormReport>().notNull(),
+    askedAt: text("asked_at"),
+    sendStartedAt: text("send_started_at"),
+    sendOutcome: text("send_outcome").$type<SendOutcomeName>(),
   },
   (table) => [primaryKey({ columns: [table.jobId, table.formNumber] })]
 );

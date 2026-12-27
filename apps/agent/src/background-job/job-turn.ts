@@ -12,6 +12,9 @@ import { unaskedChangesOf } from "../approval/unasked-changes.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import type { BillyPages } from "../billy-page/billy-pages.ts";
 import type { Channels } from "../channels/channels.ts";
+import type { ContactDetails } from "../contact-details/contact-details.ts";
+import { holdsFormCard } from "../form-send/form-cards.ts";
+import { formLinesOf } from "../form-send/form-lines.ts";
 import { goalFinishOf, goalTurnOf } from "../goal-work/goal-turn.ts";
 import type { GoalTurn } from "../goal-work/goal-turn.ts";
 import { partBriefFactsOf } from "../job-part/part-brief-facts.ts";
@@ -206,6 +209,7 @@ export const openJobTurn = Effect.fnUntraced(function* openJobTurn({
     stepNumber,
     workLog: logOfTurn.section,
     partLines: [...parts.lines, ...parts.pictureLines],
+    formLines: formLinesOf(yield* jobs.forms.ofJob(jobId)),
     goalLines: goal?.lines ?? [],
     waitLines:
       endedWait === undefined ? [] : yield* waitLinesOf(endedWait, behavior),
@@ -230,6 +234,7 @@ export const openJobTurn = Effect.fnUntraced(function* openJobTurn({
     ...parts.links,
     ...urlsInText(ownerWordsOfJob(steeredJob)),
   ];
+  const drafts: DraftApproval[] = [];
   const tools = toolsOfRun({
     facts,
     eventId,
@@ -271,6 +276,7 @@ export const openJobTurn = Effect.fnUntraced(function* openJobTurn({
         isJobRunning,
         isJobMoneySpent: yield* jobMoneyCheckOf(jobId, behavior),
         onMessageWaits,
+        hasFormCard: () => holdsFormCard(drafts),
       },
     },
   });
@@ -284,7 +290,6 @@ export const openJobTurn = Effect.fnUntraced(function* openJobTurn({
     ),
     Effect.orDie
   );
-  const drafts: DraftApproval[] = [];
   const draftingContext =
     yield* Effect.context<
       Effect.Services<ReturnType<ReturnType<typeof ownerAskingOf>>>
@@ -334,6 +339,7 @@ export const openJobTurn = Effect.fnUntraced(function* openJobTurn({
     | BackgroundJobs
     | BillyPages
     | Channels
+    | ContactDetails
     | Inbox
     | McpConnections
     | Outbox

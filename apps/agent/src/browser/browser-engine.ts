@@ -41,6 +41,7 @@ export class BrowserEngine extends Context.Service<
   {
     readonly facts: BrowserEngineFacts;
     readonly excludedSites: ExcludedSites;
+    readonly maySendForms: boolean;
     readonly open: (
       visitor: BrowserVisitor,
       recordMachineTime: RecordMachineTime

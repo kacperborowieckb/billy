@@ -15,6 +15,11 @@ import {
   excludedSitesVar,
 } from "../src/browser/excluded-sites.ts";
 import {
+  FormSendsInvalid,
+  FormSendsSchema,
+  formSendsVar,
+} from "../src/browser/form-sends.ts";
+import {
   modelPaths,
   modelPathVar,
   modelSecretNameOf,
@@ -159,6 +164,8 @@ const checkModelPath = (config: WranglerConfig) => {
 
 const decodeBrowserEngine = Schema.decodeUnknownOption(BrowserEngineNameSchema);
 
+const decodeFormSends = Schema.decodeUnknownOption(FormSendsSchema);
+
 const decodeExcludedSites = Schema.decodeUnknownOption(ExcludedSitesSchema);
 
 const checkWebSearchProvider = (config: WranglerConfig) => {
@@ -187,6 +194,17 @@ const checkExcludedSites = (config: WranglerConfig) => {
     Option.match(sites, {
       onNone: () => new ExcludedSitesInvalid().message,
       onSome: ({ length }) => `${excludedSitesVar}: ${length} domains`,
+    })
+  );
+};
+
+const checkFormSends = (config: WranglerConfig) => {
+  const setting = decodeFormSends(config.vars?.[formSendsVar]);
+  return finding(
+    Option.isSome(setting),
+    Option.match(setting, {
+      onNone: () => new FormSendsInvalid().message,
+      onSome: (formSends) => `${formSendsVar}: ${formSends}`,
     })
   );
 };
@@ -239,6 +257,7 @@ export const diagnose = (configPath: string): Diagnosis => {
       checkWebSearchProvider(config),
       checkBrowserEngine(config),
       checkExcludedSites(config),
+      checkFormSends(config),
     ],
     secrets: checkSecrets(config, configPath),
   };

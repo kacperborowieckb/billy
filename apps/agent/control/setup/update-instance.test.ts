@@ -183,6 +183,7 @@ describe("An update", () => {
 describe("The settings of the Operator", () => {
   const operatorVars = {
     BROWSER_ENGINE: "computer",
+    BROWSER_FORM_SENDS: "off",
     BROWSER_EXCLUDED_SITES: ["example.com"],
     EDGE_PUBLIC_URL: "https://billy.example.com",
     WEB_SEARCH_PROVIDER: "linkup",

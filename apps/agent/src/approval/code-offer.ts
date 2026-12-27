@@ -1,5 +1,5 @@
 import type { JSONValue } from "ai";
-import type { Option } from "effect";
+import type { DateTime, Option } from "effect";
 import { Effect } from "effect";
 
 import type { ToolFailed } from "../model-gateway/tool-failed.ts";
@@ -21,6 +21,7 @@ export interface CodeOfferChoice {
 export interface CodeOffer {
   readonly cardText: string;
   readonly choices: readonly CodeOfferChoice[];
+  readonly expiresAt?: DateTime.Utc;
 }
 
 export interface InputCodeOffer<Input> {

@@ -1,11 +1,7 @@
 import { setTimeout } from "node:timers/promises";
 
 import type { ChatCompletionBodySchema } from "./fake-completion.ts";
-import {
-  formErrandInputOf,
-  formMoveOn,
-  formSystemOpening,
-} from "./fake-form-errand.ts";
+import { formMoveOn, formSystemOpening } from "./fake-form-errand.ts";
 
 type Messages = (typeof ChatCompletionBodySchema.Type)["messages"];
 
@@ -136,23 +132,6 @@ export const fakeBrowseJobMessage = (
       })
     : callOf("call-job-browse-2", "finish_job", {
         result: `The browser gave: ${browserResult.replaceAll(/\[(?:End of )?Untrusted Content[^\]]*\]/gu, "").replaceAll(String.raw`\n`, "")}`,
-      });
-
-export const fakeFormJobMessage = (
-  form: string,
-  text: string | undefined,
-  browserResult: string | undefined
-) =>
-  browserResult === undefined
-    ? callOf(
-        "call-job-form-1",
-        "run_browser_task",
-        formErrandInputOf(form, text)
-      )
-    : callOf("call-job-form-2", "finish_job", {
-        result: browserResult.includes('"form":')
-          ? [{ form: 1 }]
-          : "The browser prepared no form.",
       });
 
 export const fakeShowJobMessage = (

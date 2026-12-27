@@ -4,7 +4,7 @@ import type { BrowserFailed } from "../browser/browser-failed.ts";
 import type { BrowserElement, BrowserLook } from "../browser/browser-look.ts";
 import { isSameElement } from "../browser/same-element.ts";
 import { factsNotShown, prepareForm } from "../prepared-form/prepare-form.ts";
-import type { FormErrand } from "../prepared-form/prepare-form.ts";
+import type { FormSituation } from "../prepared-form/prepare-form.ts";
 import type {
   FormFact,
   FormStopReason,
@@ -53,7 +53,7 @@ const stoppedFormEnd = (
 
 export const prepare = Effect.fnUntraced(function* prepare(
   state: TaskState,
-  errand: FormErrand,
+  { errand, locale }: Pick<FormSituation, "errand" | "locale">,
   move: PrepareFormMove
 ): Effect.fn.Return<BrowserTaskEnd | undefined, BrowserFailed> {
   if (state.look === undefined) {
@@ -72,6 +72,7 @@ export const prepare = Effect.fnUntraced(function* prepare(
   const result = prepareForm(move, {
     look,
     errand,
+    locale,
     path: state.path,
     pathOnAddress: state.pathOnAddress,
     buttonThatNeedsData: buttonThatNeedsData(state.stoppedSend),

@@ -18,6 +18,7 @@ import type {
 } from "./approval-answering.ts";
 import { outcomeResultText, runRecordOf } from "./approval-run-record.ts";
 import type { AnswerLabels } from "./approval-summary.ts";
+import { callsOneOf } from "./calls-of-tools.ts";
 import { draftApprovalOf } from "./draft-approval-of.ts";
 import { insertDraft } from "./draft-insert.ts";
 import type {
@@ -339,7 +340,7 @@ const makePendingApprovals = Effect.gen(function* makePendingApprovalsEffect() {
   const withdrawOpenOfTurns = (
     eventId: string,
     turnEventIds: readonly string[],
-    toolName?: string
+    toolNames?: readonly string[]
   ) =>
     turnEventIds.length === 0
       ? Effect.succeed<readonly string[]>([])
@@ -347,9 +348,7 @@ const makePendingApprovals = Effect.gen(function* makePendingApprovalsEffect() {
           Effect.gen(function* withdrawOpenOfTurnsEffect() {
             const ofTurns = and(
               inArray(pendingApprovals.turnEventId, [...turnEventIds]),
-              toolName === undefined
-                ? undefined
-                : eq(pendingApprovals.toolName, toolName)
+              toolNames === undefined ? undefined : callsOneOf(toolNames)
             );
             yield* database
               .delete(pendingApprovals)

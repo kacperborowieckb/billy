@@ -816,6 +816,7 @@ export const fakeBrowserEngine = (
       failureReasons: browserFailureReasons,
     },
     excludedSites,
+    maySendForms: true,
     open: (_visitor, recordMachineTime) =>
       Effect.acquireRelease(
         Effect.map(Clock.currentTimeMillis, (startedAt) => ({

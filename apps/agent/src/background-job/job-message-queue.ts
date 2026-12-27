@@ -16,6 +16,7 @@ export interface JobMessage {
 export interface QueuedJobMessage extends JobMessage {
   readonly trustLevel: TrustLevel;
   readonly fileId?: string | null;
+  readonly answersTap?: boolean;
 }
 
 const jobMessageIdOf = (jobId: string) =>
@@ -33,6 +34,7 @@ export const jobMessageQueueOf = (
       trustLevel,
       fileId = null,
       items = null,
+      answersTap = false,
     }: QueuedJobMessage
   ) {
     yield* database.insert(backgroundJobMessages).values({
@@ -46,6 +48,7 @@ export const jobMessageQueueOf = (
       state: "waiting",
       fileId,
       items,
+      answersTap,
     });
   });
 

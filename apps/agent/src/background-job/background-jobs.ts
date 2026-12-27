@@ -79,13 +79,13 @@ const makeBackgroundJobs = (ownerId: OwnerId, behavior: () => BehaviorConfig) =>
     const nowIso = DateTime.now.pipe(Effect.map(DateTime.formatIso));
     const steering = jobSteeringStore(database);
     const pictures = takenPicturesOf(database, files);
-    const forms = jobFormsOf(database);
+    const insertMessage = jobMessageQueueOf(database);
+    const forms = jobFormsOf(database, insertMessage);
     const madeForOwner = (jobId: string) =>
       Effect.all({
         pictures: pictures.ofJob(jobId),
         forms: forms.ofJob(jobId),
       });
-    const insertMessage = jobMessageQueueOf(database);
     const sendingTurn = yield* Semaphore.make(1);
 
     const runningJobs = runningJobQueriesOf(database, ownerId);

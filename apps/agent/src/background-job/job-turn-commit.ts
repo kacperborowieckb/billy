@@ -7,6 +7,7 @@ import { PendingApprovals } from "../approval/pending-approvals.ts";
 import type { DraftApproval } from "../approval/pending-approvals.ts";
 import type { TurnTrust } from "../approval/turn-trust.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
+import { formCardsText } from "../form-send/send-texts.ts";
 import { decodeGoalJobAnswer } from "../goal-work/finish-goal-job-tool.ts";
 import type { GoalJobAnswer } from "../goal-work/finish-goal-job-tool.ts";
 import type { GoalTurn } from "../goal-work/goal-turn.ts";
@@ -22,7 +23,7 @@ import {
   callsOfJobStep,
   expiredCallsText,
 } from "./job-call-outcomes.ts";
-import { withdrawPartCardsOf } from "./job-cards-withdraw.ts";
+import { withdrawCardsOfRunningJob } from "./job-cards-withdraw.ts";
 import {
   isTextItem,
   itemsOfFinishedJob,
@@ -168,6 +169,9 @@ const cardsTextOf = Effect.fnUntraced(function* cardsTextOf({
   goal,
 }: JobTurnCommit) {
   const calls = yield* callsOfJobStep(job.jobId, stepNumber);
+  if (calls.length > 0 && calls.every(({ sendsForm }) => sendsForm)) {
+    return formCardsText;
+  }
   if (calls.some(({ startsPart }) => startsPart)) {
     return goal === undefined ? jobPartCardsText : goalPartCardsText;
   }
@@ -180,7 +184,7 @@ const draftsAtTheEnd = Effect.fnUntraced(function* draftsAtTheEnd({
   eventId,
   drafts,
 }: JobTurnCommit) {
-  yield* withdrawPartCardsOf(eventId, {
+  yield* withdrawCardsOfRunningJob(eventId, {
     jobId: job.jobId,
     stepsDone: stepNumber - 1,
   });
@@ -221,6 +225,9 @@ const resultMessageOf = Effect.fnUntraced(function* resultMessageOf(
   const made = yield* (yield* BackgroundJobs).madeForOwner(turn.job.jobId);
   const expired = yield* expiredCallsOf(turn);
   const items = itemsOfFinishedJob(finished, made, expired);
+  if (items.length + pageItems.length === 0 && !hasCards) {
+    return;
+  }
   return {
     kind: "result",
     text: writtenTextOf(finished, made, expired),
@@ -272,9 +279,9 @@ const recordEnding = Effect.fnUntraced(function* recordEnding(
   if (ending._tag === "Finish") {
     const message = yield* resultMessageOf(turn, ending.finished, hasCards);
     return yield* jobs.recordFinished(job.jobId, stepNumber, {
-      ending: "job_finished",
-      text: message.text,
-      foundUrls: foundUrlsIn(message.text, turn),
+      ending: message === undefined ? "nothing_to_say" : "job_finished",
+      text: message?.text ?? "",
+      foundUrls: foundUrlsIn(message?.text ?? "", turn),
       message,
     });
   }

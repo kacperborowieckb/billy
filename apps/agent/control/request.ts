@@ -333,14 +333,12 @@ export const requestReply = ({
       ownerId: owner.ownerId,
       fakes,
       fakeMcp,
+      turnOnSiteSwitch: requestChrome.turnOn,
     };
     const closingLines = Effect.gen(function* closingLinesEffect() {
       return [
+        ...(yield* sendAfterPress({ messages: afterPress, ...toWorker })),
         ...(yield* requestChrome.lines),
-        ...(yield* sendAfterPress({
-          messages: afterPress,
-          ...toWorker,
-        })),
         ...(yield* pairPhoneLinesWhen(pairPhone, {
           workerUrl: url,
           botToken: secrets.TELEGRAM_BOT_TOKEN,
