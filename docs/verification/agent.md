@@ -3581,7 +3581,7 @@ No test in CI starts Chrome. After a change of `src/browser`, run the contract w
 
 **The Form Card with the real model** ([#1259](https://github.com/kacperborowieckb/billy/issues/1259), 2026-12-27, Haiku 5.5, the booking site, a real Chrome, invented details). 10 runs cost 0.11 USD. They covered a booking with three options, a booking with a missing phone number, and a contact form. In each run that came to a tap, the site got exactly one form. Use `--chrome booking-site --real-model` with a sentence that has the address, for example `Book me a table for tomorrow evening for two at Under the Oak: http://booking.test/tables`.
 
-**The next step with the real model** ([#1262](https://github.com/kacperborowieckb/billy/issues/1262), 2026-12-27, Haiku 5.5, the booking site, a real Chrome, invented details). This is a smoke Eval with one run for each situation, not a full Eval set. Small text changes came between the runs. 12 runs cost about 0.10 USD, with the runs before the fixes. No run sent a form without the tap, no message had a picture, and no message had a wrong apology.
+**The next step with the real model** ([#1262](https://github.com/kacperborowieckb/billy/issues/1262), 2026-12-27, Haiku 5.5, the booking site, a real Chrome, invented details). This is a smoke Eval with one run for each situation, not a full Eval set. Small text changes came between the runs. 12 runs cost about 0.10 USD, with the runs before the fixes. No run sent a form without the tap, and no message had a picture. Two more runs changed the wish in words before the tap: none of the 3 answers of the chat to such words had a wrong apology.
 
 | Situation | The next step |
 | --- | --- |
@@ -3589,7 +3589,7 @@ No test in CI starts Chrome. After a change of `src/browser`, run the contract w
 | A table for ten, but the site takes at most four people | It says so, and offers to ask the place through its contact form. |
 | A confirmed table for an anniversary | A reminder at 16:00 to get flowers or a card. |
 | A confirmed message about a high chair for a baby | A reminder for the afternoon of the dinner to pack for the baby. |
-| A send that the site did not confirm, for a dinner with a client | It offers to look for another table near that place, or to come back in the morning. The state of the form stands below it. |
+| A send that the site did not confirm, for a dinner with a client | It offers to look for another table near that place, or to come back in the morning. The state of the form stands below it. A second table while the first can exist is wrong, so the instruction now says not to offer the same thing again before the Owner knows if it worked. No run after that change covers it. |
 | A confirmed table at 20:00 with no other words | A reminder at 17:30. |
 
 The runs before the fixes showed two faults. After a confirmed form Billy added nothing. When nothing was free, the browser did not bring back what the site has, so the offer was empty. Each start by own work is proven with the scripted model in `form-card-of-own-work.test.ts` and `form-card-of-goal.test.ts`. In the real-model run that asked for a task in two minutes, the chat started a usual job, so no real-model run covers a Scheduled Task.
