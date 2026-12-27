@@ -3,6 +3,7 @@ import { Schema } from "effect";
 export const ValueHoldSchema = Schema.Struct({
   host: Schema.String,
   values: Schema.Array(Schema.String),
+  submitWasLastClick: Schema.optionalKey(Schema.Literal(true)),
 });
 
 export type ValueHold = typeof ValueHoldSchema.Type;

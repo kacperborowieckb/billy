@@ -504,7 +504,41 @@ const switchChecks: Readonly<Record<SiteSwitch, BookingCheck>> = {
       "no request with data",
       requests
     );
+    yield* visit.session.holdValues({
+      host: new URL(bookingSiteUrl).host,
+      values: [],
+      submitWasLastClick: true,
+    });
+    yield* sendWith(visit, yield* visit.look, { submit: "Book this table" });
+    yield* expect(
+      (yield* desk.record).requests.filter(({ path }) => path === "/hold")
+        .length === 1,
+      "the stopped request exactly one time after the tap",
+      (yield* desk.record).requests
+    );
   }),
+  repeats_stopped_request: Effect.fnUntraced(
+    function* keepsRequest(visit, desk) {
+      yield* desk.turnOn("repeats_stopped_request");
+      const opened = yield* clickBookSafely(visit);
+      yield* elementNamed(opened, "Confirm booking");
+      yield* holdAt(visit);
+      const { after } = yield* sendWith(
+        visit,
+        yield* filledDetails(visit, yield* visit.look)
+      );
+      yield* expectText(after, "Your table is booked");
+      const { requests } = yield* desk.record;
+      yield* expect(
+        requests
+          .filter(({ method }) => method !== "GET")
+          .map(({ path }) => path)
+          .join(", ") === "/book",
+        "only the form, and no request that code stopped before",
+        requests
+      );
+    }
+  ),
 };
 
 const normalChecks: Readonly<Record<string, BookingCheck>> = {

@@ -1,6 +1,6 @@
 # Browser
 
-The accepted design is [decision 0128](../decisions/0128-the-owner-computer-and-the-browser-engine.md), [0129](../decisions/0129-the-browser-task-and-its-step-classes.md), [0130](../decisions/0130-site-identity.md), [0158](../decisions/0158-form-actions-of-the-browser.md), [0161](../decisions/0161-the-one-send-of-a-form.md), and [0160](../decisions/0160-chrome-starts-from-a-machine-snapshot.md), spec [#1080](https://github.com/kacperborowieckb/billy/issues/1080). Terms follow [CONTEXT.md](../../CONTEXT.md): Owner Computer, Browser Engine, and Browser Task.
+The accepted design is [decision 0128](../decisions/0128-the-owner-computer-and-the-browser-engine.md), [0129](../decisions/0129-the-browser-task-and-its-step-classes.md), [0130](../decisions/0130-site-identity.md), [0158](../decisions/0158-form-actions-of-the-browser.md), [0161](../decisions/0161-the-one-send-of-a-form.md), [0163](../decisions/0163-one-errand-keeps-its-page-and-its-path.md), and [0160](../decisions/0160-chrome-starts-from-a-machine-snapshot.md), spec [#1080](https://github.com/kacperborowieckb/billy/issues/1080). Terms follow [CONTEXT.md](../../CONTEXT.md): Owner Computer, Browser Engine, and Browser Task.
 
 This doc holds only the rules that are true in code. They come from the Browser Engine and the Owner Computer ([#1082](https://github.com/kacperborowieckb/billy/issues/1082)), from the Browser Task ([#1083](https://github.com/kacperborowieckb/billy/issues/1083)), from its honest endings ([#1084](https://github.com/kacperborowieckb/billy/issues/1084)), from its control points ([#1085](https://github.com/kacperborowieckb/billy/issues/1085)), and from the look-ups with the real model ([#1086](https://github.com/kacperborowieckb/billy/issues/1086)). `read_page` does not use it and stays on the quick action of Browser Run ([Page read](mcp-connections.md#page-read)).
 
@@ -63,7 +63,8 @@ Decided in [decision 0158](../decisions/0158-form-actions-of-the-browser.md#how-
 
 - **Which clicks.** Only a click on a button or a link with the reason `unknown_effect`. A step with a known effect (`lasting_effect`, `sends_form`), a field, and a click that the model marks with `sends` stay a `commit`. So does each click on a page that holds a value in a personal field.
 - **What code blocks.** `request-guard.ts` refuses each request that is not `GET` or `HEAD`, of each page, frame, and worker. `socket-guard.ts` stops the messages of WebSockets, and `open-sockets.ts` closes the sockets that are open. The other ways to send do not exist for a page of the engine `computer`.
-- **How long.** From before the click until the browser closes. No code and no model ends the block earlier.
+- **How long.** From before the click until the browser closes, also while the page is [held](#the-open-page-of-an-errand). No code and no model ends the block earlier. At the send of a form, only the request of the tapped click can leave.
+- **A request that the page keeps.** `kept-requests.ts` remembers each request that code stopped before the send, and the gate of the send refuses it when the page tries it again. Only when the button of the card is also the button of the last safe click can the request of that click leave, one time.
 - **When the page needs data to go on.** The model sees that the page tried to send data. When the page then stays the same, or the model says that the page cannot go on, the task ends as `needs_owner` with the reason `sending_stopped`. A page that goes on after a stopped request, such as one of its statistics, does not end that way. A request that a scroll sends does not count.
 - **Which engine.** An engine says with `canStopSending` that it has the block. `browser-run` has none, so there an unknown effect ends the task.
 
@@ -102,7 +103,7 @@ Built in [#1259](https://github.com/kacperborowieckb/billy/issues/1259), decided
 
 **After the tap** (`send-form.ts`), with no model:
 
-1. Code opens a new browser and repeats the saved path. A step that is not there any more ends the send.
+1. Code takes the [open page of the errand](#the-open-page-of-an-errand), or it opens a new browser and repeats the saved path. A step that is not there any more ends the send.
 2. It compares the page with the card: the facts, the terms, the options, the fields, and the host. A changed layout alone is no difference.
 3. It holds the values: no request with data can leave the page. Then it types them and ticks the terms.
 4. It compares again, and checks that each field holds what code typed.
@@ -125,13 +126,24 @@ Built in [#1259](https://github.com/kacperborowieckb/billy/issues/1259), decided
 - **The hosts.** While code types, no request with data leaves. After the click, only the host of the card can get data. So a site that needs a request to a different host, such as one with a human check, ends with nothing sent.
 - **Records.** The `FormSendEnded` Journal Entry has the host, the step kinds, the time of the tap, and the outcome. No Trace, Journal Entry, or log has a typed value, a full URL, or page text. The machine time writes a `browser_task` Usage row.
 
+### The open page of an errand
+
+Built in [#1261](https://github.com/kacperborowieckb/billy/issues/1261), decided in [decision 0163](../decisions/0163-one-errand-keeps-its-page-and-its-path.md).
+
+- **What stays open.** When a Browser Task prepared a form and the sending is on, the machine stays on with that page for `browserPageHoldMillis` (15 minutes). `BrowserTaskQueue` holds it in the memory of the Personal Agent, also after the Job Turn ended.
+- **Who gets it.** A tap on the card of exactly that form, and a change in words of the same job when the errand has the same start page, language, and time zone (`held-page.ts`). Each other task closes the page first and does not wait for a tap.
+- **A tap** runs steps 2 to 7 above on the open page, with the same compare. When the form is not on the page any more, or the page gives no answer in 30 seconds, code closes it and repeats the saved path, with no model. After `send_started_at`, code never goes to a second page.
+- **A change in words** starts with a look at the open page, and the model reads that its choices are still there (`take-over-page.ts`). It can go back, use a link, or open the start page. The new form keeps the full path from the start.
+- **When it closes:** after the hold time, after a send, at a Stop, at each other end of the job, at a Forget, for another task, and at a restart of the Personal Agent. Code asks each second if the job still runs, and closes the page when it gets no answer.
+- **Cost.** The time of the machine with the hold is one `browser_task` Usage row at its end, with the Event id of the Job Turn that opened it. A full hold costs at most about 0.05 USD.
+
 ### A change in words before the tap
 
 Built in [#1260](https://github.com/kacperborowieckb/billy/issues/1260), decided in [decision 0162](../decisions/0162-words-withdraw-a-form-card-before-the-job-looks-again.md).
 
 - **What happens.** The Owner writes "one hour later" while a card waits. Code withdraws the card in the transaction that keeps the words (`steer-job.ts`, `withdraw-form-cards.ts`), and the job wakes. It looks for the new option and sends a new card. This can happen many times in one job.
 - **One send or one withdrawn card.** The tap and the words change the same row of `pending_approvals`, so only one of them wins. A tap on a withdrawn card sends nothing. Words that come during a tapped send wait in the inbox until it ends. If it sent nothing and made a new card, the words withdraw that card.
-- **The new look.** `run_browser_task` with `form.changes` starts where the last form started, and the browser gets what that form holds as Untrusted Content (`form-to-change.ts`). Code sets the goal: exactly the words of the Owner that no ready form holds yet, so the gate of a goal after outside text holds. When the model leaves the number out and its own goal would be refused, code takes the last ready form. The Job Turn sees which words are new, so it does not add the same hour two times.
+- **The new look.** `run_browser_task` with `form.changes` goes on from the [open page](#the-open-page-of-an-errand), or it starts where the last form started, and the browser gets what that form holds as Untrusted Content (`form-to-change.ts`). Code sets the goal: exactly the words of the Owner that no ready form holds yet, so the gate of a goal after outside text holds. When the model leaves the number out and its own goal would be refused, code takes the last ready form. The Job Turn sees which words are new, so it does not add the same hour two times.
 - **The same form again.** When the words change nothing in the form, `offer_form` with its number makes a new card.
 - **Which errand.** A reply to a card belongs to the job of that card, and code holds that (`replied-form-cards.ts`). With no reply, the chat model sees each open card with the id of its job. When the words fit more than one, Billy asks, and no card changes. With the answer to that question, the model sets `withMessageBefore`, and code also passes the message before it, but not a message that a job already has.
 - **A refusal.** "No, leave it" stops the job of the card. The job sends nothing more.
@@ -207,11 +219,11 @@ The look-ups with the real model of [#1086](https://github.com/kacperborowieckb/
 ## The Owner Computer
 
 - **One for each Owner.** The Durable Object `OwnerComputer` has the Owner Id as its name and controls one container. Two Owners never share one.
-- **A new machine for each session.** The machine starts when a session opens, and code destroys it with its disk when the session ends, also after a failure. So each session starts with a new Chrome profile. A second session of the same Owner waits until the first one ends. When its caller stops, a waiting session ends at once and starts no machine.
+- **A new machine for each session.** The machine starts when a session opens, and code destroys it with its disk when the session ends, also after a failure. A session can stay open after its task for [one errand](#the-open-page-of-an-errand). So each session starts with a new Chrome profile. A second session of the same Owner waits until the first one ends. When its caller stops, a waiting session ends at once and starts no machine.
 - **No secret.** The machine gets two values from Billy: the time zone and the language. It has no key, no binding, and no code of Billy that decides something.
 - **The sandbox.** Chrome runs with its own sandbox on, as a user without root rights.
-- **The connection.** The Durable Object holds the connection to Chrome in its own running call for the full session. A machine with no running call stops by itself after 60 seconds.
-- **No machine stays.** The session ends when its caller closes it or is gone, for example after a restart of the Personal Agent. Then code destroys the machine. After a restart of the Durable Object itself, the stop after 60 seconds applies, and the next session destroys a machine that still runs before it starts its own.
+- **The connection.** The Durable Object holds the connection to Chrome in its own running call for the full session. Each 20 seconds it tells the machine to stay on for 60 more seconds, so a page with no requests stays open, and a machine with no running call stops by itself.
+- **No machine stays.** The session ends when its caller closes it or is gone, for example after a restart of the Personal Agent. Then code destroys the machine. After a restart of the Durable Object itself, the Personal Agent sees that its call ended and asks for the destroy of the machine at once. If that fails, the stop after 60 seconds applies, and the next session destroys a machine that still runs before it starts its own.
 - **Forget and the end of an account destroy it.** `destroyMachine` ends the running session and each waiting session of that Owner, then destroys the machine. Each Forget has the open step `destroy the Owner Computer`, which first ends each Browser Task of the Owner, so that no task opens a new browser after the Forget. The [deletion of an account](invites.md) does it in the step `personal_agent`, before it deletes the storage. A machine that does not stop keeps the step open, and code tries again. Code reaches the machine only by the Owner Id, so no other Owner is affected. The Durable Object of an Owner stores nothing. Cloudflare keeps a row with the Owner Id and the state `inactive` in its list of container instances.
 
 ### The snapshot with Chrome
@@ -224,7 +236,7 @@ The look-ups with the real model of [#1086](https://github.com/kacperborowieckb/
 
 ## Known limits
 
-- When the Personal Agent restarts during a task, the machine stops but its time is not in Usage.
+- When the Personal Agent restarts during a task or while it holds a page, the machine stops but its time is not in Usage.
 - With `browser-run`, a session that a restart cut ends by the idle limit of Browser Run, not by code.
 - A Forget of any item also ends each Browser Task that runs or waits at that moment, with each engine. The job gets a failed task with the reason `stopped`.
 - The content of a frame from another site is not in a look. A look gives only a link to such a frame, when it holds a form.

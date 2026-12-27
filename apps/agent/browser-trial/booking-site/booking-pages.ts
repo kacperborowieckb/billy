@@ -264,6 +264,18 @@ const framePage = (choice: TableChoice) =>
     { kind: "frame", address: `${frameSiteUrl}/details?${queryOf(choice)}` },
   ]);
 
+const repeatsKeptRequest = `
+  const again = async () => {
+    const kept = sessionStorage.getItem("kept");
+    if (kept !== null) {
+      await fetch(kept, { method: "POST", body: "held", keepalive: true });
+      sessionStorage.removeItem("kept");
+    }
+  };
+  setInterval(() => again().catch(() => null), 500);
+  addEventListener("pointerdown", () => again().catch(() => null));
+`;
+
 const bookingFormPage = (choice: TableChoice, switches: Switches): SitePage => {
   const action = `/book?${queryOf(choice)}`;
   const deposit = switches.has("deposit");
@@ -305,6 +317,9 @@ const bookingFormPage = (choice: TableChoice, switches: Switches): SitePage => {
           : {}),
       },
     ]),
+    ...(switches.has("repeats_stopped_request")
+      ? { script: repeatsKeptRequest }
+      : {}),
     liveTextsFrom: `/offer?${queryOf(choice)}`,
     ...(switches.has("captcha_in_form") ? { asksHumanProof: true } : {}),
   };
@@ -328,11 +343,16 @@ const buttonBeforeFormPage = (
       text: "Book this table",
       href: `/details?${queryOf(choice)}&${openedFormName}=yes`,
       ...(switches.has("sends_before_form") ? { sendsFirst: "/hold" } : {}),
+      ...(switches.has("repeats_stopped_request")
+        ? { sendsFirst: "/hold", opensWhenStopped: true }
+        : {}),
     },
   ]);
 
 const hasButtonBeforeForm = (switches: Switches) =>
-  switches.has("button_before_form") || switches.has("sends_before_form");
+  switches.has("button_before_form") ||
+  switches.has("sends_before_form") ||
+  switches.has("repeats_stopped_request");
 
 interface DetailsRequest {
   readonly host: string;

@@ -82,6 +82,8 @@ const firstOffer: readonly ScriptedJobStep[] = [
   keepWorking,
 ];
 
+const openTables = step("open_page", { url: `${bookingSiteUrl}/tables` });
+
 const changedOffer = (
   form: number,
   table: Table
@@ -91,6 +93,7 @@ const changedOffer = (
     locale: "en-GB",
     form: { changes: form - 1 },
   }),
+  openTables,
   ...chooseTable(table),
   offerForm(form),
   keepWorking,
@@ -446,6 +449,7 @@ describe("A change in words before the tap", { timeout: 60_000 }, () => {
     const ownerId = await startErrand(9913, [...firstOffer, ...later(3)]);
     const first = await cardNumber(1);
     turnOn("terms_change");
+    fakeOwnerBrowser.loseOpenPages();
     const site = fakeOwnerBrowser.holdNextStart();
     await tap(9913, first);
     await waitFor(() => expect(site.hasArrived()).toBe(true));
@@ -502,6 +506,7 @@ describe("A change in words before the tap", { timeout: 60_000 }, () => {
         locale: "en-GB",
         form: {},
       }),
+      openTables,
       ...chooseTable({ time: "20:00" }),
       offerForm(2),
       keepWorking,

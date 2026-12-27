@@ -1,11 +1,14 @@
 import { Schema } from "effect";
 
 import { BrowserFailed } from "./browser-failed.ts";
+import type { BrowserStep } from "./browser-step.ts";
 import type { CdpConnection, CdpEvent } from "./cdp-connection.ts";
 import { isOnExcludedSite } from "./excluded-sites.ts";
 import type { ExcludedSites } from "./excluded-sites.ts";
+import { KeptRequests } from "./kept-requests.ts";
+import type { FoundElement } from "./read-page-tree.ts";
 import type { ValueHold } from "./send-click.ts";
-import { leaksValue, onlyReads, SendGate } from "./send-gate.ts";
+import { fingerprintOf, leaksValue, onlyReads, SendGate } from "./send-gate.ts";
 import type { GatedRequest } from "./send-gate.ts";
 
 const isPausedRequest = Schema.is(
@@ -66,6 +69,7 @@ export class RequestGuard {
   #refusedUrl: string | undefined;
   #stopsSending = false;
   #stoppedSends = 0;
+  readonly #kept = new KeptRequests();
   #hold: ValueHold | undefined;
   #openGate: OpenGate | undefined;
   #turn: Promise<void> = Promise.resolve();
@@ -100,13 +104,22 @@ export class RequestGuard {
     await this.#pause([patternOfEachRequest]);
   }
 
+  startStep(step: BrowserStep, found: readonly FoundElement[]) {
+    if (this.#hold === undefined) {
+      this.#kept.startStep(step, found);
+    }
+  }
+
   holdValues(hold: ValueHold) {
     this.#hold = hold;
     this.#openGate = undefined;
   }
 
   openGate(hold: ValueHold, beforeSend: () => Promise<void>) {
-    const gate = new SendGate(hold);
+    const gate = new SendGate(
+      hold,
+      this.#kept.refusedAtSend(hold.submitWasLastClick === true)
+    );
     this.#openGate = { gate, beforeSend };
     return gate;
   }
@@ -155,6 +168,9 @@ export class RequestGuard {
     }
     if (this.#stopsSending && !onlyReads(request)) {
       this.#stoppedSends += 1;
+      if (this.#hold === undefined) {
+        this.#kept.stopped(fingerprintOf(request));
+      }
       return refusalOf(requestId, "Aborted");
     }
     return { method: "Fetch.continueRequest", params: { requestId } };

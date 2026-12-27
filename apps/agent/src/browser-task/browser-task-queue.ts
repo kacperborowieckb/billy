@@ -1,8 +1,18 @@
-import { Context, Deferred, Effect, Layer, Option, Semaphore } from "effect";
+import {
+  Context,
+  Deferred,
+  Effect,
+  Layer,
+  Option,
+  Schedule,
+  Semaphore,
+} from "effect";
 import type { Scope } from "effect";
 
 import type { BrowserFailed } from "../browser/browser-failed.ts";
 import type { PagePicture } from "../browser/browser-look.ts";
+import type { OpenPage } from "../browser/open-page.ts";
+import type { HeldPage, IsWantedPage } from "./held-page.ts";
 
 export interface OpenBrowser {
   readonly picture: Effect.Effect<PagePicture, BrowserFailed>;
@@ -13,10 +23,21 @@ export interface OpenBrowserOfJob extends OpenBrowser {
   readonly jobId: string;
 }
 
+export interface PageToHold extends HeldPage {
+  readonly holdMillis: number;
+  readonly isJobRunning: Effect.Effect<boolean>;
+}
+
+const holdCheckInterval = "1 second";
+
 export class BrowserTaskQueue extends Context.Service<
   BrowserTaskQueue,
   {
-    readonly turn: Effect.Effect<void, never, Scope.Scope>;
+    readonly turn: (
+      isWanted: IsWantedPage
+    ) => Effect.Effect<Option.Option<HeldPage>, never, Scope.Scope>;
+    readonly closeUnlessHeld: (page: OpenPage) => Effect.Effect<void>;
+    readonly hold: (entry: PageToHold) => Effect.Effect<void>;
     readonly untilEnded: Effect.Effect<void>;
     readonly endEveryTask: Effect.Effect<void>;
     readonly whileOpen: (
@@ -31,13 +52,81 @@ export class BrowserTaskQueue extends Context.Service<
       const oneTask = yield* Semaphore.make(1);
       let open = Option.none<OpenBrowserOfJob>();
       let end = yield* Deferred.make<undefined>();
+      let endOfTurn = end;
+      let held = Option.none<HeldPage>();
+
+      const takeHeld = Effect.sync(() => {
+        const taken = held;
+        held = Option.none();
+        return taken;
+      });
+
+      const isStillHeld = (entry: HeldPage) =>
+        Option.exists(held, (current) => current === entry);
+
+      const closeHeld = Effect.flatMap(
+        takeHeld,
+        Option.match({
+          onNone: () => Effect.void,
+          onSome: ({ page }) => page.close,
+        })
+      ).pipe(Effect.uninterruptible);
+
+      const closeUnlessHeld = (page: OpenPage) =>
+        Effect.suspend(() =>
+          Option.exists(held, (current) => current.page === page)
+            ? Effect.void
+            : page.close
+        );
+
+      const takeWanted = (isWanted: IsWantedPage) =>
+        Effect.suspend(() =>
+          Option.exists(held, isWanted)
+            ? takeHeld
+            : Effect.as(closeHeld, Option.none<HeldPage>())
+        );
+
+      const closeAfterHold = (entry: PageToHold) =>
+        entry.isJobRunning.pipe(
+          Effect.repeat({
+            schedule: Schedule.spaced(holdCheckInterval),
+            while: (isRunning) => isRunning && isStillHeld(entry),
+          }),
+          Effect.timeoutOption(entry.holdMillis),
+          Effect.catchCause((cause) =>
+            Effect.logWarning("The job of a held page was not read", cause)
+          ),
+          Effect.andThen(
+            Effect.suspend(() => (isStillHeld(entry) ? closeHeld : Effect.void))
+          )
+        );
+
       return {
-        turn: Semaphore.takeScoped(oneTask, 1),
+        turn: Effect.fnUntraced(function* turn(isWanted) {
+          yield* Semaphore.takeScoped(oneTask, 1);
+          endOfTurn = end;
+          return yield* Effect.acquireRelease(
+            takeWanted(isWanted),
+            Option.match({
+              onNone: () => Effect.void,
+              onSome: ({ page }) => closeUnlessHeld(page),
+            })
+          );
+        }),
+        closeUnlessHeld,
+        hold: (entry) =>
+          Effect.suspend(() => {
+            if (endOfTurn !== end) {
+              return Effect.void;
+            }
+            held = Option.some(entry);
+            return Effect.asVoid(Effect.forkDetach(closeAfterHold(entry)));
+          }),
         untilEnded: Effect.suspend(() => Effect.asVoid(Deferred.await(end))),
         endEveryTask: Effect.suspend(() => {
           const ended = end;
           end = Deferred.makeUnsafe<undefined>();
-          return Effect.asVoid(Deferred.succeed(ended, undefined));
+          return Effect.andThen(Deferred.succeed(ended, undefined), closeHeld);
         }),
         whileOpen: (browser) =>
           Effect.acquireRelease(

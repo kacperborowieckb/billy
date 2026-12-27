@@ -14,6 +14,8 @@ import type { BrowserSessionRpc } from "./browser-session-rpc.ts";
 import type { ExcludedSites } from "./excluded-sites.ts";
 import type { ComputerVisit, OwnerComputer } from "./owner-computer.ts";
 
+type ComputerStub = DurableObjectStub<OwnerComputer>;
+
 const facts: BrowserEngineFacts = {
   name: "computer",
   hourCostUsd: defaultBehaviorConfig.ownerComputerHourCostUsd,
@@ -24,10 +26,19 @@ const facts: BrowserEngineFacts = {
   ),
 };
 
+const destroyLostMachine = async (freshComputer: () => ComputerStub) => {
+  try {
+    await freshComputer().destroyMachine();
+  } catch (error) {
+    console.warn("A lost machine of the Owner Computer stays on", error);
+  }
+};
+
 const askForBrowser = (
-  computer: DurableObjectStub<OwnerComputer>,
+  freshComputer: () => ComputerStub,
   visit: ComputerVisit
 ) => {
+  const computer = freshComputer();
   const opened = Promise.withResolvers<BrowserSessionRpc>();
   const closed = Promise.withResolvers<undefined>();
   let machineStartedAt: number | undefined;
@@ -43,7 +54,12 @@ const askForBrowser = (
     },
   });
   const ended = (async () => {
-    valueOfAnswer(await answer);
+    valueOfAnswer(
+      await answer.catch(async (error: unknown) => {
+        await destroyLostMachine(freshComputer);
+        throw error;
+      })
+    );
     throw new BrowserFailed({
       reason: "connection_dropped",
       detail: "the Owner Computer ended the session",
@@ -75,7 +91,7 @@ export const computerEngine = (
     open: (visitor, recordMachineTime) =>
       Effect.acquireRelease(
         Effect.sync(() =>
-          askForBrowser(computers.getByName(ownerId), {
+          askForBrowser(() => computers.getByName(ownerId), {
             ...visitor,
             excludedSites,
           })

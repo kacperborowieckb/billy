@@ -75,6 +75,14 @@ export const isSameSavedElement = (
   one.name === other.name &&
   one.occurrence === other.occurrence;
 
+export const isLastClick = (
+  path: readonly SavedStep[],
+  element: SavedElement
+) => {
+  const last = path.findLast(({ _tag }) => _tag !== "Scroll");
+  return last?._tag === "Click" && isSameSavedElement(last.element, element);
+};
+
 const monthOfDay = ({ name }: SavedElement, text: string) => {
   const month = isBareDay(name) ? monthShownIn(text) : undefined;
   return month === undefined ? {} : { month };

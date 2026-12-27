@@ -17,6 +17,7 @@ import { devtoolsSocketOf } from "./devtools-socket.ts";
 import type { ExcludedSites } from "./excluded-sites.ts";
 import { SessionEnd } from "./session-end.ts";
 import {
+  keepMachineOn,
   MachineLostError,
   startChromeMachine,
 } from "./start-chrome-machine.ts";
@@ -201,6 +202,7 @@ export class OwnerComputer extends DurableObject<ComputerBindings> {
         })
       )
     );
+    const stopKeeping = keepMachineOn(container);
     try {
       session.throwIfEnded();
       const tab = await BrowserTab.open(connection, {
@@ -212,6 +214,7 @@ export class OwnerComputer extends DurableObject<ComputerBindings> {
         session.promise,
       ]);
     } finally {
+      stopKeeping();
       await stopMachine(container);
       connection.close();
     }

@@ -569,6 +569,8 @@ class FakeTab {
         const { kind, href } = part;
         const name = kind === "button" ? this.#nameOf(part) : part.text;
         const sendsFirst = kind === "button" ? part.sendsFirst : undefined;
+        const opensWhenStopped =
+          kind === "button" && part.opensWhenStopped === true;
         return [
           {
             element: {
@@ -587,10 +589,11 @@ class FakeTab {
             },
             click: () => {
               if (sendsFirst !== undefined) {
-                if (this.#isStopped({ method: "POST" })) {
+                if (!this.#isStopped({ method: "POST" })) {
+                  this.#ask({ method: "POST", url: this.#urlOf(sendsFirst) });
+                } else if (!opensWhenStopped) {
                   return;
                 }
-                this.#ask({ method: "POST", url: this.#urlOf(sendsFirst) });
               }
               if (href !== undefined) {
                 this.#open(href);

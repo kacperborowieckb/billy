@@ -211,6 +211,7 @@ export class BrowserTab {
   }
 
   async #run(step: BrowserStep) {
+    this.#guard.startStep(step, this.#found);
     try {
       await this.#act(step);
     } finally {

@@ -76,8 +76,15 @@ export const withFormToChange = Effect.fnUntraced(function* withFormToChange(
   if (stored === undefined || first === undefined) {
     return yield* new ToolFailed({ message: noFormToChangeMessage });
   }
+  const preparedForms = formsOfReport(stored.report);
+  const startUrl = input.startUrl ?? startOfForm(first);
   return {
-    input: { ...input, startUrl: input.startUrl ?? startOfForm(first) },
-    lastPlan: planOfReport(stored.report),
+    input: { ...input, startUrl },
+    change: {
+      lastPlan: planOfReport(stored.report),
+      formsOnOpenPage: preparedForms.filter(
+        (form) => startOfForm(form) === startUrl
+      ),
+    },
   };
 });

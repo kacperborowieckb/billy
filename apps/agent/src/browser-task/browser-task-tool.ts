@@ -44,6 +44,7 @@ import type { BrowserTaskGoal } from "./browser-task-prompt.ts";
 import type { BrowserTaskQueue } from "./browser-task-queue.ts";
 import type { BrowserTaskResult } from "./browser-task-result.ts";
 import { withChangeOfOwner, withFormToChange } from "./form-to-change.ts";
+import { noHeldPage, showsFormOf } from "./held-page.ts";
 import { runBrowserTask } from "./run-browser-task.ts";
 
 export const browserTaskFailedMessage =
@@ -85,6 +86,7 @@ export interface BrowserTaskToolServices extends Omit<
   readonly behavior: Pick<
     BehaviorConfig,
     | "browserLatePageWaitMillis"
+    | "browserPageHoldMillis"
     | "browserTaskMaxMovesWithNothingNew"
     | "pageReadMaxCharacters"
   >;
@@ -314,7 +316,7 @@ export const browserTaskTool = (
       failureMessage: browserTaskFailedMessage,
       work: Effect.fnUntraced(function* work(given) {
         yield* refusedWhenPrivate(given.goal, privateQueryRefusalOf);
-        const { input, lastPlan } = yield* withFormToChange(
+        const { input, change } = yield* withFormToChange(
           backgroundJobs,
           scope.jobId,
           withChangeOfOwner(given, scope)
@@ -325,8 +327,16 @@ export const browserTaskTool = (
             input,
             scope.sendsPictures
           )),
-          lastPlan,
+          lastPlan: change?.lastPlan,
         };
+        const isWantedPage =
+          change === undefined
+            ? noHeldPage
+            : showsFormOf({
+                jobId: scope.jobId,
+                forms: change.formsOnOpenPage,
+                visitor: task,
+              });
         const kept = keptPicturesOf(backgroundJobs, scope, task);
         const result = yield* runBrowserTask({
           task,
@@ -338,7 +348,16 @@ export const browserTaskTool = (
           },
           engine: browserEngine,
           control: {
-            turn: browserTaskQueue.turn,
+            turn: browserTaskQueue.turn(isWantedPage),
+            holdPage: (page, shows) =>
+              browserTaskQueue.hold({
+                jobId: scope.jobId,
+                page,
+                shows,
+                holdMillis: behavior.browserPageHoldMillis,
+                isJobRunning: scope.isJobRunning,
+              }),
+            closeUnlessHeld: browserTaskQueue.closeUnlessHeld,
             untilEnded: browserTaskQueue.untilEnded,
             reachedMoneyLimit: reachedMoneyLimitOf(
               reachedCostLimit,

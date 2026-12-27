@@ -3,6 +3,10 @@ import { Effect, Layer } from "effect";
 import { BookingSite } from "../browser-trial/booking-site/booking-site.ts";
 import { fakeBrowserEngine } from "../browser-trial/test-site/fake-browser-engine.ts";
 import { BrowserEngine } from "../src/browser/browser-engine.ts";
+import type {
+  BrowserSession,
+  LookOptions,
+} from "../src/browser/browser-engine.ts";
 import { BrowserFailed } from "../src/browser/browser-failed.ts";
 import type { BrowserStep } from "../src/browser/browser-step.ts";
 import type { ExcludedSites } from "../src/browser/excluded-sites.ts";
@@ -21,6 +25,10 @@ const heldSends: Hold[] = [];
 const heldAfterSend: Hold[] = [];
 
 const heldSteps = new Map<BrowserStep["_tag"], Hold>();
+
+let lostSessions = new Set<BrowserSession>();
+
+let openSessions = new Set<BrowserSession>();
 
 const newHold = () => {
   const hold: Hold = {
@@ -68,7 +76,12 @@ export const fakeOwnerBrowser = {
     heldSteps.set(step, hold);
     return held;
   },
+  loseOpenPages: () => {
+    lostSessions = new Set(openSessions);
+  },
   reset: () => {
+    openSessions = new Set();
+    lostSessions = new Set();
     Object.assign(fakeOwnerBrowser, {
       starts: 0,
       running: 0,
@@ -93,25 +106,33 @@ const machineRuns = Effect.acquireRelease(
       fakeOwnerBrowser.mostRunning,
       fakeOwnerBrowser.running
     );
+    return openSessions;
   }),
-  () =>
+  (sessionsAtStart) =>
     Effect.sync(() => {
-      fakeOwnerBrowser.running -= 1;
+      if (sessionsAtStart === openSessions) {
+        fakeOwnerBrowser.running -= 1;
+      }
     })
 );
+
+const dropped = Effect.fail(
+  new BrowserFailed({
+    reason: "connection_dropped",
+    detail: "the fake browser dropped",
+  })
+);
+
+const whileNotLost = <Value>(
+  session: BrowserSession,
+  work: Effect.Effect<Value, BrowserFailed>
+) => Effect.suspend(() => (lostSessions.has(session) ? dropped : work));
 
 const stepArrives = (step: BrowserStep["_tag"]) =>
   Effect.suspend(() => {
     const hold = heldSteps.get(step);
     heldSteps.delete(step);
-    return fakeOwnerBrowser.dropsAt === step
-      ? Effect.fail(
-          new BrowserFailed({
-            reason: "connection_dropped",
-            detail: "the fake browser dropped",
-          })
-        )
-      : passing(hold);
+    return fakeOwnerBrowser.dropsAt === step ? dropped : passing(hold);
   });
 
 export const fakeOwnerBrowserLayer = (shippedSites: ExcludedSites) =>
@@ -133,9 +154,11 @@ export const fakeOwnerBrowserLayer = (shippedSites: ExcludedSites) =>
       ) {
         yield* machineRuns;
         const session = yield* engine.open(...request);
+        openSessions.add(session);
         yield* passing(heldStarts.shift());
         return {
-          look: session.look,
+          look: (options: LookOptions) =>
+            whileNotLost(session, session.look(options)),
           picture: session.picture,
           run: (step: BrowserStep) =>
             Effect.andThen(stepArrives(step._tag), session.run(step)),

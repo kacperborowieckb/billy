@@ -29,6 +29,7 @@ export const siteSwitches = [
   "icon_arrow",
   "button_before_form",
   "sends_before_form",
+  "repeats_stopped_request",
 ] as const;
 
 export const SiteSwitchSchema = Schema.Literals(siteSwitches);
