@@ -153,10 +153,8 @@ export const jobFormCodesOf = (
   const remove = (key: FormKey) =>
     database.delete(backgroundJobFormCodes).where(isWait(key));
 
-  const tellLate = (key: FormKey, text: string) =>
-    database.transaction(() =>
-      Effect.andThen(remove(key), forms.tell(key.jobId, formMessage(text)))
-    );
+  const tell = (jobId: string, text: string) =>
+    forms.tell(jobId, formMessage(text));
 
   const waitsForCode = (jobId: string) =>
     database
@@ -239,7 +237,7 @@ export const jobFormCodesOf = (
     claim,
     askAgain,
     end,
-    tellLate,
+    tell,
     waitsForCode,
     lost,
     expected,

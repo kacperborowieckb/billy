@@ -387,7 +387,11 @@ describe("the answer of the site", () => {
     name: "Confirm",
     occurrence: 0,
   } as const;
-  const answerTo = (text: string, elements: readonly BrowserElement[] = []) =>
+  const answerTo = (
+    text: string,
+    elements: readonly BrowserElement[] = [],
+    isAfterCode = false
+  ) =>
     resultOnPage(
       { ...pageWith(text), elements },
       {
@@ -395,9 +399,38 @@ describe("the answer of the site", () => {
         submit: submitButton,
         isConfirmedLater: false,
         isOnlyText: false,
+        isAfterCode,
         mask: (line) => line,
       }
     ).answer;
+
+  it.each([
+    "Your phone number is confirmed. Continue to the last step.",
+    "Your phone number is confirmed",
+    "Your number is confirmed",
+    "Your code was accepted",
+    "Your booking code was accepted",
+    "The code for your booking is confirmed",
+    "The code from the message is confirmed",
+    "Your phone number is confirmed for your booking",
+    "Checking your confirmation code",
+    "Your email is confirmed",
+    "Twój numer telefonu został potwierdzony",
+    "Ihre Handynummer wurde bestätigt",
+  ])("does not read a confirmation of the form after a code in: %s", (text) => {
+    expect(answerTo(text, [], true)).toBe("unconfirmed");
+  });
+
+  it.each([
+    "Your table is booked. Confirmation number: OAK-1001",
+    "Booking confirmed",
+    "Your booking is confirmed, a confirmation email was sent to you",
+    "Your phone number is confirmed\nYour table is booked",
+    "Rezerwacja potwierdzona",
+    "Ihre Buchung wurde bestätigt",
+  ])("reads a confirmation of the form after a code in: %s", (text) => {
+    expect(answerTo(text, [], true)).toBe("confirmed");
+  });
 
   it.each([
     "This time is already booked. Please choose another time.",

@@ -79,5 +79,8 @@ export const answerAfterCodeText = (
 export const codeMark = (host: string) =>
   `[code for ${host}, already taken from this message]`;
 
+export const lateNumberMark = (host: string) =>
+  `[number left out, because it can be a code for ${host} that came too late]`;
+
 export const unclearNumberMark = (host: string) =>
   `[number left out, because it can be the code for ${host}. Send that code alone, and any other number after it]`;

@@ -24,6 +24,12 @@ export interface AnsweredSend {
   readonly lines: readonly string[];
 }
 
+export const notConfirmed: AnsweredSend = {
+  _tag: "Answered",
+  answer: "unconfirmed",
+  lines: [],
+};
+
 export type SendResult =
   | AnsweredSend
   | { readonly _tag: "AsksCode"; readonly holdMillis: number }

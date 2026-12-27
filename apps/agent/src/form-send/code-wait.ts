@@ -97,12 +97,12 @@ export const lostCodeEnd = (
       : answerAfterCodeText(wait, "unconfirmed", []),
 });
 
-const endClosedPage = (
-  services: CodeWaitServices,
-  key: FormKey,
-  why: PageClose
-) =>
-  Effect.gen(function* endClosedPageEffect() {
+const endClosedPage = Effect.fnUntraced(
+  function* endClosedPage(
+    services: CodeWaitServices,
+    key: FormKey,
+    why: PageClose
+  ) {
     const { formCodes, isRunning } = services.backgroundJobs;
     const wait = Option.getOrUndefined(yield* formCodes.byKey(key));
     if (wait === undefined) {
@@ -114,13 +114,13 @@ const endClosedPage = (
       wait,
       lostCodeEnd(wait, why === "hold_ended" ? "in_time" : closed)
     );
-  }).pipe(
-    Effect.catchCause((cause) =>
-      Effect.logError("The end of a page that waits for a code was not told", {
-        failure: failureNameOf(cause),
-      })
-    )
-  );
+  },
+  Effect.catchCause((cause) =>
+    Effect.logError("The end of a page that waits for a code was not told", {
+      failure: failureNameOf(cause),
+    })
+  )
+);
 
 interface CodePageToHold {
   readonly jobId: string;

@@ -10,13 +10,13 @@ Issue [#1265](https://github.com/kacperborowieckb/billy/issues/1265), part of th
 
 1. **Code takes the code out of the message at the door.** `receiveInAgent` changes the message of the Owner before the Personal Agent stores it. So the Inbox, the Display transcript, the Conversation, the Journal, the Traces, and each model request get the message with a mark in place of the code. No later step has to hide it.
 2. **Only when code expects one:** while a send runs, while a question about a code is open, and for the hold time after a question that ended with no confirmation. At all other times no message changes.
-3. **Three kinds of message.** A message with only the code makes no Turn. A message with a code and other words goes on with the mark `[code for <host>, already taken from this message]`. When code cannot know which number is the code, it enters nothing, and the model gets a mark that asks for the code alone. Dates, times, amounts, phone numbers, addresses of pages and mails, and numbers with fewer than 4 digits in such a message stay.
+3. **Three kinds of message.** A message with only the code makes no Turn. A message with a code and other words goes on with the mark `[code for <host>, already taken from this message]`. When code cannot know which number is the code, it enters nothing, and the model gets a mark that asks for the code alone, or a mark that says that it is too late. Dates, times, amounts, phone numbers, addresses of pages and mails, and numbers with fewer than 4 digits in such a message stay.
 4. **The code is only in memory.** It goes from the message to the field of the page. No table has a column for it. The row `background_job_form_codes` holds the host, the link, the end time, and the number of questions.
 5. **The page after the send stays open.** It is the same page and the same connection, held with the name `CodePage`. When it is gone, code never opens it again, because that can send the form again.
 6. **One gated click for each code.** Code types the code only in the one code field of a page on the host of the card. The values and the code are held as in 0161, and each request that an earlier gate let out is refused. So the click of the code cannot send the form again.
-7. **A code that signs in stops the errand,** as before: a page with a password field, or with new words about a login or an account. The same is true for a page with no single code field and no single button for it, for a payment or an identity field, and for a page where the button of the form is still beside the form.
+7. **A code that signs in stops the errand,** as before: a page with a password field, or with new words about a login, a registration, or an account. Code checks this again before each entry. The same is true for a page with no single code field and no single button for it, for a payment or an identity field, and for a page where the button of the form is still beside the form.
 8. **Two questions at most.** A wrong code gives one new question with a new hold time. After the second one, the form is not confirmed.
-9. **The site decides the words,** with the function of the send. `confirmed` needs a sentence of the site after the code.
+9. **The site decides the words,** with the function of the send. `confirmed` needs a sentence of the site about the form after the code. A sentence that only the code, the phone number, or the mail address is confirmed is not enough.
 
 ## Reasons
 
@@ -37,7 +37,7 @@ Issue [#1265](https://github.com/kacperborowieckb/billy/issues/1265), part of th
 - A code of only small letters is not found, and a page with one box for each digit ends as not confirmed.
 - Another Browser Task closes the page, as in 0163. The Owner then gets the link.
 - After a restart, the Owner hears of the lost page when they type the code, or 2 minutes after the end of the hold time.
-- After a code page that Billy cannot use, a code that the Owner types all the same is an ordinary message.
+- When Billy asked for no code, a code that the Owner types all the same is an ordinary message. So it is after a code page that Billy cannot use, and after a send that ended as not confirmed before the code page came.
 
 ## Revisit if
 

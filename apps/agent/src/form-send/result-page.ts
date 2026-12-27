@@ -51,6 +51,12 @@ const failed =
 
 const lateConfirmed = /\b(?:not yet|noch nicht|jeszcze nie)\b/u;
 
+const codeOrContact =
+  /\b(?:codes?|pin|otp|sms|phone|mobile|e ?mails?|mail|identity|(?<!(?:confirmation|booking|reservation|order|message|request) )number|kod\w*|telefon\w*|tozsamosc\w*|numer(?! (?:rezerwacji|potwierdzenia|zgloszenia|zamowienia))|\w+code|handy\w*|mobil\w*|nummer|identitat)\b/u;
+
+const beforeCodeOrContact = (line: string) =>
+  plainWordsOf(line).split(codeOrContact, 1)[0] ?? "";
+
 const longestLine = 200;
 const mostLines = 3;
 const firstErrorStatus = 400;
@@ -90,6 +96,7 @@ export interface SentFrom {
   readonly submit: SavedElement;
   readonly isConfirmedLater: boolean;
   readonly isOnlyText: boolean;
+  readonly isAfterCode?: boolean;
   readonly mask: TextMask;
 }
 
@@ -103,9 +110,31 @@ export const saysFailure = (after: BrowserLook, before: BrowserLook) => {
   );
 };
 
+const isNotFinished = (
+  fresh: readonly string[],
+  after: BrowserLook,
+  { before, submit }: Pick<SentFrom, "before" | "submit">
+) =>
+  ((after.status ?? 0) >= firstErrorStatus && after.status !== before.status) ||
+  numberOfSaved(submit, after.elements) !== undefined ||
+  fresh.some(matching(needsTheOwner)) ||
+  fresh.some(matching(takenOrNotFinished)) ||
+  fresh.some(asksForMoneyIn) ||
+  asksToPay(after, before) ||
+  fresh.some(
+    (line) => matching(failed)(line) && !matching(lateConfirmed)(line)
+  );
+
 export const resultOnPage = (
   after: BrowserLook,
-  { before, submit, isConfirmedLater, isOnlyText, mask }: SentFrom
+  {
+    before,
+    submit,
+    isConfirmedLater,
+    isOnlyText,
+    isAfterCode = false,
+    mask,
+  }: SentFrom
 ): PageResult => {
   const known = new Set([
     ...linesOf(before),
@@ -119,24 +148,16 @@ export const resultOnPage = (
   if (codeFieldsOf(after).length > 0 && codeFieldsOf(before).length === 0) {
     return { answer: "asks_code", lines: [] };
   }
-  const isError =
-    (after.status ?? 0) >= firstErrorStatus && after.status !== before.status;
-  if (
-    isError ||
-    numberOfSaved(submit, after.elements) !== undefined ||
-    fresh.some(matching(needsTheOwner)) ||
-    fresh.some(matching(takenOrNotFinished)) ||
-    fresh.some(asksForMoneyIn) ||
-    asksToPay(after, before) ||
-    fresh.some(
-      (line) => matching(failed)(line) && !matching(lateConfirmed)(line)
-    )
-  ) {
+  if (isNotFinished(fresh, after, { before, submit })) {
     return unconfirmed;
   }
+  const aboutForm = isAfterCode ? beforeCodeOrContact : (line: string) => line;
+  const linesOfDone = fresh.filter((line) => saysDone(aboutForm(line)));
   const saysLater = fresh.filter(matching(later));
-  const linesOfDone = fresh.filter(saysDone);
-  if (saysLater.length === 0 && linesOfDone.length === 0) {
+  if (
+    linesOfDone.length === 0 &&
+    !saysLater.some((line) => matching(later)(aboutForm(line)))
+  ) {
     return unconfirmed;
   }
   const lines = showable(

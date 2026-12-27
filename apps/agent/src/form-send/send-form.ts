@@ -28,6 +28,7 @@ import { checkForm } from "./form-check.ts";
 import { lookNow, lookThatShows, repeatPath } from "./repeat-path.ts";
 import type { PathBroken } from "./repeat-path.ts";
 import { resultOnPage } from "./result-page.ts";
+import { notConfirmed } from "./send-outcome.ts";
 import type { AnsweredSend, SendResult } from "./send-outcome.ts";
 import type { ValueToSend } from "./values-to-send.ts";
 
@@ -39,6 +40,14 @@ const resultLooks = 10;
 const resultLookWait = "1 second";
 const codePageLooks = 4;
 
+export interface CodeHold {
+  readonly hold: (
+    page: OpenPage,
+    code: Omit<CodeOnPage, "formNumber">
+  ) => Effect.Effect<number>;
+  readonly closeUnlessHeld: (page: OpenPage) => Effect.Effect<void>;
+}
+
 export interface FormSend {
   readonly form: PreparedForm;
   readonly values: readonly ValueToSend[];
@@ -49,11 +58,7 @@ export interface FormSend {
   readonly untilEnded: Effect.Effect<void>;
   readonly recordMachineTime: RecordMachineTime;
   readonly claim: Effect.Effect<boolean>;
-  readonly closeUnlessHeld?: (page: OpenPage) => Effect.Effect<void>;
-  readonly holdForCode?: (
-    page: OpenPage,
-    code: Omit<CodeOnPage, "formNumber">
-  ) => Effect.Effect<number>;
+  readonly codeHold?: CodeHold;
 }
 
 const retryReasons: ReadonlySet<BrowserFailureReason> = new Set([
@@ -192,12 +197,6 @@ const fillForm = Effect.fnUntraced(function* fillForm(
   return isFilled ? withoutTypedLines(look, seen, fields) : undefined;
 });
 
-const notConfirmed: AnsweredSend = {
-  _tag: "Answered",
-  answer: "unconfirmed",
-  lines: [],
-};
-
 const resultAfterClick = Effect.fnUntraced(function* resultAfterClick(
   session: BrowserSession,
   { form, mask }: FormSend,
@@ -291,15 +290,22 @@ const fillWhenSame = Effect.fnUntraced(function* fillWhenSame(
 
 const heldForCode = Effect.fnUntraced(function* heldForCode(
   page: OpenPage,
-  { form, mask, holdForCode, ...send }: FormSend,
-  { field, submit }: Extract<CodeStep, { readonly _tag: "CodePage" }>
+  { form, mask, codeHold, ...send }: FormSend,
+  {
+    before,
+    field,
+    submit,
+  }: Extract<CodeStep, { readonly _tag: "CodePage" }> & {
+    readonly before: BrowserLook;
+  }
 ): Effect.fn.Return<SendResult> {
-  if (holdForCode === undefined) {
+  if (codeHold === undefined) {
     return { _tag: "CodeNotEntered", why: "cannot_enter" };
   }
-  const holdMillis = yield* holdForCode(page, {
+  const holdMillis = yield* codeHold.hold(page, {
     _tag: "CodePage",
     form,
+    before,
     field,
     submit,
     values: fieldsOf({ form, ...send }).map(({ value }) => value),
@@ -331,7 +337,7 @@ const clickWhenFilled = Effect.fnUntraced(function* clickWhenFilled(
     )
   );
   return result._tag === "CodePage"
-    ? yield* heldForCode(page, send, result)
+    ? yield* heldForCode(page, send, { ...result, before: filled.look })
     : result;
 });
 
@@ -358,7 +364,7 @@ const sendOnNewPage = (send: FormSend) =>
     const page = yield* openPage(engine, {
       visitor: { locale: form.locale, timeZone },
       recordMachineTime,
-      endOfUse: send.closeUnlessHeld ?? (({ close }) => close),
+      endOfUse: send.codeHold?.closeUnlessHeld ?? (({ close }) => close),
     });
     const { session } = page;
     const filled = yield* repeatPath(session, form.path, form.submit).pipe(

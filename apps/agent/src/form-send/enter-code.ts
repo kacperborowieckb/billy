@@ -8,10 +8,11 @@ import { signsOf } from "../browser/send-gate.ts";
 import type { TextMask } from "../contact-details/contact-detail-mask.ts";
 import { numberOfSaved } from "../prepared-form/saved-path.ts";
 import type { SavedElement } from "../prepared-form/saved-path.ts";
-import { codeFieldsOf, isOnSiteOf } from "./code-page.ts";
+import { codeFieldsOf, codeStepOn } from "./code-page.ts";
 import { failureNameOf } from "./failure-name.ts";
 import { lookNow, lookThatShows } from "./repeat-path.ts";
 import { resultOnPage, saysFailure } from "./result-page.ts";
+import { notConfirmed } from "./send-outcome.ts";
 import type { AnsweredSend } from "./send-outcome.ts";
 
 const longestEntry = "45 seconds";
@@ -26,12 +27,6 @@ export type CodeResult =
 const notEntered: CodeResult = { _tag: "NotEntered" };
 
 const notAccepted: CodeResult = { _tag: "NotAccepted" };
-
-const notConfirmed: AnsweredSend = {
-  _tag: "Answered",
-  answer: "unconfirmed",
-  lines: [],
-};
 
 const usableNumberOf = (saved: SavedElement, { elements }: BrowserLook) => {
   const number = numberOfSaved(saved, elements);
@@ -48,13 +43,25 @@ const withoutCode =
 
 const answerOfSite = Effect.fnUntraced(function* answerOfSite(
   session: BrowserSession,
-  { form, submit, mask }: CodeOnPage,
-  { before, code }: { readonly before: BrowserLook; readonly code: string }
+  { form, before: beforeCode, mask }: CodeOnPage,
+  {
+    before,
+    submit,
+    code,
+  }: {
+    readonly before: BrowserLook;
+    readonly submit: SavedElement;
+    readonly code: string;
+  }
 ) {
   let result: CodeResult = notConfirmed;
   for (let look = 0; look < resultLooks; look += 1) {
     const after = yield* lookNow(session);
     if (codeFieldsOf(after).length > 0) {
+      const step = codeStepOn(after, beforeCode, form);
+      if (step._tag === "CodeNotEntered" && step.why === "signs_in") {
+        return notConfirmed;
+      }
       result = notAccepted;
       if (saysFailure(after, before)) {
         break;
@@ -65,6 +72,7 @@ const answerOfSite = Effect.fnUntraced(function* answerOfSite(
         submit,
         isConfirmedLater: form.laterQuote !== undefined,
         isOnlyText: form.text !== undefined && form.facts.length === 0,
+        isAfterCode: true,
         mask: withoutCode(code, mask),
       });
       result =
@@ -92,8 +100,12 @@ export const enterCode = (
     );
     return Effect.gen(function* enterCodeEffect() {
       const seen = yield* lookThatShows(session, shows.field);
-      const field = usableNumberOf(shows.field, seen);
-      if (field === undefined || !isOnSiteOf(shows.form, seen)) {
+      const step = codeStepOn(seen, shows.before, shows.form);
+      if (step._tag !== "CodePage") {
+        return notEntered;
+      }
+      const field = usableNumberOf(step.field, seen);
+      if (field === undefined) {
         return notEntered;
       }
       yield* session.holdValues({
@@ -102,9 +114,9 @@ export const enterCode = (
       });
       yield* session.run({ _tag: "Type", element: field, text: code });
       mayBeEntered = true;
-      const typed = yield* lookThatShows(session, shows.submit);
+      const typed = yield* lookThatShows(session, step.submit);
       if (codeFieldsOf(typed).length > 0) {
-        const element = usableNumberOf(shows.submit, typed);
+        const element = usableNumberOf(step.submit, typed);
         if (element === undefined) {
           return notAccepted;
         }
@@ -113,7 +125,11 @@ export const enterCode = (
           return notEntered;
         }
       }
-      return yield* answerOfSite(session, shows, { before: seen, code });
+      return yield* answerOfSite(session, shows, {
+        before: seen,
+        submit: step.submit,
+        code,
+      });
     }).pipe(
       Effect.timeoutOrElse({ duration: longestEntry, orElse: () => endOfCut }),
       Effect.catchCause((cause) =>

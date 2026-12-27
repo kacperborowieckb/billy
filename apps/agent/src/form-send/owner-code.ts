@@ -18,6 +18,7 @@ import {
   answerAfterCodeText,
   codeMark,
   lateCodeText,
+  lateNumberMark,
   unclearNumberMark,
   unusedCodeText,
   wrongAgainText,
@@ -34,6 +35,7 @@ import type { CodeWaitServices } from "./code-wait.ts";
 import { enterCode } from "./enter-code.ts";
 import type { CodeResult } from "./enter-code.ts";
 import { failureNameOf } from "./failure-name.ts";
+import { notConfirmed } from "./send-outcome.ts";
 
 export interface TakenCode {
   readonly expected: ExpectedCode;
@@ -71,15 +73,12 @@ export const withoutOwnerCode = Effect.fnUntraced(function* withoutOwnerCode(
     return untouched;
   }
   if (found._tag === "Unclear") {
-    return expected.state === "ended"
-      ? untouched
-      : {
-          ...untouched,
-          event: {
-            ...event,
-            text: found.textWith(unclearNumberMark(expected.host)),
-          },
-        };
+    const markOf =
+      expected.state === "ended" ? lateNumberMark : unclearNumberMark;
+    return {
+      ...untouched,
+      event: { ...event, text: found.textWith(markOf(expected.host)) },
+    };
   }
   return {
     event: { ...event, text: found.textWith(codeMark(expected.host)) },
@@ -143,34 +142,31 @@ const endWithoutPage = Effect.fnUntraced(function* endWithoutPage(
   }
 });
 
-const enterInTurn = (services: CodeWaitServices, key: FormKey, code: string) =>
-  Effect.gen(function* enterInTurnEffect() {
-    const { backgroundJobs, browserTaskQueue } = services;
-    const held = Option.flatten(
-      yield* Effect.timeoutOption(
-        browserTaskQueue.turn(showsCodeOf(key)),
-        longestTurnWait
-      )
-    );
-    if (Option.isNone(held) || held.value.shows._tag !== "CodePage") {
-      yield* endWithoutPage(services, key);
-      return;
-    }
-    const claimed = yield* backgroundJobs.formCodes.claim(key);
-    if (Option.isNone(claimed)) {
-      return;
-    }
-    const result = yield* enterCode(held.value, held.value.shows, code).pipe(
-      Effect.raceFirst(
-        Effect.as(browserTaskQueue.untilEnded, {
-          _tag: "Answered",
-          answer: "unconfirmed",
-          lines: [],
-        } satisfies CodeResult)
-      )
-    );
-    yield* settleEntry(services, claimed.value, { held: held.value, result });
-  }).pipe(Effect.scoped);
+const enterInTurn = Effect.fnUntraced(function* enterInTurn(
+  services: CodeWaitServices,
+  key: FormKey,
+  code: string
+) {
+  const { backgroundJobs, browserTaskQueue } = services;
+  const held = Option.flatten(
+    yield* Effect.timeoutOption(
+      browserTaskQueue.turn(showsCodeOf(key)),
+      longestTurnWait
+    )
+  );
+  if (Option.isNone(held) || held.value.shows._tag !== "CodePage") {
+    yield* endWithoutPage(services, key);
+    return;
+  }
+  const claimed = yield* backgroundJobs.formCodes.claim(key);
+  if (Option.isNone(claimed)) {
+    return;
+  }
+  const result = yield* enterCode(held.value, held.value.shows, code).pipe(
+    Effect.raceFirst(Effect.as(browserTaskQueue.untilEnded, notConfirmed))
+  );
+  yield* settleEntry(services, claimed.value, { held: held.value, result });
+}, Effect.scoped);
 
 const untilSendIsSettled = (
   { backgroundJobs }: { readonly backgroundJobs: BackgroundJobs["Service"] },
@@ -185,11 +181,11 @@ const untilSendIsSettled = (
     Effect.timeoutOption(longestSendWait)
   );
 
-export const enterOwnerCode = (
-  behavior: BehaviorConfig,
-  { expected, code }: TakenCode
-) =>
-  Effect.gen(function* enterOwnerCodeEffect() {
+export const enterOwnerCode = Effect.fnUntraced(
+  function* enterOwnerCode(
+    behavior: BehaviorConfig,
+    { expected, code }: TakenCode
+  ) {
     const services = {
       backgroundJobs: yield* BackgroundJobs,
       browserTaskQueue: yield* BrowserTaskQueue,
@@ -208,8 +204,8 @@ export const enterOwnerCode = (
       return;
     }
     if (wait === undefined || wait.endedAt !== null) {
-      yield* formCodes.tellLate(
-        key,
+      yield* formCodes.tell(
+        jobId,
         wait === undefined ? unusedCodeText(host) : lateCodeText(wait)
       );
       yield* sendJobMessages(services, jobId);
@@ -222,10 +218,10 @@ export const enterOwnerCode = (
         }).pipe(Effect.andThen(endWithoutPage(services, key)))
       )
     );
-  }).pipe(
-    Effect.catchCause((cause) =>
-      Effect.logError("A code of the Owner was not used", {
-        failure: failureNameOf(cause),
-      })
-    )
-  );
+  },
+  Effect.catchCause((cause) =>
+    Effect.logError("A code of the Owner was not used", {
+      failure: failureNameOf(cause),
+    })
+  )
+);

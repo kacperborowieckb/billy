@@ -1,6 +1,7 @@
 import { Schema } from "effect";
 
 import type { BrowserVisitor } from "../browser/browser-engine.ts";
+import type { BrowserLook } from "../browser/browser-look.ts";
 import type { OpenPage } from "../browser/open-page.ts";
 import type { TextMask } from "../contact-details/contact-detail-mask.ts";
 import { PreparedFormSchema } from "../prepared-form/prepared-form.ts";
@@ -19,6 +20,7 @@ export interface CodeOnPage {
   readonly _tag: "CodePage";
   readonly formNumber: number;
   readonly form: PreparedForm;
+  readonly before: BrowserLook;
   readonly field: SavedElement;
   readonly submit: SavedElement;
   readonly values: readonly string[];

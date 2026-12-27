@@ -19,16 +19,16 @@ export interface UnclearNumbers {
 }
 
 const digits =
-  /(?<![\p{L}\p{N}_+\-.,:/])(?:\d(?:[ -]\d){3,7}|\d{2}(?:[ -]\d{2}){1,3}|\d{3}[ -]\d{3}|\d{4}[ -]\d{4}|\d{3,8})(?![\p{L}\p{N}_]|[.,:/-]\d)/gu;
+  /(?<![\p{L}\p{N}_+]|\d[-.,:/])(?:\d(?:[ -]\d){3,7}|\d{2}(?:[ -]\d{2}){1,3}|\d{3}[ .,/-]\d{3}|\d{4}[ -]\d{4}|\d{3,8})(?![\p{L}\p{N}_]|[.,:/-]\d)/gu;
 
 const digitsWithPrefix = /(?<![\p{L}\p{N}_])\p{Lu}-\d{4,8}(?![\p{L}\p{N}_-])/gu;
 
 const lettersAndDigits =
-  /(?<![\p{L}\p{N}_-])(?=[a-z\d-]*\d)(?=[a-z\d-]*[a-z])[a-z\d]{3,10}(?:-[a-z\d]{3,6})?(?![\p{L}\p{N}_-])/giu;
+  /(?<![\p{L}\p{N}_-])(?=[a-z\d-]*\d)(?=[a-z\d-]*[a-z])[a-z\d]{3,14}(?:-[a-z\d]{3,6})?(?![\p{L}\p{N}_-])/giu;
 
 const capitals = /(?<![\p{L}\p{N}_-])[A-Z]{4,8}(?![\p{L}\p{N}_-])/gu;
 
-const amountOrCount = /^\d+(?:st|nd|rd|th|\p{Ll}+)$/u;
+const amountOrCount = /^\d{1,3}\p{Ll}+$/u;
 
 const neverACode = [
   /https?:\/\/\S+|\S+@\S+/giu,
@@ -122,11 +122,16 @@ const shortestUnclear = 4;
 
 const signsIn = (text: string) => text.replaceAll(/[^\p{L}\p{N}]/gu, "").length;
 
+const codeWordBefore = /^(?:code|kod|pin|otp|sms)-?(?=\d)/iu;
+
 const codeOf = (text: string) =>
-  text.replace(/^\p{Lu}-(?=\d+$)/u, "").replaceAll(" ", "");
+  text
+    .replace(/^\p{Lu}-(?=\d+$)/u, "")
+    .replace(codeWordBefore, "")
+    .replaceAll(" ", "");
 
 const plainCodeOf = (text: string) =>
-  /^[\d -]+$/u.test(text) ? text.replaceAll(/\D/gu, "") : codeOf(text);
+  /^[\d .,/-]+$/u.test(text) ? text.replaceAll(/\D/gu, "") : codeOf(text);
 
 export const codeInMessage = (
   text: string

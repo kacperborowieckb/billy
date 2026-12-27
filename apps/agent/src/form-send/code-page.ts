@@ -26,7 +26,7 @@ const sentCode =
   /\b(?:sent|texted|sms|wyslal\w*|wyslan\w*|gesendet|geschickt)\b/u;
 
 const signsIn =
-  /\b(?:sign(?:ing)? in|log(?:ging)? in|login|password|(?:your|an|new) account|zalog\w*|logowani\w*|haslo|kont(?:o|a|em|u)|anmeld\w*|einlogg\w*|passwort|konto)\b/u;
+  /\b(?:sign(?:ed|ing)? (?:in|up|on)|log(?:ged|ging)? (?:in|into|on)|login|password|accounts?|register|members?(?:hip)?|(?:za|wy)?log(?:uj\w*|owa\w*)|haslo|kont(?:o|a|em|u|cie)|zarejestruj\w*|anmeld\w*|angemeldet|einlogg\w*|eingeloggt|passwort|konten|registrier\w*)\b/u;
 
 const confirmsCode =
   /\b(?:confirm|verify|submit|continue|next|finish|send code|ok|done|potwierdz|zatwierdz|zweryfikuj|sprawdz|dalej|kontynuuj|zakoncz|bestatigen|prufen|weiter|absenden)\b/u;
@@ -63,6 +63,14 @@ const freshWordsOf = (look: BrowserLook, before: BrowserLook) => {
     ...look.elements.filter(({ kind }) => kind === "link").map(plainNameOf),
   ]);
   return linesOf(look).filter((line) => !known.has(line));
+};
+
+const newButtonNamesOf = (look: BrowserLook, before: BrowserLook) => {
+  const known = new Set(before.elements.map(plainNameOf));
+  return look.elements
+    .filter(({ kind }) => kind === "button")
+    .map(plainNameOf)
+    .filter((name) => !known.has(name));
 };
 
 const buttonsFor = (
@@ -102,7 +110,7 @@ const stillShowsForm = (
     ...(textField === undefined ? [] : [textField]),
   ].some((field) => numberOfSaved(field, elements) !== undefined);
 
-export const isOnSiteOf = ({ host, url }: PreparedForm, look: BrowserLook) =>
+const isOnSiteOf = ({ host, url }: PreparedForm, look: BrowserLook) =>
   isAtHost(look.url, host) || isAtHost(look.url, new URL(url).hostname);
 
 const notEntered = (why: CodeStop): CodeStep => ({
@@ -122,6 +130,7 @@ export const codeStepOn = (
   const button = onlyOne(buttonsFor(field, look, before));
   const words = [
     ...freshWordsOf(look, before),
+    ...newButtonNamesOf(look, before),
     ...(button === undefined ? [] : [plainNameOf(button)]),
   ];
   const asksPassword = look.elements.some(

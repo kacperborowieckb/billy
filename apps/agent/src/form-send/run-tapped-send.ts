@@ -127,15 +127,17 @@ const resultOfSend = Effect.fnUntraced(function* resultOfSend(
         eventId: eventIdOf(tapped),
         costUsd: machineCostUsdOf(browserEngine.facts, machineMillis),
       }),
-    closeUnlessHeld: browserTaskQueue.closeUnlessHeld,
     ...(services.behavior.browserPageHoldMillis > 0
       ? {
-          holdForCode: (page, code) =>
-            holdPageForCode(services, {
-              jobId: tapped.jobId,
-              page,
-              shows: { ...code, formNumber: tapped.formNumber },
-            }),
+          codeHold: {
+            closeUnlessHeld: browserTaskQueue.closeUnlessHeld,
+            hold: (page, code) =>
+              holdPageForCode(services, {
+                jobId: tapped.jobId,
+                page,
+                shows: { ...code, formNumber: tapped.formNumber },
+              }),
+          },
         }
       : {}),
     claim: services.backgroundJobs.forms.claimSend(tapped).pipe(Effect.orDie),

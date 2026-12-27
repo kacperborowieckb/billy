@@ -201,6 +201,9 @@ describe("The code that a site sends for a form", { timeout: 60_000 }, () => {
     await write(9865, smsCode);
 
     await waitForText("came too late");
+    scriptModel([{ say: "It is too late for that." }]);
+    await write(9865, `${smsCode} - can I still bring my dog?`);
+    await waitForText("too late for that");
     expect(codeRequests()).toEqual([]);
     expect(formRequests()).toHaveLength(1);
     await expectCodeNowhere(ownerId, smsCode);

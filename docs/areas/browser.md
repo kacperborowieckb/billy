@@ -154,10 +154,10 @@ Built in [#1265](https://github.com/kacperborowieckb/billy/issues/1265), decided
 | a second wrong code | not confirmed, with the link |
 | no code in the hold time | not confirmed, with the link |
 | the page is gone: another task, a Stop, or a restart | not confirmed, with the link. Code does not send again |
-| the site says nothing clear after the code | not confirmed, and where to check |
+| the site says nothing clear about the form after the code, for example only that the phone number is confirmed | not confirmed, and where to check |
 | a code after the end | code did not use it, and the link |
 
-- **A code that signs in** still stops the errand: a password field, or new words about a login or an account on the page.
+- **A code that signs in** still stops the errand: a password field, or new words about a login, a registration, or an account on the page. Code checks it again before each entry.
 - **Records.** `background_job_form_codes` has one row for each open question: the job, the form, the host, the link, the end time, and the number of questions. It has no code. The Journal Entry `FormCodeEnded` has the host and the outcome.
 
 ### A change in words before the tap
