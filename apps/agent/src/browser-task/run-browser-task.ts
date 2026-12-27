@@ -102,8 +102,8 @@ const finish = Effect.fnUntraced(function* finish(
       return failedEnd(problem, state);
     }
     if (
-      state.nextStepNeedsData ||
-      (result === "blocked" && state.lastStepTriedToSend)
+      state.stoppedClick !== undefined &&
+      (result === "blocked" || state.stoppedClick.pageStayedTheSame)
     ) {
       return { outcome: "needs_owner", reason: "sending_stopped", page };
     }
@@ -207,7 +207,8 @@ const runMoves = Effect.fnUntraced(function* runMoves(
       return ended;
     }
   }
-  return state.nextStepNeedsData && state.look !== undefined
+  return state.stoppedClick?.pageStayedTheSame === true &&
+    state.look !== undefined
     ? ({
         outcome: "needs_owner",
         reason: "sending_stopped",
@@ -248,8 +249,7 @@ const browseAfterDrop = (state: TaskState, request: BrowserTaskRequest) => {
   state.look = undefined;
   state.appeared = [];
   state.path = [];
-  state.nextStepNeedsData = false;
-  state.lastStepTriedToSend = false;
+  state.stoppedClick = undefined;
   state.progress.startOver();
   state.history.push(reconnectedNote);
   return browse(state, request);

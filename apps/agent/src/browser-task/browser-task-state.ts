@@ -4,7 +4,7 @@ import { BrowserFailed } from "../browser/browser-failed.ts";
 import type { BrowserLook } from "../browser/browser-look.ts";
 import { isWebAddress } from "../page-read/page-url.ts";
 import type { PreparedForm } from "../prepared-form/prepared-form.ts";
-import type { SavedStep } from "../prepared-form/saved-path.ts";
+import type { SavedElement, SavedStep } from "../prepared-form/saved-path.ts";
 import { blockedEnd, pageOf } from "./browser-task-end.ts";
 import type { BrowserTaskView } from "./browser-task-prompt.ts";
 import type { BrowserStepKind } from "./browser-task-result.ts";
@@ -19,6 +19,11 @@ import { readingText } from "./step-text.ts";
 import { taskProgressOf } from "./task-progress.ts";
 import type { TaskProgress } from "./task-progress.ts";
 
+export interface StoppedClick {
+  readonly button: SavedElement;
+  readonly pageStayedTheSame: boolean;
+}
+
 export interface TaskState {
   readonly openRule: OpenRule;
   readonly latePageWaitMillis: number;
@@ -32,8 +37,7 @@ export interface TaskState {
   appeared: BrowserTaskView["appeared"];
   address: string | undefined;
   isUnreachable: boolean;
-  nextStepNeedsData: boolean;
-  lastStepTriedToSend: boolean;
+  stoppedClick: StoppedClick | undefined;
   path: readonly SavedStep[];
   pathOnAddress: readonly SavedStep[];
   prepared: readonly PreparedForm[];
@@ -71,8 +75,7 @@ export const newTaskState = ({
   appeared: [],
   address: task.startUrl,
   isUnreachable: false,
-  nextStepNeedsData: false,
-  lastStepTriedToSend: false,
+  stoppedClick: undefined,
   path: [],
   pathOnAddress: [],
   prepared: [],

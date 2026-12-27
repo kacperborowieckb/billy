@@ -13,6 +13,11 @@ describe(asksForDeposit, () => {
     "Anzahlung 20 EUR, nicht erstattungsfähig",
     "No pets, a deposit is required",
     "We do not refund the deposit",
+    "We cannot hold your table without a deposit of £20.",
+    "Booking is not possible without a deposit",
+    "Deposits are required for all bookings.",
+    "Rezerwacja nie jest ważna bez wpłaty zadatku",
+    "Ohne Anzahlung keine Reservierung",
   ])("sees the deposit in %j", (text) => {
     expect(asksForDeposit(text)).toBe(true);
   });
@@ -20,6 +25,7 @@ describe(asksForDeposit, () => {
   it.each([
     "No deposit is needed.",
     "You do not have to pay a deposit",
+    "You don't need a deposit",
     "A deposit is not required",
     "Rezerwacja bez zadatku",
     "Zadatek nie jest wymagany",

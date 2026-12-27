@@ -123,11 +123,14 @@ const lookAfterRun = Effect.fnUntraced(function* lookAfterRun(
   if (isSameAsBefore) {
     state.history.push(nothingChangedNote);
   }
-  state.lastStepTriedToSend = stoppedSendsOf(state) > stoppedBefore;
-  state.nextStepNeedsData =
-    isSameAsBefore && (state.nextStepNeedsData || state.lastStepTriedToSend);
-  if (state.lastStepTriedToSend) {
-    state.history.push(sendingStoppedNote);
+  if (step._tag !== "Scroll") {
+    state.stoppedClick =
+      saved?._tag === "Click" && stoppedSendsOf(state) > stoppedBefore
+        ? { button: saved.element, pageStayedTheSame: isSameAsBefore }
+        : undefined;
+    if (state.stoppedClick !== undefined) {
+      state.history.push(sendingStoppedNote);
+    }
   }
   state.openRule.sawPage(look.url);
   return look;

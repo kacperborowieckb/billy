@@ -57,7 +57,48 @@ const prepare = (
     }
   );
 
+const bookButton: BrowserElement = {
+  number: 9,
+  kind: "button",
+  name: "Book",
+  states: ["enabled"],
+  tapReason: "unknown_effect",
+};
+
+const prepareBook = (sent: string | undefined) =>
+  prepareForm(
+    { facts: [{ kind: "what", quote: "Table request" }], submit: 9 },
+    {
+      look: {
+        url,
+        title: "",
+        text: "Table request",
+        parts: ["Table request"],
+        settledText: "Table request",
+        elements: [bookButton],
+      },
+      errand: {},
+      path: [],
+      pathOnAddress: [],
+      buttonThatNeedsData:
+        sent === undefined
+          ? undefined
+          : { kind: "button", name: sent, occurrence: 0 },
+    }
+  );
+
 describe(prepareForm, () => {
+  it.each([
+    ["Book", "Prepared"],
+    ["Menu", "Refused"],
+    [undefined, "Refused"],
+  ])(
+    "takes an unknown button as the last one only when its own click needed data: %s",
+    (sent, tag) => {
+      expect(prepareBook(sent)._tag).toBe(tag);
+    }
+  );
+
   it("goes on as a guest when the page also offers to sign in", () => {
     expect(
       prepare([
