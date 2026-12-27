@@ -15,6 +15,7 @@ import { holdPageForCode } from "./code-wait.ts";
 import type { CodeWaitServices } from "./code-wait.ts";
 import { failureNameOf } from "./failure-name.ts";
 import { sendForm } from "./send-form.ts";
+import { notConfirmed } from "./send-outcome.ts";
 import type { SendOutcomeName, SendResult } from "./send-outcome.ts";
 import { settleSend } from "./settle-send.ts";
 import type { SettleServices, TappedForm } from "./settle-send.ts";
@@ -75,7 +76,7 @@ export const settleLostSend = Effect.fnUntraced(function* settleLostSend(
     tapped,
     row.sendStartedAt === null
       ? { _tag: "AskAgain", why: "I was interrupted", form: tapped.form }
-      : { _tag: "Answered", answer: "unconfirmed", lines: [] }
+      : notConfirmed
   );
 });
 

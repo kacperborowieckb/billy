@@ -209,6 +209,7 @@ const resultAfterClick = Effect.fnUntraced(function* resultAfterClick(
     const { answer, lines } = resultOnPage(after, {
       before,
       submit: form.submit,
+      isAfterCode: false,
       isConfirmedLater: form.laterQuote !== undefined,
       isOnlyText: form.text !== undefined && form.facts.length === 0,
       mask,

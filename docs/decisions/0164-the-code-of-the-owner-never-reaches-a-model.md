@@ -16,7 +16,7 @@ Issue [#1265](https://github.com/kacperborowieckb/billy/issues/1265), part of th
 6. **One gated click for each code.** Code types the code only in the one code field of a page on the host of the card. The values and the code are held as in 0161, and each request that an earlier gate let out is refused. So the click of the code cannot send the form again.
 7. **A code that signs in stops the errand,** as before: a page with a password field, or with new words about a login, a registration, or an account. Code checks this again before each entry. The same is true for a page with no single code field and no single button for it, for a payment or an identity field, and for a page where the button of the form is still beside the form.
 8. **Two questions at most.** A wrong code gives one new question with a new hold time. After the second one, the form is not confirmed.
-9. **The site decides the words,** with the function of the send. `confirmed` needs a sentence of the site about the form after the code. A sentence that only the code, the phone number, or the mail address is confirmed is not enough.
+9. **The site decides the words,** with the function of the send. `confirmed` needs a sentence of the site about the form after the code. The sentence must name the form, for example the booking or the message. A sentence that only the code, the phone number, the mail address, or an account is confirmed is not enough.
 
 ## Reasons
 

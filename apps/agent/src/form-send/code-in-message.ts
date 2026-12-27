@@ -111,7 +111,9 @@ const candidatesIn = (text: string): readonly Found[] => {
       (found) => !amountOrCount.test(found.text)
     ),
     ...foundIn(text, capitals).filter((found) => isCapitalCode(text, found)),
-  ].filter((found) => !others.some((other) => overlaps(found, other)));
+  ]
+    .filter((found) => !others.some((other) => overlaps(found, other)))
+    .toSorted((one, other) => other.text.length - one.text.length);
   return candidates.filter(
     (found, index) =>
       !candidates.slice(0, index).some((earlier) => overlaps(found, earlier))

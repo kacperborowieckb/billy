@@ -26,7 +26,7 @@ const sentCode =
   /\b(?:sent|texted|sms|wyslal\w*|wyslan\w*|gesendet|geschickt)\b/u;
 
 const signsIn =
-  /\b(?:sign(?:ed|ing)? (?:in|up|on)|log(?:ged|ging)? (?:in|into|on)|login|password|accounts?|register|members?(?:hip)?|(?:za|wy)?log(?:uj\w*|owa\w*)|haslo|kont(?:o|a|em|u|cie)|zarejestruj\w*|anmeld\w*|angemeldet|einlogg\w*|eingeloggt|passwort|konten|registrier\w*)\b/u;
+  /\b(?:sign(?:ed|ing)? (?:in|up|on)|log(?:ged|ging)? (?:in|into|on)|login|signin|signup|password|accounts?|register|members?(?:hip)?|(?:za|wy)?log(?:uj\w*|owa\w*)|haslo|\w*konto|kont(?:a|em|u|cie)|zarejestruj\w*|anmeld\w*|angemeldet|einlogg\w*|eingeloggt|passwort|konten|registrier\w*)\b/u;
 
 const confirmsCode =
   /\b(?:confirm|verify|submit|continue|next|finish|send code|ok|done|potwierdz|zatwierdz|zweryfikuj|sprawdz|dalej|kontynuuj|zakoncz|bestatigen|prufen|weiter|absenden)\b/u;

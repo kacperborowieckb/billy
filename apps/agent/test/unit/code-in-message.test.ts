@@ -31,6 +31,10 @@ describe(codeInMessage, () => {
     ["code...482913", "482913"],
     ["code-482913", "482913"],
     ["code482913", "482913"],
+    ["A3K-482", "A3K-482"],
+    ["ABC-123", "ABC-123"],
+    ["My code is A3K-482", "A3K-482"],
+    ["ABC-482913", "ABC-482913"],
     ["482,913", "482913"],
   ])("finds the code that is alone in %j", (text, code) => {
     expect(readOf(text)).toMatchObject({ code, isAlone: true });
@@ -58,6 +62,7 @@ describe(codeInMessage, () => {
 
   it.each([
     ["Is 482913 the bus or 737373?", "Is [x] the bus or [x]?"],
+    ["I see A3K-482 on it", "I see [x] on it"],
     ["ZnanyLekarz:482913", "ZnanyLekarz:[x]"],
     ["I see 482913 on the page", "I see [x] on the page"],
     ["My postal code is 60123", "My postal code is [x]"],

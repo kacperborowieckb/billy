@@ -18,11 +18,11 @@ export const askCodeText = ({ host }: CodeForm, holdMillis: number) =>
 export const wrongCodeText = ({ host }: CodeForm, holdMillis: number) =>
   `${host} did not accept that code. Look at the newest message from it, and type the code here in the next ${minutesOf(holdMillis)}.`;
 
-const notConfirmed = (form: CodeForm, why: string) =>
+const notConfirmedText = (form: CodeForm, why: string) =>
   `${why}, so the form at ${form.host} is not confirmed. ${doItYourselfText(form)}`;
 
 export const wrongAgainText = (form: CodeForm) =>
-  notConfirmed(form, "The site did not accept this code either");
+  notConfirmedText(form, "The site did not accept this code either");
 
 export type CodeLoss = "in_time" | "page_closed" | "stopped" | "not_entered";
 
@@ -34,10 +34,10 @@ const lossTexts: Readonly<Record<CodeLoss, string>> = {
 };
 
 export const noCodeText = (form: CodeForm, loss: CodeLoss) =>
-  notConfirmed(form, lossTexts[loss]);
+  notConfirmedText(form, lossTexts[loss]);
 
 export const lateCodeText = (form: CodeForm) =>
-  notConfirmed(form, "That code came too late, and I did not use it");
+  notConfirmedText(form, "That code came too late, and I did not use it");
 
 export const unusedCodeText = (host: string) =>
   `I did not use the code that you typed for ${host}.`;

@@ -51,11 +51,16 @@ const failed =
 
 const lateConfirmed = /\b(?:not yet|noch nicht|jeszcze nie)\b/u;
 
-const codeOrContact =
-  /\b(?:codes?|pin|otp|sms|phone|mobile|e ?mails?|mail|identity|(?<!(?:confirmation|booking|reservation|order|message|request) )number|kod\w*|telefon\w*|tozsamosc\w*|numer(?! (?:rezerwacji|potwierdzenia|zgloszenia|zamowienia))|\w+code|handy\w*|mobil\w*|nummer|identitat)\b/u;
+const notTheForm =
+  /\b(?:codes?|pin|otp|sms|phone|telephone|mobile|cell|e ?mails?|mail|identity|verif\w*|accounts?|profile|device|log ?in|regist\w*|contact details|details|(?<!(?:confirmation|booking|reservation|order|message|request) )number|kod\w*|telefon\w*|tozsamosc\w*|weryfikacj\w*|zweryfikowan\w*|kont(?:o|a|em|u|cie)|profil\w*|urzadzeni\w*|zarejestr\w*|rejestr\w*|dane|numer(?! (?:rezerwacji|potwierdzenia|zgloszenia|zamowienia))|\w+code|handy\w*|mobil\w*|nummer|identitat|\w*konto|gerat|daten)\b/u;
 
-const beforeCodeOrContact = (line: string) =>
-  plainWordsOf(line).split(codeOrContact, 1)[0] ?? "";
+const namesForm =
+  /\b(?:booking|booked|reservation|reserved|order|message|request|appointment|visit|table|seats?|place|spot|enquiry|inquiry|rezerwacj\w*|zarezerwowan\w*|wiadomosc\w*|zgloszeni\w*|wizyt\w*|zamowieni\w*|formularz\w*|stolik\w*|buchung|gebucht|reservierung|reserviert|nachricht|anfrage|bestellung|termin|tisch)\b/u;
+
+const wordsAboutForm = (line: string) => {
+  const [words = ""] = plainWordsOf(line).split(notTheForm, 1);
+  return namesForm.test(words) || namedDone.test(words) ? words : "";
+};
 
 const longestLine = 200;
 const mostLines = 3;
@@ -96,7 +101,7 @@ export interface SentFrom {
   readonly submit: SavedElement;
   readonly isConfirmedLater: boolean;
   readonly isOnlyText: boolean;
-  readonly isAfterCode?: boolean;
+  readonly isAfterCode: boolean;
   readonly mask: TextMask;
 }
 
@@ -127,14 +132,7 @@ const isNotFinished = (
 
 export const resultOnPage = (
   after: BrowserLook,
-  {
-    before,
-    submit,
-    isConfirmedLater,
-    isOnlyText,
-    isAfterCode = false,
-    mask,
-  }: SentFrom
+  { before, submit, isConfirmedLater, isOnlyText, isAfterCode, mask }: SentFrom
 ): PageResult => {
   const known = new Set([
     ...linesOf(before),
@@ -151,7 +149,7 @@ export const resultOnPage = (
   if (isNotFinished(fresh, after, { before, submit })) {
     return unconfirmed;
   }
-  const aboutForm = isAfterCode ? beforeCodeOrContact : (line: string) => line;
+  const aboutForm = isAfterCode ? wordsAboutForm : (line: string) => line;
   const linesOfDone = fresh.filter((line) => saysDone(aboutForm(line)));
   const saysLater = fresh.filter(matching(later));
   if (
