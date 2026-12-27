@@ -15,6 +15,11 @@ import { Inbox } from "./inbox.ts";
 import { cancelQueuedSendOfPress } from "./outbox-sender.ts";
 import { OwnerChannelConversation } from "./owner-channel-conversation.ts";
 
+interface ReceivedMessage {
+  readonly file?: FileEventIdentity | undefined;
+  readonly isHandledByCode?: boolean;
+}
+
 interface FileEventIdentity {
   readonly eventId: string;
   readonly fileId: string;
@@ -24,7 +29,7 @@ const refusedFileLabel = "(file)";
 
 export const receiveEvent = Effect.fnUntraced(function* receiveEvent(
   event: Event,
-  file?: FileEventIdentity
+  { file, isHandledByCode = false }: ReceivedMessage = {}
 ) {
   const { database } = yield* AgentStorage;
   const inbox = yield* Inbox;
@@ -54,7 +59,10 @@ export const receiveEvent = Effect.fnUntraced(function* receiveEvent(
         eventId.value,
         file?.fileId
       );
-      if (Option.isSome(ownWorkModeOfCommand(event)) && file === undefined) {
+      if (
+        isHandledByCode ||
+        (Option.isSome(ownWorkModeOfCommand(event)) && file === undefined)
+      ) {
         yield* inbox.markDone(
           yield* inbox.ownerMessagesWithIds([eventId.value])
         );

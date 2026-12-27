@@ -23,9 +23,12 @@ export interface OpenBrowserOfJob extends OpenBrowser {
   readonly jobId: string;
 }
 
+export type PageClose = "hold_ended" | "closed";
+
 export interface PageToHold extends HeldPage {
   readonly holdMillis: number;
   readonly isJobRunning: Effect.Effect<boolean>;
+  readonly whenClosed?: (why: PageClose) => Effect.Effect<void>;
 }
 
 export type StayAwake = () => Promise<() => void>;
@@ -72,7 +75,7 @@ export class BrowserTaskQueue extends Context.Service<
         let open = Option.none<OpenBrowserOfJob>();
         let end = yield* Deferred.make<undefined>();
         let endOfTurn = end;
-        let held = Option.none<HeldPage>();
+        let held = Option.none<PageToHold>();
 
         const takeHeld = Effect.sync(() => {
           const taken = held;
@@ -80,16 +83,23 @@ export class BrowserTaskQueue extends Context.Service<
           return taken;
         });
 
-        const isStillHeld = (entry: HeldPage) =>
+        const isStillHeld = (entry: PageToHold) =>
           Option.exists(held, (current) => current === entry);
 
-        const closeHeld = Effect.flatMap(
-          takeHeld,
-          Option.match({
-            onNone: () => Effect.void,
-            onSome: ({ page }) => page.close,
-          })
-        ).pipe(Effect.uninterruptible);
+        const closeHeld = (why: PageClose) =>
+          Effect.flatMap(
+            takeHeld,
+            Option.match({
+              onNone: () => Effect.void,
+              onSome: ({ page, whenClosed }) =>
+                whenClosed === undefined
+                  ? page.close
+                  : Effect.andThen(
+                      page.close,
+                      Effect.forkDetach(whenClosed(why))
+                    ),
+            })
+          ).pipe(Effect.uninterruptible, Effect.asVoid);
 
         const closeUnlessHeld = (page: OpenPage) =>
           Effect.suspend(() =>
@@ -102,7 +112,7 @@ export class BrowserTaskQueue extends Context.Service<
           Effect.suspend(() =>
             Option.exists(held, isWanted)
               ? takeHeld
-              : Effect.as(closeHeld, Option.none<HeldPage>())
+              : Effect.as(closeHeld("closed"), Option.none<HeldPage>())
           );
 
         const closeAfterHold = (entry: PageToHold) =>
@@ -115,10 +125,13 @@ export class BrowserTaskQueue extends Context.Service<
             Effect.catchCause((cause) =>
               Effect.logWarning("The job of a held page was not read", cause)
             ),
-            Effect.andThen(
-              Effect.suspend(() =>
-                isStillHeld(entry) ? closeHeld : Effect.void
-              )
+            Effect.map((ended) =>
+              ended !== undefined && Option.isNone(ended)
+                ? ("hold_ended" as const)
+                : ("closed" as const)
+            ),
+            Effect.flatMap((why) =>
+              isStillHeld(entry) ? closeHeld(why) : Effect.void
             ),
             whileAwake(stayAwake)
           );
@@ -150,7 +163,7 @@ export class BrowserTaskQueue extends Context.Service<
             end = Deferred.makeUnsafe<undefined>();
             return Effect.andThen(
               Deferred.succeed(ended, undefined),
-              closeHeld
+              closeHeld("closed")
             );
           }),
           whileOpen: (browser) =>

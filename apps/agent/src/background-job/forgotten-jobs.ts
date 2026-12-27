@@ -9,6 +9,7 @@ import {
   backgroundJobs,
 } from "./background-job-schema.ts";
 import { deleteChangesOfJob } from "./job-change-rows.ts";
+import { deleteFormCodesOf } from "./job-form-codes.ts";
 import { deleteFormsOf } from "./job-forms.ts";
 import { endedContent } from "./job-rows.ts";
 import { everyInstanceIdOf } from "./job-runner-id.ts";
@@ -45,6 +46,7 @@ export const forgottenJobsOf = ({
             const jobIds = forgotten.map(({ jobId }) => jobId);
             yield* deletePartsOf(database, jobIds);
             yield* deleteFormsOf(database, jobIds);
+            yield* deleteFormCodesOf(database, jobIds);
           })
         )
       );
@@ -70,6 +72,7 @@ export const forgottenJobsOf = ({
       yield* steering.deleteOfJob(jobId);
       yield* deletePicturesOf(database, [jobId]);
       yield* deleteFormsOf(database, [jobId]);
+      yield* deleteFormCodesOf(database, [jobId]);
       yield* files.deleteOfJob(jobId);
       yield* deleteUnaskedChangesOf(database, jobId);
       yield* database

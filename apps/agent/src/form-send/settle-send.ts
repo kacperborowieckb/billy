@@ -9,6 +9,8 @@ import type { ContactDetails } from "../contact-details/contact-details.ts";
 import type { TrustLevel } from "../notes/note.ts";
 import type { AgentStorage } from "../personal-agent/agent-storage.ts";
 import type { PreparedForm } from "../prepared-form/prepared-form.ts";
+import { askCodeText, codeNotEnteredText, noCodeText } from "./code-texts.ts";
+import { untilOf } from "./code-wait.ts";
 import { earlierSendTextsOf } from "./form-lines.ts";
 import { formOfferOf, noCardReasonOf } from "./form-offer.ts";
 import type { FormOffer } from "./form-offer.ts";
@@ -18,7 +20,10 @@ import { doItYourselfText, notSentTextOf, sentTextOf } from "./send-texts.ts";
 
 export interface SettleServices {
   readonly database: AgentStorage["Service"]["database"];
-  readonly backgroundJobs: Pick<BackgroundJobs["Service"], "forms">;
+  readonly backgroundJobs: Pick<
+    BackgroundJobs["Service"],
+    "formCodes" | "forms" | "isRunning"
+  >;
   readonly contactDetails: Pick<ContactDetails["Service"], "known">;
   readonly draftProposal: PendingApprovals["Service"]["draftProposal"];
 }
@@ -121,6 +126,32 @@ const settleWithNewCard = Effect.fnUntraced(function* settleWithNewCard(
   return hasNewCard ? "changed" : "failed";
 });
 
+const askForCode = Effect.fnUntraced(function* askForCode(
+  { backgroundJobs }: SettleServices,
+  tapped: TappedForm,
+  holdMillis: number
+): Effect.fn.Return<SendOutcomeName, unknown> {
+  const { jobId, formNumber, form } = tapped;
+  if (!(yield* backgroundJobs.isRunning(jobId))) {
+    yield* backgroundJobs.forms.settleSend(tapped, "unconfirmed", {
+      kind: "form",
+      text: noCodeText(form, "stopped"),
+    });
+    return "unconfirmed";
+  }
+  yield* backgroundJobs.formCodes.ask(
+    {
+      jobId,
+      formNumber,
+      host: form.host,
+      url: form.url,
+      until: yield* untilOf(holdMillis),
+    },
+    askCodeText(form, holdMillis)
+  );
+  return "asks_code";
+});
+
 export const settleSend = (
   services: SettleServices,
   tapped: TappedForm,
@@ -141,6 +172,16 @@ export const settleSend = (
           text: sentTextOf(tapped.form, result.answer, result.lines),
         });
         return result.answer;
+      }
+      if (result._tag === "AsksCode") {
+        return yield* askForCode(services, tapped, result.holdMillis);
+      }
+      if (result._tag === "CodeNotEntered") {
+        yield* forms.settleSend(tapped, "unconfirmed", {
+          kind: "form",
+          text: codeNotEnteredText(tapped.form, result.why),
+        });
+        return "unconfirmed";
       }
       yield* forms.settleSend(tapped, "failed", {
         kind: "form",

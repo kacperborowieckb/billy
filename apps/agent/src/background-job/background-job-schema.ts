@@ -175,6 +175,21 @@ export const backgroundJobForms = sqliteTable(
   (table) => [primaryKey({ columns: [table.jobId, table.formNumber] })]
 );
 
+export const backgroundJobFormCodes = sqliteTable(
+  "background_job_form_codes",
+  {
+    jobId: text("job_id").notNull(),
+    formNumber: integer("form_number").notNull(),
+    host: text("host").notNull(),
+    url: text("url").notNull(),
+    until: text("until").notNull(),
+    questions: integer("questions").notNull().default(1),
+    enteredAt: text("entered_at"),
+    endedAt: text("ended_at"),
+  },
+  (table) => [primaryKey({ columns: [table.jobId, table.formNumber] })]
+);
+
 export const backgroundJobSteering = sqliteTable(
   "background_job_steering",
   {

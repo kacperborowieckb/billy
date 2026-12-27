@@ -79,7 +79,7 @@ export interface OfferFormServices
     Omit<TappedSendServices, "backgroundJobs" | "database" | "draftProposal"> {
   readonly backgroundJobs: Pick<
     BackgroundJobs["Service"],
-    "byId" | "forms" | "raiseTrust"
+    "byId" | "formCodes" | "forms" | "isRunning" | "raiseTrust" | "wake"
   >;
 }
 

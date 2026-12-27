@@ -1,7 +1,7 @@
 import { Effect, Option } from "effect";
 import type { Scope } from "effect";
 
-import type { HeldPage } from "../browser-task/held-page.ts";
+import type { CodeOnPage, HeldPage } from "../browser-task/held-page.ts";
 import type {
   BrowserEngine,
   BrowserSession,
@@ -21,13 +21,15 @@ import type { PreparedForm } from "../prepared-form/prepared-form.ts";
 import { isLastClick, numberOfSaved } from "../prepared-form/saved-path.ts";
 import type { SavedElement } from "../prepared-form/saved-path.ts";
 import { localDayNow } from "../time/local-day.ts";
+import { codeStepOn } from "./code-page.ts";
+import type { CodeStep } from "./code-page.ts";
 import { failureNameOf } from "./failure-name.ts";
 import { checkForm } from "./form-check.ts";
 import { lookNow, lookThatShows, repeatPath } from "./repeat-path.ts";
 import type { PathBroken } from "./repeat-path.ts";
 import { resultOnPage } from "./result-page.ts";
-import type { PageResult } from "./result-page.ts";
-import type { SendResult } from "./send-outcome.ts";
+import { notConfirmed } from "./send-outcome.ts";
+import type { AnsweredSend, SendResult } from "./send-outcome.ts";
 import type { ValueToSend } from "./values-to-send.ts";
 
 const turnWait = "20 seconds";
@@ -36,6 +38,15 @@ const longestPreparationOnHeldPage = "30 seconds";
 const longestSend = "45 seconds";
 const resultLooks = 10;
 const resultLookWait = "1 second";
+const codePageLooks = 4;
+
+export interface CodeHold {
+  readonly hold: (
+    page: OpenPage,
+    code: Omit<CodeOnPage, "formNumber">
+  ) => Effect.Effect<number>;
+  readonly closeUnlessHeld: (page: OpenPage) => Effect.Effect<void>;
+}
 
 export interface FormSend {
   readonly form: PreparedForm;
@@ -47,6 +58,7 @@ export interface FormSend {
   readonly untilEnded: Effect.Effect<void>;
   readonly recordMachineTime: RecordMachineTime;
   readonly claim: Effect.Effect<boolean>;
+  readonly codeHold?: CodeHold;
 }
 
 const retryReasons: ReadonlySet<BrowserFailureReason> = new Set([
@@ -106,7 +118,7 @@ interface TypedField extends Pick<ValueToSend, "value" | "isPhone"> {
 const fieldsOf = ({
   form: { text, textField },
   values,
-}: FormSend): readonly TypedField[] => [
+}: Pick<FormSend, "form" | "values">): readonly TypedField[] => [
   ...values,
   ...(text === undefined || textField === undefined
     ? []
@@ -189,35 +201,45 @@ const resultAfterClick = Effect.fnUntraced(function* resultAfterClick(
   session: BrowserSession,
   { form, mask }: FormSend,
   before: BrowserLook
-) {
-  let result: PageResult = { answer: "unconfirmed", lines: [] };
+): Effect.fn.Return<AnsweredSend | CodeStep, BrowserFailed> {
+  let result: AnsweredSend | CodeStep = notConfirmed;
+  let codeLooks = 0;
   for (let look = 0; look < resultLooks; look += 1) {
-    result = resultOnPage(yield* lookNow(session), {
+    const after = yield* lookNow(session);
+    const { answer, lines } = resultOnPage(after, {
       before,
       submit: form.submit,
+      isAfterCode: false,
       isConfirmedLater: form.laterQuote !== undefined,
       isOnlyText: form.text !== undefined && form.facts.length === 0,
       mask,
     });
-    if (result.answer !== "unconfirmed") {
-      break;
+    if (answer === "asks_code") {
+      result = codeStepOn(after, before, form);
+      codeLooks += 1;
+      if (
+        result._tag === "CodePage" ||
+        result.why === "signs_in" ||
+        codeLooks === codePageLooks
+      ) {
+        break;
+      }
+    } else {
+      result = { _tag: "Answered", answer, lines };
+      if (answer !== "unconfirmed") {
+        break;
+      }
     }
     yield* Effect.sleep(resultLookWait);
   }
   return result;
 });
 
-const notConfirmed: SendResult = {
-  _tag: "Answered",
-  answer: "unconfirmed",
-  lines: [],
-};
-
 const clickOnce = Effect.fnUntraced(function* clickOnce(
   session: BrowserSession,
   send: FormSend,
   { look, submit }: { readonly look: BrowserLook; readonly submit: number }
-): Effect.fn.Return<SendResult, BrowserFailed> {
+): Effect.fn.Return<SendResult | CodeStep, BrowserFailed> {
   const { form } = send;
   const report = yield* session.send({
     element: submit,
@@ -234,10 +256,7 @@ const clickOnce = Effect.fnUntraced(function* clickOnce(
           `the site asks one more question: "${report.question}"`
         );
   }
-  return {
-    _tag: "Answered",
-    ...(yield* resultAfterClick(session, send, look)),
-  };
+  return yield* resultAfterClick(session, send, look);
 });
 
 interface FilledForm {
@@ -270,8 +289,34 @@ const fillWhenSame = Effect.fnUntraced(function* fillWhenSame(
     : { _tag: "Filled", look, submit };
 });
 
+const heldForCode = Effect.fnUntraced(function* heldForCode(
+  page: OpenPage,
+  { form, mask, codeHold, ...send }: FormSend,
+  {
+    before,
+    field,
+    submit,
+  }: Extract<CodeStep, { readonly _tag: "CodePage" }> & {
+    readonly before: BrowserLook;
+  }
+): Effect.fn.Return<SendResult> {
+  if (codeHold === undefined) {
+    return { _tag: "CodeNotEntered", why: "cannot_enter" };
+  }
+  const holdMillis = yield* codeHold.hold(page, {
+    _tag: "CodePage",
+    form,
+    before,
+    field,
+    submit,
+    values: fieldsOf({ form, ...send }).map(({ value }) => value),
+    mask,
+  });
+  return { _tag: "AsksCode", holdMillis };
+});
+
 const clickWhenFilled = Effect.fnUntraced(function* clickWhenFilled(
-  { session }: OpenPage,
+  page: OpenPage,
   send: FormSend,
   filled: SendResult | FilledForm
 ): Effect.fn.Return<SendResult> {
@@ -281,7 +326,7 @@ const clickWhenFilled = Effect.fnUntraced(function* clickWhenFilled(
   if (!(yield* send.claim)) {
     return notSent("this form was sent or stopped before");
   }
-  return yield* clickOnce(session, send, filled).pipe(
+  const result = yield* clickOnce(page.session, send, filled).pipe(
     Effect.timeoutOrElse({
       duration: longestSend,
       orElse: () => Effect.succeed(notConfirmed),
@@ -292,6 +337,9 @@ const clickWhenFilled = Effect.fnUntraced(function* clickWhenFilled(
       }).pipe(Effect.as(notConfirmed))
     )
   );
+  return result._tag === "CodePage"
+    ? yield* heldForCode(page, send, { ...result, before: filled.look })
+    : result;
 });
 
 const sendOnHeldPage = Effect.fnUntraced(function* sendOnHeldPage(
@@ -317,7 +365,7 @@ const sendOnNewPage = (send: FormSend) =>
     const page = yield* openPage(engine, {
       visitor: { locale: form.locale, timeZone },
       recordMachineTime,
-      endOfUse: ({ close }) => close,
+      endOfUse: send.codeHold?.closeUnlessHeld ?? (({ close }) => close),
     });
     const { session } = page;
     const filled = yield* repeatPath(session, form.path, form.submit).pipe(

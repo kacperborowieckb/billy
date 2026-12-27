@@ -4,6 +4,7 @@ import type { TextMask } from "../contact-details/contact-detail-mask.ts";
 import { asksForDeposit } from "../prepared-form/form-words.ts";
 import { numberOfSaved } from "../prepared-form/saved-path.ts";
 import type { SavedElement } from "../prepared-form/saved-path.ts";
+import { codeFieldsOf } from "./code-page.ts";
 
 export type PageAnswer =
   | "confirmed"
@@ -50,6 +51,17 @@ const failed =
 
 const lateConfirmed = /\b(?:not yet|noch nicht|jeszcze nie)\b/u;
 
+const notTheForm =
+  /\b(?:codes?|pin|otp|sms|phone|telephone|mobile|cell|e ?mails?|mail|identity|verif\w*|accounts?|profile|device|log ?in|regist\w*|contact details|details|(?<!(?:confirmation|booking|reservation|order|message|request) )number|kod\w*|telefon\w*|tozsamosc\w*|weryfikacj\w*|zweryfikowan\w*|kont(?:o|a|em|u|cie)|profil\w*|urzadzeni\w*|zarejestr\w*|rejestr\w*|dane|numer(?! (?:rezerwacji|potwierdzenia|zgloszenia|zamowienia))|\w+code|handy\w*|mobil\w*|nummer|identitat|\w*konto|gerat|daten)\b/u;
+
+const namesForm =
+  /\b(?:booking|booked|reservation|reserved|order|message|request|appointment|visit|table|seats?|place|spot|enquiry|inquiry|rezerwacj\w*|zarezerwowan\w*|wiadomosc\w*|zgloszeni\w*|wizyt\w*|zamowieni\w*|formularz\w*|stolik\w*|buchung|gebucht|reservierung|reserviert|nachricht|anfrage|bestellung|termin|tisch)\b/u;
+
+const wordsAboutForm = (line: string) => {
+  const [words = ""] = plainWordsOf(line).split(notTheForm, 1);
+  return namesForm.test(words) || namedDone.test(words) ? words : "";
+};
+
 const longestLine = 200;
 const mostLines = 3;
 const firstErrorStatus = 400;
@@ -62,9 +74,6 @@ const linesOf = ({ title, text }: Pick<BrowserLook, "title" | "text">) => [
       .filter((line) => line !== "")
   ),
 ];
-
-const asksCode = ({ elements }: BrowserLook) =>
-  elements.some(({ asksFor }) => asksFor === "code");
 
 const asksForMoneyIn = (text: string) =>
   asksForMoney.test(plainWordsOf(text)) || asksForDeposit(text);
@@ -92,15 +101,38 @@ export interface SentFrom {
   readonly submit: SavedElement;
   readonly isConfirmedLater: boolean;
   readonly isOnlyText: boolean;
+  readonly isAfterCode: boolean;
   readonly mask: TextMask;
 }
 
 const matching = (pattern: RegExp) => (line: string) =>
   pattern.test(plainWordsOf(line));
 
+export const saysFailure = (after: BrowserLook, before: BrowserLook) => {
+  const known = new Set(linesOf(before));
+  return linesOf(after).some(
+    (line) => !known.has(line) && matching(failed)(line)
+  );
+};
+
+const isNotFinished = (
+  fresh: readonly string[],
+  after: BrowserLook,
+  { before, submit }: Pick<SentFrom, "before" | "submit">
+) =>
+  ((after.status ?? 0) >= firstErrorStatus && after.status !== before.status) ||
+  numberOfSaved(submit, after.elements) !== undefined ||
+  fresh.some(matching(needsTheOwner)) ||
+  fresh.some(matching(takenOrNotFinished)) ||
+  fresh.some(asksForMoneyIn) ||
+  asksToPay(after, before) ||
+  fresh.some(
+    (line) => matching(failed)(line) && !matching(lateConfirmed)(line)
+  );
+
 export const resultOnPage = (
   after: BrowserLook,
-  { before, submit, isConfirmedLater, isOnlyText, mask }: SentFrom
+  { before, submit, isConfirmedLater, isOnlyText, isAfterCode, mask }: SentFrom
 ): PageResult => {
   const known = new Set([
     ...linesOf(before),
@@ -111,27 +143,19 @@ export const resultOnPage = (
     answer: "unconfirmed",
     lines: isErrorPageOfTheBrowser(fresh) ? [] : showable(fresh, mask),
   };
-  if (asksCode(after) && !asksCode(before)) {
+  if (codeFieldsOf(after).length > 0 && codeFieldsOf(before).length === 0) {
     return { answer: "asks_code", lines: [] };
   }
-  const isError =
-    (after.status ?? 0) >= firstErrorStatus && after.status !== before.status;
-  if (
-    isError ||
-    numberOfSaved(submit, after.elements) !== undefined ||
-    fresh.some(matching(needsTheOwner)) ||
-    fresh.some(matching(takenOrNotFinished)) ||
-    fresh.some(asksForMoneyIn) ||
-    asksToPay(after, before) ||
-    fresh.some(
-      (line) => matching(failed)(line) && !matching(lateConfirmed)(line)
-    )
-  ) {
+  if (isNotFinished(fresh, after, { before, submit })) {
     return unconfirmed;
   }
+  const aboutForm = isAfterCode ? wordsAboutForm : (line: string) => line;
+  const linesOfDone = fresh.filter((line) => saysDone(aboutForm(line)));
   const saysLater = fresh.filter(matching(later));
-  const linesOfDone = fresh.filter(saysDone);
-  if (saysLater.length === 0 && linesOfDone.length === 0) {
+  if (
+    linesOfDone.length === 0 &&
+    !saysLater.some((line) => matching(later)(aboutForm(line)))
+  ) {
     return unconfirmed;
   }
   const lines = showable(

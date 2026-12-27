@@ -81,7 +81,7 @@ Built in [#1258](https://github.com/kacperborowieckb/billy/issues/1258). A Brows
 - **What code reads itself,** and not the model: the host, the needed details by name, the other required fields, the terms, and the options that are on.
 - **What the last page does not show.** Many sites do not repeat the choice on the last page, or the address does not hold it. Code reads both from the saved path, and the message says them outside the facts. `path-choices.ts` keeps the newest click with a number, typed number, and chosen option of each kind, but no box, because a click can also switch a box off. It names each one that no fact holds: "On the way I also chose "13" and "18:00". Check that before you finish." When the address stayed the same after a choice, the message also says that the link opens the page as it was before.
 - **`anotherOption`** keeps the form and goes on to the next one, for at most three.
-- **The stops.** A password, a code, a payment or a deposit, a date of birth or an identity number, a required file, and a proof that a person is there end the errand. Code finds them on the page of the form, also when the model calls `prepare_form`. The model can also call `hand_over` with the reason and a quote that shows it. A password is no stop when it is not required and the same form requires two or more kinds of contact details: that page also has a way for a guest.
+- **The stops.** A password, a code before the last step, a payment or a deposit, a date of birth or an identity number, a required file, and a proof that a person is there end the errand. Code finds them on the page of the form, also when the model calls `prepare_form`. The model can also call `hand_over` with the reason and a quote that shows it. A password is no stop when it is not required and the same form requires two or more kinds of contact details: that page also has a way for a guest.
 - **The saved path** has each step that ran, with elements by kind, name, and position. No step with a value of the Owner can run, so the path holds none. It also says which clicks had the block.
 - **What the Owner gets.** A ready form becomes a [Form Card](#the-form-card-and-the-send). When code can make no card, `form-message.ts` writes a message: the facts, the text, what is left to do, and the link. On a stop it gives the reason, the link, and what is ready. The model only places it in the result ([Background Jobs](background-jobs.md#pictures-and-the-form-of-the-result)). The message says when the place confirms later, and it never says that something is booked.
 
@@ -118,7 +118,7 @@ Built in [#1259](https://github.com/kacperborowieckb/billy/issues/1259), decided
 | confirmed | the new page says that it is booked or sent | nothing |
 | request sent | the place confirms later | the message says that it is not booked yet |
 | not confirmed | an error, a question, a request for money, a sentence that the time is taken, no known sentence, a dropped connection, or a restart after `send_started_at` | the message says where to check. Code never clicks again |
-| a code | the page asks for a code that the site sent | the message says that nothing is confirmed ([#1265](https://github.com/kacperborowieckb/billy/issues/1265)) |
+| a code | the page asks for a code that the site sent | code asks the Owner for it and enters it ([below](#the-code-that-a-site-sends)). When code cannot use that page, or the code signs in to an account, the message says that nothing is confirmed |
 | changed | a fact, a term, or a field is different | nothing is sent, and a new card shows the page of now |
 | ask again | the site did not answer in time, the browser was busy, a detail changed, the site asks one more question, or a restart came before `send_started_at` | nothing is sent, and a new card comes |
 | failed | the form is gone, or a stop | nothing is sent, and the message has the link |
@@ -134,8 +134,31 @@ Built in [#1261](https://github.com/kacperborowieckb/billy/issues/1261), decided
 - **Who gets it.** A tap on the card of exactly that form, and a change in words of the same job when the errand has the same start page, language, and time zone (`held-page.ts`). Each other task closes the page first and does not wait for a tap.
 - **A tap** runs steps 2 to 7 above on the open page, with the same compare. When the form is not on the page any more, or the page gives no answer in 30 seconds, code closes it and repeats the saved path, with no model. After `send_started_at`, code never goes to a second page.
 - **A change in words** starts with a look at the open page, and the model reads that its choices are still there (`take-over-page.ts`). It can go back, use a link, or open the start page. The new form keeps the full path from the start.
-- **When it closes:** after the hold time, after a send, at a Stop, at each other end of the job, at a Forget, for another task, and at a restart of the Personal Agent. Code asks each second if the job still runs, and closes the page when it gets no answer.
+- **When it closes:** after the hold time, after a send (but not while the page [asks for a code](#the-code-that-a-site-sends)), at a Stop, at each other end of the job, at a Forget, for another task, and at a restart of the Personal Agent. Code asks each second if the job still runs, and closes the page when it gets no answer.
 - **Cost.** The time of the machine with the hold is one `browser_task` Usage row at its end, with the Event id of the Job Turn that opened it. A full hold costs at most about 0.05 USD.
+
+### The code that a site sends
+
+Built in [#1265](https://github.com/kacperborowieckb/billy/issues/1265), decided in [decision 0164](../decisions/0164-the-code-of-the-owner-never-reaches-a-model.md). After the tap, some sites send a code and ask for it on the next page.
+
+- **The question.** Code finds the one code field and its one button on the host of the card (`code-page.ts`), holds the page for a new `browserPageHoldMillis`, and asks the Owner for the code. The job waits and cannot end.
+- **The message with the code.** `receive-in-agent.ts` takes the code out before the Personal Agent stores the message (`owner-code.ts`, `code-in-message.ts`). So no store, Trace, Journal Entry, log, or model request has it. A message with only the code makes no Turn. Other words go to the model with a mark in place of the code.
+- **A number that is not clear.** When the message has more than one possible code, or a number with no word about a code, code enters nothing. The model gets a mark that asks the Owner to send the code alone. A date, a time, an amount, a phone number, and the address of a page or a mail stay as they are.
+- **The entry** (`enter-code.ts`): code looks at the open page, checks its host, holds the values and the code, types the code, and clicks one time. Only the host of the card can get data. The guard refuses each request that the send of the form already made, so the form cannot go out a second time.
+- **The endings.** Code writes each message (`code-texts.ts`):
+
+| What happens | What the Owner gets |
+| --- | --- |
+| the site confirms | the words of the site |
+| a wrong code | one new question, with a new hold time |
+| a second wrong code | not confirmed, with the link |
+| no code in the hold time | not confirmed, with the link |
+| the page is gone: another task, a Stop, or a restart | not confirmed, with the link. Code does not send again |
+| the site says nothing clear about the form after the code, for example only that the phone number is confirmed | not confirmed, and where to check |
+| a code after the end | code did not use it, and the link |
+
+- **A code that signs in** still stops the errand: a password field, or new words about a login, a registration, or an account on the page. Code checks it again before each entry.
+- **Records.** `background_job_form_codes` has one row for each open question: the job, the form, the host, the link, the end time, and the number of questions. It has no code. The Journal Entry `FormCodeEnded` has the host and the outcome.
 
 ### A change in words before the tap
 

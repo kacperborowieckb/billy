@@ -6,7 +6,10 @@ import type { BackgroundJobs } from "./background-jobs.ts";
 import { keepWorkingToolName } from "./job-turn-tools.ts";
 
 interface FormWaitServices {
-  readonly backgroundJobs: Pick<BackgroundJobs["Service"], "forms">;
+  readonly backgroundJobs: Pick<
+    BackgroundJobs["Service"],
+    "formCodes" | "forms"
+  >;
   readonly contactDetails: Pick<ContactDetails["Service"], "known">;
 }
 
@@ -35,6 +38,9 @@ export const refusalWhileFormWaits = Effect.fnUntraced(
   ) {
     if (hasFormCard()) {
       return refusal("a Form Card");
+    }
+    if (yield* services.backgroundJobs.formCodes.waitsForCode(jobId)) {
+      return refusal("a question about a code");
     }
     return (yield* waitsForDetailOf(services, jobId))
       ? refusal("a question about a detail")

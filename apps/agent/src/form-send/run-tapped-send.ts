@@ -11,14 +11,24 @@ import type { ContactDetail } from "../contact-details/contact-details.ts";
 import type { Journal } from "../journal/journal.ts";
 import type { RecordToolCost } from "../model-gateway/usage-ledger.ts";
 import { formsOfReport } from "../prepared-form/prepared-form.ts";
+import { holdPageForCode } from "./code-wait.ts";
+import type { CodeWaitServices } from "./code-wait.ts";
 import { failureNameOf } from "./failure-name.ts";
 import { sendForm } from "./send-form.ts";
+import { notConfirmed } from "./send-outcome.ts";
 import type { SendOutcomeName, SendResult } from "./send-outcome.ts";
 import { settleSend } from "./settle-send.ts";
 import type { SettleServices, TappedForm } from "./settle-send.ts";
 import { valuesToSend } from "./values-to-send.ts";
 
-export interface TappedSendServices extends SettleServices {
+export interface TappedSendServices extends Omit<
+  SettleServices,
+  "backgroundJobs"
+> {
+  readonly backgroundJobs: SettleServices["backgroundJobs"] &
+    CodeWaitServices["backgroundJobs"];
+  readonly schedules: CodeWaitServices["schedules"];
+  readonly behavior: CodeWaitServices["behavior"];
   readonly browserEngine: BrowserEngine["Service"];
   readonly browserTaskQueue: BrowserTaskQueue["Service"];
   readonly journal: Journal["Service"];
@@ -66,7 +76,7 @@ export const settleLostSend = Effect.fnUntraced(function* settleLostSend(
     tapped,
     row.sendStartedAt === null
       ? { _tag: "AskAgain", why: "I was interrupted", form: tapped.form }
-      : { _tag: "Answered", answer: "unconfirmed", lines: [] }
+      : notConfirmed
   );
 });
 
@@ -118,6 +128,19 @@ const resultOfSend = Effect.fnUntraced(function* resultOfSend(
         eventId: eventIdOf(tapped),
         costUsd: machineCostUsdOf(browserEngine.facts, machineMillis),
       }),
+    ...(services.behavior.browserPageHoldMillis > 0
+      ? {
+          codeHold: {
+            closeUnlessHeld: browserTaskQueue.closeUnlessHeld,
+            hold: (page, code) =>
+              holdPageForCode(services, {
+                jobId: tapped.jobId,
+                page,
+                shows: { ...code, formNumber: tapped.formNumber },
+              }),
+          },
+        }
+      : {}),
     claim: services.backgroundJobs.forms.claimSend(tapped).pipe(Effect.orDie),
   });
 });

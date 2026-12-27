@@ -514,14 +514,18 @@
         "sendForm uses the page that the browser queue holds for the same form, with the same compare, and goes to a new browser and the saved path when that page is gone.",
         "BackgroundJobs.forms.claimSend is the one lock: only the run that sets send_started_at clicks.",
         "settleSend writes the outcome, the message of code (send-texts), and a new card after a change. settleLostSend does the same after a restart, and it never clicks.",
-        "form-approvals finds the Form Cards among the Pending Approvals with their job and their forms, and replied-form-cards finds the job of the card that a message of the Owner replies to (decision 0162)."
+        "form-approvals finds the Form Cards among the Pending Approvals with their job and their forms, and replied-form-cards finds the job of the card that a message of the Owner replies to (decision 0162).",
+        "owner-code takes the code of a site out of a message of the Owner before it is stored (code-in-message) and enters it on the page that stays open (code-page, enter-code).",
+        "code-wait holds that page and ends each question one time (decision 0164).",
+        "BackgroundJobs.formCodes keeps the question with no code in it."
       ],
       "roots": ["apps/agent/src/form-send"],
       "docs": [
         "docs/areas/browser.md",
         "docs/decisions/0161-the-one-send-of-a-form.md",
         "docs/decisions/0162-words-withdraw-a-form-card-before-the-job-looks-again.md",
-        "docs/decisions/0163-one-errand-keeps-its-page-and-its-path.md"
+        "docs/decisions/0163-one-errand-keeps-its-page-and-its-path.md",
+        "docs/decisions/0164-the-code-of-the-owner-never-reaches-a-model.md"
       ]
     },
     {
@@ -1174,6 +1178,7 @@
         "Each move can have show, a comment that keeps a picture of the page for the Owner (shown-pages keeps each view one time and gives the model the list); the job gives only the closed choice pictures (when_useful, asked, follow).",
         "browser-task-queue also holds the open browser of the running task (openBrowser), so the current screen is a new picture that does not touch the task.",
         "browser-task-queue holds the page of a prepared form for browserPageHoldMillis after its task (hold, held-page). The next turn takes it when it is of the same errand and else closes it, and take-over-page lets a change in words go on from it.",
+        "whenClosed of a held page tells its holder why the page closed.",
         "Code keeps each picture as a job File (Files.keepJobPicture), writes one BrowserTaskRan Journal Entry, and keeps the goal, typed values, full URLs, and page text out of each record."
       ],
       "roots": ["apps/agent/src/browser-task"],

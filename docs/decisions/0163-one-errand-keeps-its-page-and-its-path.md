@@ -18,7 +18,7 @@ Issue [#1261](https://github.com/kacperborowieckb/billy/issues/1261), part of th
 8. **Each end closes the machine:** the end of the hold time, a send, a Stop, a refusal that ends the job, each other end of the job, a Forget, another task, and a restart of the Personal Agent. A watcher in the Personal Agent asks each second if the job still runs. When it gets no answer, it closes the page.
 9. **After a change in words, the errand can go on from the open page.** The withdrawn card can never send, because its claim fails, also while its page is open.
 10. **The hold keeps the Personal Agent in memory.** It uses `keepAlive` of the Agents SDK, which rings an alarm each 30 seconds. The heartbeat ends with the hold.
-11. **What is open has a name.** The held page says what it shows (`shows`, now only `PreparedForm`). So the page can also be held after the send, with a different name, for the code of [#1265](https://github.com/kacperborowieckb/billy/issues/1265).
+11. **What is open has a name.** The held page says what it shows (`shows`): `PreparedForm`, or `CodePage` after the send, when the site asks for a code ([0164](0164-the-code-of-the-owner-never-reaches-a-model.md)).
 
 ## Reasons
 

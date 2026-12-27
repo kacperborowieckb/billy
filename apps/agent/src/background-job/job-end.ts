@@ -2,7 +2,9 @@ import { Effect, Option } from "effect";
 
 import { dropDraftsOf } from "../approval/pending-approvals.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
+import { endLostCodeWaits } from "../form-send/code-wait.ts";
 import { settledFormWordsOf } from "../form-send/form-lines.ts";
+import { Journal } from "../journal/journal.ts";
 import { TurnProgress } from "../personal-agent/turn-progress.ts";
 import { Schedules } from "../schedule/schedules.ts";
 import { BackgroundJobs } from "./background-jobs.ts";
@@ -123,6 +125,11 @@ export const tendBackgroundJobs = Effect.fnUntraced(
     const jobs = yield* BackgroundJobs;
     yield* stopJobsWithoutGoal;
     yield* endDueWaits;
+    yield* endLostCodeWaits({
+      backgroundJobs: jobs,
+      journal: yield* Journal,
+      schedules: yield* Schedules,
+    });
     yield* giveFreePlaces(behavior);
     yield* jobs.startDueRunners;
     yield* jobs.parts.startDue;

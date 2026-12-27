@@ -17,6 +17,10 @@ import { BrowserEngine } from "../../src/browser/browser-engine.ts";
 import type { BrowserElement } from "../../src/browser/browser-look.ts";
 import { contactDetailMaskOf } from "../../src/contact-details/contact-detail-mask.ts";
 import type { ContactDetail } from "../../src/contact-details/contact-details.ts";
+import {
+  askCodeText,
+  codeNotEnteredText,
+} from "../../src/form-send/code-texts.ts";
 import { formCardOf } from "../../src/form-send/form-card.ts";
 import { resultOnPage } from "../../src/form-send/result-page.ts";
 import { sendForm } from "../../src/form-send/send-form.ts";
@@ -102,6 +106,23 @@ const preparedOn = Effect.fnUntraced(function* preparedOn(errand: Errand) {
   return result.form;
 }, Effect.scoped);
 
+const otherTextOf = (
+  form: PreparedForm,
+  result: Exclude<SendResult, { readonly _tag: "Answered" }>
+) => {
+  switch (result._tag) {
+    case "AsksCode": {
+      return askCodeText(form, result.holdMillis);
+    }
+    case "CodeNotEntered": {
+      return codeNotEnteredText(form, result.why);
+    }
+    default: {
+      return notSentTextOf(form, result);
+    }
+  }
+};
+
 interface SendCase {
   readonly errand?: Errand;
   readonly before?: readonly SiteSwitch[];
@@ -145,7 +166,7 @@ const send = async ({
         text:
           result._tag === "Answered"
             ? sentTextOf(form, result.answer, result.lines)
-            : notSentTextOf(form, result),
+            : otherTextOf(form, result),
         received: site.record.forms,
         sent: site.record.requests.filter(({ method }) => method !== "GET"),
         hosts: new Set(site.record.requests.map(({ host }) => host)),
@@ -295,8 +316,8 @@ describe(sendForm, { timeout: 30_000 }, () => {
     ],
     [
       "sms_code",
-      "asks_code",
-      `I sent it, but booking.test asks for a code that it sent to you, so nothing is confirmed yet. I cannot enter the code. Ask the place, or do it again yourself: ${detailsUrl}`,
+      "CodeNotEntered",
+      `I sent it, but booking.test asks for a code in a way that I cannot use, so nothing is confirmed. Finish it with the place, or do it again yourself: ${detailsUrl}`,
     ],
   ])("never says more than the site: %s", async (name, answer, expected) => {
     const { result, text, received } = await send({ after: [name] });
@@ -366,7 +387,11 @@ describe("the answer of the site", () => {
     name: "Confirm",
     occurrence: 0,
   } as const;
-  const answerTo = (text: string, elements: readonly BrowserElement[] = []) =>
+  const answerTo = (
+    text: string,
+    elements: readonly BrowserElement[] = [],
+    isAfterCode = false
+  ) =>
     resultOnPage(
       { ...pageWith(text), elements },
       {
@@ -374,9 +399,46 @@ describe("the answer of the site", () => {
         submit: submitButton,
         isConfirmedLater: false,
         isOnlyText: false,
+        isAfterCode,
         mask: (line) => line,
       }
     ).answer;
+
+  it.each([
+    "Your phone number is confirmed. Continue to the last step.",
+    "Your phone number is confirmed",
+    "Your number is confirmed",
+    "Your code was accepted",
+    "Your booking code was accepted",
+    "The code for your booking is confirmed",
+    "The code from the message is confirmed",
+    "Your phone number is confirmed for your booking",
+    "Checking your confirmation code",
+    "Your email is confirmed",
+    "Your account has been confirmed. You can now sign in.",
+    "You are now registered",
+    "Registration complete",
+    "Your device is confirmed",
+    "Your contact details are confirmed",
+    "Your contact details are confirmed for your booking",
+    "Your verification was accepted",
+    "Twoje konto zostało potwierdzone",
+    "Twój numer telefonu został potwierdzony",
+    "Ihre Handynummer wurde bestätigt",
+  ])("does not read a confirmation of the form after a code in: %s", (text) => {
+    expect(answerTo(text, [], true)).toBe("unconfirmed");
+  });
+
+  it.each([
+    "Your table is booked. Confirmation number: OAK-1001",
+    "Booking confirmed",
+    "Your booking is confirmed, a confirmation email was sent to you",
+    "Your phone number is confirmed\nYour table is booked",
+    "Rezerwacja potwierdzona",
+    "Ihre Buchung wurde bestätigt",
+  ])("reads a confirmation of the form after a code in: %s", (text) => {
+    expect(answerTo(text, [], true)).toBe("confirmed");
+  });
 
   it.each([
     "This time is already booked. Please choose another time.",
