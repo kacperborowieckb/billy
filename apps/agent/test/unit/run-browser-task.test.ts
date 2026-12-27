@@ -22,7 +22,9 @@ const clickThatDrops: BrowserMove = {
 };
 
 const controlOfRunningJob: BrowserTaskControl = {
-  turn: Effect.void,
+  turn: Effect.succeedNone,
+  holdPage: () => Effect.void,
+  closeUnlessHeld: ({ close }) => close,
   untilEnded: Effect.never,
   reachedMoneyLimit: Effect.succeedNone,
   isJobRunning: Effect.succeed(true),

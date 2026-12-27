@@ -179,6 +179,13 @@ const waitForMessage = Effect.fnUntraced(function* waitForMessage(
   );
 });
 
+const sinceThePress = (pressedAt: number | undefined) =>
+  pressedAt === undefined
+    ? []
+    : [
+        `The message came ${((Date.now() - pressedAt) / 1000).toFixed(1)} s after the press`,
+      ];
+
 export const sendAfterPress = Effect.fnUntraced(function* sendAfterPress(
   afterPress: AfterPress
 ) {
@@ -194,6 +201,7 @@ export const sendAfterPress = Effect.fnUntraced(function* sendAfterPress(
   const lines: string[] = [];
   let shown = fakes.sentTelegramMessages().length;
   let stepStart = shown;
+  let pressedAt: number | undefined;
   for (const [position, text] of messages.entries()) {
     const index = firstIndex + position;
     if (text === nightStep) {
@@ -247,7 +255,10 @@ export const sendAfterPress = Effect.fnUntraced(function* sendAfterPress(
         { text: text.slice(waitMessagePrefix.length), since: stepStart },
         afterPress
       );
-      lines.push(...sent.slice(shown).map(sentLine));
+      lines.push(
+        ...sent.slice(shown).map(sentLine),
+        ...sinceThePress(pressedAt)
+      );
       shown = sent.length;
       continue;
     }
@@ -261,6 +272,7 @@ export const sendAfterPress = Effect.fnUntraced(function* sendAfterPress(
       continue;
     }
     if (text.startsWith(pressFirstPrefix)) {
+      pressedAt = Date.now();
       lines.push(
         ...(yield* pressShownButton(
           text.slice(pressFirstPrefix.length),
@@ -282,6 +294,7 @@ export const sendAfterPress = Effect.fnUntraced(function* sendAfterPress(
       continue;
     }
     if (text.startsWith(pressPrefix)) {
+      pressedAt = Date.now();
       lines.push(
         ...(yield* pressShownButton(
           text.slice(pressPrefix.length),

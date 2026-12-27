@@ -9,6 +9,7 @@ import type {
 } from "../src/browser/browser-engine.ts";
 import type { BrowserFailed } from "../src/browser/browser-failed.ts";
 import { computerEngine } from "../src/browser/computer-engine.ts";
+import { keepMachineOn } from "../src/browser/start-chrome-machine.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { fakeMachineOf } from "./fake-machine.ts";
 
@@ -194,6 +195,39 @@ describe("the Owner Computer", () => {
       state.abort("a deploy");
     }).catch(() => null);
     await vi.waitFor(() => expect(machine.running).toBe(false));
+  });
+
+  it("destroys a machine that outlives a restart of the Owner Computer", async () => {
+    const machine = fakeMachineOf("cut-computer");
+    const held = await heldBrowserOf("cut-computer");
+    expect(machine.running).toBe(true);
+
+    await runInDurableObject(
+      env.OWNER_COMPUTER.getByName("cut-computer"),
+      (_, state) => {
+        state.abort("a restart");
+      }
+    ).catch(() => null);
+    await vi.waitFor(() => expect(machine.running).toBe(false));
+    await held.release();
+  });
+
+  it("asks the machine again and again to stay on while its session is open", () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    try {
+      const machine = fakeMachineOf("kept-on");
+      const stopKeeping = keepMachineOn(machine as unknown as Container);
+      machine.running = true;
+      vi.advanceTimersByTime(20_000);
+      expect(machine.inactivityTimeoutMillis).toBe(60_000);
+
+      machine.inactivityTimeoutMillis = 0;
+      stopKeeping();
+      vi.advanceTimersByTime(60_000);
+      expect(machine.inactivityTimeoutMillis).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("destroys the machine of one Owner with its waiting sessions, and no other machine", async () => {

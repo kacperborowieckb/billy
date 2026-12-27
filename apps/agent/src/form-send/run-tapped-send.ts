@@ -3,6 +3,7 @@ import { DateTime, Effect, Option } from "effect";
 import { jobTurnEventIdOf } from "../background-job/job-turn-event-id.ts";
 import type { BrowserTaskQueue } from "../browser-task/browser-task-queue.ts";
 import { kindOfStep } from "../browser-task/browser-task-result.ts";
+import { showsFormOf } from "../browser-task/held-page.ts";
 import { machineCostUsdOf } from "../browser/browser-engine.ts";
 import type { BrowserEngine } from "../browser/browser-engine.ts";
 import { contactDetailMaskOf } from "../contact-details/contact-detail-mask.ts";
@@ -93,16 +94,23 @@ const resultOfSend = Effect.fnUntraced(function* resultOfSend(
   if (!areSameDetails(known, shownDetails)) {
     return { _tag: "AskAgain", why: "your details changed", form };
   }
+  const timeZone = Option.match(yield* services.ownerTimeZone, {
+    onNone: () => "UTC",
+    onSome: DateTime.zoneToString,
+  });
   return yield* sendForm({
     form,
     values,
     mask: contactDetailMaskOf(known) ?? ((text) => text),
-    timeZone: Option.match(yield* services.ownerTimeZone, {
-      onNone: () => "UTC",
-      onSome: DateTime.zoneToString,
-    }),
+    timeZone,
     engine: browserEngine,
-    turn: browserTaskQueue.turn,
+    turn: browserTaskQueue.turn(
+      showsFormOf({
+        jobId: tapped.jobId,
+        forms: [form],
+        visitor: { locale: form.locale, timeZone },
+      })
+    ),
     untilEnded: browserTaskQueue.untilEnded,
     recordMachineTime: (machineMillis) =>
       services.recordToolCost({

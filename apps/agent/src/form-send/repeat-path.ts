@@ -26,7 +26,7 @@ const usableNumberOf = (element: SavedElement, { elements }: BrowserLook) => {
   return found !== undefined && isEnabled(found.states) ? number : undefined;
 };
 
-const lookThatShows = Effect.fnUntraced(function* lookThatShows(
+export const lookThatShows = Effect.fnUntraced(function* lookThatShows(
   session: BrowserSession,
   element: SavedElement
 ) {

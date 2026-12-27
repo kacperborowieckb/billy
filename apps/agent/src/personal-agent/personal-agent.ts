@@ -139,6 +139,7 @@ export class PersonalAgent extends Agent<Env> {
         operatorClients: (catalogId) =>
           operatorClientOf(this.operatorClientsSecret(), catalogId),
         notifyDevices: notifyConnections(() => this.getConnections()),
+        stayAwake: () => this.keepAlive(),
       })
     )
   );
@@ -419,9 +420,7 @@ export class PersonalAgent extends Agent<Env> {
   }
 
   private async queueTurn(): Promise<void> {
-    await this.schedule(0, "runTurn", undefined, {
-      retry: { maxAttempts: 1 },
-    });
+    await this.schedule(0, "runTurn", undefined, { retry: { maxAttempts: 1 } });
   }
 
   async runTurn(): Promise<void> {

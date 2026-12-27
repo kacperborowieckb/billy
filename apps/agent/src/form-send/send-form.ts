@@ -1,6 +1,7 @@
-import { Effect } from "effect";
+import { Effect, Option } from "effect";
 import type { Scope } from "effect";
 
+import type { HeldPage } from "../browser-task/held-page.ts";
 import type {
   BrowserEngine,
   BrowserSession,
@@ -12,15 +13,17 @@ import type {
 } from "../browser/browser-failed.ts";
 import { isEnabled } from "../browser/browser-look.ts";
 import type { BrowserLook } from "../browser/browser-look.ts";
+import { openPage } from "../browser/open-page.ts";
+import type { OpenPage } from "../browser/open-page.ts";
 import { plainWordsOf } from "../browser/plain-words.ts";
 import type { TextMask } from "../contact-details/contact-detail-mask.ts";
 import type { PreparedForm } from "../prepared-form/prepared-form.ts";
-import { numberOfSaved } from "../prepared-form/saved-path.ts";
+import { isLastClick, numberOfSaved } from "../prepared-form/saved-path.ts";
 import type { SavedElement } from "../prepared-form/saved-path.ts";
 import { localDayNow } from "../time/local-day.ts";
 import { failureNameOf } from "./failure-name.ts";
 import { checkForm } from "./form-check.ts";
-import { lookNow, repeatPath } from "./repeat-path.ts";
+import { lookNow, lookThatShows, repeatPath } from "./repeat-path.ts";
 import type { PathBroken } from "./repeat-path.ts";
 import { resultOnPage } from "./result-page.ts";
 import type { PageResult } from "./result-page.ts";
@@ -29,6 +32,7 @@ import type { ValueToSend } from "./values-to-send.ts";
 
 const turnWait = "20 seconds";
 const longestPreparation = "2 minutes";
+const longestPreparationOnHeldPage = "30 seconds";
 const longestSend = "45 seconds";
 const resultLooks = 10;
 const resultLookWait = "1 second";
@@ -39,7 +43,7 @@ export interface FormSend {
   readonly mask: TextMask;
   readonly timeZone: string;
   readonly engine: BrowserEngine["Service"];
-  readonly turn: Effect.Effect<void, never, Scope.Scope>;
+  readonly turn: Effect.Effect<Option.Option<HeldPage>, never, Scope.Scope>;
   readonly untilEnded: Effect.Effect<void>;
   readonly recordMachineTime: RecordMachineTime;
   readonly claim: Effect.Effect<boolean>;
@@ -154,6 +158,9 @@ const fillForm = Effect.fnUntraced(function* fillForm(
   yield* session.holdValues({
     host: send.form.host,
     values: fields.map(({ value }) => value),
+    ...(isLastClick(send.form.path, send.form.submit)
+      ? { submitWasLastClick: true }
+      : {}),
   });
   for (const { field, value } of fields) {
     const element = elementOf(field, yield* lookNow(session));
@@ -233,43 +240,48 @@ const clickOnce = Effect.fnUntraced(function* clickOnce(
   };
 });
 
-const sendInSession = Effect.fnUntraced(function* sendInSession(
+interface FilledForm {
+  readonly _tag: "Filled";
+  readonly look: BrowserLook;
+  readonly submit: number;
+}
+
+const fillWhenSame = Effect.fnUntraced(function* fillWhenSame(
   session: BrowserSession,
-  send: FormSend
-): Effect.fn.Return<SendResult, BrowserFailed | PathBroken> {
+  send: FormSend,
+  seen: BrowserLook
+): Effect.fn.Return<SendResult | FilledForm, BrowserFailed> {
   const { form } = send;
-  const ready = yield* Effect.gen(function* readyEffect() {
-    const seen = yield* repeatPath(session, form.path, form.submit);
-    const found = checkForm(form, seen, yield* localDayNow(send.timeZone));
-    if (found._tag !== "Same") {
-      return found;
-    }
-    const look = yield* fillForm(session, send, seen);
-    if (look === undefined) {
-      return typedOtherwise;
-    }
-    const checked = checkForm(form, look, yield* localDayNow(send.timeZone));
-    if (checked._tag !== "Same") {
-      return checked;
-    }
-    const submit = numberOfSaved(form.submit, look.elements);
-    return submit === undefined
-      ? { _tag: "Gone" as const, missing: form.submit.name }
-      : { _tag: "Ready" as const, look, submit };
-  }).pipe(
-    Effect.timeoutOrElse({
-      duration: longestPreparation,
-      orElse: () =>
-        Effect.succeed(askAgain(form, "the site did not answer in time")),
-    })
-  );
-  if (ready._tag !== "Ready") {
-    return ready;
+  const found = checkForm(form, seen, yield* localDayNow(send.timeZone));
+  if (found._tag !== "Same") {
+    return found;
+  }
+  const look = yield* fillForm(session, send, seen);
+  if (look === undefined) {
+    return typedOtherwise;
+  }
+  const checked = checkForm(form, look, yield* localDayNow(send.timeZone));
+  if (checked._tag !== "Same") {
+    return checked;
+  }
+  const submit = numberOfSaved(form.submit, look.elements);
+  return submit === undefined
+    ? { _tag: "Gone", missing: form.submit.name }
+    : { _tag: "Filled", look, submit };
+});
+
+const clickWhenFilled = Effect.fnUntraced(function* clickWhenFilled(
+  { session }: OpenPage,
+  send: FormSend,
+  filled: SendResult | FilledForm
+): Effect.fn.Return<SendResult> {
+  if (filled._tag !== "Filled") {
+    return filled;
   }
   if (!(yield* send.claim)) {
     return notSent("this form was sent or stopped before");
   }
-  return yield* clickOnce(session, send, ready).pipe(
+  return yield* clickOnce(session, send, filled).pipe(
     Effect.timeoutOrElse({
       duration: longestSend,
       orElse: () => Effect.succeed(notConfirmed),
@@ -282,14 +294,41 @@ const sendInSession = Effect.fnUntraced(function* sendInSession(
   );
 });
 
-const openAndSend = (send: FormSend) =>
-  Effect.gen(function* openAndSendEffect() {
+const sendOnHeldPage = Effect.fnUntraced(function* sendOnHeldPage(
+  { page }: HeldPage,
+  send: FormSend
+) {
+  const { session } = page;
+  const filled = yield* lookThatShows(session, send.form.submit).pipe(
+    Effect.flatMap((seen) => fillWhenSame(session, send, seen)),
+    Effect.timeoutOption(longestPreparationOnHeldPage),
+    Effect.catchTag("BrowserFailed", () => Effect.succeedNone)
+  );
+  if (Option.isNone(filled) || filled.value._tag === "Gone") {
+    yield* page.close;
+    return Option.none<SendResult>();
+  }
+  return Option.some(yield* clickWhenFilled(page, send, filled.value));
+});
+
+const sendOnNewPage = (send: FormSend) =>
+  Effect.gen(function* sendOnNewPageEffect() {
     const { form, engine, timeZone, recordMachineTime } = send;
-    const session = yield* engine.open(
-      { locale: form.locale, timeZone },
-      recordMachineTime
+    const page = yield* openPage(engine, {
+      visitor: { locale: form.locale, timeZone },
+      recordMachineTime,
+      endOfUse: ({ close }) => close,
+    });
+    const { session } = page;
+    const filled = yield* repeatPath(session, form.path, form.submit).pipe(
+      Effect.flatMap((seen) => fillWhenSame(session, send, seen)),
+      Effect.timeoutOrElse({
+        duration: longestPreparation,
+        orElse: () =>
+          Effect.succeed(askAgain(form, "the site did not answer in time")),
+      })
     );
-    return yield* sendInSession(session, send);
+    return yield* clickWhenFilled(page, send, filled);
   }).pipe(
     Effect.scoped,
     Effect.catchTags({
@@ -298,6 +337,16 @@ const openAndSend = (send: FormSend) =>
       PathBroken: (broken) => Effect.succeed(resultOfBrokenPath(broken)),
     })
   );
+
+const sendInTurn = Effect.fnUntraced(function* sendInTurn(
+  held: Option.Option<HeldPage>,
+  send: FormSend
+) {
+  const result = Option.isSome(held)
+    ? yield* sendOnHeldPage(held.value, send)
+    : Option.none<SendResult>();
+  return Option.isSome(result) ? result.value : yield* sendOnNewPage(send);
+});
 
 export const sendForm = (request: FormSend): Effect.Effect<SendResult> =>
   Effect.suspend(() => {
@@ -313,15 +362,9 @@ export const sendForm = (request: FormSend): Effect.Effect<SendResult> =>
       ),
     };
     const sending = Effect.gen(function* sendFormEffect() {
-      const hasTurn = yield* send.turn.pipe(
-        Effect.as(true),
-        Effect.timeoutOrElse({
-          duration: turnWait,
-          orElse: () => Effect.succeed(false),
-        })
-      );
-      return hasTurn
-        ? yield* openAndSend(send)
+      const held = yield* Effect.timeoutOption(send.turn, turnWait);
+      return Option.isSome(held)
+        ? yield* sendInTurn(held.value, send)
         : askAgain(send.form, "my browser is busy with other work");
     }).pipe(Effect.scoped);
     const ended = send.untilEnded.pipe(

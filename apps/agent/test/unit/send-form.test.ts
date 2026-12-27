@@ -134,7 +134,7 @@ const send = async ({
         mask: contactDetailMaskOf(details) ?? ((text) => text),
         timeZone: "UTC",
         engine: yield* BrowserEngine,
-        turn: Effect.void,
+        turn: Effect.succeedNone,
         untilEnded: Effect.never,
         recordMachineTime: () => Effect.void,
         claim: Effect.succeed(mayClaim),

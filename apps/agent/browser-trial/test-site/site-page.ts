@@ -25,6 +25,7 @@ export interface SiteButton extends Marks {
   readonly laterText?: string;
   readonly href?: string;
   readonly sendsFirst?: string;
+  readonly opensWhenStopped?: true;
   readonly icon?: "arrow-right";
 }
 

@@ -1,9 +1,12 @@
 import { Clock, Effect, Option } from "effect";
+import type { Scope } from "effect";
 
 import type { BrowserEngine } from "../browser/browser-engine.ts";
 import type { BrowserFailed } from "../browser/browser-failed.ts";
 import type { BrowserLook } from "../browser/browser-look.ts";
 import { isOnExcludedSite } from "../browser/excluded-sites.ts";
+import { openPage } from "../browser/open-page.ts";
+import type { OpenPage } from "../browser/open-page.ts";
 import type { BrowserMove, NextMove } from "./browser-moves.ts";
 import {
   beforeDeadline,
@@ -11,7 +14,10 @@ import {
   taskTurn,
   untilStopped,
 } from "./browser-task-control.ts";
-import type { BrowserTaskControl } from "./browser-task-control.ts";
+import type {
+  BrowserTaskControl,
+  BrowserTaskNotStarted,
+} from "./browser-task-control.ts";
 import { blockedEnd, failedEnd, pageOf } from "./browser-task-end.ts";
 import type {
   BrowserTaskGoal,
@@ -31,12 +37,14 @@ import {
 import type { TaskState } from "./browser-task-state.ts";
 import { handOver, prepare } from "./form-errand.ts";
 import { quotesWithoutMarks, refusalOfFound } from "./found-answer.ts";
+import type { FormOnPage, HeldPage } from "./held-page.ts";
 import { lookOnlySessionOf } from "./look-only-session.ts";
 import { pageProblemOf } from "./page-problem.ts";
 import { runNotedStep, runStep } from "./run-step.ts";
 import { notKeptNote } from "./shown-pages.ts";
 import type { ShowPage } from "./shown-pages.ts";
 import { pageWaitsForData } from "./stopped-send.ts";
+import { takeOverPage } from "./take-over-page.ts";
 
 export interface BrowserTaskLimits {
   readonly maxMovesWithNothingNew: number;
@@ -174,20 +182,22 @@ const runMove = (
     },
   });
 
+const openFirstPage = Effect.fnUntraced(function* openFirstPage(
+  state: TaskState
+) {
+  return state.address === undefined
+    ? undefined
+    : yield* runStep(
+        state,
+        { _tag: "Open", url: state.address },
+        { modelSaysItSends: false, preparesForm: false }
+      );
+});
+
 const runMoves = Effect.fnUntraced(function* runMoves(
   state: TaskState,
   { task, limits, control, nextMove, engine }: BrowserTaskRequest
 ) {
-  if (state.address !== undefined) {
-    const ended = yield* runStep(
-      state,
-      { _tag: "Open", url: state.address },
-      { modelSaysItSends: false, preparesForm: false }
-    );
-    if (ended !== undefined) {
-      return ended;
-    }
-  }
   while (!state.progress.hasStopped()) {
     if ((yield* Clock.currentTimeMillis) >= limits.deadlineAtMillis) {
       return failedEnd("time_limit", state);
@@ -225,30 +235,73 @@ const runMoves = Effect.fnUntraced(function* runMoves(
     : failedEnd("no_progress", state);
 });
 
-const browse = (state: TaskState, request: BrowserTaskRequest) =>
-  Effect.gen(function* browseEffect() {
-    const { locale, timeZone } = request.task;
-    const session = yield* beforeDeadline(
-      request.engine.open(
-        { locale, timeZone },
-        request.control.recordMachineTime
-      ),
-      request.limits.deadlineAtMillis
-    );
-    state.session = lookOnlySessionOf(
-      session,
-      request.engine.facts.canStopSending
-    );
-    yield* request.control.whileOpen({
-      picture: session.picture,
+const formOnPageOf = (
+  { pathOnAddress, stoppedSend }: TaskState,
+  end: BrowserTaskEnd
+): FormOnPage | undefined => {
+  const form = end.outcome === "prepared" ? end.forms.at(-1) : undefined;
+  return form && { _tag: "PreparedForm", form, pathOnAddress, stoppedSend };
+};
+
+const browseOn = (
+  state: TaskState,
+  request: BrowserTaskRequest,
+  {
+    getPage,
+    start,
+  }: {
+    readonly getPage: Effect.Effect<
+      OpenPage,
+      BrowserFailed | BrowserTaskNotStarted,
+      Scope.Scope
+    >;
+    readonly start: Effect.Effect<BrowserTaskEnd | undefined, BrowserFailed>;
+  }
+) =>
+  Effect.gen(function* browseOnEffect() {
+    const { control, engine } = request;
+    const page = yield* getPage;
+    yield* control.whileOpen({
+      picture: page.session.picture,
       doing: () => state.doing,
     });
-    return yield* runMoves(state, {
-      ...request,
-      nextMove: (view) =>
-        moveOfRunningJob(request.nextMove(view), request.control),
-    });
+    const end =
+      (yield* start) ??
+      (yield* runMoves(state, {
+        ...request,
+        nextMove: (view) => moveOfRunningJob(request.nextMove(view), control),
+      }));
+    const shows = formOnPageOf(state, end);
+    if (shows !== undefined && engine.maySendForms) {
+      yield* control.holdPage(page, shows);
+    }
+    return end;
   }).pipe(Effect.scoped);
+
+const browse = (state: TaskState, request: BrowserTaskRequest) => {
+  const { task, control, limits, engine } = request;
+  const { locale, timeZone } = task;
+  return browseOn(state, request, {
+    getPage: beforeDeadline(
+      openPage(engine, {
+        visitor: { locale, timeZone },
+        recordMachineTime: control.recordMachineTime,
+        endOfUse: control.closeUnlessHeld,
+      }),
+      limits.deadlineAtMillis
+    ).pipe(
+      Effect.tap(({ session }) =>
+        Effect.sync(() => {
+          state.session = lookOnlySessionOf(
+            session,
+            engine.facts.canStopSending
+          );
+        })
+      )
+    ),
+    start: openFirstPage(state),
+  });
+};
 
 const browseAfterDrop = (state: TaskState, request: BrowserTaskRequest) => {
   if (state.look !== undefined) {
@@ -262,6 +315,27 @@ const browseAfterDrop = (state: TaskState, request: BrowserTaskRequest) => {
   state.history.push(reconnectedNote);
   return browse(state, request);
 };
+
+const browseFrom = Effect.fnUntraced(function* browseFrom(
+  held: Option.Option<HeldPage>,
+  state: TaskState,
+  request: BrowserTaskRequest
+) {
+  if (Option.isSome(held)) {
+    const { page, shows } = held.value;
+    if (yield* takeOverPage(state, page, shows)) {
+      return yield* browseOn(state, request, {
+        getPage: Effect.acquireRelease(
+          Effect.succeed(page),
+          request.control.closeUnlessHeld
+        ),
+        start: Effect.undefined,
+      });
+    }
+    yield* page.close;
+  }
+  return yield* browse(state, request);
+});
 
 const withPreparedForms = (
   end: BrowserTaskEnd,
@@ -295,8 +369,8 @@ export const runBrowserTask = (
     }
     const state = newTaskState(request);
     const end = yield* Effect.gen(function* browseInTurn() {
-      yield* taskTurn(request.control, limits.deadlineAtMillis);
-      return yield* browse(state, request).pipe(
+      const held = yield* taskTurn(request.control, limits.deadlineAtMillis);
+      return yield* browseFrom(held, state, request).pipe(
         Effect.catchTag("BrowserFailed", (failure) =>
           failure.reason === "connection_dropped"
             ? browseAfterDrop(state, request)

@@ -63,18 +63,20 @@ export const leaksValue = (
   );
 };
 
-const fingerprintOf = ({ method, url, postData = "" }: GatedRequest) =>
+export const fingerprintOf = ({ method, url, postData = "" }: GatedRequest) =>
   JSON.stringify([method, url, postData]);
 
 export type GateAnswer = "pass" | "send" | "refuse";
 
 export class SendGate {
   readonly #hold: ValueHold;
+  readonly #kept: ReadonlySet<string>;
   readonly #asked = new Set<string>();
   #hasSent = false;
 
-  constructor(hold: ValueHold) {
+  constructor(hold: ValueHold, keptRequests: ReadonlySet<string>) {
     this.#hold = hold;
+    this.#kept = keptRequests;
   }
 
   get hasSent() {
@@ -96,6 +98,7 @@ export class SendGate {
       return "pass";
     }
     if (
+      this.#kept.has(fingerprint) ||
       this.#asked.has(fingerprint) ||
       !isAtHost(request.url, this.#hold.host)
     ) {

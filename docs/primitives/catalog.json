@@ -511,6 +511,7 @@
         "The Form Card and the one send of a Prepared Form. It is the same for each kind of form, and no model takes part after the tap.",
         "offer_form makes the code card (form-card, form-offer), and complete_form_details keeps a missing detail of the Profile or asks the Owner one time.",
         "sendForm repeats the saved path (repeat-path), compares the page with the card (form-check), types the held values, compares again, claims the send, clicks one time, and reads the result (result-page).",
+        "sendForm uses the page that the browser queue holds for the same form, with the same compare, and goes to a new browser and the saved path when that page is gone.",
         "BackgroundJobs.forms.claimSend is the one lock: only the run that sets send_started_at clicks.",
         "settleSend writes the outcome, the message of code (send-texts), and a new card after a change. settleLostSend does the same after a restart, and it never clicks.",
         "form-approvals finds the Form Cards among the Pending Approvals with their job and their forms, and replied-form-cards finds the job of the card that a message of the Owner replies to (decision 0162)."
@@ -519,7 +520,8 @@
       "docs": [
         "docs/areas/browser.md",
         "docs/decisions/0161-the-one-send-of-a-form.md",
-        "docs/decisions/0162-words-withdraw-a-form-card-before-the-job-looks-again.md"
+        "docs/decisions/0162-words-withdraw-a-form-card-before-the-job-looks-again.md",
+        "docs/decisions/0163-one-errand-keeps-its-page-and-its-path.md"
       ]
     },
     {
@@ -1138,6 +1140,7 @@
         "open takes recordMachineTime: the engine calls it one time, at the end of a session that started a machine.",
         "excluded-sites holds the Instance list BROWSER_EXCLUDED_SITES of domains that Billy does not automate. An engine gets the list when it is made, and request-guard refuses each request to such a domain in Chrome.",
         "The block of the safe click: a Click with stopsSending first starts it, and it stays until the browser closes. request-guard refuses each request other than GET and HEAD, socket-guard stops WebSocket messages and removes the APIs that no rule of Chrome stops, and open-sockets closes the open sockets. An engine says with canStopSending that it has the block (decision 0158).",
+        "open-page opens a session that can live longer than the task that opened it, with one close for each end. kept-requests names the requests that the block stopped before a send, and SendGate refuses them.",
         "icon-name names a control that is only an icon. settled-text finds the controls that only offer something, for settledText of a look.",
         "browser-tab is the one driver for both engines, over cdp-connection, a small client for the Chrome DevTools Protocol that fails each waiting command when the connection drops.",
         "read-page-tree makes the text, the elements, and the parts (the text with the number of each element at its place) of a look from a DOM snapshot, in the Worker and not in the page. personal-data finds the fields that ask for personal data, and a look names them in asksFor.",
@@ -1153,7 +1156,8 @@
         "docs/decisions/0129-the-browser-task-and-its-step-classes.md",
         "docs/decisions/0158-form-actions-of-the-browser.md",
         "docs/decisions/0130-site-identity.md",
-        "docs/decisions/0139-billy-picks-the-form-of-a-job-result.md"
+        "docs/decisions/0139-billy-picks-the-form-of-a-job-result.md",
+        "docs/decisions/0163-one-errand-keeps-its-page-and-its-path.md"
       ]
     },
     {
@@ -1169,6 +1173,7 @@
         "page-problem finds a block page, a human check, or an error page in a look, and look-past-block waits for a page that shows its content after a block status. A dropped connection gives one new browser and a new look.",
         "Each move can have show, a comment that keeps a picture of the page for the Owner (shown-pages keeps each view one time and gives the model the list); the job gives only the closed choice pictures (when_useful, asked, follow).",
         "browser-task-queue also holds the open browser of the running task (openBrowser), so the current screen is a new picture that does not touch the task.",
+        "browser-task-queue holds the page of a prepared form for browserPageHoldMillis after its task (hold, held-page). The next turn takes it when it is of the same errand and else closes it, and take-over-page lets a change in words go on from it.",
         "Code keeps each picture as a job File (Files.keepJobPicture), writes one BrowserTaskRan Journal Entry, and keeps the goal, typed values, full URLs, and page text out of each record."
       ],
       "roots": ["apps/agent/src/browser-task"],
@@ -1179,7 +1184,8 @@
         "docs/decisions/0139-billy-picks-the-form-of-a-job-result.md",
         "docs/decisions/0147-a-page-from-research-keeps-its-result-and-update-is-a-job-with-the-same-goal.md",
         "docs/decisions/0131-the-browser-closes-for-private-text-not-for-text-with-no-source.md",
-        "docs/decisions/0151-a-job-gets-the-results-of-earlier-jobs-and-a-web-result-keeps-its-sources.md"
+        "docs/decisions/0151-a-job-gets-the-results-of-earlier-jobs-and-a-web-result-keeps-its-sources.md",
+        "docs/decisions/0163-one-errand-keeps-its-page-and-its-path.md"
       ]
     },
     {

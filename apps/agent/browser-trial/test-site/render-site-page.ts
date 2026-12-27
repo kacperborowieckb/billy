@@ -39,11 +39,19 @@ const textOf = ({ text, crossedOut }: Pick<SiteText, "text" | "crossedOut">) =>
 const linkOf = (link: SiteLink) =>
   `<p><a href="${escaped(link.href)}"${link.newWindow === true ? ' target="_blank"' : ""}>${textOf(link)}</a></p>`;
 
-const clickWorkOf = (href: string, sendsFirst: string | undefined) => {
+const clickWorkOf = (
+  href: string,
+  { sendsFirst, opensWhenStopped }: SiteButton
+) => {
   const opens = `location.href='${href}'`;
-  return sendsFirst === undefined
-    ? opens
-    : `fetch('${sendsFirst}',{method:'POST',body:'held'}).then(()=>{${opens}})`;
+  if (sendsFirst === undefined) {
+    return opens;
+  }
+  const keeps =
+    opensWhenStopped === true
+      ? `.catch(()=>{sessionStorage.setItem('kept','${sendsFirst}')})`
+      : "";
+  return `fetch('${sendsFirst}',{method:'POST',body:'held'})${keeps}.then(()=>{${opens}})`;
 };
 
 const iconOf = (name: string) =>
@@ -55,7 +63,7 @@ const buttonOf = (button: SiteButton) => {
     ...(button.selected === true ? ['aria-pressed="true"'] : []),
     ...(button.href === undefined
       ? []
-      : [`onclick="${escaped(clickWorkOf(button.href, button.sendsFirst))}"`]),
+      : [`onclick="${escaped(clickWorkOf(button.href, button))}"`]),
   ];
   const later =
     button.laterText === undefined

@@ -9,7 +9,7 @@ Issue [#1259](https://github.com/kacperborowieckb/billy/issues/1259), part of th
 ## Decision
 
 1. **The Form Card is a code card of a Background Job.** It is a Proposal with one button for each option, made by the tool `offer_form`. Code writes the text and freezes the number of the form, the option, and the ids of the Contact Details. The tool runs only from a tap on that card. A Grant, a Script, a Proposal of a model, an older card, and a typed "yes" cannot run it.
-2. **After the tap, code works with no model.** It repeats the saved path in a new browser, compares the page with the card, types, compares again, and clicks one time.
+2. **After the tap, code works with no model.** It repeats the saved path in a new browser, or it uses the page that is still open ([0163](0163-one-errand-keeps-its-page-and-its-path.md)), compares the page with the card, types, compares again, and clicks one time.
 3. **The send is claimed before the click.** `background_job_forms.send_started_at` changes one time from empty to a time, in the store of the Personal Agent. Only the run that made this change clicks. After a restart, an empty value means that nothing was sent, so code offers the form again. A set value means `unconfirmed`, and code never clicks again.
 4. **Code stops the repeat of Chrome.** Chrome sends a form again by itself when a site closes a used connection before the first byte of its answer. So code holds the request of the click, closes each open connection of Chrome, and then lets the request go. It leaves on a new connection, and Chrome does not repeat such a request.
 5. **The values of the Owner are held.** From the first typed character until the click, no request with data leaves the page. After the click, a request with data can go only to the host of the card.
@@ -25,7 +25,7 @@ Issue [#1259](https://github.com/kacperborowieckb/billy/issues/1259), part of th
 
 ## Rejected options
 
-- **Keep the browser open between the card and the tap.** The machine costs money while it waits, and a card can wait for 7 days. [#1261](https://github.com/kacperborowieckb/billy/issues/1261) can add a short wait for one case.
+- **Keep the browser open between the card and the tap.** The machine costs money while it waits, and a card can wait for 7 days. [0163](0163-one-errand-keeps-its-page-and-its-path.md) later added a short wait of 15 minutes.
 - **Ask the site if the first send arrived.** Each site has a different page for it, and most need a login.
 - **Let the model read the result page.** The page can lie to the model. A list of sentences in code says "not confirmed" too often, and never "booked" with no sentence of the site.
 

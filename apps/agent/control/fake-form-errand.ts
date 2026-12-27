@@ -93,6 +93,20 @@ const peopleToChoose = (page: string) => {
     : (["choose_option", { element: select, option: people }] as const);
 };
 
+const openPageMark =
+  "The page of the form that was ready is still open, with its choices.";
+
+const startToChange = (page: string) => {
+  const shown = page.slice(page.indexOf(openPageLabel));
+  const hasChange =
+    shown.includes(`Time: ${timeToChoose(page)}`) &&
+    (!goalOn(page).includes("three people") || shown.includes("People: 3"));
+  const start = /^Start page: (?<url>.*)$/mu.exec(page)?.groups?.["url"];
+  return hasChange || start === undefined || !page.includes(openPageMark)
+    ? undefined
+    : (["open_page", { url: start }] as const);
+};
+
 const nothingFound = ["finish", { result: "not_found" }] as const;
 
 export const formMoveOn = (page: string) => {
@@ -122,7 +136,7 @@ export const formMoveOn = (page: string) => {
         : click(numberOf(page, "Book this table"));
     }
     case "Your booking": {
-      return formMoveOf(page);
+      return startToChange(page) ?? formMoveOf(page);
     }
     case "Write to us": {
       return [

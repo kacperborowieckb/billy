@@ -8,6 +8,7 @@ import type { SessionEnd } from "./session-end.ts";
 
 const devtoolsPort = 8080;
 const inactivityTimeoutMillis = 60_000;
+const keepOnMillis = 20_000;
 const readyTimeoutMillis = 1500;
 const readyRetryMillis = 500;
 
@@ -33,6 +34,17 @@ const debuggerPathOf = async (port: Fetcher) => {
     await response.json()
   );
   return new URL(webSocketDebuggerUrl).pathname;
+};
+
+export const keepMachineOn = (container: Container) => {
+  const timer = setInterval(async () => {
+    try {
+      await container.setInactivityTimeout(inactivityTimeoutMillis);
+    } catch (error) {
+      console.warn("The machine was not asked to stay on", error);
+    }
+  }, keepOnMillis);
+  return () => clearInterval(timer);
 };
 
 const stopWatchOf = (container: Container) => {

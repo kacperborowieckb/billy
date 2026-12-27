@@ -35,6 +35,7 @@ export interface BehaviorConfig {
   readonly pageNavigationTimeoutMillis: number;
   readonly browserLatePageWaitMillis: number;
   readonly browserTaskMaxMovesWithNothingNew: number;
+  readonly browserPageHoldMillis: number;
   readonly browserRunHourCostUsd: number;
   readonly ownerComputerHourCostUsd: number;
   readonly sideSessionRecentChatMessages: number;
@@ -123,6 +124,7 @@ export const defaultBehaviorConfig: BehaviorConfig = {
   pageNavigationTimeoutMillis: 20_000,
   browserLatePageWaitMillis: 8000,
   browserTaskMaxMovesWithNothingNew: 10,
+  browserPageHoldMillis: 15 * 60_000,
   browserRunHourCostUsd: 0.09,
   ownerComputerHourCostUsd: 0.2,
   sideSessionRecentChatMessages: 6,
