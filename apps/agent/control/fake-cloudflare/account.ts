@@ -53,6 +53,7 @@ export const resourceLines = ({ contents }: FakeAccount) =>
       `container-application ${name}`,
       ...machineLines(name, runningMachines),
     ]),
+    ...contents.machineSnapshots.map(({ id }) => `machine-snapshot ${id}`),
     ...contents.images.map(
       ({ repository, tag }) => `image ${repository}:${tag}`
     ),

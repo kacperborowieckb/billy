@@ -2,11 +2,6 @@ import { Effect, Stream } from "effect";
 import { ChildProcessSpawner } from "effect/process";
 import type { ChildProcess } from "effect/process";
 
-const linesOfFailure = 20;
-
-export const endOf = (output: string) =>
-  output.trim().split("\n").slice(-linesOfFailure).join("\n");
-
 export const runQuietly = Effect.fnUntraced(function* runQuietly(
   command: ChildProcess.Command
 ) {

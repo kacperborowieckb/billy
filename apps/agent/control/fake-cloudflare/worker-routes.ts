@@ -86,9 +86,13 @@ const shownContainer = (
 ) => ({
   class_name: "OwnerComputer",
   name: applicationName,
-  images: {
-    chrome: `registry.cloudflare.com/${account.id}/${image.repository}@${digestOf(image)}`,
-  },
+  ...(image === undefined
+    ? {}
+    : {
+        images: {
+          chrome: `registry.cloudflare.com/${account.id}/${image.repository}@${digestOf(image)}`,
+        },
+      }),
 });
 
 const entitlement = (id: string, value: boolean) => ({

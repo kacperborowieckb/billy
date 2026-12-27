@@ -1,6 +1,6 @@
 # Browser
 
-The accepted design is [decision 0128](../decisions/0128-the-owner-computer-and-the-browser-engine.md), [0129](../decisions/0129-the-browser-task-and-its-step-classes.md), and [0130](../decisions/0130-site-identity.md), spec [#1080](https://github.com/kacperborowieckb/billy/issues/1080). Terms follow [CONTEXT.md](../../CONTEXT.md): Owner Computer, Browser Engine, and Browser Task.
+The accepted design is [decision 0128](../decisions/0128-the-owner-computer-and-the-browser-engine.md), [0129](../decisions/0129-the-browser-task-and-its-step-classes.md), [0130](../decisions/0130-site-identity.md), and [0160](../decisions/0160-chrome-starts-from-a-machine-snapshot.md), spec [#1080](https://github.com/kacperborowieckb/billy/issues/1080). Terms follow [CONTEXT.md](../../CONTEXT.md): Owner Computer, Browser Engine, and Browser Task.
 
 This doc holds only the rules that are true in code. They come from the Browser Engine and the Owner Computer ([#1082](https://github.com/kacperborowieckb/billy/issues/1082)), from the Browser Task ([#1083](https://github.com/kacperborowieckb/billy/issues/1083)), from its honest endings ([#1084](https://github.com/kacperborowieckb/billy/issues/1084)), from its control points ([#1085](https://github.com/kacperborowieckb/billy/issues/1085)), and from the look-ups with the real model ([#1086](https://github.com/kacperborowieckb/billy/issues/1086)). `read_page` does not use it and stays on the quick action of Browser Run ([Page read](mcp-connections.md#page-read)).
 
@@ -105,7 +105,15 @@ The look-ups with the real model of [#1086](https://github.com/kacperborowieckb/
 - **The sandbox.** Chrome runs with its own sandbox on, as a user without root rights.
 - **The connection.** The Durable Object holds the connection to Chrome in its own running call for the full session. A machine with no running call stops by itself after 60 seconds.
 - **No machine stays.** The session ends when its caller closes it or is gone, for example after a restart of the Personal Agent. Then code destroys the machine. After a restart of the Durable Object itself, the stop after 60 seconds applies, and the next session destroys a machine that still runs before it starts its own.
-- **Forget and the end of an account destroy it.** `destroyMachine` ends the running session and each waiting session of that Owner, then destroys the machine. Each Forget has the open step `destroy the Owner Computer`, which first ends each Browser Task of the Owner, so that no task opens a new browser after the Forget. The [deletion of an account](invites.md) does it in the step `personal_agent`, before it deletes the storage. A machine that does not stop keeps the step open, and code tries again. Code reaches the machine only by the Owner Id, so no other Owner is affected. The Durable Object stores nothing. Cloudflare keeps a row with the Owner Id and the state `inactive` in its list of container instances.
+- **Forget and the end of an account destroy it.** `destroyMachine` ends the running session and each waiting session of that Owner, then destroys the machine. Each Forget has the open step `destroy the Owner Computer`, which first ends each Browser Task of the Owner, so that no task opens a new browser after the Forget. The [deletion of an account](invites.md) does it in the step `personal_agent`, before it deletes the storage. A machine that does not stop keeps the step open, and code tries again. Code reaches the machine only by the Owner Id, so no other Owner is affected. The Durable Object of an Owner stores nothing. Cloudflare keeps a row with the Owner Id and the state `inactive` in its list of container instances.
+
+### The snapshot with Chrome
+
+- **One snapshot for all Owners.** Each machine starts from the same machine snapshot: a Linux of Cloudflare with Chrome installed. It is made in a machine that no Owner used, so it holds no Owner data. No Docker and no image of ours is necessary.
+- **Who makes it.** The object `chrome-snapshot-keeper` of the class `OwnerComputer`. It belongs to no Owner. It stores the id of the snapshot, the commands that made it, and the time. Two callers at the same time get the same snapshot.
+- **When.** When a session needs it and there is none, when setup asks (`POST /operator/chrome/prepare`), and in the hourly cron when it is older than 7 days. So Chrome is at most about a week old. New commands in a new version of Billy also make a new one. The making takes about 70 to 100 seconds.
+- **A lost snapshot.** When a machine stops before Chrome answers, the session asks for a new snapshot and tries one time more. A second failure ends with `engine_unavailable`.
+- **A failure to make it** in the weekly renewal keeps the earlier snapshot. When there is no snapshot, or a new version has new commands, a look fails with `engine_unavailable` until one is made. The cron tries again each hour.
 
 ## Known limits
 
