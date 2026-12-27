@@ -1,8 +1,11 @@
 import { plainWordsOf } from "../browser/plain-words.ts";
 import type { FormFact } from "./prepared-form.ts";
 
-const wordsForDays =
-  /\b(?:today|tonight|tomorrow|(?:this|next|following) (?:day|week|weekend|month|morning|afternoon|evening|night)|weekend|mon(?:day)?|tue(?:s|sday)?|wed(?:nesday)?|thu(?:rs|rsday)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?|dzis\w*|jutro\w*|jutrzejsz\w*|pojutrze|nastepn\w* (?:dzien|tydzien|miesiac)|poniedzial\w*|wtor\w*|srod\w*|czwart\w*|piat\w*|sobot\w*|niedziel\w*|heute|morgen|ubermorgen|nachst\w* (?:tag|woche|monat)|wochenende|montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonnabend|sonntag)\b/u;
+const dayWord = String.raw`(?:today|tonight|tomorrow|(?:this|next|following) (?:day|week|weekend|month|morning|afternoon|evening|night)|weekend|mon(?:day)?|tue(?:s|sday)?|wed(?:nesday)?|thu(?:rs|rsday)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?|dzis\w*|jutro\w*|jutrzejsz\w*|pojutrze|nastepn\w* (?:dzien|tydzien|miesiac)|poniedzial\w*|wtor\w*|srod\w*|czwart\w*|piat\w*|sobot\w*|niedziel\w*|heute|morgen|ubermorgen|nachst\w* (?:tag|woche|monat)|wochenende|montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonnabend|sonntag)`;
+
+const wordsForDays = new RegExp(String.raw`\b${dayWord}\b`, "u");
+
+const onlyDayWord = new RegExp(`^${dayWord}$`, "u");
 
 const month =
   "(?:jan(?:uary|uar)?|feb(?:ruary|ruar)?|mar(?:ch|zec|ca|z)?|mrz|apr(?:il)?|may|maja?|mai|june?|juni|july?|juli|aug(?:ust)?|sept?(?:ember)?|o[ck]t(?:ober)?|nov(?:ember)?|de[cz](?:ember)?|stycz\\w*|lut(?:y|ego)|kwie\\w*|czerw\\w*|lip(?:iec|ca)|sierp\\w*|wrze\\w*|pazdz\\w*|listopad\\w*|grud\\w*)";
@@ -23,11 +26,13 @@ const kindsAtATime: ReadonlySet<FormFact["kind"]> = new Set([
 const kindsWithTheDate: ReadonlySet<FormFact["kind"]> = new Set([
   "date",
   "time",
-  "what",
 ]);
 
 export const namesDayInWords = (text: string) =>
   wordsForDays.test(plainWordsOf(text));
+
+export const isOnlyDayWord = (text: string) =>
+  onlyDayWord.test(plainWordsOf(text));
 
 export const namesCalendarDate = (text: string) =>
   calendarDate.test(plainWordsOf(text));

@@ -14,6 +14,7 @@ import type { SiteSwitch } from "../../browser-trial/booking-site/booking-record
 import { BookingSite } from "../../browser-trial/booking-site/booking-site.ts";
 import { fakeBrowserEngine } from "../../browser-trial/test-site/fake-browser-engine.ts";
 import { BrowserEngine } from "../../src/browser/browser-engine.ts";
+import type { BrowserElement } from "../../src/browser/browser-look.ts";
 import { contactDetailMaskOf } from "../../src/contact-details/contact-detail-mask.ts";
 import type { ContactDetail } from "../../src/contact-details/contact-details.ts";
 import { formCardOf } from "../../src/form-send/form-card.ts";
@@ -365,14 +366,17 @@ describe("the answer of the site", () => {
     name: "Confirm",
     occurrence: 0,
   } as const;
-  const answerTo = (text: string) =>
-    resultOnPage(pageWith(text), {
-      before: pageWith("Your details"),
-      submit: submitButton,
-      isConfirmedLater: false,
-      isOnlyText: false,
-      mask: (line) => line,
-    }).answer;
+  const answerTo = (text: string, elements: readonly BrowserElement[] = []) =>
+    resultOnPage(
+      { ...pageWith(text), elements },
+      {
+        before: pageWith("Your details"),
+        submit: submitButton,
+        isConfirmedLater: false,
+        isOnlyText: false,
+        mask: (line) => line,
+      }
+    ).answer;
 
   it.each([
     "This time is already booked. Please choose another time.",
@@ -381,6 +385,9 @@ describe("the answer of the site", () => {
     "Cards are accepted.",
     "Ten termin jest już zarezerwowany. Wybierz inny termin.",
     "Dieser Tisch ist bereits reserviert. Bitte wählen Sie eine andere Zeit.",
+    "Your table is reserved. Proceed to payment.",
+    "Your table is reserved. Pay 50 PLN within 10 minutes.",
+    "Your booking is reserved until 19:15.",
     "Your table is reserved for 10 minutes. Pay the deposit of 50 PLN to continue.",
   ])("does not read a confirmation in: %s", (text) => {
     expect(answerTo(text)).toBe("unconfirmed");
@@ -388,11 +395,26 @@ describe("the answer of the site", () => {
 
   it.each([
     "Your table is booked.",
+    "Your table is booked. You pay at the restaurant.",
     "Twoja rezerwacja została potwierdzona.",
     "Dziękujemy za rezerwację.",
     "Ihre Reservierung wurde bestätigt.",
   ])("reads a confirmation in: %s", (text) => {
     expect(answerTo(text)).toBe("confirmed");
+  });
+
+  it("does not read a confirmation beside a new field for a payment", () => {
+    expect(
+      answerTo("Your table is reserved.", [
+        {
+          number: 1,
+          kind: "field",
+          name: "Card number",
+          states: ["enabled"],
+          asksFor: "payment",
+        },
+      ])
+    ).toBe("unconfirmed");
   });
 });
 

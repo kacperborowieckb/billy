@@ -102,6 +102,18 @@ describe("the choices on the way to a form", () => {
       shownOf(choicesOf([click("Friday"), click("Tomorrow"), click("19:00")]))
     ).toStrictEqual(["Tomorrow", "19:00"]);
   });
+
+  it("keeps a date beside a later choice that has a day in its name", () => {
+    expect(
+      shownOf(
+        choicesOf([
+          click("Sunday 28 December, 19:00"),
+          click("Tomorrow"),
+          click("Sunday brunch"),
+        ])
+      )
+    ).toStrictEqual(["Sunday 28 December, 19:00", "Tomorrow", "Sunday brunch"]);
+  });
 });
 
 describe("an offer at a time with no calendar date", () => {

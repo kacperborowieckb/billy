@@ -33,7 +33,10 @@ const saysDone = (line: string) => {
 };
 
 const takenOrNotFinished =
-  /\b(?:already|(?:an)?other (?:time|date|day|table|slot|guest|person|customer|option|one)|(?:choose|select|pick) (?:a|an|the|your|another|different)|fully booked|sold out|taken|occupied|(?:reserved|held) (?:\w+ ){0,3}for (?:the next )?\d+ (?:min\w*|hours?)|pay (?:a|the|your|now|online)|deposit\w*|payment (?:is )?(?:required|needed|due|pending)|to continue|juz|inn\w+ (?:termin\w*|godzin\w*|dat\w*|dzien|stolik\w*|gosc\w*|osob\w*)|wybierz|zajet\w*|zaplac\w*|oplac\w*|platnosc\w*|zalicz\w*|zadat\w*|aby kontynuowac|bereits|schon (?:gebucht|reserviert|vergeben|belegt)|ander\w+ (?:termin\w*|zeit\w*|uhrzeit\w*|tag\w*|tisch\w*|gast\w*)|wahlen sie|ausgebucht|vergeben|belegt|anzahlung\w*|bezahl\w*|zahlung\w*|um fortzufahren)\b/u;
+  /\b(?:already|(?:an)?other (?:time|date|day|table|slot|guest|person|customer|option|one)|(?:choose|select|pick) (?:a|an|the|your|another|different)|fully booked|sold out|taken|occupied|(?:reserved|held) (?:\w+ ){0,3}(?:until|for (?:the next )?\d+ (?:min\w*|hours?))|to continue|juz|inn\w+ (?:termin\w*|godzin\w*|dat\w*|dzien|stolik\w*|gosc\w*|osob\w*)|wybierz|zajet\w*|aby kontynuowac|bereits|schon (?:gebucht|reserviert|vergeben|belegt)|ander\w+ (?:termin\w*|zeit\w*|uhrzeit\w*|tag\w*|tisch\w*|gast\w*)|wahlen sie|ausgebucht|vergeben|belegt|um fortzufahren)\b/u;
+
+const asksForMoney =
+  /\b(?:(?:pay|payments?)(?! (?:(?:is )?(?:at|on|upon|in) ))|deposit\w*|checkout|(?:zaplac\w*|zaplat\w*|oplac\w*|platnosc\w*)(?! na miejscu)|zalicz\w*|zadat\w*|anzahlung\w*|(?:bezahl\w*|zahl\w*)(?! vor ort))\b/u;
 
 const later =
   /\b(?:will (?:be |soon |then |shortly )?(?:confirm\w*|contact|call|email|write|reply|answer|get back|be in touch|respond|review)|(?:awaiting|waiting for|pending|subject to) (?:\w+ )?(?:confirmation|approval|review)|pending|(?:reservation|booking|table|appointment) request|request (?:is |was |has been )?(?:sent|received)|not yet confirmed|zostanie\w* (?:\w+ )?potwierdzon\w*|potwierdzimy|skontaktujemy|oddzwonimy|odpowiemy|oczekuj\w*|czeka na|prosb\w* o rezerwacj\w*|wird (?:\w+ ){0,3}(?:bestatigt|gepruft)|melden uns|bestatigen (?:wir|ihnen)|(?:reservierungs|buchungs)?anfrage)\b/u;
@@ -61,6 +64,15 @@ const linesOf = ({ title, text }: Pick<BrowserLook, "title" | "text">) => [
 
 const asksCode = ({ elements }: BrowserLook) =>
   elements.some(({ asksFor }) => asksFor === "code");
+
+const asksToPay = (after: BrowserLook, before: BrowserLook) => {
+  const known = new Set(before.elements.map(({ name }) => name));
+  return after.elements.some(
+    ({ name, asksFor }) =>
+      !known.has(name) &&
+      (asksFor === "payment" || asksForMoney.test(plainWordsOf(name)))
+  );
+};
 
 const browserErrorCode = /^ERR_[A-Z_]+$/u;
 
@@ -106,6 +118,8 @@ export const resultOnPage = (
     numberOfSaved(submit, after.elements) !== undefined ||
     fresh.some(matching(needsTheOwner)) ||
     fresh.some(matching(takenOrNotFinished)) ||
+    fresh.some(matching(asksForMoney)) ||
+    asksToPay(after, before) ||
     fresh.some(
       (line) => matching(failed)(line) && !matching(lateConfirmed)(line)
     )

@@ -90,8 +90,9 @@ Built in [#1259](https://github.com/kacperborowieckb/billy/issues/1259), decided
 
 **The card.** The model calls `offer_form` with the number of the form, and code writes the card.
 
-- **What it shows:** the host, each fact, the text of the Owner in full, the choices of the way that the page does not repeat, the options that are on, each value that is sent, and the terms that the tap accepts. It has one button for each option, at most three, and no refuse button.
-- **When it ends:** after 7 days, or at the start of the offer when the model gives one that is earlier. When the offer is at a time and no fact, choice, or field shows a calendar date ("Tomorrow, 19:00"), the card ends with the day on which Billy prepared the form, because the same page means another day after midnight. A tap that is too late for this rule sends nothing. The card then also shows each line of the page with a calendar date, and a click on a day in words ("Tomorrow"). The Owner then gets one message.
+- **What it shows:** the host, each fact, the text of the Owner in full, the choices of the way that the page does not repeat (also a day in words, such as "Tomorrow"), the options that are on, each value that is sent, and the terms that the tap accepts. It has one button for each option, at most three, and no refuse button.
+- **When it ends:** after 7 days, or at the start of the offer when the model gives one that is earlier. The Owner then gets one message.
+- **An offer with no calendar date.** When the offer is at a time and no fact, choice, or field shows a calendar date ("Tomorrow, 19:00"), the card ends with the day on which Billy prepared the form, because the same page means another day after midnight. After that day there is no new card, and a tap sends nothing. The card also shows each line of the page with a calendar date.
 - **When there is no card:** the sending is off, a required field has no known value, a detail is split over fields in a way that code does not know, a choice of the way has no clear name, or the card is too long. The Owner then gets the message with the link.
 - **What can send it:** only a tap on this card. The gate gives `offer_form` the class `AlwaysAsk` with the Owner tap `BeforeEveryRun`, and the tool runs only with an approval that code marked as shown in a code card. No Grant, Script, or other Proposal can hold it.
 

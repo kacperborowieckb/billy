@@ -1,6 +1,6 @@
 import { plainWordsOf } from "../browser/plain-words.ts";
 import { shapeOf } from "../browser/settled-text.ts";
-import { namesDayInWords } from "./day-words.ts";
+import { isOnlyDayWord, namesDayInWords } from "./day-words.ts";
 import type { FormFact } from "./prepared-form.ts";
 import type { SavedStep } from "./saved-path.ts";
 
@@ -25,15 +25,22 @@ const valueOfField = (label: string, choice: string): PathChoice => ({
   isClear: label.trim() !== "" || !isBareNumber(choice),
 });
 
+const subjectOfClick = (name: string) => {
+  if (isOnlyDayWord(name)) {
+    return "day";
+  }
+  return numbersIn(name).length === 0 ? plainWordsOf(name) : shapeOf(name);
+};
+
 const choiceOf = (step: SavedStep): PathChoice | undefined => {
   switch (step._tag) {
     case "Click": {
       const { kind, name } = step.element;
-      const isDay = namesDayInWords(name);
-      return kind === "checkbox" || (numbersIn(name).length === 0 && !isDay)
+      return kind === "checkbox" ||
+        (numbersIn(name).length === 0 && !namesDayInWords(name))
         ? undefined
         : {
-            about: isDay ? "day" : shapeOf(name),
+            about: subjectOfClick(name),
             choice: name,
             shown: step.month === undefined ? name : `${name} ${step.month}`,
             isClear: step.month !== undefined || !isBareNumber(name),
