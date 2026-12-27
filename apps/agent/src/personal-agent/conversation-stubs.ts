@@ -11,6 +11,7 @@ import {
   untrustedContentClosing,
   untrustedContentOpening,
 } from "../notes/note.ts";
+import { withoutCodeStatuses } from "./code-status-text.ts";
 import { holdsOnlyStubs } from "./stub-reply.ts";
 import {
   isKeptInFull,
@@ -26,6 +27,8 @@ import {
   toolOutputsOf,
 } from "./tool-steps.ts";
 import type { ToolOutput } from "./tool-steps.ts";
+
+type AssistantPart = ReturnType<typeof assistantPartsOf>[number];
 
 export interface StoredFormLimitValues {
   readonly maxStoredToolResultCharacters: number;
@@ -133,19 +136,27 @@ export const untrustedStepsStubbed = Effect.fnUntraced(
   }
 );
 
-const withoutStubReplyText = (
+const holdsCopiedCodeText = (part: AssistantPart) =>
+  part.type === "text" &&
+  (holdsOnlyStubs(part.text) || withoutCodeStatuses(part.text) !== part.text);
+
+const withoutCopiedCodeText = (
   message: ModelMessage
 ): readonly ModelMessage[] => {
   if (message.role !== "assistant") {
     return [message];
   }
   const parts = assistantPartsOf(message);
-  const kept = parts.filter(
-    (part) => part.type !== "text" || !holdsOnlyStubs(part.text)
-  );
-  if (kept.length === parts.length) {
+  if (!parts.some(holdsCopiedCodeText)) {
     return [message];
   }
+  const kept = parts
+    .filter((part) => part.type !== "text" || !holdsOnlyStubs(part.text))
+    .map((part) =>
+      part.type === "text"
+        ? { ...part, text: withoutCodeStatuses(part.text) }
+        : part
+    );
   return kept.length === 0 ? [] : [{ ...message, content: kept }];
 };
 
@@ -203,6 +214,6 @@ export const trustedStepsLimited = (
       .map((call) => [call.toolCallId, call])
   );
   return steps
-    .flatMap(withoutStubReplyText)
+    .flatMap(withoutCopiedCodeText)
     .map((message) => largeResultsStubbed(message, { calls, limits, source }));
 };

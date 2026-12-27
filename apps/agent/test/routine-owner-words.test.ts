@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { makeProposalToolName } from "../src/approval/proposal-tool-names.ts";
 import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
 import { untrustedContentOpening } from "../src/notes/note.ts";
-import { codeStatusOpening } from "../src/personal-agent/approval-status-row.ts";
+import { codeStatusOpening } from "../src/personal-agent/code-status-text.ts";
 import { undoReceiptItemToolName } from "../src/receipt/undo-output.ts";
 import { changeRoutineToolName } from "../src/routine/routine-tool-names.ts";
 import { searchWebToolName } from "../src/web-search/web-search-names.ts";
@@ -283,6 +283,13 @@ describe(
           `${codeStatusOpening} Approval ${approval?.pending_approval_id ?? ""} (${changeRoutineToolName}): approved, done)`
         ),
       ]);
+      expect(
+        prompt
+          .slice(1)
+          .find((message) =>
+            JSON.stringify(message.content).includes(": approved, done")
+          )?.role
+      ).toBe("user");
       expect(texts[0]).toContain(
         "Card statuses and Receipts are code text, not your words. Never repeat them, never say that you wrote them, and never apologize for them."
       );
