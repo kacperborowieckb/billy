@@ -3507,7 +3507,7 @@ Tests of the Browser Task ([#1083](https://github.com/kacperborowieckb/billy/iss
 - `test/background-job-steering.test.ts` checks that each chat Turn gets the true state of the jobs, also after a job ended with a question, and that the job that the answer starts gets the first request.
 - `test/unit/form-errand.test.ts` checks what code accepts as a Prepared Form, each stop, the saved path, and the messages. `test/form-errand.test.ts` runs a job with a form through the Durable Object: the message, the stored report and its delete, and a goal with a Contact Detail.
 - `test/unit/send-form.test.ts` checks the send with the fake engine: the card, each changed fact, each result, the held values, and one click. `test/form-card.test.ts` runs the Form Card through the Durable Object: a double tap, two options, a contact form, each changed fact, a dropped connection, a restart before the claim, before the click, and after the click, the setting `off`, an expired card, and a Stop. The number of forms that the booking site got decides each case. `test/form-card-details.test.ts` checks a missing detail, a detail of the Profile, that no Trace, Journal Entry, log, or request of the browser model has a value, and a Forget. `test/form-change-in-words.test.ts` checks a change in words before the tap: two changes after each other, a tap on an old card, a tap at the same time as the words, words during a step, two open errands with unclear words, a reply to a card, a refusal, and the notice of an earlier send.
-- `test/held-page.test.ts` checks the [open page of an errand](../areas/browser.md#the-open-page-of-an-errand) through the Durable Object with the fake engine: the tap on the open page with its Usage row, the tap after the page is gone with no model call, a second look-up while a card is open, a changed price, a change in words with a tap on the old card, a Stop, a Forget, a lost job, a restart, and the setting `off`. `test/unit/browser-task-queue.test.ts` checks the hold time with a test clock, and `test/unit/kept-requests.test.ts` checks which stopped request can leave at a send.
+- `test/held-page.test.ts` checks the [open page of an errand](../areas/browser.md#the-open-page-of-an-errand) through the Durable Object with the fake engine: the tap on the open page with its Usage row, the tap after the page is gone with no model call, a second look-up while a card is open, a changed price, a change in words with a tap on the old card, a Stop, a Forget, a lost job, a restart, and the setting `off`. `test/unit/browser-task-queue.test.ts` checks the hold time and the heartbeat of the hold with a test clock, and `test/unit/kept-requests.test.ts` checks which stopped request can leave at a send.
 - `test/unit/run-browser-task.test.ts` checks the loop with no new browser after a drop, the one new connection, the open rule after a drop, the end after moves with nothing new (also over a drop and for a click in a circle), the hint at half of them, and a money limit reached between two moves. `test/unit/covered-element.test.ts` checks the text for a covered element.
 - `test/unit/page-view.test.ts` checks the page text that the model reads: the number of each element at its place, the cut of a long page, and the new elements after a step.
 - `test/browser-task-control.test.ts` checks a Stop during a step, a model call, the start of the machine, and the wait, one task at a time, the time limit of the wait, the Usage row of the machine time, a reached Owner Cost Limit, a cost cap of the job reached during the task with the question "Keep going?" after it, two dropped connections with a Usage row for each session, a Stop during the new connection and during the wait for a late page, and a Forget during a task. `test/forget-executor.test.ts` and `test/owner-removal.test.ts` check that a Forget and the end of an account destroy the machine of that Owner only, and try again when it does not stop.
@@ -3838,6 +3838,21 @@ One more run of 0.018 USD failed because of an error in the trial script. All 10
 - **Gaps of the driver** that stopped a form: days of a calendar with one listener on the whole table (Zazie) or inside a `label` (MojStolik) have no number, and a button with only an icon has no name (Starka).
 - **Two of the largest Polish services do not fit "no login and no code"**: Booksy needs an account, and ZnanyLekarz sends an SMS code.
 - **"Sent" is not "booked".** Starka, Pod Aniołami, and MojStolik take a request, and a person confirms it later.
+
+### The open page on Cloudflare
+
+A temporary trial Worker for [#1261](https://github.com/kacperborowieckb/billy/issues/1261) (2026-12-27) held a page of `example.com` with the real `BrowserTaskQueue`, `computerEngine`, and `OwnerComputer`. The Worker, its machine, and its snapshot are deleted.
+
+| Case | Result |
+| --- | --- |
+| A hold with no heartbeat (3 holds) | the holding Durable Object was gone after about 5 minutes, and its machine ended with it |
+| A hold with `keepAlive` of the Agents SDK, taken after 14 minutes and 20 seconds | the page answered, and the machine time was recorded |
+| The end of the hold time (3 holds of 200 seconds) | each machine call ended after 205 seconds, with the 5 seconds of its start |
+| A deploy of a new version during a hold | the page was still open 3 minutes later |
+
+`keepAlive` set its alarm in each of 179 holds with no machine. To see the alarms and the length of each call, use the query of [Read alarm analytics](#read-alarm-analytics) with the name of the Worker. After a deploy, an old version can still answer for some seconds, so read `scriptVersion` too.
+
+With the real model (Haiku 5.5), the local Chrome, and the booking site, "one hour later" gave a new card from the open page in 24 seconds or less, and the tap gave 1 form and the result 7.7 seconds later.
 
 ### The step rule on real pages
 

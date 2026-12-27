@@ -3,7 +3,10 @@ import { TestClock } from "effect/testing";
 import { describe, expect, it } from "vitest";
 
 import { BrowserTaskQueue } from "../../src/browser-task/browser-task-queue.ts";
-import type { PageToHold } from "../../src/browser-task/browser-task-queue.ts";
+import type {
+  PageToHold,
+  StayAwake,
+} from "../../src/browser-task/browser-task-queue.ts";
 import { noHeldPage } from "../../src/browser-task/held-page.ts";
 import type { IsWantedPage } from "../../src/browser-task/held-page.ts";
 import type { OpenPage } from "../../src/browser/open-page.ts";
@@ -35,10 +38,17 @@ const pageOfJob = () => {
   return { seen, entry };
 };
 
-const run = (work: Effect.Effect<unknown, never, BrowserTaskQueue>) =>
+const alwaysAwake: StayAwake = () => Promise.resolve(() => null);
+
+const run = (
+  work: Effect.Effect<unknown, never, BrowserTaskQueue>,
+  stayAwake = alwaysAwake
+) =>
   Effect.runPromise(
     work.pipe(
-      Effect.provide(Layer.mergeAll(BrowserTaskQueue.layer, TestClock.layer()))
+      Effect.provide(
+        Layer.mergeAll(BrowserTaskQueue.layer(stayAwake), TestClock.layer())
+      )
     )
   );
 
@@ -62,6 +72,43 @@ describe("The page that the queue holds", () => {
         yield* TestClock.adjust("10 seconds");
         expect(seen.closes).toBe(1);
       })
+    );
+  });
+
+  it("keeps the Personal Agent awake only while it is open", () => {
+    const { seen, entry } = pageOfJob();
+    const closesAtSleep: number[] = [];
+    let wakes = 0;
+    return run(
+      Effect.gen(function* awake() {
+        yield* heldInQueue(entry);
+        yield* TestClock.adjust(holdMillis - 10_000);
+        expect({ wakes, closesAtSleep }).toEqual({
+          wakes: 1,
+          closesAtSleep: [],
+        });
+        yield* TestClock.adjust("10 seconds");
+        expect(closesAtSleep).toEqual([1]);
+      }),
+      () => {
+        wakes += 1;
+        return Promise.resolve(() => {
+          closesAtSleep.push(seen.closes);
+        });
+      }
+    );
+  });
+
+  it("closes in time also when the Personal Agent cannot stay awake", () => {
+    const { seen, entry } = pageOfJob();
+    return run(
+      Effect.gen(function* notAwake() {
+        yield* heldInQueue(entry);
+        expect(seen.closes).toBe(0);
+        yield* TestClock.adjust(holdMillis);
+        expect(seen.closes).toBe(1);
+      }),
+      () => Promise.reject(new Error("no alarm"))
     );
   });
 

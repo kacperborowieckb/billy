@@ -12,6 +12,7 @@ import type { JobWorkflowBinding } from "../background-job/job-workflows.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { BillyPages } from "../billy-page/billy-pages.ts";
 import { BrowserTaskQueue } from "../browser-task/browser-task-queue.ts";
+import type { StayAwake } from "../browser-task/browser-task-queue.ts";
 import { CoachingSignals } from "../coaching/coaching-signals.ts";
 import { ScriptRunner } from "../code-mode/script-runner.ts";
 import type { ScriptSandbox } from "../code-mode/script-runner.ts";
@@ -79,6 +80,7 @@ export interface AgentSettings {
   readonly scriptSandbox: () => ScriptSandbox;
   readonly jobWorkflows: () => JobWorkflowBinding;
   readonly notifyDevices: DeviceSockets["Service"]["notify"];
+  readonly stayAwake: StayAwake;
 }
 
 export const personalAgentLayer = (
@@ -96,6 +98,7 @@ export const personalAgentLayer = (
     scriptSandbox,
     jobWorkflows,
     notifyDevices,
+    stayAwake,
   }: AgentSettings
 ) => {
   const journal = Journal.layer(ownerId);
@@ -133,13 +136,12 @@ export const personalAgentLayer = (
       )
     )
   );
+  const browserTaskQueue = BrowserTaskQueue.layer(stayAwake);
   const forgetSteppedLayer = ForgetSteps.layer(
     destroyComputer,
     forgetSteps
   ).pipe(
-    Layer.provide(
-      Layer.mergeAll(fileObjects, backgroundJobs, BrowserTaskQueue.layer)
-    )
+    Layer.provide(Layer.mergeAll(fileObjects, backgroundJobs, browserTaskQueue))
   );
   const forgetExecutor = ForgetExecutor.layer.pipe(
     Layer.provide(
@@ -160,7 +162,7 @@ export const personalAgentLayer = (
   return Layer.mergeAll(
     schedules,
     backgroundJobs,
-    BrowserTaskQueue.layer,
+    browserTaskQueue,
     Routines.layer.pipe(Layer.provide(schedules)),
     CoachingSignals.layer,
     forgetSteppedLayer,

@@ -28,7 +28,25 @@ export interface PageToHold extends HeldPage {
   readonly isJobRunning: Effect.Effect<boolean>;
 }
 
+export type StayAwake = () => Promise<() => void>;
+
 const holdCheckInterval = "1 second";
+
+const whileAwake =
+  (stayAwake: StayAwake) =>
+  <A>(work: Effect.Effect<A>) =>
+    Effect.acquireUseRelease(
+      Effect.promise(stayAwake).pipe(
+        Effect.catchCause((cause) =>
+          Effect.as(
+            Effect.logWarning("A held page can end too early", cause),
+            () => null
+          )
+        )
+      ),
+      () => work,
+      (sleepAgain) => Effect.sync(sleepAgain)
+    );
 
 export class BrowserTaskQueue extends Context.Service<
   BrowserTaskQueue,
@@ -46,100 +64,107 @@ export class BrowserTaskQueue extends Context.Service<
     readonly openBrowser: Effect.Effect<Option.Option<OpenBrowserOfJob>>;
   }
 >()("BrowserTaskQueue") {
-  static readonly layer = Layer.effect(
-    BrowserTaskQueue,
-    Effect.gen(function* makeBrowserTaskQueue() {
-      const oneTask = yield* Semaphore.make(1);
-      let open = Option.none<OpenBrowserOfJob>();
-      let end = yield* Deferred.make<undefined>();
-      let endOfTurn = end;
-      let held = Option.none<HeldPage>();
+  static readonly layer = (stayAwake: StayAwake) =>
+    Layer.effect(
+      BrowserTaskQueue,
+      Effect.gen(function* makeBrowserTaskQueue() {
+        const oneTask = yield* Semaphore.make(1);
+        let open = Option.none<OpenBrowserOfJob>();
+        let end = yield* Deferred.make<undefined>();
+        let endOfTurn = end;
+        let held = Option.none<HeldPage>();
 
-      const takeHeld = Effect.sync(() => {
-        const taken = held;
-        held = Option.none();
-        return taken;
-      });
+        const takeHeld = Effect.sync(() => {
+          const taken = held;
+          held = Option.none();
+          return taken;
+        });
 
-      const isStillHeld = (entry: HeldPage) =>
-        Option.exists(held, (current) => current === entry);
+        const isStillHeld = (entry: HeldPage) =>
+          Option.exists(held, (current) => current === entry);
 
-      const closeHeld = Effect.flatMap(
-        takeHeld,
-        Option.match({
-          onNone: () => Effect.void,
-          onSome: ({ page }) => page.close,
-        })
-      ).pipe(Effect.uninterruptible);
+        const closeHeld = Effect.flatMap(
+          takeHeld,
+          Option.match({
+            onNone: () => Effect.void,
+            onSome: ({ page }) => page.close,
+          })
+        ).pipe(Effect.uninterruptible);
 
-      const closeUnlessHeld = (page: OpenPage) =>
-        Effect.suspend(() =>
-          Option.exists(held, (current) => current.page === page)
-            ? Effect.void
-            : page.close
-        );
-
-      const takeWanted = (isWanted: IsWantedPage) =>
-        Effect.suspend(() =>
-          Option.exists(held, isWanted)
-            ? takeHeld
-            : Effect.as(closeHeld, Option.none<HeldPage>())
-        );
-
-      const closeAfterHold = (entry: PageToHold) =>
-        entry.isJobRunning.pipe(
-          Effect.repeat({
-            schedule: Schedule.spaced(holdCheckInterval),
-            while: (isRunning) => isRunning && isStillHeld(entry),
-          }),
-          Effect.timeoutOption(entry.holdMillis),
-          Effect.catchCause((cause) =>
-            Effect.logWarning("The job of a held page was not read", cause)
-          ),
-          Effect.andThen(
-            Effect.suspend(() => (isStillHeld(entry) ? closeHeld : Effect.void))
-          )
-        );
-
-      return {
-        turn: Effect.fnUntraced(function* turn(isWanted) {
-          yield* Semaphore.takeScoped(oneTask, 1);
-          endOfTurn = end;
-          return yield* Effect.acquireRelease(
-            takeWanted(isWanted),
-            Option.match({
-              onNone: () => Effect.void,
-              onSome: ({ page }) => closeUnlessHeld(page),
-            })
+        const closeUnlessHeld = (page: OpenPage) =>
+          Effect.suspend(() =>
+            Option.exists(held, (current) => current.page === page)
+              ? Effect.void
+              : page.close
           );
-        }),
-        closeUnlessHeld,
-        hold: (entry) =>
-          Effect.suspend(() => {
-            if (endOfTurn !== end) {
-              return Effect.void;
-            }
-            held = Option.some(entry);
-            return Effect.asVoid(Effect.forkDetach(closeAfterHold(entry)));
-          }),
-        untilEnded: Effect.suspend(() => Effect.asVoid(Deferred.await(end))),
-        endEveryTask: Effect.suspend(() => {
-          const ended = end;
-          end = Deferred.makeUnsafe<undefined>();
-          return Effect.andThen(Deferred.succeed(ended, undefined), closeHeld);
-        }),
-        whileOpen: (browser) =>
-          Effect.acquireRelease(
-            Effect.sync(() => {
-              open = Option.some(browser);
+
+        const takeWanted = (isWanted: IsWantedPage) =>
+          Effect.suspend(() =>
+            Option.exists(held, isWanted)
+              ? takeHeld
+              : Effect.as(closeHeld, Option.none<HeldPage>())
+          );
+
+        const closeAfterHold = (entry: PageToHold) =>
+          entry.isJobRunning.pipe(
+            Effect.repeat({
+              schedule: Schedule.spaced(holdCheckInterval),
+              while: (isRunning) => isRunning && isStillHeld(entry),
             }),
-            () =>
-              Effect.sync(() => {
-                open = Option.none();
+            Effect.timeoutOption(entry.holdMillis),
+            Effect.catchCause((cause) =>
+              Effect.logWarning("The job of a held page was not read", cause)
+            ),
+            Effect.andThen(
+              Effect.suspend(() =>
+                isStillHeld(entry) ? closeHeld : Effect.void
+              )
+            ),
+            whileAwake(stayAwake)
+          );
+
+        return {
+          turn: Effect.fnUntraced(function* turn(isWanted) {
+            yield* Semaphore.takeScoped(oneTask, 1);
+            endOfTurn = end;
+            return yield* Effect.acquireRelease(
+              takeWanted(isWanted),
+              Option.match({
+                onNone: () => Effect.void,
+                onSome: ({ page }) => closeUnlessHeld(page),
               })
-          ),
-        openBrowser: Effect.sync(() => open),
-      };
-    })
-  );
+            );
+          }),
+          closeUnlessHeld,
+          hold: (entry) =>
+            Effect.suspend(() => {
+              if (endOfTurn !== end) {
+                return Effect.void;
+              }
+              held = Option.some(entry);
+              return Effect.asVoid(Effect.forkDetach(closeAfterHold(entry)));
+            }),
+          untilEnded: Effect.suspend(() => Effect.asVoid(Deferred.await(end))),
+          endEveryTask: Effect.suspend(() => {
+            const ended = end;
+            end = Deferred.makeUnsafe<undefined>();
+            return Effect.andThen(
+              Deferred.succeed(ended, undefined),
+              closeHeld
+            );
+          }),
+          whileOpen: (browser) =>
+            Effect.acquireRelease(
+              Effect.sync(() => {
+                open = Option.some(browser);
+              }),
+              () =>
+                Effect.sync(() => {
+                  open = Option.none();
+                })
+            ),
+          openBrowser: Effect.sync(() => open),
+        };
+      })
+    );
 }

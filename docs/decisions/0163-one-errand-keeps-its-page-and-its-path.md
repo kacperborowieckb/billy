@@ -17,11 +17,13 @@ Issue [#1261](https://github.com/kacperborowieckb/billy/issues/1261), part of th
 7. **A request that the block stopped does not leave at the send.** A page can keep such a request and try it again when the way is open. Code remembers each request that it stopped before the send and refuses it at the gate of the send. One case is different: when the button of the card is the button that Billy clicked last with the block on, the request of that click is what the Owner taps for, so it can leave one time.
 8. **Each end closes the machine:** the end of the hold time, a send, a Stop, a refusal, each other end of the job, a Forget, another task, and a restart of the Personal Agent. A watcher in the Personal Agent asks each second if the job still runs. When it gets no answer, it closes the page.
 9. **After a change in words, the errand can go on from the open page.** The withdrawn card can never send, because its claim fails, also while its page is open.
-10. **What is open has a name.** The held page says what it shows (`shows`, now only `PreparedForm`). So the page can also be held after the send, with a different name, for the code of [#1265](https://github.com/kacperborowieckb/billy/issues/1265).
+10. **The hold keeps the Personal Agent in memory.** It uses `keepAlive` of the Agents SDK, which rings an alarm each 30 seconds. The heartbeat ends with the hold.
+11. **What is open has a name.** The held page says what it shows (`shows`, now only `PreparedForm`). So the page can also be held after the send, with a different name, for the code of [#1265](https://github.com/kacperborowieckb/billy/issues/1265).
 
 ## Reasons
 
 - On the booking site with a real Chrome on the development machine, the time from the tap to the result was 7.5 seconds with the page open and 12.8 seconds with the page closed. A real machine also needs its start.
+- On Cloudflare, a Durable Object that held a page with no heartbeat was removed from memory after about 5 minutes, and the page was lost with it. With the heartbeat, a page was still open and usable after 14 minutes and 20 seconds. The trial is in the [verification guide](../verification/agent.md#the-open-page-on-cloudflare).
 - A second connection to an open page has no block at its start, and a page that used a safe click could then send. One connection for the life of the page needs no new rule.
 - A hold in memory needs no clean-up after a restart: the machine ends with the call that holds it.
 - Item 7 closes a gap that was there before this decision. In a real Chrome, a page of the booking site kept a stopped `POST` and tried it again at the click of the send. The site got it together with the form.
@@ -44,7 +46,7 @@ Issue [#1261](https://github.com/kacperborowieckb/billy/issues/1261), part of th
 ## Revisit if
 
 - The Owners tap mostly after more than 15 minutes, or mostly in the first minutes.
-- Cloudflare changes how long a Durable Object with an open call stays in memory.
+- The heartbeat of the Agents SDK no longer keeps a Durable Object in memory.
 
 ## Rollback
 

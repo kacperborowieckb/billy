@@ -130,7 +130,7 @@ Built in [#1259](https://github.com/kacperborowieckb/billy/issues/1259), decided
 
 Built in [#1261](https://github.com/kacperborowieckb/billy/issues/1261), decided in [decision 0163](../decisions/0163-one-errand-keeps-its-page-and-its-path.md).
 
-- **What stays open.** When a Browser Task prepared a form and the sending is on, the machine stays on with that page for `browserPageHoldMillis` (15 minutes). `BrowserTaskQueue` holds it in the memory of the Personal Agent, also after the Job Turn ended.
+- **What stays open.** When a Browser Task prepared a form and the sending is on, the machine stays on with that page for `browserPageHoldMillis` (15 minutes). `BrowserTaskQueue` holds it in the memory of the Personal Agent, also after the Job Turn ended. For the time of the hold, `keepAlive` of the Agents SDK rings an alarm each 30 seconds. Without it, Cloudflare removes a Personal Agent with no request from memory after about 5 minutes, and the page is lost with it.
 - **Who gets it.** A tap on the card of exactly that form, and a change in words of the same job when the errand has the same start page, language, and time zone (`held-page.ts`). Each other task closes the page first and does not wait for a tap.
 - **A tap** runs steps 2 to 7 above on the open page, with the same compare. When the form is not on the page any more, or the page gives no answer in 30 seconds, code closes it and repeats the saved path, with no model. After `send_started_at`, code never goes to a second page.
 - **A change in words** starts with a look at the open page, and the model reads that its choices are still there (`take-over-page.ts`). It can go back, use a link, or open the start page. The new form keeps the full path from the start.
