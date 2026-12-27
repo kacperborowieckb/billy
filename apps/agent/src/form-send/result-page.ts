@@ -15,8 +15,25 @@ export interface PageResult {
   readonly lines: readonly string[];
 }
 
-const done =
-  /\b(?:(?:is|are|was|were|been|successfully|now) (?:\w+ )?(?:booked|confirmed|reserved|sent|received|submitted|accepted|registered)|(?:booking|reservation|order|message|request|appointment|registration) (?:confirmed|received|sent|complete|completed|accepted)|(?:confirmation|booking|reservation|message|order) (?:number|code|no|id)|thank you for (?:your|the) (?:booking|reservation|message|order|request|registration|enquiry|inquiry)|(?:zostal\w*|jest) (?:\w+ )?(?:potwierdzon\w*|zarezerwowan\w*|wyslan\w*|przyjet\w*|zapisan\w*)|(?:rezerwacj\w*|wiadomosc\w*|zgloszeni\w*|wizyt\w*) (?:potwierdzon\w*|przyjet\w*|wyslan\w*|zapisan\w*)|numer (?:rezerwacji|potwierdzenia|zgloszenia|zamowienia)|dziekujemy za (?:\w+ )?(?:rezerwacj\w*|wiadomosc\w*|zgloszeni\w*|zamowieni\w*)|(?:wurde|ist|sind) (?:\w+ ){0,3}(?:bestatigt|reserviert|gebucht|gesendet|versendet|eingegangen)|(?:buchungs|bestatigungs|reservierungs)nummer|(?:vielen )?dank fur (?:ihre|deine) (?:\w+ )?(?:buchung|reservierung|nachricht|anfrage|bestellung))\b/u;
+const namedDone =
+  /\b(?:(?:booking|reservation|order|message|request|appointment|registration) (?:confirmed|received|sent|complete|completed|accepted)|(?:confirmation|booking|reservation|message|order) (?:number|code|no|id)|thank you for (?:your|the) (?:booking|reservation|message|order|request|registration|enquiry|inquiry)|(?:rezerwacj\w*|wiadomosc\w*|zgloszeni\w*|wizyt\w*) (?:potwierdzon\w*|przyjet\w*|wyslan\w*|zapisan\w*)|numer (?:rezerwacji|potwierdzenia|zgloszenia|zamowienia)|dziekujemy za (?:\w+ )?(?:rezerwacj\w*|wiadomosc\w*|zgloszeni\w*|zamowieni\w*)|(?:buchungs|bestatigungs|reservierungs)nummer|(?:vielen )?dank fur (?:ihre|deine) (?:\w+ )?(?:buchung|reservierung|nachricht|anfrage|bestellung))\b/u;
+
+const saidToBeDone =
+  /\b(?:(?:is|are|was|were|been|successfully|now) (?:\w+ )?(?:booked|confirmed|reserved|sent|received|submitted|accepted|registered)|(?:zostal\w*|jest) (?:\w+ )?(?:potwierdzon\w*|zarezerwowan\w*|wyslan\w*|przyjet\w*|zapisan\w*)|(?:wurde|ist|sind) (?:\w+ ){0,3}(?:bestatigt|reserviert|gebucht|gesendet|versendet|eingegangen))\b/u;
+
+const ofThePerson =
+  /\b(?:your|you (?:are|re|have been)|booking|reservation|order|message|request|appointment|registration|enquiry|inquiry|twoj\w*|twoja|panstwa|pani|pana|rezerwacja|wiadomosc|zgloszenie|wizyta|zamowienie|formularz|ihr|ihre|dein|deine|buchung|reservierung|nachricht|anfrage|bestellung)\b/u;
+
+const saysDone = (line: string) => {
+  const words = plainWordsOf(line);
+  return (
+    namedDone.test(words) ||
+    (saidToBeDone.test(words) && ofThePerson.test(words))
+  );
+};
+
+const takenOrNotFinished =
+  /\b(?:already|(?:an)?other (?:time|date|day|table|slot|guest|person|customer|option|one)|(?:choose|select|pick) (?:a|an|the|your|another|different)|fully booked|sold out|taken|occupied|(?:reserved|held) (?:\w+ ){0,3}for (?:the next )?\d+ (?:min\w*|hours?)|pay (?:a|the|your|now|online)|deposit\w*|payment (?:is )?(?:required|needed|due|pending)|to continue|juz|inn\w+ (?:termin\w*|godzin\w*|dat\w*|dzien|stolik\w*|gosc\w*|osob\w*)|wybierz|zajet\w*|zaplac\w*|oplac\w*|platnosc\w*|zalicz\w*|zadat\w*|aby kontynuowac|bereits|schon (?:gebucht|reserviert|vergeben|belegt)|ander\w+ (?:termin\w*|zeit\w*|uhrzeit\w*|tag\w*|tisch\w*|gast\w*)|wahlen sie|ausgebucht|vergeben|belegt|anzahlung\w*|bezahl\w*|zahlung\w*|um fortzufahren)\b/u;
 
 const later =
   /\b(?:will (?:be |soon |then |shortly )?(?:confirm\w*|contact|call|email|write|reply|answer|get back|be in touch|respond|review)|(?:awaiting|waiting for|pending|subject to) (?:\w+ )?(?:confirmation|approval|review)|pending|(?:reservation|booking|table|appointment) request|request (?:is |was |has been )?(?:sent|received)|not yet confirmed|zostanie\w* (?:\w+ )?potwierdzon\w*|potwierdzimy|skontaktujemy|oddzwonimy|odpowiemy|oczekuj\w*|czeka na|prosb\w* o rezerwacj\w*|wird (?:\w+ ){0,3}(?:bestatigt|gepruft)|melden uns|bestatigen (?:wir|ihnen)|(?:reservierungs|buchungs)?anfrage)\b/u;
@@ -88,6 +105,7 @@ export const resultOnPage = (
     isError ||
     numberOfSaved(submit, after.elements) !== undefined ||
     fresh.some(matching(needsTheOwner)) ||
+    fresh.some(matching(takenOrNotFinished)) ||
     fresh.some(
       (line) => matching(failed)(line) && !matching(lateConfirmed)(line)
     )
@@ -95,16 +113,18 @@ export const resultOnPage = (
     return unconfirmed;
   }
   const saysLater = fresh.filter(matching(later));
-  const saysDone = fresh.filter(matching(done));
-  if (saysLater.length === 0 && saysDone.length === 0) {
+  const linesOfDone = fresh.filter(saysDone);
+  if (saysLater.length === 0 && linesOfDone.length === 0) {
     return unconfirmed;
   }
   const lines = showable(
-    fresh.filter((line) => saysLater.includes(line) || saysDone.includes(line)),
+    fresh.filter(
+      (line) => saysLater.includes(line) || linesOfDone.includes(line)
+    ),
     mask
   );
   if (!isOnlyText && (isConfirmedLater || saysLater.length > 0)) {
     return { answer: "requested", lines };
   }
-  return saysDone.length > 0 ? { answer: "confirmed", lines } : unconfirmed;
+  return linesOfDone.length > 0 ? { answer: "confirmed", lines } : unconfirmed;
 };

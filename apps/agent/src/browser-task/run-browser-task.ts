@@ -153,7 +153,11 @@ const runMove = (
         case "PrepareForm": {
           return prepare(
             state,
-            { errand: task.form ?? {}, locale: task.locale },
+            {
+              errand: task.form ?? {},
+              locale: task.locale,
+              timeZone: task.timeZone,
+            },
             found
           );
         }

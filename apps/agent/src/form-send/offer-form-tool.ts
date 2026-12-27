@@ -14,7 +14,9 @@ import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type { RecordedToolServices } from "../personal-agent/recorded-tool.ts";
 import { joinedWords } from "../prepared-form/form-message.ts";
 import { formsOfReport } from "../prepared-form/prepared-form.ts";
+import type { PreparedForm } from "../prepared-form/prepared-form.ts";
 import type { CardServices, JobStep } from "../run-tools/tool-declaration.ts";
+import { lastMinuteOfLocalDay } from "../time/local-day.ts";
 import { instantOfLocalDueTime } from "../time/local-due-time.ts";
 import { formOfferOf, noCardReasonOf, tooLongReason } from "./form-offer.ts";
 import {
@@ -82,24 +84,39 @@ export interface OfferFormServices
 
 const cardEndOf = Effect.fnUntraced(function* cardEndOf(
   { ownerTimeZone }: Pick<OfferFormServices, "ownerTimeZone">,
+  forms: readonly PreparedForm[],
   startsAt: string | undefined
 ) {
   const now = yield* DateTime.now;
-  const latest = DateTime.addDuration(now, longestCardLife);
-  const timeZone = yield* ownerTimeZone;
+  const timeZone = Option.match(yield* ownerTimeZone, {
+    onNone: () => "UTC",
+    onSome: DateTime.zoneToString,
+  });
   const start =
     startsAt === undefined
       ? Option.none<DateTime.Utc>()
-      : Option.flatMap(timeZone, (zone) =>
-          instantOfLocalDueTime(startsAt, zone)
+      : Option.filter(
+          instantOfLocalDueTime(
+            startsAt,
+            DateTime.zoneMakeNamedUnsafe(timeZone)
+          ),
+          DateTime.isGreaterThan(now)
         );
-  return Option.match(start, {
-    onNone: () => latest,
-    onSome: (instant) =>
-      DateTime.isGreaterThan(instant, now)
-        ? DateTime.min(latest, instant)
-        : latest,
-  });
+  const endsOfDays = forms.flatMap(({ onlyOnDay }) =>
+    onlyOnDay === undefined
+      ? []
+      : Option.toArray(lastMinuteOfLocalDay(onlyOnDay, timeZone))
+  );
+  const end = DateTime.makeUnsafe(
+    Math.min(
+      ...[
+        DateTime.addDuration(now, longestCardLife),
+        ...Option.toArray(start),
+        ...endsOfDays,
+      ].map(DateTime.toEpochMillis)
+    )
+  );
+  return Option.liftPredicate(end, DateTime.isGreaterThan(now));
 });
 
 const offerOf = Effect.fnUntraced(function* offerOf(
@@ -144,7 +161,13 @@ const offerOf = Effect.fnUntraced(function* offerOf(
       `The form needs the ${joinedWords(missing.map((name) => contactDetailWords[name]))} of the Owner, and it is not kept. Call ${completeFormDetailsToolName} first.`
     );
   }
-  const until = yield* cardEndOf(services, startsAt);
+  const end = yield* cardEndOf(services, forms, startsAt);
+  if (Option.isNone(end)) {
+    return yield* refuse(
+      "The page gave no date, and the day changed after the form was prepared. Prepare the form again."
+    );
+  }
+  const until = end.value;
   const offer = formOfferOf({ formNumber, forms, details: known, until });
   if (offer === undefined) {
     return yield* refuse(

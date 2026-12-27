@@ -4,8 +4,13 @@ import type { PersonalDataKind } from "../browser/personal-data.ts";
 import { plainWordsOf } from "../browser/plain-words.ts";
 import { contactDetailNames } from "../contact-details/contact-detail-names.ts";
 import { pageHostOf } from "../page-read/page-url.ts";
+import { isAtATimeWithNoDate } from "./day-words.ts";
 import { detailFieldsOf, detailOf, fieldsForDetails } from "./detail-fields.ts";
-import { conditionsBeside, termsBesideBoxes } from "./form-conditions.ts";
+import {
+  conditionsBeside,
+  datesBeside,
+  termsBesideBoxes,
+} from "./form-conditions.ts";
 import { asksForDeposit, namesExtra, namesTerms } from "./form-words.ts";
 import { choicesOf, choicesToCheck } from "./path-choices.ts";
 import type {
@@ -36,6 +41,7 @@ export interface FormSituation {
   readonly look: BrowserLook;
   readonly errand: FormErrand;
   readonly locale: string;
+  readonly today: string;
   readonly path: readonly SavedStep[];
   readonly pathOnAddress: readonly SavedStep[];
   readonly buttonThatNeedsData: SavedElement | undefined;
@@ -255,7 +261,7 @@ export const prepareForm = (
   { facts, submit, textField, laterQuote }: FormToPrepare,
   situation: FormSituation
 ): PrepareResult => {
-  const { look, errand, locale, path } = situation;
+  const { look, errand, locale, path, today } = situation;
   const { elements, url } = look;
   const button = elements.find(({ number }) => number === submit);
   const form = button === undefined ? elements : formAround(button, elements);
@@ -290,6 +296,11 @@ export const prepareForm = (
   }
   const { text } = errand;
   const choices = choicesToCheck(path, facts);
+  const filled = filledIn(form, facts, field?.number);
+  const hasNoDate = isAtATimeWithNoDate({
+    facts,
+    choices: [...choicesOf(path).map(({ shown }) => shown), ...filled],
+  });
   const termsOfPage = termsBesideBoxes(look, form, button);
   const savedField =
     text === undefined || textField === undefined
@@ -306,7 +317,7 @@ export const prepareForm = (
       ),
       details: detailsOf(form),
       detailFields: detailFieldsOf(form, elements),
-      filled: filledIn(form, facts, field?.number),
+      filled,
       openFields: namesOf(
         form.filter(
           (element) =>
@@ -322,10 +333,16 @@ export const prepareForm = (
       terms: namesOf(boxes.filter(agreesToTerms)),
       termsByTheTap: termsOfPage.byTheTap,
       unnamedTerms: termsOfPage.unnamed,
-      conditions: conditionsBeside(look.settledText, facts),
+      conditions: [
+        ...new Set([
+          ...(hasNoDate ? datesBeside(look.settledText) : []),
+          ...conditionsBeside(look.settledText, facts),
+        ]),
+      ],
       ...(laterQuote === undefined ? {} : { laterQuote }),
       choicesToCheck: choices.map(({ shown }) => shown),
       hasUnclearChoice: choices.some(({ isClear }) => !isClear),
+      ...(hasNoDate ? { onlyOnDay: today } : {}),
       linkKeepsChoices: choicesOf(situation.pathOnAddress).length === 0,
       locale,
       submit: saved,

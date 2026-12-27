@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { isAtATimeWithNoDate } from "../../src/prepared-form/day-words.ts";
 import {
   choicesOf,
   choicesToCheck,
@@ -94,5 +95,29 @@ describe("the choices on the way to a form", () => {
       choicesOf([click("13"), click("14", "December 2026")])
     ).toMatchObject([{ shown: "14 December 2026", isClear: true }]);
     expect(choicesOf([click("13")])).toMatchObject([{ isClear: false }]);
+  });
+
+  it("keeps a day in words, and the newest one wins", () => {
+    expect(
+      shownOf(choicesOf([click("Friday"), click("Tomorrow"), click("19:00")]))
+    ).toStrictEqual(["Tomorrow", "19:00"]);
+  });
+});
+
+describe("an offer at a time with no calendar date", () => {
+  it.each([
+    ["Tomorrow, 19:00", true],
+    ["Jutro o 19:00", true],
+    ["28 December 2026, 19:00", false],
+    ["Montag, 28. Dezember, 19:00", false],
+    ["Monday 2026-12-28", false],
+  ])("%s", (quote, expected) => {
+    expect(
+      isAtATimeWithNoDate({ facts: [{ kind: "time", quote }], choices: [] })
+    ).toBe(expected);
+  });
+
+  it("does not bind a form with only a text", () => {
+    expect(isAtATimeWithNoDate({ facts: [], choices: [] })).toBe(false);
   });
 });

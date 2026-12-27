@@ -22,6 +22,7 @@ export type FormCheck =
       readonly changes: readonly FormChange[];
     }
   | { readonly _tag: "Gone"; readonly missing?: string }
+  | { readonly _tag: "NotSent"; readonly why: string }
   | { readonly _tag: "Stopped"; readonly reason: FormStopReason };
 
 const labelOf = (line: string) => {
@@ -120,10 +121,19 @@ const factsNowOf = (
   };
 };
 
+const dayChanged: FormCheck = {
+  _tag: "NotSent",
+  why: "the page gave me no date, and the day changed after I prepared the form",
+};
+
 export const checkForm = (
   saved: PreparedForm,
-  look: BrowserLook
+  look: BrowserLook,
+  today: string
 ): FormCheck => {
+  if (saved.onlyOnDay !== undefined && saved.onlyOnDay !== today) {
+    return dayChanged;
+  }
   const { elements } = look;
   const submit = numberOfSaved(saved.submit, elements);
   if (submit === undefined) {
@@ -150,6 +160,7 @@ export const checkForm = (
       look,
       errand: saved.text === undefined ? {} : { text: saved.text },
       locale: saved.locale,
+      today,
       path: saved.path,
       pathOnAddress: saved.linkKeepsChoices ? [] : saved.path,
       buttonThatNeedsData: saved.submit,

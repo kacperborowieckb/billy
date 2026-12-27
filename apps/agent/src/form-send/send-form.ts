@@ -17,6 +17,7 @@ import type { TextMask } from "../contact-details/contact-detail-mask.ts";
 import type { PreparedForm } from "../prepared-form/prepared-form.ts";
 import { numberOfSaved } from "../prepared-form/saved-path.ts";
 import type { SavedElement } from "../prepared-form/saved-path.ts";
+import { localDayNow } from "../time/local-day.ts";
 import { failureNameOf } from "./failure-name.ts";
 import { checkForm } from "./form-check.ts";
 import { lookNow, repeatPath } from "./repeat-path.ts";
@@ -239,7 +240,7 @@ const sendInSession = Effect.fnUntraced(function* sendInSession(
   const { form } = send;
   const ready = yield* Effect.gen(function* readyEffect() {
     const seen = yield* repeatPath(session, form.path, form.submit);
-    const found = checkForm(form, seen);
+    const found = checkForm(form, seen, yield* localDayNow(send.timeZone));
     if (found._tag !== "Same") {
       return found;
     }
@@ -247,7 +248,7 @@ const sendInSession = Effect.fnUntraced(function* sendInSession(
     if (look === undefined) {
       return typedOtherwise;
     }
-    const checked = checkForm(form, look);
+    const checked = checkForm(form, look, yield* localDayNow(send.timeZone));
     if (checked._tag !== "Same") {
       return checked;
     }

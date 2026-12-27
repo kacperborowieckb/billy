@@ -1,5 +1,6 @@
 import type { BrowserElement, BrowserLook } from "../browser/browser-look.ts";
 import { plainWordsOf } from "../browser/plain-words.ts";
+import { namesCalendarDate } from "./day-words.ts";
 import { namesTerms } from "./form-words.ts";
 import type { FormFact } from "./prepared-form.ts";
 
@@ -66,6 +67,11 @@ export const conditionsBeside = (
         (amount.test(line) || cancellation.test(plainWordsOf(line))) &&
         !isSaidBy(line, facts)
     )
+    .slice(0, mostLines);
+
+export const datesBeside = (settledText: string): readonly string[] =>
+  linesOf(settledText)
+    .filter((line) => line.length <= longestLine && namesCalendarDate(line))
     .slice(0, mostLines);
 
 const isByTheTap = (sentence: string) =>

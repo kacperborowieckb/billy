@@ -2,6 +2,7 @@ import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 
 import {
+  dateLineOf,
   offeredDates,
   queryOf,
 } from "../../browser-trial/booking-site/booking-offer.ts";
@@ -16,6 +17,7 @@ import { BrowserEngine } from "../../src/browser/browser-engine.ts";
 import { contactDetailMaskOf } from "../../src/contact-details/contact-detail-mask.ts";
 import type { ContactDetail } from "../../src/contact-details/contact-details.ts";
 import { formCardOf } from "../../src/form-send/form-card.ts";
+import { resultOnPage } from "../../src/form-send/result-page.ts";
 import { sendForm } from "../../src/form-send/send-form.ts";
 import type { SendResult } from "../../src/form-send/send-outcome.ts";
 import { notSentTextOf, sentTextOf } from "../../src/form-send/send-texts.ts";
@@ -26,6 +28,7 @@ import type {
   PreparedForm,
 } from "../../src/prepared-form/prepared-form.ts";
 import type { SavedStep } from "../../src/prepared-form/saved-path.ts";
+import { localDayNow } from "../../src/time/local-day.ts";
 
 const date = offeredDates()[0] ?? "";
 const detailsUrl = `${bookingSiteUrl}/details?${queryOf({ date, time: "19:00", people: "2" })}`;
@@ -33,6 +36,7 @@ const contactUrl = `${bookingSiteUrl}/contact`;
 const terms = "Terms: You can cancel free of charge until 24 hours before.";
 
 const facts: readonly FormFact[] = [
+  { kind: "date", quote: dateLineOf(date) },
   { kind: "time", quote: "Time: 19:00" },
   { kind: "people", quote: "People: 2" },
   { kind: "place", quote: "Place: Under the Oak, 5 Long Street" },
@@ -85,6 +89,7 @@ const preparedOn = Effect.fnUntraced(function* preparedOn(errand: Errand) {
       look,
       errand: errand.text === undefined ? {} : { text: errand.text },
       locale: "en-GB",
+      today: yield* localDayNow("UTC"),
       path,
       pathOnAddress: [],
       buttonThatNeedsData: undefined,
@@ -158,6 +163,7 @@ describe(sendForm, { timeout: 30_000 }, () => {
     expect(card).toBe(
       [
         "Send this to booking.test?",
+        `- ${dateLineOf(date)}`,
         "- Time: 19:00",
         "- People: 2",
         "- Place: Under the Oak, 5 Long Street",
@@ -341,5 +347,71 @@ describe(sendForm, { timeout: 30_000 }, () => {
 
     expect(result._tag).toBe("NotSent");
     expect(sent).toEqual([]);
+  });
+});
+
+const pageWith = (text: string) => ({
+  url: detailsUrl,
+  title: "",
+  text,
+  parts: [text],
+  settledText: text,
+  elements: [],
+});
+
+describe("the answer of the site", () => {
+  const submitButton = {
+    kind: "button",
+    name: "Confirm",
+    occurrence: 0,
+  } as const;
+  const answerTo = (text: string) =>
+    resultOnPage(pageWith(text), {
+      before: pageWith("Your details"),
+      submit: submitButton,
+      isConfirmedLater: false,
+      isOnlyText: false,
+      mask: (line) => line,
+    }).answer;
+
+  it.each([
+    "This time is already booked. Please choose another time.",
+    "This table was just booked by another guest. Choose another time.",
+    "19:00 is booked.",
+    "Cards are accepted.",
+    "Ten termin jest już zarezerwowany. Wybierz inny termin.",
+    "Dieser Tisch ist bereits reserviert. Bitte wählen Sie eine andere Zeit.",
+    "Your table is reserved for 10 minutes. Pay the deposit of 50 PLN to continue.",
+  ])("does not read a confirmation in: %s", (text) => {
+    expect(answerTo(text)).toBe("unconfirmed");
+  });
+
+  it.each([
+    "Your table is booked.",
+    "Twoja rezerwacja została potwierdzona.",
+    "Dziękujemy za rezerwację.",
+    "Ihre Reservierung wurde bestätigt.",
+  ])("reads a confirmation in: %s", (text) => {
+    expect(answerTo(text)).toBe("confirmed");
+  });
+});
+
+describe("a page that shows no calendar date", () => {
+  it("binds the form to the day on which it was prepared", async () => {
+    const { result, received } = await send({
+      change: (form) => ({ ...form, onlyOnDay: "2026-01-01" }),
+    });
+    expect(result._tag).toBe("NotSent");
+    expect(received).toHaveLength(0);
+  });
+
+  it("shows the date line of the page when no fact has it", async () => {
+    const { card } = await send({
+      errand: {
+        ...booking,
+        facts: facts.filter(({ kind }) => kind !== "date"),
+      },
+    });
+    expect(card).toContain(`- ${dateLineOf(date)}`);
   });
 });

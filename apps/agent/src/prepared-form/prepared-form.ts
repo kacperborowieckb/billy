@@ -43,6 +43,7 @@ export const PreparedFormSchema = Schema.Struct({
   choicesToCheck: Schema.Array(Schema.String),
   hasUnclearChoice: Schema.Boolean,
   question: Schema.optionalKey(Schema.String),
+  onlyOnDay: Schema.optionalKey(Schema.String),
   linkKeepsChoices: Schema.Boolean,
   locale: Schema.String,
   submit: SavedElementSchema,

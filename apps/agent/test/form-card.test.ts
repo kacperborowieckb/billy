@@ -1,6 +1,7 @@
 import { runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { dateLineOf } from "../browser-trial/booking-site/booking-offer.ts";
 import type { SiteSwitch } from "../browser-trial/booking-site/booking-record.ts";
 import { finishJobToolName } from "../src/background-job/job-turn-tools.ts";
 import { stopBackgroundJobToolName } from "../src/background-job/stop-background-job-tool-name.ts";
@@ -12,6 +13,7 @@ import {
   agentOf,
   bookingCard,
   bookingCardFacts,
+  date,
   cardNumber,
   detailsUrlAt,
   endQuietly,
@@ -50,6 +52,7 @@ const cardsText = "This is ready. Nothing is sent before you tap.";
 
 const twoOptionsCard = [
   "Which one do I send to booking.test?",
+  `- ${dateLineOf(date)}`,
   "- People: 2",
   "- Place: Under the Oak, 5 Long Street",
   "- Price: 40 zł for each person",

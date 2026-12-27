@@ -3,6 +3,7 @@ import { Effect } from "effect";
 import { expect, vi } from "vitest";
 
 import {
+  dateLineOf,
   offeredDates,
   queryOf,
 } from "../browser-trial/booking-site/booking-offer.ts";
@@ -72,6 +73,7 @@ export const endQuietly = (form: number) =>
   step(finishJobToolName, { result: [{ form }] });
 
 const bookingFacts = (time: string) => [
+  { kind: "date", quote: dateLineOf(date) },
   { kind: "time", quote: `Time: ${time}` },
   { kind: "people", quote: "People: 2" },
   { kind: "place", quote: "Place: Under the Oak, 5 Long Street" },
@@ -247,6 +249,7 @@ export const bookingCard = (changed: Partial<typeof bookingCardFacts> = {}) => {
   const { time, place, price, terms } = { ...bookingCardFacts, ...changed };
   return [
     "Send this to booking.test?",
+    `- ${dateLineOf(date)}`,
     `- ${time}`,
     "- People: 2",
     `- ${place}`,

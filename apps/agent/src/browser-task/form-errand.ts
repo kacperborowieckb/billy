@@ -9,6 +9,7 @@ import type {
   FormFact,
   FormStopReason,
 } from "../prepared-form/prepared-form.ts";
+import { localDayNow } from "../time/local-day.ts";
 import type { HandOverMove, PrepareFormMove } from "./browser-moves.ts";
 import { pageOf } from "./browser-task-end.ts";
 import { isBlockReason } from "./browser-task-result.ts";
@@ -53,7 +54,11 @@ const stoppedFormEnd = (
 
 export const prepare = Effect.fnUntraced(function* prepare(
   state: TaskState,
-  { errand, locale }: Pick<FormSituation, "errand" | "locale">,
+  {
+    errand,
+    locale,
+    timeZone,
+  }: Pick<FormSituation, "errand" | "locale"> & { readonly timeZone: string },
   move: PrepareFormMove
 ): Effect.fn.Return<BrowserTaskEnd | undefined, BrowserFailed> {
   if (state.look === undefined) {
@@ -73,6 +78,7 @@ export const prepare = Effect.fnUntraced(function* prepare(
     look,
     errand,
     locale,
+    today: yield* localDayNow(timeZone),
     path: state.path,
     pathOnAddress: state.pathOnAddress,
     buttonThatNeedsData: buttonThatNeedsData(state.stoppedSend),
