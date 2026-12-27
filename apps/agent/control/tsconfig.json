@@ -19,6 +19,7 @@
   "include": ["."],
   "exclude": [
     "browser-task-worker.ts",
+    "local-chrome-worker.ts",
     "dev-worker.ts",
     "fake-ai-worker.ts",
     "fake-metrics-worker.ts",

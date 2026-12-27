@@ -1,6 +1,7 @@
 import type { TakenPicture } from "../background-job/taken-pictures.ts";
 import { markUntrustedContent } from "../notes/note.ts";
 import { pageHostOf } from "../page-read/page-url.ts";
+import type { FormFact, FormReport } from "../prepared-form/prepared-form.ts";
 import {
   blockReasonTexts,
   commitReasonTexts,
@@ -13,6 +14,24 @@ const pictureAnswerNotice =
 
 const quotesNotice =
   "The quotes are the exact text of the last page, and the answer says which of them belong together. Write the result only from them, and name the URL as the source. The site can have more results than the last page showed, so never say that there are no others.";
+
+const formNotice = (form: number) =>
+  `Code wrote the message about this for the Owner: it gives the facts, what is left to do, and the link. The Owner reads it word for word, so a text of yours about the form only repeats it. When the job is only about the form, the full result of the job is [{"form": ${form}}]. Nothing is sent and nothing is booked. Do not start this task again.`;
+
+const factsOf = (facts: readonly FormFact[]) =>
+  facts.map(({ kind, quote }) => ({
+    kind,
+    quote: markUntrustedContent(quote),
+  }));
+
+const formOutputOf = (result: BrowserTaskResult) => {
+  if (result.outcome === "prepared") {
+    return { preparedForms: result.forms.map(({ facts }) => factsOf(facts)) };
+  }
+  return "ready" in result && result.ready !== undefined
+    ? { ready: factsOf(result.ready) }
+    : {};
+};
 
 const noticeOf = (result: BrowserTaskResult) => {
   switch (result.outcome) {
@@ -28,6 +47,9 @@ const noticeOf = (result: BrowserTaskResult) => {
     case "needs_owner": {
       return `The task stopped before a step that only the Owner can do. ${commitReasonTexts[result.reason]} Tell the Owner this reason and give the URL, so that they can continue themselves. Do not start the task again for this step.`;
     }
+    case "prepared": {
+      return "The form is ready for the Owner, and nothing is sent.";
+    }
     case "failed": {
       return `The task failed, so there is no answer from the site. ${failureReasonTexts[result.reason]} Tell the Owner this reason${result.page === undefined ? "" : " and give the URL, so that they can continue themselves"}. Never answer as if you had seen the page.`;
     }
@@ -39,7 +61,8 @@ const noticeOf = (result: BrowserTaskResult) => {
 
 export const browserTaskOutputOf = (
   result: BrowserTaskResult,
-  pictures: readonly TakenPicture[]
+  pictures: readonly TakenPicture[],
+  form?: number
 ) => ({
   outcome: result.outcome,
   ...("reason" in result ? { reason: result.reason } : {}),
@@ -62,8 +85,10 @@ export const browserTaskOutputOf = (
           caption: markUntrustedContent(caption),
         })),
       }),
+  ...formOutputOf(result),
+  ...(form === undefined ? {} : { form }),
   steps: result.steps,
-  notice: noticeOf(result),
+  notice: form === undefined ? noticeOf(result) : formNotice(form),
 });
 
 export type BrowserTaskOutput = ReturnType<typeof browserTaskOutputOf>;
@@ -89,6 +114,38 @@ export const ownerCaptionOf = (
     }
     case "needs_owner": {
       return `I stopped here. ${commitReasonTexts[result.reason]} Continue yourself: ${url}`;
+    }
+    case "prepared": {
+      return url;
+    }
+    default: {
+      return result satisfies never;
+    }
+  }
+};
+
+export const formReportOf = (
+  result: BrowserTaskResult
+): FormReport | undefined => {
+  switch (result.outcome) {
+    case "prepared": {
+      return { _tag: "Prepared", forms: result.forms };
+    }
+    case "blocked":
+    case "needs_owner": {
+      const { page, reason, ready = [] } = result;
+      return {
+        _tag: "Stopped",
+        url: page.url,
+        host: pageHostOf(page.url),
+        reason,
+        ready,
+      };
+    }
+    case "found":
+    case "not_found":
+    case "failed": {
+      return undefined;
     }
     default: {
       return result satisfies never;

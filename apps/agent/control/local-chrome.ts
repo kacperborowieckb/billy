@@ -41,12 +41,15 @@ const killGroupOf = ({ pid, exitCode, signalCode }: ChildProcess) => {
 
 const removeAll = { recursive: true, force: true, maxRetries: 5 };
 
-const hostRulesOf = (hosts: readonly string[], port: number) =>
+const hostRulesOf = ({ hosts, port }: TestSites) =>
   [
     ...hosts.map((host) => `MAP ${host}:80 127.0.0.1:${port}`),
     "MAP * ~NOTFOUND",
     "EXCLUDE 127.0.0.1",
   ].join(", ");
+
+const secureOriginsOf = ({ hosts }: TestSites) =>
+  hosts.map((host) => `http://${host}`).join(",");
 
 const devtoolsHostOf = async (output: NodeJS.ReadableStream) => {
   for await (const line of createInterface({ input: output })) {
@@ -59,8 +62,25 @@ const devtoolsHostOf = async (output: NodeJS.ReadableStream) => {
   throw new Error("Google Chrome ended before it opened its DevTools");
 };
 
+interface TestSites {
+  readonly hosts: readonly string[];
+  readonly port: number;
+}
+
+export const realWeb = "web";
+
+type ReachedSites = TestSites | typeof realWeb;
+
+const reachFlagsOf = (sites: ReachedSites) =>
+  sites === realWeb
+    ? []
+    : [
+        `--host-resolver-rules=${hostRulesOf(sites)}`,
+        `--unsafely-treat-insecure-origin-as-secure=${secureOriginsOf(sites)}`,
+      ];
+
 const launchChrome = async (
-  hostRules: string,
+  sites: ReachedSites,
   { timeZone, locale }: ChromeStart
 ) => {
   const profile = await mkdtemp(path.join(tmpdir(), "billy-local-chrome-"));
@@ -70,12 +90,13 @@ const launchChrome = async (
       "--headless=new",
       "--no-first-run",
       "--no-default-browser-check",
+      "--disable-features=Reporting",
       "--remote-debugging-port=0",
       `--user-data-dir=${profile}`,
       `--lang=${locale}`,
       `--accept-lang=${locale}`,
       "--window-size=1366,900",
-      `--host-resolver-rules=${hostRules}`,
+      ...reachFlagsOf(sites),
       "about:blank",
     ],
     {
@@ -140,12 +161,12 @@ const passMessagesOf = async (
 };
 
 class LocalChromes {
-  readonly #hostRules: string;
+  readonly #sites: ReachedSites;
   readonly #running = new Map<string, LocalChrome>();
   readonly #connections = new Map<string, WebSocket>();
 
-  constructor(hostRules: string) {
-    this.#hostRules = hostRules;
+  constructor(sites: ReachedSites) {
+    this.#sites = sites;
   }
 
   async closeAll() {
@@ -203,7 +224,7 @@ class LocalChromes {
   }
 
   async #start(options: ChromeStart) {
-    const chrome = await launchChrome(this.#hostRules, options);
+    const chrome = await launchChrome(this.#sites, options);
     const id = randomUUID();
     this.#running.set(id, chrome);
     return id;
@@ -215,15 +236,11 @@ class LocalChromes {
   }
 }
 
-export const startLocalChromes = Effect.fnUntraced(function* startLocalChromes({
-  hosts,
-  port: sitePort,
-}: {
-  readonly hosts: readonly string[];
-  readonly port: number;
-}) {
+export const startLocalChromes = Effect.fnUntraced(function* startLocalChromes(
+  sites: ReachedSites
+) {
   const chromes = yield* Effect.acquireRelease(
-    Effect.sync(() => new LocalChromes(hostRulesOf(hosts, sitePort))),
+    Effect.sync(() => new LocalChromes(sites)),
     (running) => Effect.promise(() => running.closeAll())
   );
   const port = yield* startLocalServer(async (request, response) => {

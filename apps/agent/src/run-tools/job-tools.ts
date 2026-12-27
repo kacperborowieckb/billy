@@ -189,7 +189,11 @@ export const longWorkTools: readonly ToolDeclaration[] = [
           ownerTimeZone: ownerTimeZoneOf(run.services),
           reachedCostLimit: reachedCostLimitOf(run),
         },
-        { ...scope, sendsPictures: run.facts.sendsPictures === true }
+        {
+          ...scope,
+          sendsPictures: run.facts.sendsPictures === true,
+          preparesForms: run.facts.preparesForms === true,
+        }
       );
     },
   },
@@ -259,9 +263,9 @@ export const stepTools: readonly ToolDeclaration[] = [
         pageResearchOf(run)
       );
       return finishJobTool((finished) =>
-        backgroundJobs.pictures.ofJob(jobId).pipe(
-          Effect.map((taken) =>
-            Option.fromUndefinedOr(refusalOfFinished(finished, taken))
+        backgroundJobs.madeForOwner(jobId).pipe(
+          Effect.map((made) =>
+            Option.fromUndefinedOr(refusalOfFinished(finished, made))
           ),
           Effect.flatMap(
             Option.match({

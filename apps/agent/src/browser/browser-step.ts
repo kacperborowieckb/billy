@@ -6,7 +6,10 @@ const element = Schema.Int;
 
 export const BrowserStepSchema = Schema.Union([
   Schema.TaggedStruct("Open", { url: PageUrl }),
-  Schema.TaggedStruct("Click", { element }),
+  Schema.TaggedStruct("Click", {
+    element,
+    stopsSending: Schema.optionalKey(Schema.Literal(true)),
+  }),
   Schema.TaggedStruct("Type", { element, text: Schema.String }),
   Schema.TaggedStruct("Choose", { element, option: Schema.String }),
   Schema.TaggedStruct("Scroll", {

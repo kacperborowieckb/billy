@@ -8,6 +8,7 @@ const look: BrowserLook = {
   url: "https://site.test/flats/1",
   title: "Flat",
   text: "Photos of the flat",
+  settledText: "Photos of the flat",
   parts: [],
   elements: [],
 };

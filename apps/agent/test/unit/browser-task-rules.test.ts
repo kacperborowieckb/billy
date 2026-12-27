@@ -83,11 +83,13 @@ const click = (number: number) => ({ _tag: "Click", element: number }) as const;
 
 describe("what the model says about a click", () => {
   it("makes a step stricter and never less strict", () => {
-    expect(classOfStep(click(1), { elements }, true)).toEqual({
+    expect(
+      classOfStep(click(1), { elements }, { modelSaysItSends: true })
+    ).toEqual({
       _tag: "Commit",
       reason: "unknown_effect",
     });
-    expect(classOfStep(click(3), { elements }, false)).toEqual({
+    expect(classOfStep(click(3), { elements }, {})).toEqual({
       _tag: "Commit",
       reason: "sends_form",
     });

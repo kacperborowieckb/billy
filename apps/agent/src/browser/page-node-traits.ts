@@ -77,10 +77,20 @@ export const isCrossedOut = ({ layout }: PageNode) =>
 export const hasPointer = ({ layout }: PageNode) =>
   layout?.styles.cursor === "pointer";
 
+const chosenClass = /(?:^|[\s_-])(?:selected|chosen)(?=$|\s)/iu;
+
+const refusedClass = /(?:not|un|non)[_-]?(?:selected|chosen)/iu;
+
+const isChosenByClass = (node: PageNode) => {
+  const names = node.attributes.get("class") ?? "";
+  return chosenClass.test(names) && !refusedClass.test(names);
+};
+
 export const isSelected = (node: PageNode) => {
   const current = node.attributes.get("aria-current");
   return (
     node.checked ||
+    isChosenByClass(node) ||
     ["aria-selected", "aria-checked", "aria-pressed"].some((name) =>
       attributeIs(node, name, "true")
     ) ||

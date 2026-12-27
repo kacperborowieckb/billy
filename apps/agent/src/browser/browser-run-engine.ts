@@ -27,6 +27,7 @@ const facts: BrowserEngineFacts = {
   name: "browser-run",
   hourCostUsd: defaultBehaviorConfig.browserRunHourCostUsd,
   signsRequests: true,
+  canStopSending: false,
   failureReasons: browserFailureReasons,
 };
 
@@ -63,7 +64,10 @@ const openTab = async (
   visitor: BrowserVisitor,
   excludedSites: ExcludedSites
 ) => {
-  const tab = await BrowserTab.open(connection, excludedSites);
+  const tab = await BrowserTab.open(connection, {
+    excludedSites,
+    canStopSending: false,
+  });
   await tab.present(visitor);
   return browserSessionOf(new BrowserTabSession(tab));
 };

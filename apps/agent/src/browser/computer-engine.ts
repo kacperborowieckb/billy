@@ -18,6 +18,7 @@ const facts: BrowserEngineFacts = {
   name: "computer",
   hourCostUsd: defaultBehaviorConfig.ownerComputerHourCostUsd,
   signsRequests: false,
+  canStopSending: true,
   failureReasons: browserFailureReasons.filter(
     (reason) => reason !== "rate_limited"
   ),

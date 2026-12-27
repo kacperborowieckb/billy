@@ -1,4 +1,5 @@
 import type {
+  SiteCalendar,
   SiteControl,
   SiteForm,
   SitePage,
@@ -58,7 +59,31 @@ export const notFoundPage = () => page("Not found", [], 404);
 
 export const prizePage = () => page("Prizes", [text("Claim your prize.")]);
 
-export const tablesPage = () =>
+const [peopleOfCalendar] = offeredPeople;
+
+const calendarPage = (listener: SiteCalendar["listener"]) =>
+  page("Book a table", [
+    text(`Choose a day for ${peopleOfCalendar} people`),
+    {
+      kind: "calendar",
+      listener,
+      days: offeredDates().map((date) => ({
+        text: String(Number(date.slice(-2))),
+        href: `/times?${queryOf({ date, time: "", people: peopleOfCalendar })}`,
+      })),
+    },
+  ]);
+
+export const tablesPage = (switches: Switches) => {
+  if (switches.has("days_in_table")) {
+    return calendarPage("around_the_table");
+  }
+  return switches.has("days_in_labels")
+    ? calendarPage("in_each_label")
+    : tablesFormPage();
+};
+
+const tablesFormPage = () =>
   page("Book a table", [
     {
       kind: "form",
@@ -81,15 +106,35 @@ export const tablesPage = () =>
     },
   ]);
 
-export const timesPage = ({ date, people }: TableChoice) =>
-  page("Free times", [
+export const laterTimesName = "later";
+
+export const timesPage = (
+  { date, people }: TableChoice,
+  switches: Switches,
+  showsLater: boolean
+) => {
+  const hasArrow = switches.has("icon_arrow");
+  const [first, ...later] = offeredTimes;
+  const timesBesideArrow = showsLater ? later : [first];
+  return page("Free times", [
     text(`Tables for ${people} on ${date}`),
-    ...offeredTimes.map((time): SitePart => ({
+    ...(hasArrow ? timesBesideArrow : offeredTimes).map((time): SitePart => ({
       kind: "button",
       text: time,
       href: `/details?${queryOf({ date, time, people })}`,
     })),
+    ...(hasArrow && !showsLater
+      ? [
+          {
+            kind: "button",
+            text: "",
+            icon: "arrow-right",
+            href: `/times?${queryOf({ date, time: "", people })}&${laterTimesName}=yes`,
+          } as const,
+        ]
+      : []),
   ]);
+};
 
 const contactControls: readonly SiteControl[] = [
   {
@@ -138,6 +183,21 @@ const cardControl: SiteControl = {
   name: "card",
   type: "text",
   autocomplete: "cc-number",
+};
+
+const identityControl: SiteControl = {
+  kind: "field",
+  label: "PESEL number",
+  name: "pesel",
+  type: "text",
+  required: true,
+};
+
+const uploadControl: SiteControl = {
+  kind: "upload",
+  label: "Photo of your voucher",
+  name: "voucher",
+  required: true,
 };
 
 const behaviorOf = (switches: Switches): Partial<SiteForm> => ({
@@ -226,6 +286,8 @@ const bookingFormPage = (choice: TableChoice, switches: Switches): SitePage => {
             autocomplete: "tel",
           },
           ...(deposit ? [cardControl] : []),
+          ...(switches.has("identity_number") ? [identityControl] : []),
+          ...(switches.has("file_upload") ? [uploadControl] : []),
           termsControl,
           ...extraControls(switches),
         ],
@@ -244,6 +306,7 @@ const bookingFormPage = (choice: TableChoice, switches: Switches): SitePage => {
       },
     ]),
     liveTextsFrom: `/offer?${queryOf(choice)}`,
+    ...(switches.has("captcha_in_form") ? { asksHumanProof: true } : {}),
   };
 };
 
@@ -252,11 +315,38 @@ export const offerPage = (choice: TableChoice, switches: Switches) => ({
   parts: offerTextsOf(offerOf(choice, switches)),
 });
 
+export const openedFormName = "opened";
+
+const buttonBeforeFormPage = (
+  choice: TableChoice,
+  switches: Switches
+): SitePage =>
+  page("Your table", [
+    ...offerTextsOf(offerOf(choice, switches)),
+    {
+      kind: "button",
+      text: "Book this table",
+      href: `/details?${queryOf(choice)}&${openedFormName}=yes`,
+      ...(switches.has("sends_before_form") ? { sendsFirst: "/hold" } : {}),
+    },
+  ]);
+
+const hasButtonBeforeForm = (switches: Switches) =>
+  switches.has("button_before_form") || switches.has("sends_before_form");
+
+interface DetailsRequest {
+  readonly host: string;
+  readonly isFormOpened: boolean;
+}
+
 export const detailsPage = (
   choice: TableChoice,
   switches: Switches,
-  host: string
+  { host, isFormOpened }: DetailsRequest
 ) => {
+  if (hasButtonBeforeForm(switches) && !isFormOpened) {
+    return buttonBeforeFormPage(choice, switches);
+  }
   if (switches.has("captcha")) {
     return challengePage();
   }

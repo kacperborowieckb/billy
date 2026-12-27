@@ -217,14 +217,13 @@ const resultMessageOf = Effect.fnUntraced(function* resultMessageOf(
   finished: FinishedJob,
   hasCards: boolean
 ) {
-  const { pictures } = yield* BackgroundJobs;
   const pageItems = pageItemsOf(yield* pagesToSendOf(turn.job.jobId));
-  const taken = yield* pictures.ofJob(turn.job.jobId);
+  const made = yield* (yield* BackgroundJobs).madeForOwner(turn.job.jobId);
   const expired = yield* expiredCallsOf(turn);
-  const items = itemsOfFinishedJob(finished, taken, expired);
+  const items = itemsOfFinishedJob(finished, made, expired);
   return {
     kind: "result",
-    text: writtenTextOf(finished, taken, expired),
+    text: writtenTextOf(finished, made, expired),
     items:
       hasCards && !items.some(isTextItem)
         ? [...items, { text: resultCardsText }, ...pageItems]

@@ -4,6 +4,7 @@ import type {
   BrowserLook,
   PagePart,
 } from "../browser/browser-look.ts";
+import { isClickedWithSendingStopped } from "./step-class.ts";
 
 const shareOfPageEnd = 0.25;
 
@@ -13,6 +14,21 @@ const numberMark = /\[\d+(?: [^\]\n]*)?\] ?/gu;
 
 const stopsMark = "stops";
 
+const carefulMark = "careful";
+
+type WarningOf = (element: BrowserElement) => readonly string[];
+
+const warningIn =
+  (elements: readonly BrowserElement[], canStopSending: boolean): WarningOf =>
+  (element) => {
+    if (element.tapReason === undefined) {
+      return [];
+    }
+    return canStopSending && isClickedWithSendingStopped(element, elements)
+      ? [carefulMark]
+      : [stopsMark];
+  };
+
 const quoted = (text: string) => JSON.stringify(text);
 
 const statesText = (states: BrowserElement["states"]) => {
@@ -20,16 +36,8 @@ const statesText = (states: BrowserElement["states"]) => {
   return shown.length === 0 ? "" : ` (${shown.join(", ")})`;
 };
 
-const detailedMarkOf = ({
-  number,
-  kind,
-  name,
-  states,
-  value,
-  options,
-  asksFor,
-  tapReason,
-}: BrowserElement) => {
+const detailedMarkOf = (element: BrowserElement, warningOf: WarningOf) => {
+  const { number, kind, name, states, value, options, asksFor } = element;
   const details = [
     `${number} ${kind} ${quoted(name)}${statesText(states)}`,
     ...(value === undefined ? [] : [`value ${quoted(value)}`]),
@@ -43,7 +51,7 @@ const detailedMarkOf = ({
             .join(", ")}`,
         ]),
     ...(asksFor === undefined ? [] : [`asks for personal data: ${asksFor}`]),
-    ...(tapReason === undefined ? [] : [stopsMark]),
+    ...warningOf(element),
   ].join("; ");
   return `[${details}] `;
 };
@@ -71,21 +79,25 @@ const textAfter = (
 const isClickedOnly = ({ kind }: BrowserElement) =>
   kind === "link" || kind === "button";
 
-const markOf = (element: BrowserElement, following: string) => {
+const markOf = (
+  element: BrowserElement,
+  following: string,
+  warningOf: WarningOf
+) => {
   const { number, kind, name, states } = element;
   if (kind === "link" && name === "") {
     return "";
   }
   const showsItsName = name !== "" && following.startsWith(plainTextOf(name));
   if (!isClickedOnly(element) || !showsItsName) {
-    return detailedMarkOf(element);
+    return detailedMarkOf(element, warningOf);
   }
   if (!isUsable(states)) {
     return "";
   }
   const notes = [
     ...(states.includes("selected") ? ["selected"] : []),
-    ...(element.tapReason === undefined ? [] : [stopsMark]),
+    ...warningOf(element),
   ];
   return `[${[number, ...notes].join(" ")}] `;
 };
@@ -126,8 +138,10 @@ const cutMiddle = (text: string, maxCharacters: number) => {
 
 export const pageViewOf = (
   { parts, elements }: Pick<BrowserLook, "parts" | "elements">,
-  maxCharacters: number
+  maxCharacters: number,
+  canStopSending = false
 ) => {
+  const warningOf = warningIn(elements, canStopSending);
   const byNumber = new Map(
     elements.map((element) => [element.number, element])
   );
@@ -139,7 +153,11 @@ export const pageViewOf = (
       const element = byNumber.get(part);
       return element === undefined
         ? ""
-        : markOf(element, textAfter(parts, index, element.name.length));
+        : markOf(
+            element,
+            textAfter(parts, index, element.name.length),
+            warningOf
+          );
     })
     .join("");
   return cutMiddle(view, maxCharacters);

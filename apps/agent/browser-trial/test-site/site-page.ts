@@ -24,6 +24,8 @@ export interface SiteButton extends Marks {
   readonly text: string;
   readonly laterText?: string;
   readonly href?: string;
+  readonly sendsFirst?: string;
+  readonly icon?: "arrow-right";
 }
 
 export interface SiteField {
@@ -34,12 +36,14 @@ export interface SiteField {
   readonly autocomplete?: string;
   readonly value?: string;
   readonly suggestion?: string;
+  readonly required?: true;
 }
 
 export interface SiteUpload {
   readonly kind: "upload";
   readonly label: string;
   readonly name: string;
+  readonly required?: true;
 }
 
 export interface SiteSelect {
@@ -81,7 +85,24 @@ export interface SiteFrame {
   readonly address: string;
 }
 
-export type SitePart = SiteText | SiteLink | SiteButton | SiteForm | SiteFrame;
+export interface SiteDay {
+  readonly text: string;
+  readonly href: string;
+}
+
+export interface SiteCalendar {
+  readonly kind: "calendar";
+  readonly listener: "around_the_table" | "in_each_label";
+  readonly days: readonly SiteDay[];
+}
+
+export type SitePart =
+  | SiteText
+  | SiteLink
+  | SiteButton
+  | SiteForm
+  | SiteFrame
+  | SiteCalendar;
 
 export interface SitePage {
   readonly status: number;
@@ -89,6 +110,8 @@ export interface SitePage {
   readonly parts: readonly SitePart[];
   readonly redirectTo?: string;
   readonly liveTextsFrom?: string;
+  readonly script?: string;
+  readonly asksHumanProof?: true;
   readonly later?: SitePage | { readonly redirectTo: string };
 }
 

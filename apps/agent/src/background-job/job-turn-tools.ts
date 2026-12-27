@@ -32,11 +32,21 @@ export const PlacedPictureSchema = Schema.Struct({
 
 export type PlacedPicture = typeof PlacedPictureSchema.Type;
 
+export const PlacedFormSchema = Schema.Struct({
+  form: Schema.Int.pipe(
+    Schema.annotate({
+      description:
+        "The number of a form of this job. Code puts the message that it wrote about the form here.",
+    })
+  ),
+});
+
 const ResultItemSchema = Schema.Union([
   Schema.Struct({
     text: Schema.String.pipe(Schema.check(Schema.isPattern(/\S/u))),
   }),
   PlacedPictureSchema,
+  PlacedFormSchema,
   Schema.Struct({
     album: Schema.Array(PlacedPictureSchema).pipe(
       Schema.check(Schema.isMinLength(2)),
@@ -57,7 +67,7 @@ export const FinishJobInput = Schema.Struct({
     Schema.Array(ResultItemSchema).pipe(Schema.check(Schema.isMinLength(1))),
   ]).pipe(
     Schema.annotate({
-      description: `The result as the Owner gets it: one text, or a list of texts, pictures, and albums that code sends in your order. ${resultRule}`,
+      description: `The result as the Owner gets it: one text, or a list of texts, pictures, albums, and forms that code sends in your order. ${resultRule}`,
     })
   ),
   leaveOutPictures: Schema.optionalKey(
@@ -85,7 +95,7 @@ export const finishJobTool = (
 ) =>
   outcomeTool({
     description:
-      "End the job with its result. Code sends the result to the Owner, with the card of the calls of this step that wait for the Owner's tap, and keeps the result as a File. Code sends each page that this job made with the result. When the job took pictures, choose the form that gives the Owner the most: a text alone, a picture that is the whole answer, pictures with comments between texts, or an album. A picture that you do not place is left out.",
+      "End the job with its result. Code sends the result to the Owner, with the card of the calls of this step that wait for the Owner's tap, and keeps the result as a File. Code sends each page that this job made with the result. When the job took pictures, choose the form that gives the Owner the most: a text alone, a picture that is the whole answer, pictures with comments between texts, or an album. A picture that you do not place is left out. When the job has a form, place it: code wrote what the Owner must know about it, so do not say it again. When you place no form, code sends each one after the result.",
     inputSchema: effectInputSchema(FinishJobInput),
     refusalOf,
   });

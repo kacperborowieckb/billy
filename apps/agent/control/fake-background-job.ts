@@ -7,6 +7,7 @@ import { readFilePagesToolName } from "../src/file/read-file-pages-tool-name.ts"
 import { logWorkToolName } from "../src/work-log/work-log-values.ts";
 import {
   fakeBrowseJobMessage,
+  fakeFormJobMessage,
   fakeShowJobMessage,
 } from "./fake-browser-task.ts";
 import type { ChatCompletionBodySchema } from "./fake-completion.ts";
@@ -49,6 +50,7 @@ const fakeJobModes = [
   "note",
   "browse",
   "show",
+  "form",
   "wait",
   "part",
   "page",
@@ -118,7 +120,7 @@ const fakeJobPlanOf = (jobContext: string) => {
   const lines = jobContext.split("\n");
   const goal =
     lines[lines.findIndex((line) => line.startsWith(goalLabelStart)) + 1] ?? "";
-  const [mode = "", fileWords = ""] = goal
+  const [mode = "", fileWords = "", formText] = goal
     .slice(fakeJobPrefix.length)
     .split("|");
   const sentFileIds =
@@ -129,6 +131,7 @@ const fakeJobPlanOf = (jobContext: string) => {
   return {
     mode: fakeJobModes.find((known) => known === mode) ?? "summarize",
     fileWords,
+    formText,
     sentFileId: sentFileIds[0],
   };
 };
@@ -263,13 +266,16 @@ const fakeJobTurnMessage = (messages: Messages) => {
   if (jobContext.includes(fakeJobWatchPrefix)) {
     return watchResultMessage(jobContext);
   }
-  const { mode, fileWords, sentFileId } = fakeJobPlanOf(jobContext);
+  const { mode, fileWords, formText, sentFileId } = fakeJobPlanOf(jobContext);
   const results = toolResultsOf(messages);
   if (mode === "browse") {
     return fakeBrowseJobMessage(fileWords, results[0]);
   }
   if (mode === "show") {
     return fakeShowJobMessage(fileWords, results[0]);
+  }
+  if (mode === "form") {
+    return fakeFormJobMessage(fileWords, formText, results[0]);
   }
   if (mode === "note") {
     return noteJobTurnMessage(fileWords, results);

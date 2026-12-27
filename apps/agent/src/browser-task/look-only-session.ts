@@ -8,7 +8,7 @@ import { classOfStep } from "./step-class.ts";
 import type { CommitReason } from "./step-class.ts";
 
 export type StepRun =
-  | { readonly _tag: "Ran" }
+  | { readonly _tag: "Ran"; readonly step: BrowserStep }
   | { readonly _tag: "Refused"; readonly reason: CommitReason };
 
 export interface LookOnlySession {
@@ -18,11 +18,14 @@ export interface LookOnlySession {
   readonly picture: Effect.Effect<PagePicture, BrowserFailed>;
   readonly run: (
     step: BrowserStep,
-    modelSaysItSends?: boolean
+    modelSaysItSends: boolean
   ) => Effect.Effect<StepRun, BrowserFailed>;
 }
 
-export const lookOnlySessionOf = (session: BrowserSession): LookOnlySession => {
+export const lookOnlySessionOf = (
+  session: BrowserSession,
+  canStopSending: boolean
+): LookOnlySession => {
   let lastLook: Pick<BrowserLook, "elements"> = { elements: [] };
   return {
     look: (options) =>
@@ -36,10 +39,20 @@ export const lookOnlySessionOf = (session: BrowserSession): LookOnlySession => {
     picture: session.picture,
     run: (step, modelSaysItSends) =>
       Effect.suspend((): Effect.Effect<StepRun, BrowserFailed> => {
-        const stepClass = classOfStep(step, lastLook, modelSaysItSends);
-        return stepClass._tag === "Commit"
-          ? Effect.succeed({ _tag: "Refused", reason: stepClass.reason })
-          : session.run(step).pipe(Effect.as({ _tag: "Ran" } as const));
+        const stepClass = classOfStep(step, lastLook, {
+          modelSaysItSends,
+          canStopSending,
+        });
+        if (stepClass._tag === "Commit") {
+          return Effect.succeed({ _tag: "Refused", reason: stepClass.reason });
+        }
+        const safeStep: BrowserStep =
+          stepClass._tag === "LookWithSendingStopped" && step._tag === "Click"
+            ? { ...step, stopsSending: true }
+            : step;
+        return session
+          .run(safeStep)
+          .pipe(Effect.as({ _tag: "Ran", step: safeStep } as const));
       }),
   };
 };

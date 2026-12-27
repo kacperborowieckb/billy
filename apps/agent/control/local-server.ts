@@ -1,26 +1,43 @@
 import { once } from "node:events";
 import { createServer } from "node:http";
-import type { RequestListener } from "node:http";
+import type { IncomingMessage, RequestListener } from "node:http";
+import type { Duplex } from "node:stream";
 
 import { Effect } from "effect";
 
-export const startLocalServer = (listener: RequestListener) =>
+type UpgradeListener = (request: IncomingMessage, socket: Duplex) => void;
+
+export const startLocalServer = (
+  listener: RequestListener,
+  onUpgrade?: UpgradeListener
+) =>
   Effect.map(
     Effect.acquireRelease(
       Effect.promise(async () => {
         const server = createServer(listener);
+        const upgraded = new Set<Duplex>();
+        if (onUpgrade !== undefined) {
+          server.on("upgrade", (request, socket) => {
+            upgraded.add(socket);
+            socket.once("close", () => upgraded.delete(socket));
+            onUpgrade(request, socket);
+          });
+        }
         server.listen(0, "127.0.0.1");
         await once(server, "listening");
-        return server;
+        return { server, upgraded };
       }),
-      (server) =>
+      ({ server, upgraded }) =>
         Effect.promise(async () => {
+          for (const socket of upgraded) {
+            socket.destroy();
+          }
           server.closeAllConnections();
           server.close();
           await once(server, "close");
         })
     ),
-    (server) => {
+    ({ server }) => {
       const address = server.address();
       if (typeof address !== "object" || address === null) {
         throw new Error("The local server has no port");

@@ -9,6 +9,7 @@ import {
   backgroundJobs,
 } from "./background-job-schema.ts";
 import { deleteChangesOfJob } from "./job-change-rows.ts";
+import { deleteFormsOf } from "./job-forms.ts";
 import { endedContent } from "./job-rows.ts";
 import { everyInstanceIdOf } from "./job-runner-id.ts";
 import type { jobSteeringStore } from "./job-steering.ts";
@@ -40,10 +41,11 @@ export const forgottenJobsOf = ({
       })
       .pipe(
         Effect.tap((forgotten) =>
-          deletePartsOf(
-            database,
-            forgotten.map(({ jobId }) => jobId)
-          )
+          Effect.gen(function* deleteWorkOfForgotten() {
+            const jobIds = forgotten.map(({ jobId }) => jobId);
+            yield* deletePartsOf(database, jobIds);
+            yield* deleteFormsOf(database, jobIds);
+          })
         )
       );
 
@@ -67,6 +69,7 @@ export const forgottenJobsOf = ({
       yield* deleteChangesOfJob(database, jobId);
       yield* steering.deleteOfJob(jobId);
       yield* deletePicturesOf(database, [jobId]);
+      yield* deleteFormsOf(database, [jobId]);
       yield* files.deleteOfJob(jobId);
       yield* deleteUnaskedChangesOf(database, jobId);
       yield* database

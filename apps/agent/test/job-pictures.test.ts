@@ -371,7 +371,7 @@ describe("The pictures of a job", { timeout: 60_000 }, () => {
     const refusals = JSON.stringify(
       fakeJobModel.doGenerateCalls.at(-1)?.prompt
     );
-    expect(refusals).toContain("took no picture with the number 7");
+    expect(refusals).toContain("has no picture with the number 7");
     expect(refusals).toContain("Place each picture only one time");
   });
 

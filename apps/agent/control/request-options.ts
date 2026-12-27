@@ -1,4 +1,6 @@
+import type { SiteSwitch } from "../browser-trial/booking-site/booking-record.ts";
 import type { ReviewAnswer } from "../src/auto-review/reviewer.ts";
+import type { ChromeSites } from "./request-chrome.ts";
 import type { ReminderCheckMode } from "./worker-main.ts";
 
 export interface RequestOptions {
@@ -21,6 +23,9 @@ export interface RequestOptions {
   readonly reminderCheck?: ReminderCheckMode | undefined;
   readonly remoteBrowser?: boolean;
   readonly anthropicKey?: boolean;
+  readonly chrome?: ChromeSites | undefined;
+  readonly siteSwitches?: readonly SiteSwitch[];
+  readonly realModel?: boolean;
   readonly costLimit?: string | undefined;
   readonly failures?: boolean;
   readonly traces?: boolean;

@@ -19,6 +19,7 @@ export class PagePersonalData {
   readonly #page: SeenPage;
   readonly #ofForms = new Map<PageNode, PersonalDataKind[]>();
   readonly #formsWithSubmit = new Set<PageNode>();
+  readonly #numbersOfForms = new Map<PageNode, number>();
   #isAskedWithNoForm = false;
 
   constructor(page: SeenPage) {
@@ -80,6 +81,20 @@ export class PagePersonalData {
       around = around.parent;
     }
     return around;
+  }
+
+  numberOfFormOf(node: PageNode) {
+    const form = this.formOf(node);
+    if (form === undefined) {
+      return;
+    }
+    const known = this.#numbersOfForms.get(form);
+    if (known !== undefined) {
+      return known;
+    }
+    const number = this.#numbersOfForms.size + 1;
+    this.#numbersOfForms.set(form, number);
+    return number;
   }
 
   asksInForm(form: PageNode | undefined) {

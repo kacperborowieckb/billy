@@ -5,6 +5,7 @@ import { Config, Console, Data, Effect, Option, Schema, Stream } from "effect";
 import { Command, Flag } from "effect/cli";
 
 import { siteSwitches } from "../browser-trial/booking-site/booking-record.ts";
+import { ways } from "../browser-trial/booking-site/senders.ts";
 import { lookUps } from "../browser-trial/look-ups/look-ups.ts";
 import { sites } from "../browser-trial/sites.ts";
 import { testSitePath } from "../browser-trial/test-site/test-site.ts";
@@ -15,6 +16,7 @@ import {
   ContractLineSchema,
   LookAnswerSchema,
   lookRoute,
+  sendersRoute,
   SiteLineSchema,
   siteListRoute,
 } from "../browser-trial/trial-contract.ts";
@@ -264,6 +266,32 @@ const booking = Command.make(
   )
 );
 
+const senders = Command.make(
+  "senders",
+  {
+    ways: Flag.Literals("way", ways).pipe(
+      Flag.withDescription(
+        "Check only this way to send. The flag repeats. Without it, each way is checked."
+      ),
+      Flag.atLeast(0)
+    ),
+  },
+  ({ ways: chosen }) =>
+    Effect.gen(function* sendersCommand() {
+      const worker = yield* startLocalChromeTrialWorker;
+      const response = yield* post(worker, sendersRoute, { ways: chosen });
+      const lines = yield* linesOf(response, decodeBookingLine).pipe(
+        Stream.tap((line) => Console.log(renderContractLine(line))),
+        Stream.runCollect
+      );
+      yield* reportPassed(lines);
+    }).pipe(Effect.scoped)
+).pipe(
+  Command.withDescription(
+    "Prove with no model, on Google Chrome of this machine, that code stops each way to send data after a safe click. Each way runs one time with no block, where the booking site must get it, and one time with the block, where the site must get nothing, also after the session ends."
+  )
+);
+
 const decodeSiteLine = Schema.decodeUnknownEffect(
   Schema.fromJsonString(SiteLineSchema)
 );
@@ -364,6 +392,7 @@ export const browser = Command.make("browser").pipe(
     lookCommand,
     contract,
     booking,
+    senders,
     siteList,
     lookUpCommand,
   ])

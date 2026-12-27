@@ -1,0 +1,276 @@
+import { quotesNotUsableIn } from "../browser-task/page-quotes.ts";
+import type { BrowserElement, BrowserLook } from "../browser/browser-look.ts";
+import type { PersonalDataKind } from "../browser/personal-data.ts";
+import { contactDetailNames } from "../contact-details/contact-detail-names.ts";
+import { pageHostOf } from "../page-read/page-url.ts";
+import { asksForDeposit, namesExtra, namesTerms } from "./form-words.ts";
+import { choicesOf, choicesToCheck } from "./path-choices.ts";
+import type {
+  FormFact,
+  FormStopReason,
+  PreparedForm,
+} from "./prepared-form.ts";
+import { savedElementOf } from "./saved-path.ts";
+import type { SavedStep } from "./saved-path.ts";
+
+export interface FormToPrepare {
+  readonly facts: readonly FormFact[];
+  readonly submit: number;
+  readonly textField?: number;
+  readonly laterQuote?: string;
+}
+
+export interface FormErrand {
+  readonly text?: string;
+}
+
+export type PrepareResult =
+  | { readonly _tag: "Prepared"; readonly form: PreparedForm }
+  | { readonly _tag: "Refused"; readonly why: string }
+  | { readonly _tag: "Stopped"; readonly reason: FormStopReason };
+
+interface FormSituation {
+  readonly look: BrowserLook;
+  readonly errand: FormErrand;
+  readonly path: readonly SavedStep[];
+  readonly pathOnAddress: readonly SavedStep[];
+  readonly nextStepNeedsData: boolean;
+}
+
+const stopsOfKinds: Readonly<
+  Partial<Record<PersonalDataKind, FormStopReason>>
+> = {
+  password: "asks_password",
+  code: "asks_code",
+  payment: "asks_payment",
+  identity: "asks_identity",
+};
+
+const isSelected = ({ states }: BrowserElement) => states.includes("selected");
+
+const isEmpty = ({ value = "", options }: BrowserElement) =>
+  options === undefined
+    ? value.trim() === ""
+    : !options.some(
+        ({ name, states }) => states.includes("selected") && name.trim() !== ""
+      );
+
+const formAround = (
+  submit: BrowserElement,
+  elements: readonly BrowserElement[]
+) => {
+  const own = elements.filter(({ form }) => form === submit.form);
+  return submit.form !== undefined || own.some(({ kind }) => kind === "field")
+    ? own
+    : elements;
+};
+
+const refused = (why: string): PrepareResult => ({ _tag: "Refused", why });
+
+const offersGuestForm = (form: readonly BrowserElement[]) => {
+  const required = form.filter(({ isRequired }) => isRequired === true);
+  const details = new Set(
+    required.flatMap(({ asksFor }) =>
+      contactDetailNames.filter((name) => name === asksFor)
+    )
+  );
+  return (
+    details.size > 1 && !required.some(({ asksFor }) => asksFor === "password")
+  );
+};
+
+const stopOf = (
+  look: BrowserLook,
+  form: readonly BrowserElement[]
+): FormStopReason | undefined => {
+  const hasMarks = form.some(({ isRequired }) => isRequired === true);
+  const isNeeded = ({ isRequired }: BrowserElement) =>
+    !hasMarks || isRequired === true;
+  const asked = form.flatMap((element) => {
+    const reason =
+      element.asksFor === undefined ? undefined : stopsOfKinds[element.asksFor];
+    return reason !== undefined &&
+      (reason !== "asks_identity" || isNeeded(element)) &&
+      (reason !== "asks_password" || !offersGuestForm(form))
+      ? [reason]
+      : [];
+  });
+  if (asked[0] !== undefined) {
+    return asked[0];
+  }
+  if (asksForDeposit(look.settledText)) {
+    return "asks_payment";
+  }
+  if (look.asksHumanProof === true) {
+    return "challenge";
+  }
+  return form.some(
+    ({ kind, isRequired }) => kind === "file_upload" && isRequired === true
+  )
+    ? "uploads_file"
+    : undefined;
+};
+
+export const factsNotShown = (
+  { title, settledText }: Pick<BrowserLook, "title" | "settledText">,
+  facts: readonly FormFact[]
+) =>
+  quotesNotUsableIn(
+    { text: `${title}\n${settledText}`, elements: [] },
+    facts.map(({ quote }) => quote)
+  );
+
+const notShownRefusal = (quotes: readonly string[]) =>
+  `the page does not show these facts as chosen now: ${JSON.stringify(quotes)}. Text of a button, a link, or a box that is not selected is only an offer. Choose it first, or quote other text of the page that shows it.`;
+
+const refusalOfSubmit = (
+  submit: BrowserElement | undefined,
+  form: readonly BrowserElement[],
+  { nextStepNeedsData }: FormSituation
+) => {
+  if (
+    submit === undefined ||
+    (submit.kind !== "button" && submit.kind !== "link")
+  ) {
+    return "submit must be the number of the button that does the last step.";
+  }
+  if (submit.tapReason === undefined) {
+    return `the step ${JSON.stringify(submit.name)} is not the last one. Do it first.`;
+  }
+  const asksDetails = form.some(({ asksFor }) => asksFor !== undefined);
+  return submit.tapReason === "unknown_effect" &&
+    !asksDetails &&
+    !nextStepNeedsData
+    ? `code does not know that ${JSON.stringify(submit.name)} is the last step. Click it first: code stops each request with data while you do.`
+    : undefined;
+};
+
+const detailsOf = (form: readonly BrowserElement[]) => {
+  const fields = form.filter(({ asksFor }) => asksFor !== undefined);
+  const required = fields.filter(({ isRequired }) => isRequired === true);
+  const asked = new Set(
+    (required.length === 0 ? fields : required).map(({ asksFor }) => asksFor)
+  );
+  return contactDetailNames.filter((name) => asked.has(name));
+};
+
+const isBox = ({ kind }: BrowserElement) => kind === "checkbox";
+
+const agreesToTerms = ({ name, isRequired }: BrowserElement) =>
+  isRequired === true || (namesTerms(name) && !namesExtra(name));
+
+const namesOf = (elements: readonly BrowserElement[]) =>
+  elements.map(({ name }) => name);
+
+const refusalOfFacts = (
+  {
+    facts,
+    laterQuote,
+  }: {
+    readonly facts: readonly FormFact[];
+    readonly laterQuote: string | undefined;
+  },
+  { look, errand }: FormSituation
+) => {
+  const notShown = factsNotShown(look, facts);
+  if (notShown.length > 0) {
+    return notShownRefusal(notShown);
+  }
+  if (
+    laterQuote !== undefined &&
+    quotesNotUsableIn(look, [laterQuote]).length > 0
+  ) {
+    return "laterQuote is not in the page as it is now.";
+  }
+  return facts.length === 0 && errand.text === undefined
+    ? "give the facts that the page shows: what the person gets, when, where, and for how much."
+    : undefined;
+};
+
+const refusalOfTextField = (
+  form: readonly BrowserElement[],
+  field: BrowserElement | undefined,
+  {
+    textField,
+    text,
+  }: {
+    readonly textField: number | undefined;
+    readonly text: string | undefined;
+  }
+) =>
+  text !== undefined &&
+  field?.kind !== "field" &&
+  (textField !== undefined ||
+    form.some(({ tapReason }) => tapReason === "writes_text"))
+    ? "the person has a text for this form. Give textField, the number of the field for it."
+    : undefined;
+
+export const prepareForm = (
+  { facts, submit, textField, laterQuote }: FormToPrepare,
+  situation: FormSituation
+): PrepareResult => {
+  const { look, errand, path } = situation;
+  const { elements, url } = look;
+  const button = elements.find(({ number }) => number === submit);
+  const form = button === undefined ? elements : formAround(button, elements);
+  const stop = stopOf(look, form);
+  if (stop !== undefined) {
+    return { _tag: "Stopped", reason: stop };
+  }
+  const wrongSubmit = refusalOfSubmit(button, form, situation);
+  const saved = savedElementOf(elements, submit);
+  if (wrongSubmit !== undefined || saved === undefined) {
+    return refused(wrongSubmit ?? "submit is not on the page.");
+  }
+  const boxes = form.filter(isBox);
+  const extras = boxes.filter(
+    (box) => isSelected(box) && namesExtra(box.name) && !agreesToTerms(box)
+  );
+  if (extras.length > 0) {
+    return refused(
+      `these boxes are extras and must be off. Click them first: ${JSON.stringify(namesOf(extras))}`
+    );
+  }
+  const field = form.find(({ number }) => number === textField);
+  const wrongWords =
+    refusalOfFacts({ facts, laterQuote }, situation) ??
+    refusalOfTextField(form, field, { textField, text: errand.text });
+  if (wrongWords !== undefined) {
+    return refused(wrongWords);
+  }
+  const { text } = errand;
+  const savedField =
+    text === undefined || textField === undefined
+      ? undefined
+      : savedElementOf(elements, textField);
+  return {
+    _tag: "Prepared",
+    form: {
+      url,
+      host: pageHostOf(url),
+      facts,
+      options: namesOf(
+        boxes.filter((box) => isSelected(box) && !agreesToTerms(box))
+      ),
+      details: detailsOf(form),
+      openFields: namesOf(
+        form.filter(
+          (element) =>
+            (element.kind === "field" || element.kind === "select") &&
+            element.isRequired === true &&
+            element.asksFor === undefined &&
+            element.number !== field?.number &&
+            isEmpty(element)
+        )
+      ),
+      ...(text === undefined ? {} : { text }),
+      ...(savedField === undefined ? {} : { textField: savedField }),
+      terms: namesOf(boxes.filter(agreesToTerms)),
+      isConfirmedLater: laterQuote !== undefined,
+      choicesToCheck: choicesToCheck(path, facts),
+      linkKeepsChoices: choicesOf(situation.pathOnAddress).length === 0,
+      submit: saved,
+      path,
+    },
+  };
+};

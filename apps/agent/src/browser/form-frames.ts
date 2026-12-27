@@ -26,6 +26,11 @@ const SessionSchema = Schema.Struct({ sessionId: Schema.String });
 
 const noFormFrames: FormFrames = new Map();
 
+const documentName = "#document";
+
+const showsItsDocument = ({ children }: PageNode) =>
+  children.some(({ name }) => name === documentName);
+
 const closedFramesIn = (root: PageNode | undefined): readonly PageNode[] => {
   if (root === undefined) {
     return [];
@@ -33,7 +38,7 @@ const closedFramesIn = (root: PageNode | undefined): readonly PageNode[] => {
   const { layout } = root;
   const isClosedFrame =
     root.name === "iframe" &&
-    root.children.length === 0 &&
+    !showsItsDocument(root) &&
     isPainted(root) &&
     layout !== undefined &&
     layout.width >= smallestFormPixels &&

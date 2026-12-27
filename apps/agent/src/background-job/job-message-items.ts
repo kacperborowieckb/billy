@@ -1,4 +1,6 @@
 import { mostAlbumPictures } from "../channels/channel.ts";
+import { formMessageOf } from "../prepared-form/form-message.ts";
+import type { JobForm } from "./job-forms.ts";
 import type { FinishedJob, PlacedPicture } from "./job-turn-tools.ts";
 import type { TakenPicture } from "./taken-pictures.ts";
 
@@ -60,15 +62,41 @@ export const placedItemsOf = (
   taken: readonly TakenPicture[]
 ) => albumItemsOf(messagePicturesOf(placed, taken));
 
-const placedPicturesOf = ({ result }: Pick<FinishedJob, "result">) =>
-  typeof result === "string"
-    ? []
-    : result.flatMap((item) => {
-        if ("text" in item) {
-          return [];
-        }
-        return "album" in item ? item.album : [item];
-      });
+export interface MadeForOwner {
+  readonly pictures: readonly TakenPicture[];
+  readonly forms: readonly JobForm[];
+}
+
+type ResultItem = Exclude<FinishedJob["result"], string>[number];
+
+const resultItemsOf = ({
+  result,
+}: Pick<FinishedJob, "result">): readonly ResultItem[] =>
+  typeof result === "string" ? [{ text: result }] : result;
+
+const placedPicturesOf = (finished: Pick<FinishedJob, "result">) =>
+  resultItemsOf(finished).flatMap((item) => {
+    if ("text" in item || "form" in item) {
+      return [];
+    }
+    return "album" in item ? item.album : [item];
+  });
+
+const placedFormsOf = (finished: Pick<FinishedJob, "result">) =>
+  resultItemsOf(finished).flatMap((item) =>
+    "form" in item ? [item.form] : []
+  );
+
+export const formTextsOf = (forms: readonly JobForm[]) =>
+  forms.map(({ report }) => formMessageOf(report));
+
+const formTextOf = (placed: number, forms: readonly JobForm[]) =>
+  formTextsOf(forms.filter(({ formNumber }) => formNumber === placed));
+
+const unplacedFormTextsOf = (
+  finished: Pick<FinishedJob, "result">,
+  forms: readonly JobForm[]
+) => (placedFormsOf(finished).length > 0 ? [] : formTextsOf(forms));
 
 export const unsentPictureItemsOf = (
   taken: readonly TakenPicture[]
@@ -81,67 +109,96 @@ export const pageItemsOf = (
   pageIds: readonly string[]
 ): readonly JobMessageItem[] => pageIds.map((page) => ({ page }));
 
+const writtenItemsOf = (
+  { result }: Pick<FinishedJob, "result">,
+  textAfter: string | undefined
+): readonly ResultItem[] =>
+  typeof result === "string"
+    ? [{ text: joined([result, textAfter]) }]
+    : [...result, ...(textAfter === undefined ? [] : [{ text: textAfter }])];
+
 export const itemsOfFinishedJob = (
   finished: FinishedJob,
-  taken: readonly TakenPicture[],
+  { pictures, forms }: MadeForOwner,
   textAfter: string | undefined
 ): readonly JobMessageItem[] => {
-  const { result, leaveOutPictures = false } = finished;
-  const written =
-    typeof result === "string"
-      ? [{ text: joined([result, textAfter]) }]
-      : [
-          ...result,
-          ...(textAfter === undefined ? [] : [{ text: textAfter }]),
-        ].flatMap((item): readonly JobMessageItem[] => {
-          if ("text" in item) {
-            return [{ text: item.text }];
-          }
-          return placedItemsOf("album" in item ? item.album : [item], taken);
-        });
-  const billyChose = leaveOutPictures || placedPicturesOf(finished).length > 0;
-  return [...written, ...(billyChose ? [] : unsentPictureItemsOf(taken))];
+  const written = writtenItemsOf(finished, textAfter).flatMap(
+    (item): readonly JobMessageItem[] => {
+      if ("text" in item) {
+        return [{ text: item.text }];
+      }
+      if ("form" in item) {
+        return formTextOf(item.form, forms).map((text) => ({ text }));
+      }
+      return placedItemsOf("album" in item ? item.album : [item], pictures);
+    }
+  );
+  const billyChose =
+    finished.leaveOutPictures === true || placedPicturesOf(finished).length > 0;
+  return [
+    ...written,
+    ...unplacedFormTextsOf(finished, forms).map((text) => ({ text })),
+    ...(billyChose ? [] : unsentPictureItemsOf(pictures)),
+  ];
 };
 
 export const writtenTextOf = (
-  { result }: Pick<FinishedJob, "result">,
-  taken: readonly TakenPicture[],
+  finished: Pick<FinishedJob, "result">,
+  { pictures, forms }: MadeForOwner,
   textAfter: string | undefined
 ) =>
   joined([
-    ...(typeof result === "string"
-      ? [result]
-      : result.map((item) =>
-          "text" in item
-            ? item.text
-            : messagePicturesOf("album" in item ? item.album : [item], taken)
-                .map(({ caption }) => `[Picture: ${caption}]`)
-                .join("\n")
-        )),
-    textAfter,
+    ...writtenItemsOf(finished, textAfter).flatMap((item) => {
+      if ("text" in item) {
+        return [item.text];
+      }
+      if ("form" in item) {
+        return formTextOf(item.form, forms);
+      }
+      return [
+        messagePicturesOf("album" in item ? item.album : [item], pictures)
+          .map(({ caption }) => `[Picture: ${caption}]`)
+          .join("\n"),
+      ];
+    }),
+    ...unplacedFormTextsOf(finished, forms),
   ]);
+
+const refusalOfNumbers = (
+  what: "form" | "picture",
+  placed: readonly number[],
+  made: readonly number[]
+) => {
+  const unknown = placed.filter((number) => !made.includes(number));
+  if (unknown.length > 0) {
+    return `This job has no ${what} with the number ${unknown.join(", ")}. ${
+      made.length === 0
+        ? `It has no ${what}.`
+        : `Its ${what}s are ${made.join(", ")}.`
+    }`;
+  }
+  return new Set(placed).size === placed.length
+    ? undefined
+    : `Place each ${what} only one time.`;
+};
 
 export const refusalOfPlaced = (
   placed: readonly PlacedPicture[],
   taken: readonly TakenPicture[]
-) => {
-  const numbers = placed.map(({ picture }) => picture);
-  const unknown = numbers.filter((number) =>
-    taken.every(({ pictureNumber }) => pictureNumber !== number)
+) =>
+  refusalOfNumbers(
+    "picture",
+    placed.map(({ picture }) => picture),
+    taken.map(({ pictureNumber }) => pictureNumber)
   );
-  if (unknown.length > 0) {
-    return `This job took no picture with the number ${unknown.join(", ")}. ${
-      taken.length === 0
-        ? "It took no picture."
-        : `Its pictures are ${taken.map(({ pictureNumber }) => pictureNumber).join(", ")}.`
-    }`;
-  }
-  return new Set(numbers).size === numbers.length
-    ? undefined
-    : "Place each picture only one time.";
-};
 
 export const refusalOfFinished = (
   finished: FinishedJob,
-  taken: readonly TakenPicture[]
-) => refusalOfPlaced(placedPicturesOf(finished), taken);
+  { pictures, forms }: MadeForOwner
+) =>
+  refusalOfPlaced(placedPicturesOf(finished), pictures) ??
+  refusalOfNumbers(
+    "form",
+    placedFormsOf(finished),
+    forms.map(({ formNumber }) => formNumber)
+  );

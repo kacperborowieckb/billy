@@ -144,6 +144,12 @@ const someName = (names: readonly string[], pattern: RegExp) =>
 export const linkHasLastingEffect = (names: readonly string[]) =>
   someName(names, lastingLink);
 
+const lastingAddress =
+  /(?:^|[/\-_.?&=])(?:confirm|cancel|unsubscribe|delete|vote|potwierdz|anuluj|odwolaj|wypisz|rezygnuj|glosuj|bestaetigen|stornieren|abbestellen)(?:$|[/\-_.?&=])/iu;
+
+export const addressHasLastingEffect = (address: string) =>
+  lastingAddress.test(address.replace(/^[a-z][a-z\d+.-]*:\/\/[^/?#]*/iu, ""));
+
 const withoutCookieAnswer = (name: string) =>
   name
     .split(" ")

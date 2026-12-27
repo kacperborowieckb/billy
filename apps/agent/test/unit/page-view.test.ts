@@ -63,6 +63,19 @@ describe(pageViewOf, () => {
     );
   });
 
+  it("marks a click with an unknown effect as careful only when code can stop sending", () => {
+    const elements = [
+      element(1, "Book", { tapReason: "unknown_effect" }),
+      element(2, "Pay now", { tapReason: "lasting_effect" }),
+    ];
+    const look = { parts: [1, "Book ", 2, "Pay now"], elements };
+
+    expect(pageViewOf(look, enough, true)).toBe(
+      "[1 careful] Book [2 stops] Pay now"
+    );
+    expect(pageViewOf(look, enough)).toBe("[1 stops] Book [2 stops] Pay now");
+  });
+
   it("marks an element that a step would stop at", () => {
     const elements = [
       element(1, "Send", { tapReason: "sends_form" }),

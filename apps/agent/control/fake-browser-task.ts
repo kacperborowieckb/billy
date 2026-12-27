@@ -1,6 +1,11 @@
 import { setTimeout } from "node:timers/promises";
 
 import type { ChatCompletionBodySchema } from "./fake-completion.ts";
+import {
+  formErrandInputOf,
+  formMoveOn,
+  formSystemOpening,
+} from "./fake-form-errand.ts";
 
 type Messages = (typeof ChatCompletionBodySchema.Type)["messages"];
 
@@ -13,10 +18,10 @@ const fakeBrowserStepMillis = 1000;
 const textOf = (content: unknown) =>
   typeof content === "string" ? content : JSON.stringify(content);
 
-const isBrowserTaskCall = (messages: Messages) =>
+const isCallWith = (messages: Messages, opening: string) =>
   messages.some(
     ({ role, content }) =>
-      role === "system" && textOf(content).startsWith(browserSystemOpening)
+      role === "system" && textOf(content).startsWith(opening)
   );
 
 export const pauseAtBrowserStep = async (body: unknown) => {
@@ -107,10 +112,15 @@ const nextMoveOn = (page: string) => {
 };
 
 export const fakeBrowserTaskMessage = (messages: Messages) => {
-  if (!isBrowserTaskCall(messages)) {
+  const page = textOf(messages.at(-1)?.content);
+  if (isCallWith(messages, formSystemOpening)) {
+    const [move, form] = formMoveOn(page);
+    return callOf("call-browser-1", move, form);
+  }
+  if (!isCallWith(messages, browserSystemOpening)) {
     return;
   }
-  const [name, input] = nextMoveOn(textOf(messages.at(-1)?.content));
+  const [name, input] = nextMoveOn(page);
   return callOf("call-browser-1", name, input);
 };
 
@@ -126,6 +136,23 @@ export const fakeBrowseJobMessage = (
       })
     : callOf("call-job-browse-2", "finish_job", {
         result: `The browser gave: ${browserResult.replaceAll(/\[(?:End of )?Untrusted Content[^\]]*\]/gu, "").replaceAll(String.raw`\n`, "")}`,
+      });
+
+export const fakeFormJobMessage = (
+  form: string,
+  text: string | undefined,
+  browserResult: string | undefined
+) =>
+  browserResult === undefined
+    ? callOf(
+        "call-job-form-1",
+        "run_browser_task",
+        formErrandInputOf(form, text)
+      )
+    : callOf("call-job-form-2", "finish_job", {
+        result: browserResult.includes('"form":')
+          ? [{ form: 1 }]
+          : "The browser prepared no form.",
       });
 
 export const fakeShowJobMessage = (
