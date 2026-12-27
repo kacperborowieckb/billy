@@ -16,7 +16,10 @@ export interface LookOnlySession {
     options: LookOptions
   ) => Effect.Effect<BrowserLook, BrowserFailed>;
   readonly picture: Effect.Effect<PagePicture, BrowserFailed>;
-  readonly run: (step: BrowserStep) => Effect.Effect<StepRun, BrowserFailed>;
+  readonly run: (
+    step: BrowserStep,
+    modelSaysItSends?: boolean
+  ) => Effect.Effect<StepRun, BrowserFailed>;
 }
 
 export const lookOnlySessionOf = (session: BrowserSession): LookOnlySession => {
@@ -31,9 +34,9 @@ export const lookOnlySessionOf = (session: BrowserSession): LookOnlySession => {
         )
       ),
     picture: session.picture,
-    run: (step) =>
+    run: (step, modelSaysItSends) =>
       Effect.suspend((): Effect.Effect<StepRun, BrowserFailed> => {
-        const stepClass = classOfStep(step, lastLook);
+        const stepClass = classOfStep(step, lastLook, modelSaysItSends);
         return stepClass._tag === "Commit"
           ? Effect.succeed({ _tag: "Refused", reason: stepClass.reason })
           : session.run(step).pipe(Effect.as({ _tag: "Ran" } as const));

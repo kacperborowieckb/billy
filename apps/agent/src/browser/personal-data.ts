@@ -1,3 +1,5 @@
+import { plainWordsOf } from "./plain-words.ts";
+
 export const personalDataKinds = [
   "password",
   "payment",
@@ -5,6 +7,7 @@ export const personalDataKinds = [
   "email",
   "phone",
   "address",
+  "identity",
 ] as const;
 
 export type PersonalDataKind = (typeof personalDataKinds)[number];
@@ -37,6 +40,7 @@ const kindsOfAutocomplete: Readonly<Record<string, PersonalDataKind>> = {
   "address-line2": "address",
   "address-line3": "address",
   "postal-code": "address",
+  bday: "identity",
 };
 
 const alwaysPersonalWords: readonly (readonly [PersonalDataKind, RegExp])[] = [
@@ -47,6 +51,10 @@ const alwaysPersonalWords: readonly (readonly [PersonalDataKind, RegExp])[] = [
   [
     "payment",
     /\b(?:card (?:number|no)|cardnumber|cvv|cvc|credit card|debit card|iban|account number|numer (?:karty|konta|rachunku)|kod cvv|kartennummer)\b/u,
+  ],
+  [
+    "identity",
+    /\b(?:pesel|passport (?:number|no)|numer (?:paszportu|dowodu)|id (?:card|number)|national id|personalausweis|ausweisnummer|reisepass|social security|ssn|date of birth|birth ?da(?:te|y)|data urodzenia|geburtsdatum|geburtstag)\b/u,
   ],
   ["email", /\b(?:e ?mail|courriel|correo electronico)\b/u],
   [
@@ -69,18 +77,11 @@ const personalWordsOutsideSearch: readonly (readonly [
   ],
 ];
 
-const searchWords = /\b(?:search|szukaj|wyszukaj|suche|recherche|buscar)\b/u;
+const searchWords =
+  /^(?:q|query)$|\b(?:search|szukaj|wyszukaj|suche|recherche|buscar)\b/u;
 
-const plainWordsOf = (text: string) =>
-  text
-    .replaceAll(/(?<=[a-z])(?=[A-Z])/gu, " ")
-    .toLowerCase()
-    .replaceAll("ł", "l")
-    .replaceAll("ß", "ss")
-    .normalize("NFD")
-    .replaceAll(/\p{Mark}/gu, "")
-    .replaceAll(/[^\p{Letter}\p{Number}]+/gu, " ")
-    .trim();
+export const searchesWith = (words: readonly string[]) =>
+  words.some((text) => searchWords.test(plainWordsOf(text)));
 
 const kindOfAutocomplete = (autocomplete: string) =>
   autocomplete

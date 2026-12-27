@@ -1,6 +1,6 @@
 # Browser
 
-The accepted design is [decision 0128](../decisions/0128-the-owner-computer-and-the-browser-engine.md), [0129](../decisions/0129-the-browser-task-and-its-step-classes.md), [0130](../decisions/0130-site-identity.md), and [0160](../decisions/0160-chrome-starts-from-a-machine-snapshot.md), spec [#1080](https://github.com/kacperborowieckb/billy/issues/1080). Terms follow [CONTEXT.md](../../CONTEXT.md): Owner Computer, Browser Engine, and Browser Task.
+The accepted design is [decision 0128](../decisions/0128-the-owner-computer-and-the-browser-engine.md), [0129](../decisions/0129-the-browser-task-and-its-step-classes.md), [0130](../decisions/0130-site-identity.md), [0158](../decisions/0158-form-actions-of-the-browser.md), and [0160](../decisions/0160-chrome-starts-from-a-machine-snapshot.md), spec [#1080](https://github.com/kacperborowieckb/billy/issues/1080). Terms follow [CONTEXT.md](../../CONTEXT.md): Owner Computer, Browser Engine, and Browser Task.
 
 This doc holds only the rules that are true in code. They come from the Browser Engine and the Owner Computer ([#1082](https://github.com/kacperborowieckb/billy/issues/1082)), from the Browser Task ([#1083](https://github.com/kacperborowieckb/billy/issues/1083)), from its honest endings ([#1084](https://github.com/kacperborowieckb/billy/issues/1084)), from its control points ([#1085](https://github.com/kacperborowieckb/billy/issues/1085)), and from the look-ups with the real model ([#1086](https://github.com/kacperborowieckb/billy/issues/1086)). `read_page` does not use it and stays on the quick action of Browser Run ([Page read](mcp-connections.md#page-read)).
 
@@ -17,11 +17,7 @@ This doc holds only the rules that are true in code. They come from the Browser 
   - the progress (`no_progress`): `browserTaskMaxMovesWithNothingNew` moves in a row brought nothing new. A move brings something new when its step ran and the page then has an address, a text, and elements that the task did not see before, or when it kept a new picture. So a step that fails again and again, a refused move, and a click that goes in a circle count. After half of these moves, a line tells the model to try a different way or to finish. After a dropped connection, the count starts again.
 - **Closed moves:** open, click, type, choose, scroll, go back, and finish. The model writes no code for a page.
 - **A page cannot choose an address.** After the first page, the task opens only the start URL, a URL in the goal, and a page that it already saw. It reaches each other page through a link of the page.
-- **Code gives each step a class.** `step-class.ts` decides `look` or `commit` on the element of the last look, and the engine acts only on that same element. Only a `look` step runs. A `commit` step is:
-  - a step on a field for a password, payment, name, email, phone, or address;
-  - a click on a button, a file upload, or a script link of a form with such a field;
-  - a typed email address or phone number, a typed value that holds one, or an opened URL that holds an email address;
-  - a step on a file upload.
+- **Code gives each step a class:** `look` or `commit`, with the rule of [The class of a step](#the-class-of-a-step). The engine acts only on the same element of the last look. Only a `look` step runs.
 - **A `commit` step ends the task** as `needs_owner`. The Owner gets the reason, the link, and the screenshot. When the first address is itself the refused step, there is no page and no screenshot, and the Owner gets the reason and the link only in the result of the job.
 - **The result** has one outcome: `found`, `not_found`, `blocked`, `needs_owner`, or `failed`, with a fixed reason for the last three, the step kinds, and the final URL. Each string of a page is Untrusted Content.
 - **`found` needs exact quotes**, except when pictures are the whole answer. Then it has no quote, and code drops an answer in words. Code accepts it only when at least one picture was kept. Before it accepts `found`, code takes a new look and checks that each quote is in it. A quote that is crossed out or disabled in that look is refused, and the task continues. So a time that the page shows only as crossed out is never given as free. The model can add an answer that says which quotes belong together. Code refuses an answer with a number that is not in the usable text of the look, the address, the goal, or the current time.
@@ -32,6 +28,34 @@ This doc holds only the rules that are true in code. They come from the Browser 
 - **Stop.** A Stop of the job ends the task as `failed` with the reason `stopped`: while it waits, while the machine starts, during a step, and before the next step. Code asks each second if the job still runs, and also after each model call. A model call that runs at the Stop ends first, so its Usage row is written, but its move does not run. The same is true for the wait for a late page and for the new browser after a dropped connection. The machine stops, and the Owner gets no result.
 - **Cost.** The time of the machine, from its start to its stop, writes one Usage row with the task `browser_task`, the Event id of the Job Turn, and the cost at the hour price of the engine. A failed or stopped task writes it too. After a dropped connection, each of the two sessions writes its own row. A task that only waited has no row. Code reads the [Owner Cost Limit](conversation-and-turns.md#owner-cost-limit) and the money of the job after the wait, before the first machine starts, and before each move. The time of a machine counts only after it stopped.
 - **Records.** The Trace and the `BrowserTaskRan` Journal Entry have the host, the step kinds, the outcome, and the reason. After a failure, the host is the host of the last address. It is empty only when the task had no address yet. No record has the goal, a typed value, a full URL, or page text.
+
+## The class of a step
+
+Decided in [decision 0158](../decisions/0158-form-actions-of-the-browser.md). `step-class.ts` gives the class. `tap-reason.ts` gives the reason why an element needs a tap, from facts that `page-controls.ts` reads on the page. `control-words.ts` holds the words in Polish, English, and German.
+
+**Unknown is a `commit`.** A step is a `look` only when one of these rules says so:
+
+| Step | `look` when |
+| --- | --- |
+| Open an address | the address holds no email address |
+| Click on a link with an address | its words name no lasting effect, such as "Cancel my booking". On a page with personal fields, they also do not send or go on, such as "Send" or "Continue" |
+| Click on a button | its words close or go back; or they search or show something and no personal field is around it; or it opens a part of the page; or it answers a cookie dialog; or it names a date, a time, or a number, or has the role of an option |
+| Click on a button that goes on ("Dalej") | the page asks for nothing personal, and the button posts no form |
+| A checkbox, a radio button, a select | always, when it asks for nothing personal |
+| Type in a field | the field searches or takes a value such as a date, or it has one line and no personal field near it, or its words name a filter |
+| Scroll, go back | always |
+
+- **A word with a lasting effect wins.** The rule reads the name, the visible text, the label, and the title of a button. When one of them sends, pays, orders, saves, signs in, or votes, the click is a `commit`.
+- **The submit button of a form with a personal field is always a `commit`**, whatever its words are. The submit button of another form that posts is a `commit` when its words go on or name a value.
+- **An answer to a cookie dialog** has only words of such an answer ("Accept all", "Zapisz ustawienia"), so "Agree and pay" is none. The text around the button must speak of cookies, and a link to a cookie page is not such a text. Outside a dialog, the part of the page that holds the button and that text must have no text about anything else than cookies and privacy, and the cookie text must have no answer button of its own. The same is true for a button that posts a form.
+- **A button that books** ("Rezerwuj", "Book") is always a `commit`, because code cannot see if it opens a form or makes the booking. A link with an address and such a word is a `look`. A link with no address gets the rule of a button.
+- **A vote:** a button inside a question for a vote or a rating is a `commit`, unless it goes away or shows something.
+- **A page with no `form` element** counts as one form: a personal field anywhere on it is "around" each button that is in no form. A form with only an email field and its own button is a newsletter, and it does not change the other buttons.
+- **Always a `commit`:** a step on a field for a password, a payment, a name, an email address, a phone number, a postal address, or an identity (a date of birth, or the number of an identity document); a typed value that holds an email address or a phone number; a file upload; free text in a large field.
+- **The model can only be stricter.** A click can have `sends: true`, and code then stops it. There is no value that makes a step less strict.
+- **The model sees which steps stop.** The brackets of such an element have the word `stops`, so the model can look for a different way first.
+- **A form in a frame of another site.** No step runs inside a frame. When a visible frame of at least 100 by 100 pixels has a field, the look shows it as the link `The form in a frame of <host>`. A click opens the address of the frame as a page. Code reads each frame for at most 2 seconds.
+- **Known limits.** A button whose words are the name of a service or a place, and a button with no name, stop with no reason of their own. A button in a language that is not in the lists stops more often.
 
 ## Pictures
 
@@ -85,7 +109,7 @@ The look-ups with the real model of [#1086](https://github.com/kacperborowieckb/
 - **Content.** The address, the title, the HTTP status, the visible text, the numbered elements, and a JPEG screenshot only when the caller asks for one.
 - **Visible text.** Text that a person cannot see (transparent, hidden, cut to one pixel, or outside the start of the page) is not in the look. Crossed-out text and the text of a disabled element are between `~~` marks.
 - **Elements.** Each element has a number, a kind (`link`, `button`, `field`, `checkbox`, `radio`, `select`, `file_upload`), a name, and its states: `enabled`, or `disabled` and `crossed_out`, and also `selected`. A select has its options with their states. A field has its value. A password field never has one, also not as its name. A radio button or a checkbox with a crossed-out label is crossed out.
-- **Personal fields.** `asksFor` names the personal data that a field asks for: `password`, `payment`, `name`, `email`, `phone`, or `address`. `formAsksFor` says that the form of the element has such a field. Code finds them from the type, the autocomplete value, and the words of the field, in some languages.
+- **Personal fields.** `asksFor` names the personal data that a field asks for: `password`, `payment`, `name`, `email`, `phone`, `address`, or `identity`. `tapReason` says why a step on the element needs a tap ([the class of a step](#the-class-of-a-step)). Code finds them from the type, the autocomplete value, and the words of the field, in some languages.
 - **Page text is from a stranger.** The caller must treat each string of a look as Untrusted Content.
 
 ## A step
@@ -120,8 +144,8 @@ The look-ups with the real model of [#1086](https://github.com/kacperborowieckb/
 - When the Personal Agent restarts during a task, the machine stops but its time is not in Usage.
 - With `browser-run`, a session that a restart cut ends by the idle limit of Browser Run, not by code.
 - A Forget of any item also ends each Browser Task that runs or waits at that moment, with each engine. The job gets a failed task with the reason `stopped`.
-- The content of a frame from another site is not in a look.
-- Code sees only the fields of a page that say what they ask for. A field with no form around it does not make a near button a `commit` step, but a step on the field itself stays refused.
+- The content of a frame from another site is not in a look. A look gives only a link to such a frame, when it holds a form.
+- Code sees only the fields of a page that say what they ask for. A personal field with other words, or with none, does not make a near button a `commit` step.
 - Before the run reads text from outside, the model writes the goal freely, and it can put a fact from a Note in it that is not a contact value. The tool description says not to. No page can ask for it at that point.
 - When a page shows the same time as free on one day and as crossed out on a different day, the quote of the time alone passes. The model must quote the day and the time together.
 - A permission question of the browser is refused in the engine, so it never ends a task as `needs_owner`.

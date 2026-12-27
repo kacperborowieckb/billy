@@ -29,7 +29,7 @@ const element = (
 const elements = [
   element(1),
   element(2, { kind: "field", asksFor: "phone" }),
-  element(3, { formAsksFor: "email" }),
+  element(3, { tapReason: "sends_form" }),
   element(4, { kind: "file_upload" }),
   element(5, { kind: "field" }),
 ];
@@ -76,6 +76,21 @@ describe("the class of a step", () => {
     expect(classOfStep(step, { elements })).toEqual(
       reason === undefined ? { _tag: "Look" } : { _tag: "Commit", reason }
     );
+  });
+});
+
+const click = (number: number) => ({ _tag: "Click", element: number }) as const;
+
+describe("what the model says about a click", () => {
+  it("makes a step stricter and never less strict", () => {
+    expect(classOfStep(click(1), { elements }, true)).toEqual({
+      _tag: "Commit",
+      reason: "unknown_effect",
+    });
+    expect(classOfStep(click(3), { elements }, false)).toEqual({
+      _tag: "Commit",
+      reason: "sends_form",
+    });
   });
 });
 

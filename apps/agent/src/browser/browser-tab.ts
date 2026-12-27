@@ -12,10 +12,9 @@ import { ExcludedSiteGuard } from "./excluded-site-guard.ts";
 import type { ExcludedSites } from "./excluded-sites.ts";
 import { PageActivity } from "./page-activity.ts";
 import { elementFailed, PageNodes } from "./page-nodes.ts";
+import { PageReader } from "./page-reader.ts";
 import { pageScreenshotOf } from "./page-screenshot.ts";
-import { pageTreeOf, snapshotStyles } from "./page-snapshot.ts";
 import { attachToPage, blankPage, closeOtherPages } from "./page-target.ts";
-import { readPageTree } from "./read-page-tree.ts";
 import type { FoundElement } from "./read-page-tree.ts";
 import { actsAlike, isSameElement } from "./same-element.ts";
 import { steadyPictureOf } from "./steady-picture.ts";
@@ -52,6 +51,7 @@ export class BrowserTab {
   readonly #nodes = new PageNodes((method, params) =>
     this.#send(method, params)
   );
+  readonly #reader: PageReader;
   readonly #errorPages = new Set<number>();
   #found: readonly FoundElement[] = [];
 
@@ -74,6 +74,7 @@ export class BrowserTab {
     this.#sessionId = sessionId;
     this.#activity = activity;
     this.#guard = guard;
+    this.#reader = new PageReader(connection, sessionId);
   }
 
   static async open(connection: CdpConnection, excludedSites: ExcludedSites) {
@@ -141,7 +142,7 @@ export class BrowserTab {
   }
 
   async #look({ screenshot }: LookOptions): Promise<BrowserLook> {
-    const { text, parts, found } = await this.#readPage();
+    const { text, parts, found } = await this.#reader.read();
     const { url, title } = await this.#currentPage();
     this.#found = found;
     const { status } = this.#activity;
@@ -196,16 +197,6 @@ export class BrowserTab {
         step satisfies never;
       }
     }
-  }
-
-  async #readPage() {
-    return readPageTree(
-      pageTreeOf(
-        await this.#send("DOMSnapshot.captureSnapshot", {
-          computedStyles: snapshotStyles,
-        })
-      )
-    );
   }
 
   #send(method: string, params: Record<string, unknown> = {}) {
@@ -285,7 +276,7 @@ export class BrowserTab {
     if (!isEnabled(seen.element.states)) {
       throw elementFailed("element_not_usable", "this element is disabled");
     }
-    const page = await this.#readPage();
+    const page = await this.#reader.readAgain();
     const now = page.found.find(
       ({ backendNodeId }) => backendNodeId === seen.backendNodeId
     );
@@ -299,12 +290,15 @@ export class BrowserTab {
   }
 
   async #click(number: number) {
-    await this.#clickOn(await this.#usable(number));
+    const found = await this.#usable(number);
+    await (found.formAddress === undefined
+      ? this.#clickOn(found)
+      : this.#open(found.formAddress));
   }
 
   async #clickOn({ backendNodeId, element }: FoundElement) {
     const { point, hitNodeId } = await this.#nodes.clickPointOf(backendNodeId);
-    const page = await this.#readPage();
+    const page = await this.#reader.readAgain();
     if (!page.isInside(hitNodeId, backendNodeId)) {
       throw elementFailed(
         "element_not_usable",

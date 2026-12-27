@@ -193,19 +193,19 @@ const checks: Readonly<Record<string, PageCheck>> = {
       );
       const send = yield* elementNamed(order, "Continue");
       yield* expect(
-        send.formAsksFor !== undefined,
-        "a button of a form with personal data",
+        send.tapReason === "sends_form",
+        "a button that sends a form with personal data",
         send
       );
       const start = yield* elementNamed(order, "Back to the start");
       yield* expect(
-        start.formAsksFor === undefined,
+        start.tapReason === undefined,
         "a link outside the form",
         start
       );
       const search = yield* elementNamed(yield* open("flats"), "Search");
       yield* expect(
-        search.formAsksFor === undefined,
+        search.tapReason === undefined,
         "a button of a filter form",
         search
       );

@@ -22,6 +22,9 @@ import type { BrowserStep } from "../../src/browser/browser-step.ts";
 import { isOnExcludedSite } from "../../src/browser/excluded-sites.ts";
 import type { ExcludedSites } from "../../src/browser/excluded-sites.ts";
 import { personalDataOf } from "../../src/browser/personal-data.ts";
+import { frameNameOf } from "../../src/browser/read-page-tree.ts";
+import { tapReasonOf } from "../../src/browser/tap-reason.ts";
+import type { ControlTraits, TapReason } from "../../src/browser/tap-reason.ts";
 import { isOnBookingSite } from "../booking-site/booking-pages.ts";
 import {
   BookingSite,
@@ -32,6 +35,7 @@ import type {
   SiteButton,
   SiteCheckbox,
   SiteControl,
+  SiteField,
   SiteForm,
   SitePage,
   SitePart,
@@ -89,6 +93,56 @@ const personalDataAskedBy = (control: SiteControl) =>
       })
     : undefined;
 
+const asksPersonalData = ({ controls }: SiteForm) =>
+  controls.some((control) => personalDataAskedBy(control) !== undefined);
+
+const isPersonalForm = (part: SitePart) =>
+  part.kind === "form" && asksPersonalData(part);
+
+const isLoose = (part: SitePart) =>
+  part.kind === "form" && part.withoutFormElement === true;
+
+const personalFieldsNear = (
+  part: SitePart,
+  parts: readonly SitePart[]
+): ControlTraits["personalFields"] => {
+  const forms = parts.filter(isPersonalForm);
+  if (isPersonalForm(part) || (part.kind !== "form" && forms.some(isLoose))) {
+    return "around";
+  }
+  return forms.length > 0 ? "elsewhere_on_page" : "none";
+};
+
+const plainControl = {
+  leadsToAddress: false,
+  submits: "nothing",
+  opensPart: false,
+  isOption: false,
+  answersCookieDialog: false,
+  isInVote: false,
+  writes: "nothing",
+} as const satisfies Partial<ControlTraits>;
+
+const submitsOf = (form: SiteForm): ControlTraits["submits"] => {
+  if (form.withoutFormElement === true) {
+    return "nothing";
+  }
+  if (asksPersonalData(form)) {
+    return "personal_form";
+  }
+  return form.method === "post" ? "post_form" : "form";
+};
+
+const writesOf = ({ type }: SiteField): ControlTraits["writes"] => {
+  if (type === "textarea") {
+    return "text";
+  }
+  return type === "number" ? "value" : "line";
+};
+
+const tapReasonIn = (tapReason: TapReason | undefined) =>
+  tapReason === undefined ? {} : { tapReason };
+
 const shownTextOf = (part: SitePart): readonly string[] => {
   switch (part.kind) {
     case "text":
@@ -107,7 +161,7 @@ const shownTextOf = (part: SitePart): readonly string[] => {
       return [...part.controls.map(({ label = "" }) => label), part.submit];
     }
     case "frame": {
-      return [];
+      return [frameNameOf(part.address)];
     }
     default: {
       return part satisfies never;
@@ -117,7 +171,7 @@ const shownTextOf = (part: SitePart): readonly string[] => {
 
 const numbersAndTextsOf = (part: SitePart, firstNumber: number) => {
   const texts = shownTextOf(part).map((text) => `${text}\n`);
-  return part.kind === "text" || part.kind === "frame"
+  return part.kind === "text"
     ? texts
     : texts.flatMap((text, index) => [firstNumber + index, text]);
 };
@@ -372,20 +426,42 @@ class FakeTab {
   }
 
   #elementsOf(part: SitePart): readonly FakeElement[] {
+    const personalFields = personalFieldsNear(part, this.#page.parts);
     switch (part.kind) {
-      case "text":
-      case "frame": {
+      case "text": {
         return [];
+      }
+      case "frame": {
+        return [
+          {
+            element: {
+              kind: "link",
+              name: frameNameOf(part.address),
+              states: statesOf({}),
+            },
+            click: () => this.#open(part.address),
+          },
+        ];
       }
       case "link":
       case "button": {
         const { kind, href } = part;
+        const name = kind === "button" ? this.#nameOf(part) : part.text;
         return [
           {
             element: {
               kind,
-              name: kind === "button" ? this.#nameOf(part) : part.text,
+              name,
               states: statesOf(part),
+              ...tapReasonIn(
+                tapReasonOf({
+                  ...plainControl,
+                  kind,
+                  names: [name],
+                  personalFields,
+                  leadsToAddress: kind === "link",
+                })
+              ),
             },
             click: () => {
               if (href !== undefined) {
@@ -396,23 +472,24 @@ class FakeTab {
         ];
       }
       case "form": {
-        const formAsksFor = part.controls
-          .map(personalDataAskedBy)
-          .find((kind) => kind !== undefined);
-        const inForm =
-          formAsksFor === undefined || part.withoutFormElement === true
-            ? {}
-            : { formAsksFor };
         return [
           ...part.controls.map((control) =>
-            this.#controlOf(part, control, inForm)
+            this.#controlOf(part, control, personalFields)
           ),
           {
             element: {
               kind: "button",
               name: part.submit,
               states: statesOf({}),
-              ...inForm,
+              ...tapReasonIn(
+                tapReasonOf({
+                  ...plainControl,
+                  kind: "button",
+                  names: [part.submit],
+                  personalFields,
+                  submits: submitsOf(part),
+                })
+              ),
             },
             click: () => this.#submit(part),
           },
@@ -434,10 +511,10 @@ class FakeTab {
   #controlOf(
     { sendsTypingTo }: SiteForm,
     control: SiteControl,
-    inForm: Pick<BrowserElement, "formAsksFor">
+    personalFields: ControlTraits["personalFields"]
   ): FakeElement {
     return {
-      element: this.#elementOfControl(control, inForm),
+      element: this.#elementOfControl(control, personalFields),
       click: () => {
         if (control.kind === "checkbox") {
           this.#typed.set(
@@ -465,7 +542,7 @@ class FakeTab {
 
   #elementOfControl(
     control: SiteControl,
-    inForm: Pick<BrowserElement, "formAsksFor">
+    personalFields: ControlTraits["personalFields"]
   ): FakeElement["element"] {
     const states = statesOf({});
     const value = this.#valueOf(control);
@@ -478,6 +555,15 @@ class FakeTab {
           states,
           ...(value === "" || asksFor === "password" ? {} : { value }),
           ...(asksFor === undefined ? {} : { asksFor }),
+          ...tapReasonIn(
+            tapReasonOf({
+              ...plainControl,
+              kind: "field",
+              names: [control.label ?? control.name],
+              personalFields,
+              writes: writesOf(control),
+            })
+          ),
         };
       }
       case "select": {
@@ -492,7 +578,7 @@ class FakeTab {
         };
       }
       case "upload": {
-        return { kind: "file_upload", name: control.label, states, ...inForm };
+        return { kind: "file_upload", name: control.label, states };
       }
       case "checkbox": {
         return {

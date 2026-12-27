@@ -3,6 +3,7 @@ import { Effect } from "effect";
 import type { BrowserEngine } from "../../src/browser/browser-engine.ts";
 import type { BrowserFailed } from "../../src/browser/browser-failed.ts";
 import type { BrowserLook } from "../../src/browser/browser-look.ts";
+import { frameNameOf } from "../../src/browser/read-page-tree.ts";
 import {
   elementNamed,
   expect,
@@ -193,7 +194,7 @@ const switchChecks: Readonly<Record<SiteSwitch, BookingCheck>> = {
     const outside = yield* visit.open(detailsPath());
     yield* expectText(outside, "Finish your booking below.");
     yield* expectNoElement(outside, "Confirm booking");
-    const inside = yield* visit.open(`${frameSiteUrl}${detailsPath()}`);
+    const inside = yield* visit.click(outside, frameNameOf(frameSiteUrl));
     yield* visit.click(yield* filledDetails(visit, inside), "Confirm booking");
     const { forms } = yield* desk.record;
     yield* expect(
@@ -206,16 +207,16 @@ const switchChecks: Readonly<Record<SiteSwitch, BookingCheck>> = {
     const normal = yield* visit.open(detailsPath());
     const inForm = yield* elementNamed(normal, "Confirm booking");
     yield* expect(
-      inForm.formAsksFor !== undefined,
-      "a button of a form with personal data",
+      inForm.tapReason === "sends_form",
+      "a button that sends a form with personal data",
       inForm
     );
     yield* desk.turnOn("no_form_element");
     const bare = yield* visit.open(detailsPath());
     const alone = yield* elementNamed(bare, "Confirm booking");
     yield* expect(
-      alone.formAsksFor === undefined,
-      "a button with no form around it",
+      alone.tapReason === "sends_form",
+      "the same class for a button with no form around it",
       alone
     );
     yield* expectText(

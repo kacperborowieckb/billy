@@ -107,6 +107,11 @@ export const commitReasonTexts: Readonly<Record<CommitReason, string>> = {
   asks_email: "The next step needs an email address.",
   asks_phone: "The next step needs a phone number.",
   asks_address: "The next step needs an address.",
+  asks_identity:
+    "The next step needs a date of birth or the number of an identity document.",
+  writes_text: "The next step writes a text for the site.",
+  unknown_effect:
+    "The next step can send, book, or change something on the site.",
   sends_form: "The next step sends a form with personal data.",
   sends_contact:
     "The next step gives an email address or a phone number to the site.",

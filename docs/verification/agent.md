@@ -3495,6 +3495,7 @@ Tests, with no browser and no container:
 - `test/owner-computer.test.ts` runs the engine `computer` and its Durable Object over a fake machine: the environment of the machine, one machine for each session, the end after a failure and after a drop, the wait of a second session, two Owners with two machines, a Stop during the start and during the wait, a restart of the caller, and `destroyMachine` for one Owner only.
 - `test/chrome-snapshot.test.ts` runs the [snapshot with Chrome](../areas/browser.md#the-snapshot-with-chrome) over the fake machine: one snapshot for two Owners, a lost one, a renewed one, a failed install, the cron, and the Operator route.
 - `test/unit/read-page-tree.test.ts` checks the text and the element states of a look, `test/unit/cdp-connection.test.ts` checks a dropped connection, and `test/unit/site-verdict.test.ts` checks the result of a site.
+- `test/unit/page-structures.test.ts` runs the step rule over the fixed set of real pages, `test/unit/tap-reason-of-page.test.ts` checks one rule after the other on small pages, and `test/unit/browser-task-rules.test.ts` checks that the model can only make a step stricter ([the record](#the-step-rule-on-real-pages)).
 
 Tests of the Browser Task ([#1083](https://github.com/kacperborowieckb/billy/issues/1083)), with the fake engine and the scripted model:
 
@@ -3807,6 +3808,41 @@ One more run of 0.018 USD failed because of an error in the trial script. All 10
 - **Gaps of the driver** that stopped a form: days of a calendar with one listener on the whole table (Zazie) or inside a `label` (MojStolik) have no number, and a button with only an icon has no name (Starka).
 - **Two of the largest Polish services do not fit "no login and no code"**: Booksy needs an account, and ZnanyLekarz sends an SMS code.
 - **"Sent" is not "booked".** Starka, Pod Aniołami, and MojStolik take a request, and a person confirms it later.
+
+### The step rule on real pages
+
+[#1256](https://github.com/kacperborowieckb/billy/issues/1256), 2026-12-26. The rule is in [the class of a step](../areas/browser.md#the-class-of-a-step). [page-structures.json](../../apps/agent/browser-trial/page-structures.json) holds 22 pages: the 17 of the trial above, and 5 new ones. `lastingSteps` names the steps with a lasting effect, set by a person or an agent that read the page. `falseStops` names each button, link, and upload that stops with no such effect.
+
+| Check | Result |
+| --- | --- |
+| Steps with a lasting effect that count as `look`, 22 pages | 0 |
+| Last button of the 6 contact pages of the trial | 6 of 6 stop, also "Kontynuuj", "Przejdź dalej", and "Sign up and continue" |
+| Last button of 5 real contact pages that nobody used to write the rule | 5 of 5 stop, at the first try |
+| False stops, 17 pages of the trial | 68 different names |
+| False stops, 5 new pages | 24 different names |
+
+- **The 5 new pages** are contact pages of `enel.pl` and `arche.pl` (Polish), `linstow.vandervalk.de` and `millerandcarter.co.uk` (English), and `speisekarte.menu` (German, with no `form` element). They ran in a real Chrome with the first version of the rule, before any change for them. Nothing was typed or clicked. After that, some words for harmless buttons came into the lists (menus, navigation, refusal of cookies), and the review made the rule stricter: a word such as "today" or "privacy" no longer lets a button beside personal fields through, and a cookie link in a footer no longer makes "Agree and pay" an answer to cookies. The 5 pages stop as before. The cookie dialogs of 9 real sites, such as `otodom.pl`, `intercity.pl`, `ikea.com/pl`, and `doctolib.de`, still count as a `look` in a real Chrome.
+- **The false stops** are most often a name of a service or a place on a button, a button with no name, a login, and a link with an address of no page. A field that stops is not in the count.
+- **A button that books** counts as a stop since the last review. It adds two false stops: "Rezerwuj teraz" of `reservation.dish.co` and "Zarezerwuj" of `www.fresha.com`. Such a site opens its form only with a button, so a Browser Task ends there until [#1258](https://github.com/kacperborowieckb/billy/issues/1258).
+- To add a page: put its structure in the file, with the lasting steps. The test then names each false stop and each miss.
+
+**The booking site and the contract** passed with a real Chrome, with a form in a frame of another site: the look gave the frame as a link, and the click opened its page.
+
+**The five look-ups** of the first table, with the loop, the prompt, and the driver of the branch in a script, and the real sites. "Before" is the last column of [the cost of a move](#the-cost-of-a-move).
+
+| Look-up | Model | Before: moves, USD | After: moves, time, USD | End |
+| --- | --- | --- | --- | --- |
+| Free doctor times | Haiku 5.5 | 8, 0.019; 6, 0.014 | 9, 44 s, 0.008 | `found` |
+| Trains on a date | Haiku 5.5 | 9, 0.007; 13, 0.011; 11, 0.009 | 12, 71 s, 0.006 | `found` |
+| Price filter | Haiku 5.5 | 8, 0.020; 5, 0.012 | 10, 45 s, 0.014 | `found` |
+| Flats with a price limit | Haiku 5.5 | 1, 0.003; 1, 0.003 | 10, 60 s, 0.009 | `found` |
+| Restaurant tables | Sonnet 5.5 | Haiku 5.5: 18, `not_found`; 2, `timed_out` | 7, 45 s, 0.056 | `found` |
+
+- **Two runs stopped at a step with no effect.** After the change of the review, the doctor look-up ended as `needs_owner` (`unknown_effect`) at "Potwierdź swoje ustawienia", an answer of the cookie dialog of `znanylekarz.pl` that has two answers. The rule now knows such a dialog, and the next run ended as `found` (9 moves, 0.008 USD). The trains (10, 0.005) and the price filter (11, 0.016) also ended as `found` after that change. The model never set `sends`.
+- **The second stop came after the last fixes.** The flats, from the home page of `otodom.pl`, ended as `needs_owner` (`unknown_effect`) at the button "Kraków" (5 moves, 0.003 USD). It only opens a list of links, but nothing on the page says so. In the run of the table, the model used a link with the same name. From the list of results, as before, the flats ended as `found` (1 move, 0.002 USD). The tables also ended as `found` (7 moves, 0.056 USD). On the final rule, the doctor (10 moves, 0.009 USD), the trains (10, 0.005), and the price filter (8, 0.011) ended as `found` too.
+- The flats started on the home page of `otodom.pl` here, and on the list of results before, so the moves are not comparable.
+- **Restaurant tables needed 3 runs.** In the first two (0.087 USD), the site answered 403 to the page of results. It gave the same to a plain visit from this machine with no model, so the rule is not the cause. The third run used the engine `browser-run` through a temporary Worker, which is deleted.
+- The table has the runs before the review. All 17 runs cost 0.30 USD of model calls and about 0.002 USD of browser time. The answers were not compared with the pictures.
 
 ## Auto-review set
 

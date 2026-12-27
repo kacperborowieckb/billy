@@ -11,6 +11,8 @@ const cutNote = "\n[A part of the page is cut here.]\n";
 
 const numberMark = /\[\d+(?: [^\]\n]*)?\] ?/gu;
 
+const stopsMark = "stops";
+
 const quoted = (text: string) => JSON.stringify(text);
 
 const statesText = (states: BrowserElement["states"]) => {
@@ -26,6 +28,7 @@ const detailedMarkOf = ({
   value,
   options,
   asksFor,
+  tapReason,
 }: BrowserElement) => {
   const details = [
     `${number} ${kind} ${quoted(name)}${statesText(states)}`,
@@ -40,6 +43,7 @@ const detailedMarkOf = ({
             .join(", ")}`,
         ]),
     ...(asksFor === undefined ? [] : [`asks for personal data: ${asksFor}`]),
+    ...(tapReason === undefined ? [] : [stopsMark]),
   ].join("; ");
   return `[${details}] `;
 };
@@ -79,7 +83,11 @@ const markOf = (element: BrowserElement, following: string) => {
   if (!isUsable(states)) {
     return "";
   }
-  return states.includes("selected") ? `[${number} selected] ` : `[${number}] `;
+  const notes = [
+    ...(states.includes("selected") ? ["selected"] : []),
+    ...(element.tapReason === undefined ? [] : [stopsMark]),
+  ];
+  return `[${[number, ...notes].join(" ")}] `;
 };
 
 const mostAppeared = 10;

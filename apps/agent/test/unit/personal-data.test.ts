@@ -16,6 +16,8 @@ describe(personalDataOf, () => {
     ["phone", { words: ["Telefon"] }],
     ["address", { autocomplete: "shipping street-address", words: [] }],
     ["address", { words: ["Kod pocztowy"] }],
+    ["identity", { words: ["PESEL"] }],
+    ["identity", { autocomplete: "bday", words: [] }],
   ])("finds the %s field %j", (kind, traits) => {
     expect(personalDataOf(traits)).toBe(kind);
   });
@@ -27,6 +29,7 @@ describe(personalDataOf, () => {
     { words: ["Hotel"] },
     { type: "search", words: ["Address or place"] },
     { type: "date", words: ["Check-in"] },
+    { words: ["Address or place", "q"] },
   ])("does not count %j as personal data", (traits) => {
     expect(personalDataOf(traits)).toBeUndefined();
   });

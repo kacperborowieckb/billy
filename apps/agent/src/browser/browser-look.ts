@@ -1,6 +1,7 @@
 import { Schema } from "effect";
 
 import { personalDataKinds } from "./personal-data.ts";
+import { tapReasons } from "./tap-reason.ts";
 
 export const elementKinds = [
   "link",
@@ -39,7 +40,7 @@ const BrowserElementSchema = Schema.Struct({
     Schema.Array(Schema.Struct({ name: Schema.String, states: States }))
   ),
   asksFor: Schema.optionalKey(PersonalData),
-  formAsksFor: Schema.optionalKey(PersonalData),
+  tapReason: Schema.optionalKey(Schema.Literals(tapReasons)),
 });
 
 export type BrowserElement = typeof BrowserElementSchema.Type;

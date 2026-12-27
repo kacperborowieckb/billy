@@ -18,6 +18,11 @@ export const kindsOfRoles: Readonly<Record<string, ElementKind>> = {
   combobox: "field",
 };
 
+const optionRoles: ReadonlySet<string> = new Set(["tab", "option", "gridcell"]);
+
+export const isOptionRole = (role: string | undefined) =>
+  optionRoles.has(role ?? "");
+
 export const kindsOfInputTypes: Readonly<Record<string, ElementKind>> = {
   checkbox: "checkbox",
   radio: "radio",
