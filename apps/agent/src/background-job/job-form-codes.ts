@@ -94,6 +94,9 @@ export const jobFormCodesOf = (
           return;
         }
         yield* database
+          .delete(backgroundJobFormCodes)
+          .where(isNotNull(backgroundJobFormCodes.endedAt));
+        yield* database
           .insert(backgroundJobFormCodes)
           .values({ ...wait, until: DateTime.formatIso(until) });
       })
