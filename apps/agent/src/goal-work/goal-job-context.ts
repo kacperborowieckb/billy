@@ -17,11 +17,17 @@ import { helpsOfGoal } from "../quiet-look/look-sources.ts";
 import { searchWebToolName } from "../web-search/web-search-names.ts";
 import { watchOfferText } from "./finish-goal-job-tool.ts";
 
+const generalQueryRule = `A query of ${searchWebToolName} leaves Billy: use general words only, with no name of a private person, no address, and no other detail that points to the Owner or to a person that they know.`;
+
 const workOfKind = {
-  research: `The Owner did not ask for this work now. Find the one answer that moves the next step of this goal. A query of ${searchWebToolName} leaves Billy: use general words only, with no name of a private person, no address, and no other detail that points to the Owner or to a person that they know.`,
+  research: `The Owner did not ask for this work now. Find the one answer that moves the next step of this goal. ${generalQueryRule}`,
   draft:
     "The Owner did not ask for this work now. Write the one draft that the next step of this goal needs. This job has no web. Leave a clear gap in the draft for a fact that you do not have.",
 } as const satisfies Record<GoalJobKind, string>;
+
+const formOfGoalText = `When a tool tells you to end with a form in the result, such as [{"form": 1}], call ${finishJobToolName} with the outcome result, a text, and a result: code adds the message with the link.`;
+
+const formErrandText = `The Owner knows the form that you prepared for this goal, so this job is now an errand of the Owner, and the goal is only its reason. Follow the words of the Owner about the form, and end as the rules of the job say. ${generalQueryRule}`;
 
 const honestAnswerText = `Invent no facts, and never say that you did something that you did not do. When you have nothing that helps more than the earlier help, call ${finishJobToolName} with the outcome nothing_useful: that is better than a weak answer.`;
 
@@ -72,7 +78,10 @@ export const goalLinesOf = Effect.fnUntraced(function* goalLinesOf(
     subjectId,
     startContext,
   }: Pick<BackgroundJob, "startContext" | "subjectId">,
-  { offersWatch }: { readonly offersWatch: boolean }
+  {
+    offersWatch,
+    isFormErrand,
+  }: { readonly offersWatch: boolean; readonly isFormErrand: boolean }
 ) {
   const start = Option.getOrUndefined(startContext);
   const work = start?.goalWork;
@@ -83,15 +92,20 @@ export const goalLinesOf = Effect.fnUntraced(function* goalLinesOf(
   if (Option.isNone(plan)) {
     return [];
   }
+  const planLines = planLinesOf(goalForModel(goalIdOf(0), plan.value));
+  if (isFormErrand) {
+    return [...planLines, formErrandText];
+  }
   const earlier = helpsOfGoal(yield* goalHelps.all, plan.value);
   return [
-    ...planLinesOf(goalForModel(goalIdOf(0), plan.value)),
+    ...planLines,
     ...earlierHelpLinesOf(
       earlier.filter(isShownAsEarlierHelp).map(earlierHelpForModel)
     ),
     workOfKind[work.kind],
     ...plannedTaskLinesOf(start?.plannedTask),
     honestAnswerText,
+    ...(work.kind === "research" ? [formOfGoalText] : []),
     ...(goalBackOffOf(earlier)._tag === "QuietUntil" ? [smallerTryText] : []),
     ...(offersWatch ? [watchOfferText] : []),
   ];

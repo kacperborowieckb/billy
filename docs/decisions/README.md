@@ -101,3 +101,4 @@ A record gives the reason for a choice. The current rules of an area are in [doc
 - [0162: Words of the Owner withdraw a Form Card before the job looks again](0162-words-withdraw-a-form-card-before-the-job-looks-again.md)
 - [0163: One errand keeps its page and its path](0163-one-errand-keeps-its-page-and-its-path.md)
 - [0164: The code of the Owner never reaches a model](0164-the-code-of-the-owner-never-reaches-a-model.md)
+- [0165: A form of own work becomes an errand of the Owner](0165-a-form-of-own-work-becomes-an-errand-of-the-owner.md)

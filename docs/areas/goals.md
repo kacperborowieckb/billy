@@ -176,7 +176,17 @@ A Goal Job is a [Background Job](background-jobs.md) with the Job start `goal_pl
 - **In the Brief.** The result is a [Goal Help](#goal-help) of the kind `result` and waits for the next Brief. Only an urgent result of a kind that [earned it](#what-billy-learns) is a message of its own. It goes out as the message of the look that started the job, so a job sends at most one: in the transaction of the end of the job, code sets the done Inbox Event of the look to `pending` again, and the next run of the Inbox sends the message with no model call.
 - **Add to calendar.** When the answer is one event in the future and Google Calendar is connected, this button comes in place of Show me. A tap sends an Approval card with the exact event. Nothing is added before the Approve.
 - **The Work Log of the goal.** Code writes how each job of a goal ended. `goal_plan` with op `list` gives the newest done and open steps from it. The next look and the next job read it.
-- **After a failure** the Owner gets no message. A failed end is news for a look on a later day, one time. After two failures in a row, or an end with nothing useful, the goal gets no job until it has other news.
+- **After a failure** the Owner gets no message, but for [a form that they know](#a-form-for-a-goal). A failed end is news for a look on a later day, one time. After two failures in a row, or an end with nothing useful, the goal gets no job until it has other news.
+
+### A form for a goal
+
+Decided in [decision 0165](../decisions/0165-a-form-of-own-work-becomes-an-errand-of-the-owner.md).
+
+- **A `research` job can prepare a public form** when the words of the Owner show that they want it done. The [Form Card](browser.md#the-form-card-and-the-send) names the goal. Nothing is sent before the tap. A `draft` job has no web, so it prepares no form.
+- **The job does not end while a Form Card or a question about the form waits.**
+- **It becomes an errand of the Owner** when they answered: a tap, an ended card, a question about a detail, or words to the job (`form-errand.ts`). It then has the general `finish_job`: its result is a message at once and not help for the Brief, and a failure has a message. The private words, the Budget, the Pause, and the end of the goal stay the same.
+- **New words of the Owner** that come in the last step stop the end of the job, also before it is an errand.
+- **A form with no card** gives a message with the link as a part of the help.
 
 ## Planned Jobs
 

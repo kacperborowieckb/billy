@@ -23,6 +23,7 @@ export interface GoalTurn {
   readonly goalPlanId: string;
   readonly work: GoalWork;
   readonly offersWatch: boolean;
+  readonly isFormErrand: boolean;
   readonly lines: readonly string[];
   readonly hasUsedWeb: Effect.Effect<boolean>;
   readonly privateQueryRefusalOf: PrivateQueryRefusalOf;
@@ -30,7 +31,8 @@ export interface GoalTurn {
 
 export const goalTurnOf = Effect.fnUntraced(function* goalTurnOf(
   services: OwnerMessageToolServices,
-  job: Pick<BackgroundJob, "jobId" | "startContext" | "subjectId">
+  job: Pick<BackgroundJob, "jobId" | "startContext" | "subjectId">,
+  { isFormErrand }: Pick<GoalTurn, "isFormErrand">
 ) {
   const work = Option.getOrUndefined(job.startContext)?.goalWork;
   const { subjectId } = job;
@@ -38,8 +40,13 @@ export const goalTurnOf = Effect.fnUntraced(function* goalTurnOf(
     return;
   }
   const offersWatch =
-    work.kind === "research" && (yield* maySuggestWatch(services, subjectId));
-  const lines = yield* goalLinesOf(services, job, { offersWatch });
+    !isFormErrand &&
+    work.kind === "research" &&
+    (yield* maySuggestWatch(services, subjectId));
+  const lines = yield* goalLinesOf(services, job, {
+    offersWatch,
+    isFormErrand,
+  });
   const known = {
     privateWords: work.privateWords,
     knownText: [
@@ -54,6 +61,7 @@ export const goalTurnOf = Effect.fnUntraced(function* goalTurnOf(
     goalPlanId: subjectId,
     work,
     offersWatch,
+    isFormErrand,
     lines,
     hasUsedWeb: jobHasUsage(database, job.jobId, webTasks).pipe(Effect.orDie),
     privateQueryRefusalOf: (query) =>
@@ -63,10 +71,14 @@ export const goalTurnOf = Effect.fnUntraced(function* goalTurnOf(
   } satisfies GoalTurn;
 });
 
+interface GoalAnswerSources {
+  readonly trust: TurnTrust;
+  readonly urlsOfJob: readonly string[];
+}
+
 export const goalFinishOf = (
   { work, offersWatch, hasUsedWeb }: GoalTurn,
-  trust: TurnTrust,
-  urlsOfJob: readonly string[]
+  { trust, urlsOfJob }: GoalAnswerSources
 ): GoalJobFinish => ({
   kind: work.kind,
   offersWatch,

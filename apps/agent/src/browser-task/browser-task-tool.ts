@@ -111,10 +111,12 @@ const knownUrlsOf = ({ goal, startUrl }: TaskInput) => [
 ];
 
 const browseRequestIn =
-  (scope: BrowserTaskScope) =>
+  (
+    { ownerWords }: BrowserTaskScope,
+    changedByOwner: (given: TaskInput) => TaskInput
+  ) =>
   (given: TaskInput): BrowseRequest => {
-    const { ownerWords } = scope;
-    const input = withChangeOfOwner(given, scope);
+    const input = changedByOwner(given);
     const urlsOfOwner = urlsInText(ownerWords);
     return {
       urlsToFind: knownUrlsOf(input).filter(
@@ -302,6 +304,8 @@ export const browserTaskTool = (
   scope: BrowserTaskScope
 ) => {
   const deadlineAtMillis = scope.deadlineAtMillis - attemptTimeoutMillis;
+  const changedByOwner = (given: TaskInput) =>
+    withChangeOfOwner(given, scope, privateQueryRefusalOf);
   return recordedTool<TaskInput, BrowserTaskOutput, ToolFailed>(
     { eventId: scope.eventId, progress, redactor },
     {
@@ -311,15 +315,16 @@ export const browserTaskTool = (
         : lookUpDescription,
       inputSchema: scope.preparesForms ? FormTaskInput : BrowserTaskInput,
       callClass: "Read",
-      browseRequestOf: browseRequestIn(scope),
+      browseRequestOf: browseRequestIn(scope, changedByOwner),
       hasExternalEffect: true as const,
       failureMessage: browserTaskFailedMessage,
       work: Effect.fnUntraced(function* work(given) {
-        yield* refusedWhenPrivate(given.goal, privateQueryRefusalOf);
+        const wanted = changedByOwner(given);
+        yield* refusedWhenPrivate(wanted.goal, privateQueryRefusalOf);
         const { input, change } = yield* withFormToChange(
           backgroundJobs,
-          scope.jobId,
-          withChangeOfOwner(given, scope)
+          scope,
+          wanted
         );
         const task = {
           ...(yield* taskGoalOf(

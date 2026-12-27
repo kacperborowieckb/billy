@@ -1,5 +1,6 @@
-import { Array as Arr, Effect, Schema } from "effect";
+import { Array as Arr, Effect, Option, Schema } from "effect";
 
+import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import type {
   RepliedJobs,
   RepliedJobsOf,
@@ -11,10 +12,12 @@ import type { Inbox } from "../personal-agent/inbox.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type { RecordedToolServices } from "../personal-agent/recorded-tool.ts";
 import type { BackgroundJobs } from "./background-jobs.ts";
+import type { JobHold, JobHoldOf } from "./job-hold.ts";
 import { ownMessagesOf } from "./job-start.ts";
 import { startAgainRule } from "./job-states-section.ts";
 import type { JobSteering, JobSteeringOutcome } from "./job-steering.ts";
 import { messageBackgroundJobToolName } from "./message-background-job-tool-name.ts";
+import type { RunningJob } from "./running-jobs.ts";
 import { startBackgroundJobToolName } from "./start-background-job-tool-name.ts";
 import type { SteerJob } from "./steer-job.ts";
 
@@ -58,7 +61,9 @@ type JobSteeringInput = typeof MessageBackgroundJobInput.Type;
 interface MessageJobServices extends Omit<RecordedToolServices, "eventId"> {
   readonly backgroundJobs: BackgroundJobs["Service"];
   readonly inbox: Pick<Inbox["Service"], "ownWordsBefore">;
+  readonly behavior: BehaviorConfig;
   readonly steerJob: SteerJob;
+  readonly jobHoldOf: JobHoldOf;
   readonly repliedJobsOf: RepliedJobsOf;
 }
 
@@ -71,6 +76,13 @@ const refusalOf: Record<NotPassed, string> = {
 
 const notSteered = () => new ToolFailed({ message: jobNotSteeredMessage });
 
+const takesWordsWith =
+  ({ forms }: BackgroundJobs["Service"]) =>
+  ({ jobId, origin }: RunningJob) =>
+    origin === "owner_message"
+      ? Effect.succeed(true)
+      : forms.ofJob(jobId).pipe(Effect.map((ofJob) => ofJob.length > 0));
+
 const jobIdOf = (
   backgroundJobs: BackgroundJobs["Service"],
   repliedJobs: RepliedJobs,
@@ -80,11 +92,8 @@ const jobIdOf = (
   const known = jobId ?? (otherReplied.length === 0 ? onlyReplied : undefined);
   return known === undefined
     ? backgroundJobs.running.pipe(
-        Effect.map((running) =>
-          running
-            .filter(({ origin }) => origin === "owner_message")
-            .map((job) => job.jobId)
-        ),
+        Effect.flatMap(Effect.filter(takesWordsWith(backgroundJobs))),
+        Effect.map((running) => running.map((job) => job.jobId)),
         Effect.mapError(notSteered),
         Effect.flatMap(([onlyJobId, ...others]) => {
           if (onlyJobId === undefined) {
@@ -101,6 +110,18 @@ const jobIdOf = (
       )
     : Effect.succeed(known);
 };
+
+const wordsAddNote =
+  "The words only change the wish of the Owner. They do not show that an earlier message of yours was wrong, so take nothing back and do not apologize.";
+
+const replyNoteOf = (hold: Option.Option<JobHold>) =>
+  Option.match(hold, {
+    onNone: () => wordsAddNote,
+    onSome: (known) =>
+      known._tag === "Paused"
+        ? `${wordsAddNote} The Owner paused the work that you start by yourself, so this job goes on only after they resume it. Say that.`
+        : `${wordsAddNote} The money for own work of today is spent, so this job goes on at ${known.until}. Say that, in the local time of the Owner.`,
+  });
 
 const messageWithNoJobBefore = Effect.fnUntraced(
   function* messageWithNoJobBefore(
@@ -132,7 +153,9 @@ export const messageBackgroundJobTool = (
   {
     backgroundJobs,
     inbox,
+    behavior,
     steerJob,
+    jobHoldOf,
     repliedJobsOf,
     progress,
     redactor,
@@ -183,7 +206,10 @@ export const messageBackgroundJobTool = (
         if (outcome === "Ended" || outcome === "NotFound") {
           return yield* new ToolFailed({ message: refusalOf[outcome] });
         }
-        return { passedToJob: true, jobId };
+        const hold = yield* jobHoldOf(behavior, jobId).pipe(
+          Effect.mapError(notSteered)
+        );
+        return { passedToJob: true, jobId, note: replyNoteOf(hold) };
       }),
     }
   );

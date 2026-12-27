@@ -24,21 +24,21 @@ export interface AnsweredGoalTurn {
   readonly messages: readonly ModelMessage[];
   readonly answer: GoalJobAnswer;
   readonly input: string;
-  readonly expiredCalls: string | undefined;
+  readonly textAfter: string | undefined;
   readonly cards: JobMessage | undefined;
 }
 
-const withExpiredCalls = (
+const withTextAfter = (
   help: NewGoalHelp,
-  expiredCalls: string | undefined
+  textAfter: string | undefined
 ): NewGoalHelp =>
-  expiredCalls === undefined
+  textAfter === undefined
     ? help
     : {
         ...help,
         result: [
           ...(help.result === undefined ? [] : [help.result]),
-          expiredCalls,
+          textAfter,
         ].join("\n\n"),
       };
 
@@ -90,7 +90,7 @@ const helpsOfTurn = Effect.fnUntraced(function* helpsOfTurn(
       })
     : Option.none();
   const helps = [
-    ...(help === undefined ? [] : [withExpiredCalls(help, turn.expiredCalls)]),
+    ...(help === undefined ? [] : [withTextAfter(help, turn.textAfter)]),
     ...Option.toArray(suggestion).map((suggested) => suggested.help),
   ];
   return {

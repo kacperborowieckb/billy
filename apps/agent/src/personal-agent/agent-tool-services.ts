@@ -5,6 +5,8 @@ import { Grants } from "../approval/grants.ts";
 import { Outbox } from "../approval/outbox.ts";
 import { PendingApprovals } from "../approval/pending-approvals.ts";
 import { BackgroundJobs } from "../background-job/background-jobs.ts";
+import { jobHoldOf } from "../background-job/job-hold.ts";
+import type { JobHoldOf } from "../background-job/job-hold.ts";
 import { stopJobForOwner } from "../background-job/job-stop.ts";
 import type { StopJobForOwner } from "../background-job/job-stop.ts";
 import { startJob } from "../background-job/start-job.ts";
@@ -208,6 +210,13 @@ const jobSteerer = Effect.map(
       )
 );
 
+const jobHoldReader = Effect.map(
+  Effect.context<Effect.Services<ReturnType<typeof jobHoldOf>>>(),
+  (holdServices): JobHoldOf =>
+    (behavior, jobId) =>
+      jobHoldOf(behavior, jobId).pipe(Effect.provideContext(holdServices))
+);
+
 const repliedJobsReader = Effect.map(
   PendingApprovals,
   (pendingApprovals): RepliedJobsOf =>
@@ -269,6 +278,7 @@ export const agentToolServices = Effect.gen(
       startJob: yield* jobStarter,
       stopJob: yield* jobStopper,
       steerJob: yield* jobSteerer,
+      jobHoldOf: yield* jobHoldReader,
       repliedJobsOf: yield* repliedJobsReader,
       inbox: yield* Inbox,
       triggers: yield* Triggers,

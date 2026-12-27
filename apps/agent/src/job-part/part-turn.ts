@@ -6,6 +6,7 @@ import type { TurnTrustSource } from "../approval/turn-trust.ts";
 import { BackgroundJobs } from "../background-job/background-jobs.ts";
 import type { BackgroundJob } from "../background-job/background-jobs.ts";
 import { budgetResetAtStepOf } from "../background-job/job-budget-wait.ts";
+import { isForgotten } from "../background-job/job-forgotten.ts";
 import {
   jobMoneyCheckOf,
   pausedAtJobLimit,
@@ -24,7 +25,6 @@ import type {
 } from "../background-job/job-turn-target.ts";
 import { recordJobTurnTrace } from "../background-job/job-turn-trace.ts";
 import type { TracedJobTurn } from "../background-job/job-turn-trace.ts";
-import { isForgotten } from "../background-job/job-turn.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { inProcessToolHost } from "../model-gateway/in-process-tool-host.ts";
 import { toolHostTargetOf } from "../model-gateway/tool-host-rpc.ts";

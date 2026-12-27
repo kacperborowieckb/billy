@@ -1,4 +1,4 @@
-import { inArray, notInArray } from "drizzle-orm";
+import { eq, inArray, notInArray, or } from "drizzle-orm";
 import { Effect } from "effect";
 
 import { isOwnWorkPausedIn } from "../own-work/own-work-state.ts";
@@ -15,12 +15,15 @@ export const outsideHeldJobsIn = (
   isOwnWorkPausedIn(database).pipe(
     Effect.map((paused) =>
       paused
-        ? notInArray(
-            backgroundJobMessages.jobId,
-            database
-              .select({ jobId: backgroundJobs.jobId })
-              .from(backgroundJobs)
-              .where(inArray(backgroundJobs.origin, [...originsOfOwnJobs]))
+        ? or(
+            eq(backgroundJobMessages.answersTap, true),
+            notInArray(
+              backgroundJobMessages.jobId,
+              database
+                .select({ jobId: backgroundJobs.jobId })
+                .from(backgroundJobs)
+                .where(inArray(backgroundJobs.origin, [...originsOfOwnJobs]))
+            )
           )
         : undefined
     )

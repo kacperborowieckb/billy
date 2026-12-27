@@ -517,7 +517,8 @@
         "form-approvals finds the Form Cards among the Pending Approvals with their job and their forms, and replied-form-cards finds the job of the card that a message of the Owner replies to (decision 0162).",
         "owner-code takes the code of a site out of a message of the Owner before it is stored (code-in-message) and enters it on the page that stays open (code-page, enter-code).",
         "code-wait holds that page and ends each question one time (decision 0164).",
-        "BackgroundJobs.formCodes keeps the question with no code in it."
+        "BackgroundJobs.formCodes keeps the question with no code in it.",
+        "droppedFormTextOf is the message of a job that ends with only a withdrawn form or with a ready form that nobody told."
       ],
       "roots": ["apps/agent/src/form-send"],
       "docs": [
@@ -525,7 +526,8 @@
         "docs/decisions/0161-the-one-send-of-a-form.md",
         "docs/decisions/0162-words-withdraw-a-form-card-before-the-job-looks-again.md",
         "docs/decisions/0163-one-errand-keeps-its-page-and-its-path.md",
-        "docs/decisions/0164-the-code-of-the-owner-never-reaches-a-model.md"
+        "docs/decisions/0164-the-code-of-the-owner-never-reaches-a-model.md",
+        "docs/decisions/0165-a-form-of-own-work-becomes-an-errand-of-the-owner.md"
       ]
     },
     {
@@ -1719,7 +1721,7 @@
         "jobPlacesOf gives the places: maxRunningBackgroundJobs (3) for chat jobs, which refuse more, and maxRunningOwnBackgroundJobs (3) for jobs of Scheduled Tasks, watches, and goals, which queue (waits_for_place) until giveFreePlaces wakes the oldest one.",
         "forgetJobsOfSubjects forgets the jobs of forgotten Goal Plans, Schedules, and watches in the Forget transaction, and outsideHeldJobsIn keeps back the messages of own jobs in the pause.",
         "jobStatesSection puts the running jobs of the Owner and the last ended job of the recent chat into the Turn Context Block of each Owner message Turn, with no text of a job.",
-        "message_background_job is a Read tool of the Owner message Turn: code passes the Owner's own words of the Burst to one running job (the given job id, or the only running job that the Owner asked for) as a row of background_job_steering, and the next Job Turn reads every steering message of that job in its fixed context with the Trust Level owner; a job that has ended or was stopped gets a plain refusal and nothing changes.",
+        "message_background_job is a Read tool of the Owner message Turn: code passes the Owner's own words of the Burst to one running job (the given job id, or the only running job that the Owner asked for or that has a form) as a row of background_job_steering, and the next Job Turn reads every steering message of that job in its fixed context with the Trust Level owner; a job that has ended or was stopped gets a plain refusal and nothing changes.",
         "steerJobForOwner is the one way of words into a job: one transaction keeps each message and withdraws the open Form Cards of the job (withdraw-form-cards), and then a job with a form wakes. A step that ends after new words came shows no Form Card and does not end the job (decision 0162).",
         "refusalOfFirstFinishBeforeNewForm refuses the first finish_job with a text while no form holds the new words that withdrew the last card (words-without-form, decision 0162).",
         "BackgroundJobs keeps one job row for each job (job id, Owner Id, origin, status, Workflow instance id, start context, Trust Level and its facts, notepad, steps done) and starts the Workflow instance through JobWorkflows, the port of the Workflow binding.",
@@ -1991,7 +1993,7 @@
       "purpose": [
         "The Goal Job (decision 0136): the part of a Background Job that only the Job start goal_plan has. The engine is the background-job primitive.",
         "chooseGoalJob is the choice inside a Quiet Look: one small call that sees only trusted records and names each goal with work; code takes the goal whose last job is the oldest.",
-        "goalTurnOf gives a Job Turn the goal lines, the private words, and the finish_job with an answer for the goal; a draft job has no web tools.",
+        "goalTurnOf gives a Job Turn the goal lines, the private words, and the finish_job with an answer for the goal; a draft job has no web tools. When the Owner knows a form of the job (isFormErrandOfOwner), the job ends as each other job, with a message at once (decision 0165).",
         "private-query-words.ts refuses a query or a browser goal with an email address, a phone number, or private words of the goal or of its earlier help; a Part Brief with one waits for a tap.",
         "keepGoalAnswer turns the end of a job into a Goal Help for the Brief or for the message of its look (own-message-of-job.ts) and into the end entry of the Work Log of the goal.",
         "stopJobsWithoutGoal in the alarm stops the job of a plan that no longer wants it, and forgetJobsOfSubjects (the background-job primitive) forgets them."

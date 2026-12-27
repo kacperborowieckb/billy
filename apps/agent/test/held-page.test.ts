@@ -119,7 +119,7 @@ describe("The page of a prepared form", { timeout: 60_000 }, () => {
   });
 
   it("closes for a second look-up, which does not wait for the tap, and the card still works", async () => {
-    await startFormJob(9953, offered);
+    const ownerId = await startFormJob(9953, offered);
     const card = await cardNumber(1);
     oneOpenPage();
     scriptJobModel(lookUp);
@@ -138,6 +138,7 @@ describe("The page of a prepared form", { timeout: 60_000 }, () => {
     await noMachineRuns();
     expect(fakeOwnerBrowser).toMatchObject({ starts: 3, mostRunning: 1 });
     expect(receivedForms()).toHaveLength(1);
+    await waitForJobEnd(ownerId, 2);
   });
 
   it("compares again on the open page, and shows a new card for a change", async () => {

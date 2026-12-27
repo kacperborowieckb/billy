@@ -361,6 +361,7 @@ const jobToolSetNames: ReadonlySet<string> = new Set([
   "job",
   "ownJob",
   "goalResearch",
+  "goalFormErrand",
   "goalDraft",
 ]);
 

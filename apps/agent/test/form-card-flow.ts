@@ -33,8 +33,8 @@ import {
 
 export const date = offeredDates()[0] ?? "";
 
-export const detailsUrlAt = (time: string) =>
-  `${bookingSiteUrl}/details?${queryOf({ date, time, people: "2" })}`;
+export const detailsUrlAt = (time: string, day = date) =>
+  `${bookingSiteUrl}/details?${queryOf({ date: day, time, people: "2" })}`;
 
 export const contactUrl = `${bookingSiteUrl}/contact`;
 
@@ -72,22 +72,25 @@ export const offerForm = (form: number, more: object = {}) =>
 export const endQuietly = (form: number) =>
   step(finishJobToolName, { result: [{ form }] });
 
-export const bookingFacts = (time: string, people = "2") => [
-  { kind: "date", quote: dateLineOf(date) },
+export const bookingFacts = (time: string, people = "2", day = date) => [
+  { kind: "date", quote: dateLineOf(day) },
   { kind: "time", quote: `Time: ${time}` },
   { kind: "people", quote: `People: ${people}` },
   { kind: "place", quote: "Place: Under the Oak, 5 Long Street" },
   { kind: "price", quote: "Price: 40 zł for each person" },
 ];
 
-export const prepareBooking = (time = "19:00"): readonly ScriptedJobStep[] => [
+export const prepareBooking = (
+  time = "19:00",
+  day = date
+): readonly ScriptedJobStep[] => [
   step(runBrowserTaskToolName, {
     goal: "Bring the form to its last step",
-    startUrl: detailsUrlAt(time),
+    startUrl: detailsUrlAt(time, day),
     locale: "en-GB",
     form: {},
   }),
-  step("prepare_form", { facts: bookingFacts(time), submit: 7 }),
+  step("prepare_form", { facts: bookingFacts(time, "2", day), submit: 7 }),
 ];
 
 const timesUrl = `${bookingSiteUrl}/times?${new URLSearchParams({ date, people: "2" }).toString()}`;
@@ -232,10 +235,12 @@ export const waitForText = (part: string) =>
     return found ?? "";
   });
 
-export const waitForJobEnd = (ownerId: string) =>
+export const waitForJobEnd = (ownerId: string, jobCount = 1) =>
   waitFor(async () => {
     const jobs = await rowsOf(ownerId, "SELECT status FROM background_jobs");
-    expect(jobs).toEqual([{ status: "done" }]);
+    expect(jobs).toEqual(
+      Array.from({ length: jobCount }, () => ({ status: "done" }))
+    );
   });
 
 export const bookingCardFacts = {

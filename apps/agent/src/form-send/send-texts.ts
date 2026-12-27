@@ -136,6 +136,9 @@ export const earlierSendTextOf = (
   }
 };
 
+export const stoppedFormTextOf = (host: string) =>
+  `Nothing was sent to ${host}, and I stopped there. If you still want it, tell me what to change.`;
+
 export const formCardsText = "This is ready. Nothing is sent before you tap.";
 
 export const outcomeWords: Readonly<Record<SendOutcomeName, string>> = {

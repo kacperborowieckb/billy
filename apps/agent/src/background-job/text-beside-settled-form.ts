@@ -5,7 +5,7 @@ import type { FinishedJob } from "./job-turn-tools.ts";
 
 type Written = Pick<FinishedJob, "result">;
 
-export const hasText = ({ result }: Written) =>
+const hasText = ({ result }: Written) =>
   typeof result === "string" || result.some((item) => "text" in item);
 
 export const settledFormsAfterText = (
@@ -28,6 +28,6 @@ export const refusalOfFirstTextBesideForms = () => {
       return undefined;
     }
     wasRefused = true;
-    return `${states} The notepad is older than this. The Owner has the message of code about it, so a text of yours about the form is wrong or says it twice. When the job is only about the form, call ${finishJobToolName} again with only the form in the result. When you have something else for the Owner, write only that.`;
+    return `${states} The notepad is older than this. The Owner has the message of code about it, so a text of yours about the form is wrong or says it twice. When the job is only about the form, call ${finishJobToolName} again with only the form in the result. When you have a next step or something else for the Owner, write only that.`;
   };
 };

@@ -2,6 +2,7 @@ import type { Grants } from "../approval/grants.ts";
 import type { Outbox } from "../approval/outbox.ts";
 import type { PendingApprovals } from "../approval/pending-approvals.ts";
 import type { BackgroundJobs } from "../background-job/background-jobs.ts";
+import type { JobHoldOf } from "../background-job/job-hold.ts";
 import type { StopJobForOwner } from "../background-job/job-stop.ts";
 import type { StartJob } from "../background-job/start-background-job-tool.ts";
 import type { SteerJob } from "../background-job/steer-job.ts";
@@ -85,6 +86,7 @@ export interface OwnerMessageToolServices
   readonly startJob: StartJob;
   readonly stopJob: StopJobForOwner;
   readonly steerJob: SteerJob;
+  readonly jobHoldOf: JobHoldOf;
   readonly repliedJobsOf: RepliedJobsOf;
   readonly inbox: Inbox["Service"];
   readonly triggers: Triggers["Service"];
