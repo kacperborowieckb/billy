@@ -40,6 +40,8 @@ const BrowserElementSchema = Schema.Struct({
     Schema.Array(Schema.Struct({ name: Schema.String, states: States }))
   ),
   asksFor: Schema.optionalKey(PersonalData),
+  form: Schema.optionalKey(Schema.Int),
+  isRequired: Schema.optionalKey(Schema.Literal(true)),
   tapReason: Schema.optionalKey(Schema.Literals(tapReasons)),
 });
 
@@ -60,7 +62,22 @@ export const BrowserLookSchema = Schema.Struct({
         "The text in reading order, with the number of each element at the place where the element starts.",
     })
   ),
+  settledText: Schema.String.pipe(
+    Schema.annotate({
+      description:
+        "The text with the values of the fields and with no text of a control that only offers a choice. A fact that stands here is shown and chosen.",
+    })
+  ),
+  asksHumanProof: Schema.optionalKey(Schema.Literal(true)),
   elements: Schema.Array(BrowserElementSchema),
+  stoppedSends: Schema.optionalKey(
+    Schema.Int.pipe(
+      Schema.annotate({
+        description:
+          "The number of requests with data that code stopped since it stops them. Absent while the page can send.",
+      })
+    )
+  ),
   screenshot: Schema.optionalKey(Schema.Uint8ArrayFromBase64),
 });
 

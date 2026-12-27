@@ -2,6 +2,7 @@ import { plainWordsOf } from "./plain-words.ts";
 
 export const personalDataKinds = [
   "password",
+  "code",
   "payment",
   "name",
   "email",
@@ -28,7 +29,7 @@ const kindsOfTypes: Readonly<Record<string, PersonalDataKind>> = {
 const kindsOfAutocomplete: Readonly<Record<string, PersonalDataKind>> = {
   "current-password": "password",
   "new-password": "password",
-  "one-time-code": "password",
+  "one-time-code": "code",
   name: "name",
   "given-name": "name",
   "additional-name": "name",
@@ -46,7 +47,11 @@ const kindsOfAutocomplete: Readonly<Record<string, PersonalDataKind>> = {
 const alwaysPersonalWords: readonly (readonly [PersonalDataKind, RegExp])[] = [
   [
     "password",
-    /\b(?:password|passwd|passcode|haslo|kod sms|passwort|mot de passe|contrasena)\b/u,
+    /\b(?:password|passwd|passcode|haslo|passwort|mot de passe|contrasena)\b/u,
+  ],
+  [
+    "code",
+    /\b(?:kod (?:sms|z sms\w*|weryfikacyjny|potwierdzajacy|jednorazowy)|(?:sms|verification|one ?time|confirmation) code|code (?:from|in|by) (?:the |your )?(?:sms|text|e ?mail)|(?:bestatigungs|sms|verifizierungs) ?code)\b/u,
   ],
   [
     "payment",
@@ -94,6 +99,9 @@ const kindOfAutocomplete = (autocomplete: string) =>
       return token.startsWith("tel") ? "phone" : kindsOfAutocomplete[token];
     })
     .find((kind) => kind !== undefined);
+
+export const isSecret = (kind: PersonalDataKind | undefined) =>
+  kind === "password" || kind === "code";
 
 export const personalDataOf = ({
   type = "",

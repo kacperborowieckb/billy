@@ -67,6 +67,7 @@ export interface RunFacts {
   readonly hasWorkLog?: true;
   readonly forGoal?: true;
   readonly sendsPictures?: boolean;
+  readonly preparesForms?: boolean;
   readonly steps?: StepLoop;
 }
 
@@ -136,6 +137,7 @@ const job = {
   hasMinutes: true,
   startsWork: false,
   sendsPictures: true,
+  preparesForms: true,
   steps: "Background Job",
 } as const satisfies RunFacts;
 
@@ -150,6 +152,7 @@ const ownJob = {
   ...job,
   startedBy: "billy",
   hasWorkLog: true,
+  preparesForms: false,
 } as const satisfies RunFacts;
 
 const withoutPages = <Area extends ReadArea | ChangeArea>(

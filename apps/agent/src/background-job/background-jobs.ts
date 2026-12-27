@@ -18,6 +18,7 @@ import { endedJobInstancesOf } from "./ended-job-instances.ts";
 import { forgottenJobsOf } from "./forgotten-jobs.ts";
 import { InstanceDeleteRetry } from "./instance-delete-retry.ts";
 import { jobAllowanceQueriesOf } from "./job-allowances.ts";
+import { deleteFormsOf, jobFormsOf } from "./job-forms.ts";
 import { jobMessageQueueOf } from "./job-message-queue.ts";
 import type { JobMessage } from "./job-message-queue.ts";
 import { jobPlacesOf } from "./job-places.ts";
@@ -78,6 +79,12 @@ const makeBackgroundJobs = (ownerId: OwnerId, behavior: () => BehaviorConfig) =>
     const nowIso = DateTime.now.pipe(Effect.map(DateTime.formatIso));
     const steering = jobSteeringStore(database);
     const pictures = takenPicturesOf(database, files);
+    const forms = jobFormsOf(database);
+    const madeForOwner = (jobId: string) =>
+      Effect.all({
+        pictures: pictures.ofJob(jobId),
+        forms: forms.ofJob(jobId),
+      });
     const insertMessage = jobMessageQueueOf(database);
     const sendingTurn = yield* Semaphore.make(1);
 
@@ -283,6 +290,7 @@ const makeBackgroundJobs = (ownerId: OwnerId, behavior: () => BehaviorConfig) =>
           yield* steering.deleteOfJob(jobId);
           yield* deletePartsOf(database, [jobId]);
           yield* deletePicturesOf(database, [jobId]);
+          yield* deleteFormsOf(database, [jobId]);
           if (message !== undefined) {
             yield* insertMessage(jobId, {
               ...message,
@@ -322,6 +330,7 @@ const makeBackgroundJobs = (ownerId: OwnerId, behavior: () => BehaviorConfig) =>
           yield* steering.deleteOfJob(jobId);
           yield* deletePartsOf(database, [jobId]);
           yield* deletePicturesOf(database, [jobId]);
+          yield* deleteFormsOf(database, [jobId]);
           if (message !== undefined) {
             yield* insertMessage(jobId, {
               ...message,
@@ -341,6 +350,7 @@ const makeBackgroundJobs = (ownerId: OwnerId, behavior: () => BehaviorConfig) =>
           if (Option.isSome(stopped)) {
             yield* deletePartsOf(database, [jobId]);
             yield* deletePicturesOf(database, [jobId]);
+            yield* deleteFormsOf(database, [jobId]);
           }
           if (Option.isSome(job) && Option.isSome(stopped)) {
             yield* endRunOfJob(job.value, "stopped");
@@ -375,6 +385,8 @@ const makeBackgroundJobs = (ownerId: OwnerId, behavior: () => BehaviorConfig) =>
       steering,
       parts,
       pictures,
+      forms,
+      madeForOwner,
       queuePictures: pictureQueueOf(database, pictures, insertMessage),
       inSendingTurn: sendingTurn.withPermits(1),
       raiseTrust,

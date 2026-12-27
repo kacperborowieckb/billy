@@ -8,6 +8,7 @@ import {
 export const tapReasons = [
   "sends_form",
   "writes_text",
+  "lasting_effect",
   "unknown_effect",
 ] as const;
 
@@ -20,6 +21,7 @@ export interface ControlTraits {
   readonly names: readonly string[];
   readonly personalFields: PersonalFields;
   readonly leadsToAddress: boolean;
+  readonly addressNamesEffect: boolean;
   readonly submits: "nothing" | "form" | "post_form" | "personal_form";
   readonly opensPart: boolean;
   readonly isOption: boolean;
@@ -63,8 +65,12 @@ const buttonIsHarmless = ({
   );
 };
 
-const linkIsHarmless = ({ names, personalFields }: ControlTraits) => {
-  if (linkHasLastingEffect(names)) {
+const linkIsHarmless = ({
+  names,
+  personalFields,
+  addressNamesEffect,
+}: ControlTraits) => {
+  if (linkHasLastingEffect(names) || addressNamesEffect) {
     return false;
   }
   if (personalFields === "none") {
@@ -73,6 +79,16 @@ const linkIsHarmless = ({ names, personalFields }: ControlTraits) => {
   const meaning = buttonMeaningOf(names);
   return meaning !== "has_lasting_effect" && meaning !== "goes_on";
 };
+
+const hasKnownEffect = ({
+  names,
+  leadsToAddress,
+  addressNamesEffect,
+  isInVote,
+}: ControlTraits) =>
+  leadsToAddress
+    ? linkHasLastingEffect(names) || addressNamesEffect
+    : isInVote || buttonMeaningOf(names) === "has_lasting_effect";
 
 const typingIsHarmless = ({ names, personalFields, writes }: ControlTraits) =>
   writes === "search" ||
@@ -98,10 +114,13 @@ export const tapReasonOf = (control: ControlTraits): TapReason | undefined => {
       if (isHarmless) {
         return undefined;
       }
-      return control.submits === "personal_form" ||
+      if (
+        control.submits === "personal_form" ||
         control.personalFields === "around"
-        ? "sends_form"
-        : "unknown_effect";
+      ) {
+        return "sends_form";
+      }
+      return hasKnownEffect(control) ? "lasting_effect" : "unknown_effect";
     }
     default: {
       return control.kind satisfies never;

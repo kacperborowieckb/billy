@@ -7,6 +7,11 @@ import type { AgentTools } from "../model-gateway/agent-tool.ts";
 import type { PendingToolCall } from "../model-gateway/model-step.ts";
 import { outcomeTool } from "../model-gateway/outcome-tool.ts";
 import { PageUrl } from "../page-read/page-url.ts";
+import { FormFactSchema } from "../prepared-form/prepared-form.ts";
+import type {
+  FormFact,
+  FormStopReason,
+} from "../prepared-form/prepared-form.ts";
 import { maxCommentCharacters } from "./comment-length.ts";
 
 const element = Schema.Int.pipe(
@@ -68,8 +73,86 @@ interface StepMove {
   readonly show?: string;
 }
 
+const PrepareFormInput = Schema.Struct({
+  facts: Schema.Array(FormFactSchema).pipe(
+    Schema.annotate({
+      description:
+        "What the person gets by this form, each as exact text of the page as it is now: what it is, the date, the time, the number of people, the place, the price, and the rules for a cancellation. Leave out what the page does not show. An empty list for a form that only sends a text.",
+    })
+  ),
+  submit: Schema.Int.pipe(
+    Schema.annotate({
+      description:
+        "The number of the button that does the last step. Code does not click it.",
+    })
+  ),
+  textField: Schema.optionalKey(
+    Schema.Int.pipe(
+      Schema.annotate({
+        description:
+          "The number of the field for the text of the person, when the person has one.",
+      })
+    )
+  ),
+  laterQuote: Schema.optionalKey(
+    Schema.String.pipe(
+      Schema.annotate({
+        description:
+          "Give it only when the page says that a person confirms the request later: that exact text.",
+      })
+    )
+  ),
+  anotherOption: Schema.optionalKey(
+    Schema.Boolean.pipe(
+      Schema.annotate({
+        description:
+          "Give true only when the goal leaves a real choice open and you prepare one more exact option after this one, for example a different time.",
+      })
+    )
+  ),
+});
+
+const handOverReasons = {
+  sign_in: "asks_password",
+  code: "asks_code",
+  payment: "asks_payment",
+  identity_number: "asks_identity",
+  file: "uploads_file",
+  proof_of_a_person: "challenge",
+} as const satisfies Record<string, FormStopReason>;
+
+const HandOverInput = Schema.Struct({
+  reason: Schema.Literals(
+    Object.keys(handOverReasons) as (keyof typeof handOverReasons)[]
+  ),
+  quote: Schema.String.pipe(
+    Schema.annotate({
+      description: "The exact text of the page as it is now that asks for it.",
+    })
+  ),
+  facts: Schema.Array(FormFactSchema).pipe(
+    Schema.annotate({
+      description:
+        "What is chosen already, each as exact text of the page as it is now. An empty list when the page shows nothing of it.",
+    })
+  ),
+});
+
+export interface HandOverMove {
+  readonly _tag: "HandOver";
+  readonly reason: FormStopReason;
+  readonly quote: string;
+  readonly facts: readonly FormFact[];
+}
+
+export type PrepareFormMove = {
+  readonly _tag: "PrepareForm";
+} & typeof PrepareFormInput.Type;
+
 export type BrowserMove =
   | StepMove
+  | PrepareFormMove
+  | HandOverMove
   | ({ readonly _tag: "Finish" } & typeof FinishInput.Type);
 
 interface MoveDefinition {
@@ -167,16 +250,59 @@ const moves: Readonly<Record<string, MoveDefinition>> = {
   ),
 };
 
-export const browserMoveTools: AgentTools = Object.fromEntries(
-  Object.entries(moves).map(([name, { tool }]) => [name, tool])
-);
+const { open_page, click, type_text, choose_option, scroll, go_back } = moves;
+
+const formMoves = {
+  open_page,
+  click,
+  type_text,
+  choose_option,
+  scroll,
+  go_back,
+  prepare_form: moveDefinition(
+    "Hand over the form when it is at its last step: all is chosen, and only the details of the person, the terms, and the last button are left. Code checks each fact against the page.",
+    PrepareFormInput,
+    (input) => ({ _tag: "PrepareForm", ...input })
+  ),
+  hand_over: moveDefinition(
+    "End the task because the page needs something that only the person can do: to sign in, to enter a code, to pay or to leave a deposit, to give a date of birth or the number of an identity document, to upload a file, or to prove that they are a person.",
+    HandOverInput,
+    ({ reason, ...input }) => ({
+      _tag: "HandOver",
+      ...input,
+      reason: handOverReasons[reason],
+    })
+  ),
+  finish: moveDefinition(
+    "End the task with no form: not_found when the site does not have what the person wants, and blocked when the site refuses you.",
+    Schema.Struct({ result: Schema.Literals(["not_found", "blocked"]) }),
+    ({ result }) => ({ _tag: "Finish", result, quotes: [] })
+  ),
+} satisfies Readonly<Record<string, MoveDefinition | undefined>>;
+
+const toolsOf = (
+  definitions: Readonly<Record<string, MoveDefinition | undefined>>
+): AgentTools =>
+  Object.fromEntries(
+    Object.entries(definitions).flatMap(([name, definition]) =>
+      definition === undefined ? [] : [[name, definition.tool]]
+    )
+  );
+
+export const browserMoveTools = toolsOf(moves);
+
+export const formMoveTools = toolsOf(formMoves);
 
 export const browserMoveOf = (
-  call: PendingToolCall | undefined
-): Option.Option<BrowserMove> =>
-  call === undefined || !Object.hasOwn(moves, call.name)
+  call: PendingToolCall | undefined,
+  { preparesForm }: { readonly preparesForm: boolean }
+): Option.Option<BrowserMove> => {
+  const definitions: Readonly<Record<string, MoveDefinition | undefined>> =
+    preparesForm ? formMoves : moves;
+  return call === undefined || !Object.hasOwn(definitions, call.name)
     ? Option.none()
-    : (moves[call.name]?.moveOf(call.input) ?? Option.none());
+    : (definitions[call.name]?.moveOf(call.input) ?? Option.none());
+};
 
 export type NextMove<View, Failure> = (
   view: View

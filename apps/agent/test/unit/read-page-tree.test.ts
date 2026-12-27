@@ -29,6 +29,52 @@ const namedButton = (id: number, text: string): NodePlan => ({
   children: [{ text }],
 });
 
+const table = (listensToClicks: boolean): NodePlan => ({
+  name: "table",
+  listensToClicks,
+  children: [
+    {
+      name: "tr",
+      children: [
+        { name: "td", children: [{ text: "28" }] },
+        { name: "td", children: [{ text: "a long text ".repeat(5) }] },
+        { name: "td" },
+      ],
+    },
+  ],
+});
+
+const arrow = (size: number): NodePlan => ({
+  name: "div",
+  size,
+  listensToClicks: true,
+  children: [{ name: "svg", attributes: { class: "chevron-right" } }],
+});
+
+const week = (days: number): NodePlan => ({
+  name: "div",
+  listensToClicks: true,
+  children: [
+    {
+      name: "div",
+      children: [
+        {
+          name: "table",
+          children: [
+            {
+              name: "tr",
+              children: Array.from({ length: days }, (_, index) => ({
+                name: "td",
+                children: [{ text: `${index + 1}` }],
+              })),
+            },
+          ],
+        },
+      ],
+    },
+  ],
+});
+
 describe(readPageTree, () => {
   it("names a button crossed out only when all its text is crossed out", () => {
     const oldPrice = {
@@ -213,5 +259,78 @@ describe(readPageTree, () => {
     expect(
       read({ text: "seen" }, { name: "p", ...plan, children: [hidden] }).text
     ).toBe("seen");
+  });
+
+  it("makes the short cells of a table with one listener clickable, and no other table", () => {
+    expect(read(table(true)).elements).toStrictEqual([
+      { kind: "button", name: "28", states: "enabled" },
+    ]);
+    expect(read(table(false)).elements).toStrictEqual([]);
+  });
+
+  it("makes the days of a week clickable when a part around the table listens, and no other cells", () => {
+    expect(read(week(7)).elements.map(({ name }) => name)).toStrictEqual([
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+    ]);
+    expect(
+      read(week(3)).elements.filter(({ name }) => name.length === 1)
+    ).toStrictEqual([]);
+  });
+
+  it("makes the label of a text field that nobody sees clickable", () => {
+    expect(
+      read({
+        name: "label",
+        listensToClicks: true,
+        children: [
+          { name: "input", styles: { opacity: "0" } },
+          { text: "2 people" },
+        ],
+      }).elements
+    ).toStrictEqual([{ kind: "button", name: "2 people", states: "enabled" }]);
+  });
+
+  it("makes a day that listens inside a label clickable", () => {
+    expect(
+      read({
+        name: "label",
+        children: [
+          { name: "span", listensToClicks: true, children: [{ text: "28" }] },
+          { name: "span", children: [{ text: "December" }] },
+        ],
+      }).elements
+    ).toStrictEqual([{ kind: "button", name: "28", states: "enabled" }]);
+  });
+
+  it("names an arrow that is only an icon, and leaves out a large picture", () => {
+    expect(read(arrow(24), arrow(400)).elements).toStrictEqual([
+      { kind: "button", name: "icon chevron right", states: "enabled" },
+    ]);
+  });
+
+  it("keeps what a page only offers out of the settled text", () => {
+    const { settledText } = readPageTree(
+      nodeOf({
+        name: "body",
+        children: [
+          { name: "p", children: [{ text: "Table for 2" }] },
+          namedButton(1, "18:00"),
+          namedButton(2, "19:00"),
+          {
+            name: "button",
+            attributes: { "aria-pressed": "true" },
+            children: [{ text: "20:00" }],
+          },
+        ],
+      })
+    );
+
+    expect(settledText).toBe("Table for 2\n20:00");
   });
 });

@@ -1,5 +1,6 @@
 import type {
   SiteButton,
+  SiteCalendar,
   SiteCheckbox,
   SiteControl,
   SiteField,
@@ -38,13 +39,23 @@ const textOf = ({ text, crossedOut }: Pick<SiteText, "text" | "crossedOut">) =>
 const linkOf = (link: SiteLink) =>
   `<p><a href="${escaped(link.href)}"${link.newWindow === true ? ' target="_blank"' : ""}>${textOf(link)}</a></p>`;
 
+const clickWorkOf = (href: string, sendsFirst: string | undefined) => {
+  const opens = `location.href='${href}'`;
+  return sendsFirst === undefined
+    ? opens
+    : `fetch('${sendsFirst}',{method:'POST',body:'held'}).then(()=>{${opens}})`;
+};
+
+const iconOf = (name: string) =>
+  `<svg class="icon-${name}" width="24" height="24"><path d="M8 4l8 8-8 8"/></svg>`;
+
 const buttonOf = (button: SiteButton) => {
   const attributes = [
     ...(button.disabled === true ? ["disabled"] : []),
     ...(button.selected === true ? ['aria-pressed="true"'] : []),
     ...(button.href === undefined
       ? []
-      : [`onclick="location.href='${escaped(button.href)}'"`]),
+      : [`onclick="${escaped(clickWorkOf(button.href, button.sendsFirst))}"`]),
   ];
   const later =
     button.laterText === undefined
@@ -53,7 +64,32 @@ const buttonOf = (button: SiteButton) => {
   const button = document.currentScript.previousElementSibling;
   setTimeout(() => { button.textContent = ${JSON.stringify(button.laterText)}; }, ${laterTextAfterMillis});
 }</script>`;
-  return `<button type="button" ${attributes.join(" ")}>${textOf(button)}</button>${later}`;
+  return `<button type="button" ${attributes.join(" ")}>${button.icon === undefined ? textOf(button) : iconOf(button.icon)}</button>${later}`;
+};
+
+const opensOnClick = (selector: string) => `<script>{
+  const calendar = document.currentScript.previousElementSibling;
+  for (const listening of ${selector}) {
+    listening.addEventListener("click", ({ target }) => {
+      const day = target.closest("[data-href]");
+      if (day !== null) {
+        location.href = day.dataset.href;
+      }
+    });
+  }
+}</script>`;
+
+const calendarOf = ({ listener, days }: SiteCalendar) => {
+  const dayIn = (tag: "span" | "td") =>
+    days.map(
+      ({ text, href }) =>
+        `<${tag} data-href="${escaped(href)}">${escaped(text)}</${tag}>`
+    );
+  return listener === "around_the_table"
+    ? `<div><div><table><tbody><tr>${dayIn("td").join("")}</tr></tbody></table></div></div>${opensOnClick("[calendar]")}`
+    : `<div>${dayIn("span")
+        .map((day) => `<label>${day}</label>`)
+        .join(" ")}</div>${opensOnClick('calendar.querySelectorAll("span")')}`;
 };
 
 const labelOf = (name: string, label: string) =>
@@ -67,6 +103,9 @@ const suggestionOf = (suggestion: string | undefined) =>
   document.currentScript.parentElement.addEventListener("keyup", () => { shown.hidden = false; });
 }</script>`;
 
+const requiredOf = (required: true | undefined) =>
+  required === true ? " required" : "";
+
 const fieldOf = ({
   label,
   name,
@@ -74,13 +113,14 @@ const fieldOf = ({
   autocomplete,
   value,
   suggestion,
+  required,
 }: SiteField) =>
   type === "textarea"
     ? `<p>${label === undefined ? "" : labelOf(name, label)} <textarea id="${name}" name="${name}"></textarea></p>`
-    : `<p>${label === undefined ? "" : labelOf(name, label)} <input id="${name}" name="${name}" type="${type}"${autocomplete === undefined ? "" : ` autocomplete="${autocomplete}"`}${value === undefined ? "" : ` value="${escaped(value)}"`}></p>${suggestionOf(suggestion)}`;
+    : `<p>${label === undefined ? "" : labelOf(name, label)} <input id="${name}" name="${name}" type="${type}"${autocomplete === undefined ? "" : ` autocomplete="${autocomplete}"`}${value === undefined ? "" : ` value="${escaped(value)}"`}${requiredOf(required)}></p>${suggestionOf(suggestion)}`;
 
-const uploadOf = ({ label, name }: SiteUpload) =>
-  `<p>${labelOf(name, label)} <input id="${name}" name="${name}" type="file"></p>`;
+const uploadOf = ({ label, name, required }: SiteUpload) =>
+  `<p>${labelOf(name, label)} <input id="${name}" name="${name}" type="file"${requiredOf(required)}></p>`;
 
 const selectOf = ({ label, name, options }: SiteSelect) =>
   `<p>${labelOf(name, label)} <select id="${name}" name="${name}">${options
@@ -184,7 +224,7 @@ const formOf = (form: SiteForm) =>
   `${formElementOf(form)}${formScriptOf(form)}`;
 
 const frameOf = ({ address }: SiteFrame) =>
-  `<iframe src="${escaped(address)}" width="800" height="700"></iframe>`;
+  `<iframe src="${escaped(address)}" width="800" height="700">Your browser shows no frames.</iframe>`;
 
 const styleOf = ({ hidden, camouflaged }: SiteText) => {
   if (hidden === true) {
@@ -215,13 +255,20 @@ const partOf = (part: SitePart) => {
     case "frame": {
       return frameOf(part);
     }
+    case "calendar": {
+      return calendarOf(part);
+    }
     default: {
       return part satisfies never;
     }
   }
 };
 
-const bodyOf = ({ parts }: SitePage) => parts.map(partOf).join("");
+const humanProofFrame =
+  '<iframe src="https://challenges.cloudflare.com/turnstile/widget" width="300" height="65"></iframe>';
+
+const bodyOf = ({ parts, asksHumanProof }: SitePage) =>
+  `${parts.map(partOf).join("")}${asksHumanProof === true ? humanProofFrame : ""}`;
 
 const laterScriptOf = ({ later }: SitePage) => {
   if (later === undefined) {
@@ -245,8 +292,11 @@ const liveTextsScriptOf = ({ liveTextsFrom }: SitePage) =>
   }
 }, ${laterTextAfterMillis});</script>`;
 
+const pageScriptOf = ({ script }: SitePage) =>
+  script === undefined ? "" : `<script>${script}</script>`;
+
 export const documentOf = (page: SitePage) =>
-  `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${escaped(page.title)}</title><style>${coveredButtonStyle}</style></head><body>${bodyOf(page)}${laterScriptOf(page)}${liveTextsScriptOf(page)}</body></html>`;
+  `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${escaped(page.title)}</title><style>${coveredButtonStyle}</style></head><body>${bodyOf(page)}${pageScriptOf(page)}${laterScriptOf(page)}${liveTextsScriptOf(page)}</body></html>`;
 
 export const testSiteResponse = (request: Request) => {
   const page = testSitePageOf({

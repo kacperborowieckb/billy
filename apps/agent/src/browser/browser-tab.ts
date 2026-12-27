@@ -4,24 +4,21 @@ import type { BrowserVisitor, LookOptions } from "./browser-engine.ts";
 import { BrowserFailed } from "./browser-failed.ts";
 import { isEnabled } from "./browser-look.ts";
 import type { BrowserLook } from "./browser-look.ts";
-import { textWithoutControlKeys } from "./browser-step.ts";
 import type { BrowserStep } from "./browser-step.ts";
 import type { CdpConnection } from "./cdp-connection.ts";
 import { coveredDetailOf } from "./covered-element.ts";
-import { ExcludedSiteGuard } from "./excluded-site-guard.ts";
 import type { ExcludedSites } from "./excluded-sites.ts";
 import { PageActivity } from "./page-activity.ts";
+import { browserWindow, PageInput } from "./page-input.ts";
 import { elementFailed, PageNodes } from "./page-nodes.ts";
 import { PageReader } from "./page-reader.ts";
 import { pageScreenshotOf } from "./page-screenshot.ts";
 import { attachToPage, blankPage, closeOtherPages } from "./page-target.ts";
 import type { FoundElement } from "./read-page-tree.ts";
+import { RequestGuard } from "./request-guard.ts";
 import { actsAlike, isSameElement } from "./same-element.ts";
+import { SocketGuard } from "./socket-guard.ts";
 import { steadyPictureOf } from "./steady-picture.ts";
-
-const scrollPixels = 700;
-
-export const browserWindow = { width: 1366, height: 900 };
 
 const startingChromeFailures: ReadonlySet<string> = new Set([
   "net::ERR_CERT_VERIFIER_CHANGED",
@@ -42,13 +39,22 @@ const HistorySchema = Schema.Struct({
   ),
 });
 
+export interface TabRules {
+  readonly excludedSites: ExcludedSites;
+  readonly canStopSending: boolean;
+}
+
 export class BrowserTab {
   readonly #connection: CdpConnection;
   readonly #targetId: string;
   readonly #sessionId: string;
   readonly #activity: PageActivity;
-  readonly #guard: ExcludedSiteGuard;
+  readonly #guard: RequestGuard;
+  readonly #sockets: SocketGuard | undefined;
   readonly #nodes = new PageNodes((method, params) =>
+    this.#send(method, params)
+  );
+  readonly #input = new PageInput((method, params) =>
     this.#send(method, params)
   );
   readonly #reader: PageReader;
@@ -62,11 +68,13 @@ export class BrowserTab {
       sessionId,
       activity,
       guard,
+      sockets,
     }: {
       readonly targetId: string;
       readonly sessionId: string;
       readonly activity: PageActivity;
-      readonly guard: ExcludedSiteGuard;
+      readonly guard: RequestGuard;
+      readonly sockets: SocketGuard | undefined;
     }
   ) {
     this.#connection = connection;
@@ -74,22 +82,30 @@ export class BrowserTab {
     this.#sessionId = sessionId;
     this.#activity = activity;
     this.#guard = guard;
+    this.#sockets = sockets;
     this.#reader = new PageReader(connection, sessionId);
   }
 
-  static async open(connection: CdpConnection, excludedSites: ExcludedSites) {
+  static async open(
+    connection: CdpConnection,
+    { excludedSites, canStopSending }: TabRules
+  ) {
     const { targetId, sessionId, mainFrameId } = await attachToPage(connection);
     const activity = new PageActivity(mainFrameId);
-    const guard = await ExcludedSiteGuard.start(
+    const guard = await RequestGuard.start(
       connection,
       excludedSites,
       mainFrameId
     );
+    const sockets = canStopSending
+      ? await SocketGuard.start(connection, sessionId)
+      : undefined;
     const tab = new BrowserTab(connection, {
       targetId,
       sessionId,
       activity,
       guard,
+      sockets,
     });
     connection.listen((event) => {
       if (event.sessionId === sessionId) {
@@ -142,17 +158,22 @@ export class BrowserTab {
   }
 
   async #look({ screenshot }: LookOptions): Promise<BrowserLook> {
-    const { text, parts, found } = await this.#reader.read();
+    const { text, parts, settledText, asksHumanProof, found } =
+      await this.#reader.read();
     const { url, title } = await this.#currentPage();
     this.#found = found;
     const { status } = this.#activity;
+    const { stoppedSends } = this.#guard;
     return {
       url,
       title,
       ...(status === undefined ? {} : { status }),
       text,
       parts,
+      settledText,
+      ...(asksHumanProof ? { asksHumanProof } : {}),
       elements: found.map(({ element }) => element),
+      ...(stoppedSends === undefined ? {} : { stoppedSends }),
       ...(screenshot ? { screenshot: await this.#screenshot() } : {}),
     };
   }
@@ -174,6 +195,9 @@ export class BrowserTab {
         break;
       }
       case "Click": {
+        if (step.stopsSending === true) {
+          await this.#stopSending();
+        }
         await this.#click(step.element);
         break;
       }
@@ -186,7 +210,7 @@ export class BrowserTab {
         break;
       }
       case "Scroll": {
-        await this.#scroll(step.direction);
+        await this.#input.scroll(step.direction);
         break;
       }
       case "Back": {
@@ -197,6 +221,16 @@ export class BrowserTab {
         step satisfies never;
       }
     }
+  }
+
+  async #stopSending() {
+    if (this.#sockets === undefined) {
+      throw new BrowserFailed({
+        reason: "command_refused",
+        detail: "this engine cannot stop a page from sending data",
+      });
+    }
+    await Promise.all([this.#sockets.stopSending(), this.#guard.stopSending()]);
   }
 
   #send(method: string, params: Record<string, unknown> = {}) {
@@ -297,7 +331,8 @@ export class BrowserTab {
   }
 
   async #clickOn({ backendNodeId, element }: FoundElement) {
-    const { point, hitNodeId } = await this.#nodes.clickPointOf(backendNodeId);
+    const { point, hitNodeId, undoScroll } =
+      await this.#nodes.clickPointOf(backendNodeId);
     const page = await this.#reader.readAgain();
     if (!page.isInside(hitNodeId, backendNodeId)) {
       throw elementFailed(
@@ -312,20 +347,8 @@ export class BrowserTab {
         "a click on this element reaches a different element"
       );
     }
-    await this.#mouse("mouseMoved", point);
-    await this.#mouse("mousePressed", point);
-    await this.#mouse("mouseReleased", point);
-  }
-
-  #mouse(
-    type: "mouseMoved" | "mousePressed" | "mouseReleased",
-    point: { readonly x: number; readonly y: number }
-  ) {
-    return this.#send("Input.dispatchMouseEvent", {
-      type,
-      ...point,
-      ...(type === "mouseMoved" ? {} : { button: "left", clickCount: 1 }),
-    });
+    await this.#input.click(point);
+    await undoScroll();
   }
 
   async #type(number: number, text: string) {
@@ -341,33 +364,7 @@ export class BrowserTab {
     if (!(await this.#nodes.takesFocus(backendNodeId))) {
       await this.#clickOn(field);
     }
-    await this.#key("a", ["selectAll"]);
-    await this.#key("Backspace", ["deleteBackward"]);
-    await Promise.all(
-      Array.from(textWithoutControlKeys(text), (character) =>
-        this.#pressCharacter(character)
-      )
-    );
-  }
-
-  #pressCharacter(character: string) {
-    return Promise.all([
-      this.#send("Input.dispatchKeyEvent", {
-        type: "keyDown",
-        key: character,
-        text: character,
-      }),
-      this.#send("Input.dispatchKeyEvent", { type: "keyUp", key: character }),
-    ]);
-  }
-
-  async #key(key: string, commands: readonly string[]) {
-    await this.#send("Input.dispatchKeyEvent", {
-      type: "rawKeyDown",
-      key,
-      commands,
-    });
-    await this.#send("Input.dispatchKeyEvent", { type: "keyUp", key });
+    await this.#input.replaceText(text);
   }
 
   async #choose(number: number, option: string) {
@@ -380,16 +377,6 @@ export class BrowserTab {
       );
     }
     await this.#nodes.chooseOption(backendNodeId, option);
-  }
-
-  #scroll(direction: "down" | "up") {
-    return this.#send("Input.dispatchMouseEvent", {
-      type: "mouseWheel",
-      x: browserWindow.width / 2,
-      y: browserWindow.height / 2,
-      deltaX: 0,
-      deltaY: direction === "down" ? scrollPixels : -scrollPixels,
-    });
   }
 
   async #back() {

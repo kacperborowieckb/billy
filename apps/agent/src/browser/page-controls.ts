@@ -1,5 +1,6 @@
 import type { ElementKind } from "./browser-look.ts";
 import {
+  addressHasLastingEffect,
   answersCookies,
   isAboutCookies,
   isAboutPrivacy,
@@ -105,6 +106,9 @@ export class PageControls {
       names,
       personalFields,
       leadsToAddress: this.#leadsToAddress(node, personalFields),
+      addressNamesEffect: addressHasLastingEffect(
+        node.attributes.get("href")?.trim() ?? ""
+      ),
       submits: this.#submitsOf(node),
       opensPart: opensPart(node),
       isOption: isOptionRole(node.attributes.get("role")),

@@ -29,6 +29,7 @@ export interface BrowserEngineFacts {
   readonly name: string;
   readonly hourCostUsd: number;
   readonly signsRequests: boolean;
+  readonly canStopSending: boolean;
   readonly failureReasons: readonly BrowserFailureReason[];
 }
 

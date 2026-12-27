@@ -1,6 +1,7 @@
 import { Schema } from "effect";
 
 import { BrowserFailed } from "./browser-failed.ts";
+import { scrolledWithUndo } from "./undone-scroll.ts";
 
 const scrollEndTimeoutMillis = 3000;
 const scrollPollMillis = 100;
@@ -102,6 +103,16 @@ const unlessRefused = async (answer: Promise<unknown>) => {
   }
 };
 
+const ignoreRefused = async (answer: Promise<void>) => {
+  try {
+    await answer;
+  } catch (error) {
+    if (!isRefused(error)) {
+      throw error;
+    }
+  }
+};
+
 export class PageNodes {
   readonly #send: SendToPage;
 
@@ -110,8 +121,21 @@ export class PageNodes {
   }
 
   async clickPointOf(backendNodeId: number) {
+    const objectId = await this.#objectOf(backendNodeId);
+    const undo = await scrolledWithUndo(
+      (declaration, argument) => this.#call(objectId, declaration, argument),
+      async () => {
+        await unlessRefused(
+          this.#send("DOM.scrollIntoViewIfNeeded", { backendNodeId })
+        );
+      }
+    );
     const point = await this.#restingPointOf(backendNodeId);
-    return { point, hitNodeId: await this.#nodeAt(point) };
+    return {
+      point,
+      hitNodeId: await this.#nodeAt(point),
+      undoScroll: () => ignoreRefused(undo()),
+    };
   }
 
   async takesOnlyWholeValue(backendNodeId: number) {
@@ -206,9 +230,6 @@ export class PageNodes {
   }
 
   async #restingPointOf(backendNodeId: number) {
-    await unlessRefused(
-      this.#send("DOM.scrollIntoViewIfNeeded", { backendNodeId })
-    );
     const deadline = Date.now() + scrollEndTimeoutMillis;
     let last: Point | undefined;
     let point = await this.#shownPointOf(backendNodeId);

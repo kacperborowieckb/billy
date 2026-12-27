@@ -1,6 +1,7 @@
 import { browserFailureReasons } from "../browser/browser-failed.ts";
 import type { BrowserFailureReason } from "../browser/browser-failed.ts";
 import type { BrowserStep } from "../browser/browser-step.ts";
+import type { FormFact, PreparedForm } from "../prepared-form/prepared-form.ts";
 import { commitReasons } from "./step-class.ts";
 import type { CommitReason } from "./step-class.ts";
 
@@ -10,6 +11,7 @@ export const browserTaskOutcomes = [
   "blocked",
   "needs_owner",
   "failed",
+  "prepared",
 ] as const;
 
 export type BrowserTaskOutcome = (typeof browserTaskOutcomes)[number];
@@ -25,9 +27,18 @@ export const browserStepKinds = [
 
 export type BrowserStepKind = (typeof browserStepKinds)[number];
 
-const blockReasons = ["block_page", "challenge", "excluded_site"] as const;
+export const blockReasons = [
+  "block_page",
+  "challenge",
+  "excluded_site",
+] as const;
 
 export type BrowserTaskBlockReason = (typeof blockReasons)[number];
+
+export const isBlockReason = (
+  reason: string
+): reason is BrowserTaskBlockReason =>
+  blockReasons.some((known) => known === reason);
 
 const retiredFailureReasons = ["step_limit"] as const;
 
@@ -73,11 +84,18 @@ export type BrowserTaskEnd =
       readonly outcome: "blocked";
       readonly page: SeenPage;
       readonly reason: BrowserTaskBlockReason;
+      readonly ready?: readonly FormFact[];
+    }
+  | {
+      readonly outcome: "prepared";
+      readonly page: SeenPage;
+      readonly forms: readonly PreparedForm[];
     }
   | {
       readonly outcome: "needs_owner";
       readonly page: SeenPage;
       readonly reason: CommitReason;
+      readonly ready?: readonly FormFact[];
     }
   | {
       readonly outcome: "failed";
@@ -102,6 +120,7 @@ export const kindOfStep = ({ _tag }: BrowserStep) => kindsOfSteps[_tag];
 
 export const commitReasonTexts: Readonly<Record<CommitReason, string>> = {
   asks_password: "The next step needs a password.",
+  asks_code: "The next step needs a code that the site sends.",
   asks_payment: "The next step needs payment data.",
   asks_name: "The next step needs a name.",
   asks_email: "The next step needs an email address.",
@@ -112,6 +131,10 @@ export const commitReasonTexts: Readonly<Record<CommitReason, string>> = {
   writes_text: "The next step writes a text for the site.",
   unknown_effect:
     "The next step can send, book, or change something on the site.",
+  lasting_effect:
+    "The next step sends, books, or changes something on the site.",
+  sending_stopped:
+    "The site goes on only when it gets data, and code did not let the data out.",
   sends_form: "The next step sends a form with personal data.",
   sends_contact:
     "The next step gives an email address or a phone number to the site.",

@@ -19,6 +19,7 @@ exec su billy -c 'exec google-chrome-stable \\
   --disable-dev-shm-usage \\
   --no-first-run \\
   --no-default-browser-check \\
+  --disable-features=Reporting \\
   --remote-debugging-port=9222 \\
   --user-data-dir="$HOME/profile" \\
   --lang="$BROWSER_LOCALE" \\

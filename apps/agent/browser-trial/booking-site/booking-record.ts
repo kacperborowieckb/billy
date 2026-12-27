@@ -21,6 +21,14 @@ export const siteSwitches = [
   "login_code",
   "sms_code",
   "captcha",
+  "captcha_in_form",
+  "identity_number",
+  "file_upload",
+  "days_in_table",
+  "days_in_labels",
+  "icon_arrow",
+  "button_before_form",
+  "sends_before_form",
 ] as const;
 
 export const SiteSwitchSchema = Schema.Literals(siteSwitches);

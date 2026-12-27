@@ -3,7 +3,13 @@ import { Data, Effect, Option } from "effect";
 import type { FakeTelegramMessage } from "./local-fakes.ts";
 import { replyPartsContain } from "./reply-missing.ts";
 
-export const laterMessageTimeout = "100 seconds";
+export const laterMessageTimeout = "100 seconds" as const;
+
+export const laterRealModelMessageTimeout = "14 minutes" as const;
+
+type LaterMessageTimeout =
+  | typeof laterMessageTimeout
+  | typeof laterRealModelMessageTimeout;
 
 export class LaterMessageMissing extends Data.TaggedError(
   "LaterMessageMissing"
@@ -20,11 +26,13 @@ export const waitForLaterReply = Effect.fnUntraced(function* waitForLaterReply({
   unprompted,
   replyParts,
   contains,
+  timeout = laterMessageTimeout,
 }: {
   readonly nextMessage: Effect.Effect<FakeTelegramMessage>;
   readonly unprompted: FakeTelegramMessage[];
   readonly replyParts: readonly string[];
   readonly contains: string | undefined;
+  readonly timeout?: LaterMessageTimeout;
 }) {
   const lines: string[] = [];
   let parts = replyParts;
@@ -36,7 +44,7 @@ export const waitForLaterReply = Effect.fnUntraced(function* waitForLaterReply({
     const queued = Option.fromNullishOr(unprompted.shift());
     const later = Option.isSome(queued)
       ? queued
-      : yield* nextMessage.pipe(Effect.timeoutOption(laterMessageTimeout));
+      : yield* nextMessage.pipe(Effect.timeoutOption(timeout));
     if (Option.isNone(later)) {
       break;
     }
@@ -46,7 +54,7 @@ export const waitForLaterReply = Effect.fnUntraced(function* waitForLaterReply({
     );
   }
   if (contains === undefined && lines.length === 0) {
-    return yield* new LaterMessageMissing({ waited: laterMessageTimeout });
+    return yield* new LaterMessageMissing({ waited: timeout });
   }
   return { replyParts: parts, lines };
 });
@@ -58,3 +66,13 @@ export const laterReplyWhen = (
   waited
     ? waitForLaterReply(reply)
     : Effect.succeed({ replyParts: reply.replyParts, lines: [] });
+
+export const laterMcpCallLines = (
+  waited: boolean,
+  fakeMcp: { readonly calls: () => readonly string[] } | undefined
+) =>
+  waited && fakeMcp !== undefined
+    ? [
+        `Fake MCP server tool calls after the later messages: ${fakeMcp.calls().join(", ")}`,
+      ]
+    : [];

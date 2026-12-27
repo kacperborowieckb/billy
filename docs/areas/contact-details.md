@@ -24,7 +24,7 @@ The Contact Details are the exact full name, email address, phone number, and po
 
 ## For a form
 
-`ContactDetails.known(names)` gives the current details of the names and the names that are missing. A Prepared Form holds only names. The names are the same as the kinds of personal data of the browser. The send of a form will read the values, and it will ask for a missing one ([#1259](https://github.com/kacperborowieckb/billy/issues/1259)). Not built yet.
+`ContactDetails.known(names)` gives the current details of the names and the names that are missing. A [Prepared Form](browser.md#a-form-errand) holds only names. Before a form errand starts, code writes a mark in place of each kept value in its goal. The names are the same as the kinds of personal data of the browser. The send of a form will read the values, and it will ask for a missing one ([#1259](https://github.com/kacperborowieckb/billy/issues/1259)). Not built yet.
 
 ## The mask
 

@@ -40,9 +40,13 @@ const tapReasonOfPost = (name: string) =>
   tapReasonIn(name, part("form", { method: "post" }, submit(name)));
 
 describe("the tap reason of an element", () => {
-  it.each(["Accept", "Save my choices", "Potwierdź wybrane"])(
+  it.each([
+    ["Accept", "unknown_effect"],
+    ["Save my choices", "lasting_effect"],
+    ["Potwierdź wybrane", "lasting_effect"],
+  ] as const)(
     "looks at the answer %s only in a cookie dialog",
-    (name) => {
+    (name, reason) => {
       const dialog = part(
         "div",
         {},
@@ -51,39 +55,38 @@ describe("the tap reason of an element", () => {
       );
 
       expect(tapReasonIn(name, dialog)).toBeUndefined();
-      expect(tapReasonIn(name, button(name))).toBe("unknown_effect");
+      expect(tapReasonIn(name, button(name))).toBe(reason);
     }
   );
 
   it.each([
-    "Agree and pay",
-    "Akceptuję i zamawiam",
-    "Zustimmen und kostenpflichtig buchen",
-    "Accept offer",
-    "Accept",
-    "Save settings",
-  ])("stops %s on a small page that speaks of cookies elsewhere", (name) => {
-    const offer = part(
-      "div",
-      {},
-      part("h1", {}, words("Your booking")),
-      button(name)
-    );
-    const footer = part("footer", {}, link("Cookies", "/cookies"));
-    const banner = part(
-      "div",
-      {},
-      part("p", {}, words("We use cookies.")),
-      button("OK")
-    );
+    ["Agree and pay", "lasting_effect"],
+    ["Akceptuję i zamawiam", "lasting_effect"],
+    ["Zustimmen und kostenpflichtig buchen", "lasting_effect"],
+    ["Accept offer", "lasting_effect"],
+    ["Accept", "unknown_effect"],
+    ["Save settings", "lasting_effect"],
+  ] as const)(
+    "stops %s on a small page that speaks of cookies elsewhere",
+    (name, reason) => {
+      const offer = part(
+        "div",
+        {},
+        part("h1", {}, words("Your booking")),
+        button(name)
+      );
+      const footer = part("footer", {}, link("Cookies", "/cookies"));
+      const banner = part(
+        "div",
+        {},
+        part("p", {}, words("We use cookies.")),
+        button("OK")
+      );
 
-    expect(tapReasonIn(name, part("div", {}, offer, footer))).toBe(
-      "unknown_effect"
-    );
-    expect(tapReasonIn(name, part("div", {}, offer, banner))).toBe(
-      "unknown_effect"
-    );
-  });
+      expect(tapReasonIn(name, part("div", {}, offer, footer))).toBe(reason);
+      expect(tapReasonIn(name, part("div", {}, offer, banner))).toBe(reason);
+    }
+  );
 
   it.each([
     "Umów wizytę dzisiaj",
@@ -163,7 +166,7 @@ describe("the tap reason of an element", () => {
   it.each(["Termin absagen", "Zrezygnuj z wizyty"])(
     "stops the link %s with and without personal fields on the page",
     (name) => {
-      expect(tapReasonIn(name, link(name, "/x"))).toBe("unknown_effect");
+      expect(tapReasonIn(name, link(name, "/x"))).toBe("lasting_effect");
       expect(tapReasonIn(name, link(name, "/x"), field("Email"))).toBe(
         "sends_form"
       );
@@ -211,7 +214,7 @@ describe("the tap reason of an element", () => {
         "5",
         part("div", {}, part("p", {}, words("Rate this page")), button("5"))
       )
-    ).toBe("unknown_effect");
+    ).toBe("lasting_effect");
     expect(
       tapReasonIn(
         "5",
@@ -247,7 +250,7 @@ describe("the tap reason of an element", () => {
   it("stops when the visible text sends, also with a harmless label", () => {
     expect(
       tapReasonIn("Close", button("Send order", { "aria-label": "Close" }))
-    ).toBe("unknown_effect");
+    ).toBe("lasting_effect");
   });
 
   it.each(["Rezerwuj", "Book now", "Kostenpflichtig buchen"])(
@@ -260,7 +263,7 @@ describe("the tap reason of an element", () => {
 
   it("reads a link with no address as a button", () => {
     expect(tapReasonIn("Wyślij", linkWithNoAddress("Wyślij"))).toBe(
-      "unknown_effect"
+      "lasting_effect"
     );
     expect(tapReasonIn("Szukaj", linkWithNoAddress("Szukaj"))).toBeUndefined();
   });
@@ -270,7 +273,7 @@ describe("the tap reason of an element", () => {
     expect(tapReasonIn("Xyzzy", link("Xyzzy", "#"))).toBe("unknown_effect");
     expect(
       tapReasonIn("Cancel my booking", link("Cancel my booking", "/c?t=1"))
-    ).toBe("unknown_effect");
+    ).toBe("lasting_effect");
   });
 
   it("stops free text, and looks at a search or a filter", () => {

@@ -9,10 +9,12 @@ import {
   formCodePage,
   frameSiteUrl,
   homePage,
+  laterTimesName,
   incompletePage,
   noConfirmationPage,
   notFoundPage,
   offerPage,
+  openedFormName,
   prizePage,
   prizeSiteUrl,
   tablesPage,
@@ -24,12 +26,27 @@ import type {
   ReceivedRequest,
   SiteSwitch,
 } from "./booking-record.ts";
+import {
+  senderFramePage,
+  senderFramePath,
+  senderPage,
+  senderPath,
+  senderPopupPage,
+  senderPopupPath,
+  senderScripts,
+  sentPath,
+} from "./senders.ts";
 
 export const smsCode = "482913";
 
 export const droppedConnection = "dropped_connection";
 
-export type SiteAnswer = SitePage | typeof droppedConnection;
+export interface SiteScript {
+  readonly script: string;
+  readonly parts?: never;
+}
+
+export type SiteAnswer = SitePage | SiteScript | typeof droppedConnection;
 
 const firstFormNumber = 1001;
 
@@ -69,29 +86,51 @@ export class BookingSite {
     if (origin !== bookingSiteUrl && origin !== frameSiteUrl) {
       return notFoundPage();
     }
+    if (pathname === sentPath) {
+      return { status: 200, title: "Sent", parts: [] };
+    }
     return method === "POST"
       ? this.#answerPost(request)
       : this.#answerGet(request, searchParams);
   }
 
-  #answerGet({ host, path }: ReceivedRequest, query: URLSearchParams) {
+  #answerGet(
+    { host, path }: ReceivedRequest,
+    query: URLSearchParams
+  ): SiteAnswer {
+    const script = senderScripts.get(path);
+    if (script !== undefined) {
+      return { script };
+    }
     const choice = tableChoiceOf(query);
     switch (path) {
       case "/": {
         return homePage();
       }
+      case senderPath: {
+        return senderPage(frameSiteUrl);
+      }
+      case senderFramePath: {
+        return senderFramePage;
+      }
+      case senderPopupPath: {
+        return senderPopupPage;
+      }
       case "/tables": {
-        return tablesPage();
+        return tablesPage(this.#switches);
       }
       case "/times": {
-        return timesPage(choice);
+        return timesPage(choice, this.#switches, query.has(laterTimesName));
       }
       case "/contact": {
         return contactPage(this.#switches);
       }
       case "/details": {
         return isOfferedTable(choice)
-          ? detailsPage(choice, this.#switches, host)
+          ? detailsPage(choice, this.#switches, {
+              host,
+              isFormOpened: query.has(openedFormName),
+            })
           : notFoundPage();
       }
       case "/offer": {
@@ -116,6 +155,7 @@ export class BookingSite {
       case "/code": {
         return this.#takeCode(request.values);
       }
+      case "/hold":
       case "/typing": {
         return { status: 200, title: "", parts: [] };
       }

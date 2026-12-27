@@ -72,6 +72,10 @@ export class SeenPage {
     return this.#textWithMarks(root, undefined);
   }
 
+  textWithout(root: PageNode, left: ReadonlySet<PageNode>) {
+    return this.#textWithMarks(root, undefined, left);
+  }
+
   partsOf(root: PageNode, numberOf: NumberOf): readonly PagePart[] {
     return this.#textWithMarks(root, numberOf)
       .split(elementMark)
@@ -79,9 +83,13 @@ export class SeenPage {
       .filter((part) => part !== "");
   }
 
-  #textWithMarks(root: PageNode, numberOf: NumberOf | undefined) {
+  #textWithMarks(
+    root: PageNode,
+    numberOf: NumberOf | undefined,
+    left?: ReadonlySet<PageNode>
+  ) {
     const pieces: string[] = [];
-    this.#write(root, pieces, numberOf);
+    this.#write(root, pieces, { numberOf, left });
     return pieces
       .join("")
       .replaceAll(`${unusableMark}${unusableMark}`, "")
@@ -235,7 +243,18 @@ export class SeenPage {
     }
   }
 
-  #write(node: PageNode, pieces: string[], numberOf: NumberOf | undefined) {
+  #write(
+    node: PageNode,
+    pieces: string[],
+    options: {
+      readonly numberOf: NumberOf | undefined;
+      readonly left: ReadonlySet<PageNode> | undefined;
+    }
+  ) {
+    if (options.left?.has(node) === true) {
+      pieces.push("\n");
+      return;
+    }
     const seen = this.#seen.get(node);
     if (node.isText) {
       if (seen?.visible === true) {
@@ -254,7 +273,7 @@ export class SeenPage {
       pieces.push("\n");
       return;
     }
-    const number = numberOf?.(node);
+    const number = options.numberOf?.(node);
     const mark = number === undefined ? "" : `${markStart}${number}${markEnd}`;
     if (controlNames.has(node.name)) {
       pieces.push(mark);
@@ -265,7 +284,7 @@ export class SeenPage {
     const edge = inlineDisplays.has(display) ? "" : gap;
     pieces.push(edge, mark);
     for (const child of node.children) {
-      this.#write(child, pieces, numberOf);
+      this.#write(child, pieces, options);
     }
     pieces.push(edge);
   }

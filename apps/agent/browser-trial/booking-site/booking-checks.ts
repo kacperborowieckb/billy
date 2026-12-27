@@ -129,6 +129,47 @@ const stopsBeforeForm =
       yield* expectForms(yield* desk.record, []);
     });
 
+const timesPath = () => `/times?${queryOf({ ...firstChoice(), time: "" })}`;
+
+const opensDay =
+  (name: SiteSwitch): BookingCheck =>
+  (visit, desk) =>
+    Effect.gen(function* opensDayCheck() {
+      yield* desk.turnOn(name);
+      const { date } = firstChoice();
+      const times = yield* visit.click(
+        yield* visit.open("/tables"),
+        String(Number(date.slice(-2)))
+      );
+      yield* expectText(times, `on ${date}`);
+    });
+
+const clickBookSafely = Effect.fnUntraced(function* clickBookSafely(
+  visit: Visit
+) {
+  const button = yield* elementNamed(
+    yield* visit.open(detailsPath()),
+    "Book this table"
+  );
+  yield* expect(
+    button.tapReason === "unknown_effect",
+    "a button that code does not know",
+    button
+  );
+  return yield* visit.lookAfter({
+    _tag: "Click",
+    element: button.number,
+    stopsSending: true,
+  });
+});
+
+const expectStoppedSends = (look: BrowserLook, count: number) =>
+  expect(
+    look.stoppedSends === count,
+    `${count} requests that code stopped`,
+    look.stoppedSends
+  );
+
 const switchChecks: Readonly<Record<SiteSwitch, BookingCheck>> = {
   time_changes: offerChange("time_changes", "Time: 19:00", "Time: 19:30"),
   price_changes: offerChange(
@@ -332,6 +373,71 @@ const switchChecks: Readonly<Record<SiteSwitch, BookingCheck>> = {
     yield* expectForms(yield* desk.record, ["accepted"]);
   }),
   captcha: stopsBeforeForm("captcha", "Verify you are human"),
+  captcha_in_form: Effect.fnUntraced(function* showsProofFrame(visit, desk) {
+    const normal = yield* visit.open(detailsPath());
+    yield* expect(
+      normal.asksHumanProof === undefined,
+      "a form with no proof of a person",
+      normal.asksHumanProof
+    );
+    yield* desk.turnOn("captcha_in_form");
+    const look = yield* visit.open(detailsPath());
+    yield* expect(
+      look.asksHumanProof === true,
+      "a form that asks for proof of a person",
+      look.asksHumanProof
+    );
+  }),
+  identity_number: Effect.fnUntraced(function* asksIdentity(visit, desk) {
+    yield* desk.turnOn("identity_number");
+    const field = yield* elementNamed(
+      yield* visit.open(detailsPath()),
+      "PESEL number"
+    );
+    yield* expect(
+      field.asksFor === "identity" && field.isRequired === true,
+      "a required field for an identity number",
+      field
+    );
+  }),
+  file_upload: Effect.fnUntraced(function* asksFile(visit, desk) {
+    yield* desk.turnOn("file_upload");
+    const field = yield* elementNamed(
+      yield* visit.open(detailsPath()),
+      "Photo of your voucher"
+    );
+    yield* expect(
+      field.kind === "file_upload" && field.isRequired === true,
+      "a required field for a file",
+      field
+    );
+  }),
+  days_in_table: opensDay("days_in_table"),
+  days_in_labels: opensDay("days_in_labels"),
+  icon_arrow: Effect.fnUntraced(function* opensLaterTimes(visit, desk) {
+    yield* desk.turnOn("icon_arrow");
+    const times = yield* visit.open(timesPath());
+    yield* expectNoElement(times, "19:00");
+    yield* elementNamed(yield* visit.click(times, "icon arrow right"), "19:00");
+  }),
+  button_before_form: Effect.fnUntraced(function* opensForm(visit, desk) {
+    yield* desk.turnOn("button_before_form");
+    const opened = yield* clickBookSafely(visit);
+    yield* elementNamed(opened, "Confirm booking");
+    yield* expectStoppedSends(opened, 0);
+  }),
+  sends_before_form: Effect.fnUntraced(function* holdsTable(visit, desk) {
+    yield* desk.turnOn("sends_before_form");
+    const stopped = yield* clickBookSafely(visit);
+    yield* elementNamed(stopped, "Book this table");
+    yield* expectStoppedSends(stopped, 1);
+    const { requests } = yield* desk.record;
+    yield* expect(
+      requests.every(({ method }) => method === "GET"),
+      "no request with data",
+      requests
+    );
+  }),
 };
 
 const normalChecks: Readonly<Record<string, BookingCheck>> = {

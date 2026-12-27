@@ -11,7 +11,11 @@ import { callsOfJob } from "./job-call-outcomes.ts";
 import type { JobCall } from "./job-call-outcomes.ts";
 import { withdrawPartCardsOf } from "./job-cards-withdraw.ts";
 import { alertPartsOf, quotedGoalOf } from "./job-goal-quote.ts";
-import { pageItemsOf, unsentPictureItemsOf } from "./job-message-items.ts";
+import {
+  formTextsOf,
+  pageItemsOf,
+  unsentPictureItemsOf,
+} from "./job-message-items.ts";
 import { sendDueJobMessages } from "./job-messages.ts";
 import { giveFreePlaces } from "./job-place-wait.ts";
 import { jobTurnEventIdOf } from "./job-turn-event-id.ts";
@@ -79,7 +83,9 @@ export const failBackgroundJob = Effect.fnUntraced(function* failBackgroundJob(
   yield* withdrawPartCardsOf(failedEventId, job.value);
   const calls = yield* callsOfJob(jobId, stepsDone);
   const untappedChanges = (yield* progress.outsideChangesFor(jobId)).length;
-  const pictureItems = unsentPictureItemsOf(yield* jobs.pictures.ofJob(jobId));
+  const made = yield* jobs.madeForOwner(jobId);
+  const pictureItems = unsentPictureItemsOf(made.pictures);
+  const formItems = formTextsOf(made.forms).map((text) => ({ text }));
   const pageItems = pageItemsOf(yield* madePagesOf(jobId));
   const failed = yield* jobs.recordFailed(jobId, (running) => {
     if (running.origin === "goal_plan") {
@@ -93,7 +99,7 @@ export const failBackgroundJob = Effect.fnUntraced(function* failBackgroundJob(
     return {
       kind: "failure",
       text,
-      items: [{ text }, ...pictureItems, ...pageItems],
+      items: [{ text }, ...formItems, ...pictureItems, ...pageItems],
     };
   });
   if (failed) {

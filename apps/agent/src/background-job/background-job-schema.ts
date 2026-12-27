@@ -15,6 +15,7 @@ import type { PartResult } from "../job-part/part-result.ts";
 import { partStatuses } from "../job-part/part-values.ts";
 import type { OwnerId } from "../owner-id.ts";
 import { trustLevels } from "../personal-agent/storage-values.ts";
+import type { FormReport } from "../prepared-form/prepared-form.ts";
 import {
   jobMessageKinds,
   jobMessageStates,
@@ -154,6 +155,17 @@ export const backgroundJobPictures = sqliteTable(
     isSent: integer("is_sent", { mode: "boolean" }).notNull().default(false),
   },
   (table) => [primaryKey({ columns: [table.jobId, table.pictureNumber] })]
+);
+
+export const backgroundJobForms = sqliteTable(
+  "background_job_forms",
+  {
+    jobId: text("job_id").notNull(),
+    formNumber: integer("form_number").notNull(),
+    preparedInEventId: text("prepared_in_event_id").notNull(),
+    report: text("report", { mode: "json" }).$type<FormReport>().notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.jobId, table.formNumber] })]
 );
 
 export const backgroundJobSteering = sqliteTable(

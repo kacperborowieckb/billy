@@ -1,7 +1,9 @@
 import { Console, Effect, Option } from "effect";
 import { Flag, Command } from "effect/cli";
 
+import { siteSwitches } from "../browser-trial/booking-site/booking-record.ts";
 import { scriptedReviewChoices, scriptedReviewOf } from "./fake-reviewer.ts";
+import { chromeSites } from "./request-chrome.ts";
 import { requestReply } from "./request.ts";
 import { reminderCheckModes } from "./worker-main.ts";
 
@@ -194,6 +196,24 @@ export const request = Command.make(
       ),
       Flag.withDefault(false)
     ),
+    chrome: Flag.Literals("chrome", chromeSites).pipe(
+      Flag.withDescription(
+        "Run the Browser Tasks of the Worker on Google Chrome of this machine. booking-site: Chrome reaches only the test booking site, and the command prints what the site received. Use it with 'job: form|booking' or 'job: form|contact|<text>'. web: Chrome reaches the real web. Use it only with --real-model."
+      ),
+      Flag.optional
+    ),
+    siteSwitches: Flag.Literals("site-switch", siteSwitches).pipe(
+      Flag.withDescription(
+        "Turn on a switch of the booking site before the messages, with --chrome booking-site. The flag repeats."
+      ),
+      Flag.atLeast(0)
+    ),
+    realModel: Flag.Boolean("real-model").pipe(
+      Flag.withDescription(
+        "Send the model calls to the real model through AI Gateway. It uses the network and costs money, so it needs the approval of the repository owner. Reads AI_GATEWAY_URL and AI_GATEWAY_TOKEN from the environment or .dev.vars. --traces shows the cost."
+      ),
+      Flag.withDefault(false)
+    ),
     anthropicKey: Flag.Boolean("anthropic-key").pipe(
       Flag.withDescription(
         "Start the Worker as an Instance with only an Anthropic key: model calls go to a fake Anthropic API, there is no AI Gateway token, and Web Search is off."
@@ -236,6 +256,9 @@ export const request = Command.make(
     reminderCheck,
     remoteBrowser,
     anthropicKey,
+    chrome,
+    siteSwitches: turnedOn,
+    realModel,
     costLimit,
     inputTokens,
     historyTokens,
@@ -273,6 +296,9 @@ export const request = Command.make(
       reminderCheck: Option.getOrUndefined(reminderCheck),
       remoteBrowser,
       anthropicKey,
+      chrome: Option.getOrUndefined(chrome),
+      siteSwitches: turnedOn,
+      realModel,
       costLimit: Option.getOrUndefined(costLimit),
       failures: showFailures,
       forward: Option.getOrUndefined(forward),
@@ -287,6 +313,6 @@ export const request = Command.make(
     }).pipe(Effect.flatMap(Console.log))
 ).pipe(
   Command.withDescription(
-    "Start the Worker locally with temporary storage, a fake Telegram API, and a fake model. Add an Owner, send a sample Telegram text message, and check that the last reply contains the text. No network."
+    "Start the Worker locally with temporary storage, a fake Telegram API, and a fake model. Add an Owner, send a sample Telegram text message, and check that the last reply contains the text. No network, except with --real-model, --remote-browser, and --chrome web."
   )
 );

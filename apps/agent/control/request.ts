@@ -14,7 +14,6 @@ import {
   renderAnswerWithoutText,
   renderChatActions,
 } from "./answer-without-text.ts";
-import { localInstanceOf } from "./anthropic-key-instance.ts";
 import { approveNewestRequest } from "./approve-request.ts";
 import type { ApproveRequest } from "./approve-request.ts";
 import { fileReadLines } from "./attached-file.ts";
@@ -29,7 +28,7 @@ import { startFakeMcpServer } from "./fake-mcp-http.ts";
 import type { FakeTelegramEdit } from "./fake-telegram-buttons.ts";
 import { groupToSend, arrivedTelegramMessages } from "./group-to-send.ts";
 import { historyLines } from "./history-lines.ts";
-import { laterReplyWhen } from "./later-reply.ts";
+import { laterMcpCallLines, laterReplyWhen } from "./later-reply.ts";
 import { startLocalFakes } from "./local-fakes.ts";
 import type { FakeTelegramMessage } from "./local-fakes.ts";
 import { startInspectableWorker } from "./local-worker.ts";
@@ -46,26 +45,16 @@ import {
 import { addMcpConnection, addOwner, renderAddedOwner } from "./operator.ts";
 import { ownerReportLines } from "./owner-report-lines.ts";
 import { edgePublicUrlVarsWhen, pairPhoneLinesWhen } from "./pair-phone.ts";
+import { requestInstanceOf } from "./real-model-instance.ts";
 import { ReplyMissing, replyPartsContain } from "./reply-missing.ts";
+import { startRequestChrome } from "./request-chrome.ts";
 import type { RequestOptions } from "./request-options.ts";
 import { sendMessages } from "./send-messages.ts";
 import { printWorkerLogsAtEnd } from "./worker-logs.ts";
 import { workerMainOf } from "./worker-main.ts";
 
-const replyTimeout = "30 seconds";
-
 const editLine = ({ messageId, text, buttons }: FakeTelegramEdit) =>
   `Telegram editMessageText of message ${messageId} with ${buttons.length} buttons: "${text}"`;
-
-const laterMcpCallLines = (
-  waited: boolean,
-  fakeMcp: { readonly calls: () => readonly string[] } | undefined
-) =>
-  waited && fakeMcp !== undefined
-    ? [
-        `Fake MCP server tool calls after the later messages: ${fakeMcp.calls().join(", ")}`,
-      ]
-    : [];
 
 const linesWithoutText = Effect.fnUntraced(function* linesWithoutText({
   delivery,
@@ -128,6 +117,9 @@ export const requestReply = ({
   reminderCheck,
   remoteBrowser = false,
   anthropicKey,
+  chrome,
+  siteSwitches,
+  realModel,
   costLimit,
   failures = false,
   traces = false,
@@ -145,7 +137,8 @@ export const requestReply = ({
   workerLogs = false,
 }: RequestOptions) =>
   Effect.gen(function* requestReplyEffect() {
-    const { secrets, modelVarsOf } = localInstanceOf(anthropicKey);
+    const { secrets, modelVarsOf, modelName, replyTimeout, laterTimeout } =
+      yield* requestInstanceOf(realModel, anthropicKey);
     const fakes = yield* startLocalFakes({
       anthropicApiKey: secrets.ANTHROPIC_API_KEY,
       reviewAnswers,
@@ -155,6 +148,7 @@ export const requestReply = ({
     });
     const metricSink = metrics ? yield* startOperatorMetricSink() : undefined;
     const fakeMcp = mcp ? yield* startFakeMcpServer() : undefined;
+    const requestChrome = yield* startRequestChrome(chrome, siteSwitches);
     const { harness, url } = yield* startInspectableWorker({
       ...workerMainOf({
         messages,
@@ -162,12 +156,14 @@ export const requestReply = ({
         expireApprovals,
         reminderCheck,
       }),
+      ...requestChrome.worker,
       ...(metricSink === undefined
         ? {}
         : { operatorMetricSinkUrl: metricSink.url }),
       vars: {
         TELEGRAM_API_URL: fakes.telegramApiUrl,
         ...modelVarsOf(fakes),
+        ...requestChrome.vars,
         ...(fakeMcp === undefined ? {} : { MCP_TEST_SERVER_URL: fakeMcp.url }),
         ...edgePublicUrlVarsWhen(pairPhone || openPage),
       },
@@ -179,7 +175,7 @@ export const requestReply = ({
       yield* printWorkerLogsAtEnd(harness);
     }
     const lines: string[] = [
-      `Local Worker: ${url.origin} (temporary storage, fake Telegram, fake model${remoteBrowser ? ", remote Browser Run" : ""})`,
+      `Local Worker: ${url.origin} (temporary storage, fake Telegram, ${modelName}${remoteBrowser ? ", remote Browser Run" : ""})`,
     ];
 
     const owner = yield* addOwner({
@@ -340,6 +336,7 @@ export const requestReply = ({
     };
     const closingLines = Effect.gen(function* closingLinesEffect() {
       return [
+        ...(yield* requestChrome.lines),
         ...(yield* sendAfterPress({
           messages: afterPress,
           ...toWorker,
@@ -382,6 +379,7 @@ export const requestReply = ({
       unprompted,
       replyParts,
       contains,
+      timeout: laterTimeout,
     });
     ({ replyParts } = later);
     lines.push(

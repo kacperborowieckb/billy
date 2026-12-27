@@ -11,6 +11,8 @@ import {
   runBookingChecks,
 } from "./booking-site/booking-checks.ts";
 import type { BookingDesk } from "./booking-site/booking-desk.ts";
+import { runSenderChecks } from "./booking-site/sender-checks.ts";
+import { ways } from "./booking-site/senders.ts";
 import { runEngineContract } from "./engine-contract.ts";
 import {
   isTestSiteRequest,
@@ -25,6 +27,8 @@ import {
   LookAnswerSchema,
   LookRequestSchema,
   lookRoute,
+  sendersRoute,
+  SendersRequestSchema,
   SiteLineSchema,
   SiteListRequestSchema,
   siteListRoute,
@@ -105,17 +109,15 @@ const answerSiteList = async (
   );
 };
 
+interface DeskWork {
+  readonly engine: Engine;
+  readonly desk: BookingDesk | undefined;
+  readonly context: ExecutionContext;
+}
+
 const answerBooking = async (
   request: Request,
-  {
-    engine,
-    desk,
-    context,
-  }: {
-    readonly engine: Engine;
-    readonly desk: BookingDesk | undefined;
-    readonly context: ExecutionContext;
-  }
+  { engine, desk, context }: DeskWork
 ) => {
   if (desk === undefined) {
     return new Response("This Worker has no booking site", { status: 404 });
@@ -131,6 +133,26 @@ const answerBooking = async (
         switches.length === 0 ? bookingChecks : checksOfSwitches(switches),
         report
       ).pipe(Effect.provide(engine)),
+    context
+  );
+};
+
+const answerSenders = async (
+  request: Request,
+  { engine, desk, context }: DeskWork
+) => {
+  if (desk === undefined) {
+    return new Response("This Worker has no booking site", { status: 404 });
+  }
+  const { ways: asked } = Schema.decodeUnknownSync(SendersRequestSchema)(
+    await request.json()
+  );
+  return lineStreamOf(
+    Schema.encodeSync(BookingLineSchema),
+    (report) =>
+      runSenderChecks(desk, asked.length === 0 ? ways : asked, report).pipe(
+        Effect.provide(engine)
+      ),
     context
   );
 };
@@ -176,6 +198,13 @@ export const trialEdge = <TrialEnv extends { readonly TRIAL_KEY: string }>(
       }
       case `POST ${bookingRoute}`: {
         return answerBooking(request, {
+          engine,
+          desk: deskOf?.(env),
+          context,
+        });
+      }
+      case `POST ${sendersRoute}`: {
+        return answerSenders(request, {
           engine,
           desk: deskOf?.(env),
           context,

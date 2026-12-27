@@ -5,11 +5,13 @@ import {
   BookingRecordSchema,
   SiteSwitchSchema,
 } from "./booking-site/booking-record.ts";
+import { ways } from "./booking-site/senders.ts";
 
 export const lookRoute = "/look";
 export const contractRoute = "/contract";
 export const siteListRoute = "/site-list";
 export const bookingRoute = "/booking";
+export const sendersRoute = "/senders";
 
 export const LookRequestSchema = Schema.Struct({
   url: Schema.String,
@@ -38,6 +40,10 @@ export type ContractLine = typeof ContractLineSchema.Type;
 
 export const BookingRequestSchema = Schema.Struct({
   switches: Schema.Array(SiteSwitchSchema),
+});
+
+export const SendersRequestSchema = Schema.Struct({
+  ways: Schema.Array(Schema.Literals(ways)),
 });
 
 export const BookingLineSchema = Schema.Struct({

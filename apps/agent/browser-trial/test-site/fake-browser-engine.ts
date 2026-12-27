@@ -21,8 +21,9 @@ import { textWithoutControlKeys } from "../../src/browser/browser-step.ts";
 import type { BrowserStep } from "../../src/browser/browser-step.ts";
 import { isOnExcludedSite } from "../../src/browser/excluded-sites.ts";
 import type { ExcludedSites } from "../../src/browser/excluded-sites.ts";
-import { personalDataOf } from "../../src/browser/personal-data.ts";
+import { isSecret, personalDataOf } from "../../src/browser/personal-data.ts";
 import { frameNameOf } from "../../src/browser/read-page-tree.ts";
+import { offeredOnly } from "../../src/browser/settled-text.ts";
 import { tapReasonOf } from "../../src/browser/tap-reason.ts";
 import type { ControlTraits, TapReason } from "../../src/browser/tap-reason.ts";
 import { isOnBookingSite } from "../booking-site/booking-pages.ts";
@@ -37,6 +38,7 @@ import type {
   SiteControl,
   SiteField,
   SiteForm,
+  SiteLink,
   SitePage,
   SitePart,
   SiteRequest,
@@ -115,6 +117,7 @@ const personalFieldsNear = (
 
 const plainControl = {
   leadsToAddress: false,
+  addressNamesEffect: false,
   submits: "nothing",
   opensPart: false,
   isOption: false,
@@ -143,6 +146,11 @@ const writesOf = ({ type }: SiteField): ControlTraits["writes"] => {
 const tapReasonIn = (tapReason: TapReason | undefined) =>
   tapReason === undefined ? {} : { tapReason };
 
+const shownNameOf = (part: SiteText | SiteLink | SiteButton) =>
+  part.kind === "button" && part.icon !== undefined
+    ? `icon ${part.icon.replaceAll("-", " ")}`
+    : part.text;
+
 const shownTextOf = (part: SitePart): readonly string[] => {
   switch (part.kind) {
     case "text":
@@ -153,8 +161,8 @@ const shownTextOf = (part: SitePart): readonly string[] => {
       }
       return [
         part.crossedOut === true || part.disabled === true
-          ? `${unusableMark}${part.text}${unusableMark}`
-          : part.text,
+          ? `${unusableMark}${shownNameOf(part)}${unusableMark}`
+          : shownNameOf(part),
       ];
     }
     case "form": {
@@ -162,6 +170,9 @@ const shownTextOf = (part: SitePart): readonly string[] => {
     }
     case "frame": {
       return [frameNameOf(part.address)];
+    }
+    case "calendar": {
+      return part.days.map(({ text }) => text);
     }
     default: {
       return part satisfies never;
@@ -208,6 +219,7 @@ class FakeTab {
   readonly #excludedSites: ExcludedSites;
   readonly #bookingSite: BookingSite;
   readonly #typed = new Map<string, string>();
+  #stoppedSends: number | undefined;
   #earlier: string[] = [];
   #url: string | undefined;
   #firstPage: ShownPage = blankPage;
@@ -260,6 +272,14 @@ class FakeTab {
     return new URL(address, this.#url).toString();
   }
 
+  #isStopped({ method }: Pick<SiteRequest, "method">) {
+    if (this.#stoppedSends === undefined || method === "GET") {
+      return false;
+    }
+    this.#stoppedSends += 1;
+    return true;
+  }
+
   #ask(request: SiteRequest): ShownPage {
     if (!isOnBookingSite(request.url)) {
       return testSitePageOf({
@@ -268,7 +288,9 @@ class FakeTab {
       });
     }
     const answer = this.#bookingSite.answer(request);
-    return answer === droppedConnection ? noAnswerPageAt(request.url) : answer;
+    return answer === droppedConnection || answer.parts === undefined
+      ? noAnswerPageAt(request.url)
+      : answer;
   }
 
   #failWhenDropped() {
@@ -293,7 +315,7 @@ class FakeTab {
     this.#failWhenDropped();
     this.#refreshLiveTexts();
     this.#elements = this.#page.parts.flatMap((part) => this.#elementsOf(part));
-    const { status } = this.#page;
+    const { status, asksHumanProof } = this.#page;
     return {
       url: this.#url ?? "about:blank",
       title: this.#page.title,
@@ -302,12 +324,38 @@ class FakeTab {
         .flatMap((part) => [...shownTextOf(part), ...this.#suggestionsIn(part)])
         .join("\n"),
       parts: partsOf(this.#page.parts),
+      settledText: this.#settledText(),
+      ...(asksHumanProof === true ? { asksHumanProof } : {}),
       elements: this.#elements.map(({ element }, index) => ({
         number: index + 1,
         ...element,
       })),
+      ...(this.#stoppedSends === undefined
+        ? {}
+        : { stoppedSends: this.#stoppedSends }),
       ...(screenshot ? { screenshot: fakeScreenshot } : {}),
     };
+  }
+
+  #settledText() {
+    const elements = this.#elements.map(({ element }) => ({
+      ...element,
+      isChosen: element.states.includes("selected"),
+    }));
+    const offered = new Set<unknown>(offeredOnly(elements));
+    const texts = this.#page.parts.flatMap((part) =>
+      part.kind === "text" ? shownTextOf(part) : []
+    );
+    const settled = elements
+      .filter((element) => !offered.has(element))
+      .flatMap(({ name, value = "", options = [] }) => [
+        name,
+        value,
+        ...options
+          .filter(({ states }) => states.includes("selected"))
+          .map((option) => option.name),
+      ]);
+    return [...texts, ...settled].filter((text) => text !== "").join("\n");
   }
 
   picture(): PagePicture {
@@ -331,6 +379,9 @@ class FakeTab {
         break;
       }
       case "Click": {
+        if (step.stopsSending === true) {
+          this.#stoppedSends ??= 0;
+        }
         this.#usable(step.element).click();
         break;
       }
@@ -401,11 +452,15 @@ class FakeTab {
         "the fake engine has only the test site and the booking site"
       );
     }
+    const method = post.fields === undefined ? "GET" : "POST";
+    if (this.#isStopped({ method })) {
+      return;
+    }
     if (this.#url !== undefined) {
       this.#earlier.push(this.#url);
     }
     this.#show({
-      method: post.fields === undefined ? "GET" : "POST",
+      method,
       url,
       ...post,
     });
@@ -443,10 +498,29 @@ class FakeTab {
           },
         ];
       }
+      case "calendar": {
+        return part.days.map(({ text, href }) => ({
+          element: {
+            kind: "button",
+            name: text,
+            states: statesOf({}),
+            ...tapReasonIn(
+              tapReasonOf({
+                ...plainControl,
+                kind: "button",
+                names: [text],
+                personalFields,
+              })
+            ),
+          },
+          click: () => this.#open(href),
+        }));
+      }
       case "link":
       case "button": {
         const { kind, href } = part;
         const name = kind === "button" ? this.#nameOf(part) : part.text;
+        const sendsFirst = kind === "button" ? part.sendsFirst : undefined;
         return [
           {
             element: {
@@ -464,6 +538,12 @@ class FakeTab {
               ),
             },
             click: () => {
+              if (sendsFirst !== undefined) {
+                if (this.#isStopped({ method: "POST" })) {
+                  return;
+                }
+                this.#ask({ method: "POST", url: this.#urlOf(sendsFirst) });
+              }
               if (href !== undefined) {
                 this.#open(href);
               }
@@ -501,11 +581,12 @@ class FakeTab {
     }
   }
 
-  #nameOf({ text, laterText }: SiteButton) {
+  #nameOf(button: SiteButton) {
+    const { laterText } = button;
     return laterText !== undefined &&
       Date.now() - this.#shownAt >= laterTextAfterMillis
       ? laterText
-      : text;
+      : shownNameOf(button);
   }
 
   #controlOf(
@@ -525,7 +606,10 @@ class FakeTab {
       },
       fill: (typed) => {
         this.#typed.set(control.name, typed);
-        if (sendsTypingTo !== undefined) {
+        if (
+          sendsTypingTo !== undefined &&
+          !this.#isStopped({ method: "POST" })
+        ) {
           this.#ask({
             method: "POST",
             url: this.#urlOf(sendsTypingTo),
@@ -553,8 +637,9 @@ class FakeTab {
           kind: "field",
           name: control.label ?? control.name,
           states,
-          ...(value === "" || asksFor === "password" ? {} : { value }),
+          ...(value === "" || isSecret(asksFor) ? {} : { value }),
           ...(asksFor === undefined ? {} : { asksFor }),
+          ...(control.required === true ? { isRequired: true } : {}),
           ...tapReasonIn(
             tapReasonOf({
               ...plainControl,
@@ -578,7 +663,12 @@ class FakeTab {
         };
       }
       case "upload": {
-        return { kind: "file_upload", name: control.label, states };
+        return {
+          kind: "file_upload",
+          name: control.label,
+          states,
+          ...(control.required === true ? { isRequired: true } : {}),
+        };
       }
       case "checkbox": {
         return {
@@ -667,6 +757,7 @@ export const fakeBrowserEngine = (
       name: "fake",
       hourCostUsd: 0,
       signsRequests: false,
+      canStopSending: true,
       failureReasons: browserFailureReasons,
     },
     excludedSites,

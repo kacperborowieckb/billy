@@ -203,12 +203,16 @@ export class OwnerComputer extends DurableObject<ComputerBindings> {
     );
     try {
       session.throwIfEnded();
-      const tab = await BrowserTab.open(connection, visit.excludedSites);
+      const tab = await BrowserTab.open(connection, {
+        excludedSites: visit.excludedSites,
+        canStopSending: true,
+      });
       await Promise.race([
         user.use(new BrowserTabSession(tab)),
         session.promise,
       ]);
     } finally {
+      await stopMachine(container);
       connection.close();
     }
   }

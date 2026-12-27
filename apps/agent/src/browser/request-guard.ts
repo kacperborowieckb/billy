@@ -8,7 +8,7 @@ import type { ExcludedSites } from "./excluded-sites.ts";
 const isPausedRequest = Schema.is(
   Schema.Struct({
     requestId: Schema.String,
-    request: Schema.Struct({ url: Schema.String }),
+    request: Schema.Struct({ url: Schema.String, method: Schema.String }),
     frameId: Schema.String,
     resourceType: Schema.String,
   })
@@ -17,11 +17,19 @@ const isPausedRequest = Schema.is(
 const urlPatternsOf = (site: string) =>
   ["//", ".", "@"].map((before) => ({ urlPattern: `*${before}${site}*` }));
 
-export class ExcludedSiteGuard {
+const patternOfNoRequest = { urlPattern: "*//nothing.invalid/*" };
+
+const patternOfEachRequest = { urlPattern: "*" };
+
+const readingMethods: ReadonlySet<string> = new Set(["GET", "HEAD"]);
+
+export class RequestGuard {
   readonly #connection: CdpConnection;
   readonly #sites: ExcludedSites;
   readonly #mainFrameId: string;
   #refusedUrl: string | undefined;
+  #stopsSending = false;
+  #stoppedSends = 0;
 
   private constructor(
     connection: CdpConnection,
@@ -38,17 +46,19 @@ export class ExcludedSiteGuard {
     sites: ExcludedSites,
     mainFrameId: string
   ) {
-    const guard = new ExcludedSiteGuard(connection, sites, mainFrameId);
-    if (sites.length > 0) {
-      connection.listen((event) => guard.#observe(event));
-      await connection.send({
-        method: "Fetch.enable",
-        params: {
-          patterns: sites.flatMap(urlPatternsOf),
-        },
-      });
-    }
+    const guard = new RequestGuard(connection, sites, mainFrameId);
+    connection.listen((event) => guard.#observe(event));
+    await guard.#pause([patternOfNoRequest, ...sites.flatMap(urlPatternsOf)]);
     return guard;
+  }
+
+  get stoppedSends() {
+    return this.#stopsSending ? this.#stoppedSends : undefined;
+  }
+
+  async stopSending() {
+    this.#stopsSending = true;
+    await this.#pause([patternOfEachRequest]);
   }
 
   async whileOnPermittedSites<Value>(work: () => Promise<Value>) {
@@ -62,6 +72,13 @@ export class ExcludedSiteGuard {
     }
   }
 
+  #pause(patterns: readonly { readonly urlPattern: string }[]) {
+    return this.#connection.send({
+      method: "Fetch.enable",
+      params: { patterns },
+    });
+  }
+
   #failWhenRefused() {
     if (this.#refusedUrl !== undefined) {
       throw new BrowserFailed({
@@ -72,6 +89,29 @@ export class ExcludedSiteGuard {
     }
   }
 
+  #answerTo({
+    requestId,
+    request,
+  }: {
+    readonly requestId: string;
+    readonly request: { readonly url: string; readonly method: string };
+  }) {
+    if (isOnExcludedSite(request.url, this.#sites)) {
+      return {
+        method: "Fetch.failRequest",
+        params: { requestId, errorReason: "BlockedByClient" },
+      };
+    }
+    if (this.#stopsSending && !readingMethods.has(request.method)) {
+      this.#stoppedSends += 1;
+      return {
+        method: "Fetch.failRequest",
+        params: { requestId, errorReason: "Aborted" },
+      };
+    }
+    return { method: "Fetch.continueRequest", params: { requestId } };
+  }
+
   async #observe({ method, sessionId, params }: CdpEvent) {
     if (
       method !== "Fetch.requestPaused" ||
@@ -80,24 +120,16 @@ export class ExcludedSiteGuard {
     ) {
       return;
     }
-    const { requestId, request, frameId, resourceType } = params;
-    const isExcluded = isOnExcludedSite(request.url, this.#sites);
+    const { request, frameId, resourceType } = params;
     if (
-      isExcluded &&
+      isOnExcludedSite(request.url, this.#sites) &&
       resourceType === "Document" &&
       frameId === this.#mainFrameId
     ) {
       this.#refusedUrl ??= request.url;
     }
     try {
-      await this.#connection.send(
-        isExcluded
-          ? {
-              method: "Fetch.failRequest",
-              params: { requestId, errorReason: "BlockedByClient" },
-            }
-          : { method: "Fetch.continueRequest", params: { requestId } }
-      );
+      await this.#connection.send(this.#answerTo(params));
     } catch (error) {
       console.warn("A paused request of a page was not answered", error);
     }

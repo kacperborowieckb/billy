@@ -13,9 +13,11 @@ import {
   BookingSite,
   droppedConnection,
 } from "../browser-trial/booking-site/booking-site.ts";
+import { webSocketMethod } from "../browser-trial/booking-site/senders.ts";
 import { documentOf } from "../browser-trial/test-site/render-site-page.ts";
 import { readBody, readText, sendJson } from "./fake-http.ts";
 import { startLocalServer } from "./local-server.ts";
+import { countWebSocketMessages } from "./web-socket-counter.ts";
 
 const answerVisitor = async (
   site: BookingSite,
@@ -31,6 +33,15 @@ const answerVisitor = async (
   });
   if (answer === droppedConnection) {
     request.socket.destroy();
+    return;
+  }
+  if (answer.parts === undefined) {
+    response.writeHead(200, {
+      "Content-Type": "text/javascript",
+      "Cache-Control": "no-store",
+      Connection: "close",
+    });
+    response.end(answer.script);
     return;
   }
   response.writeHead(answer.status, {
@@ -75,7 +86,7 @@ const isVisitor = ({ headers }: IncomingMessage) =>
 
 export const startBookingSite = Effect.fnUntraced(function* startBookingSite() {
   const site = new BookingSite();
-  const port = yield* startLocalServer(async (request, response) => {
+  const answer = async (request: IncomingMessage, response: ServerResponse) => {
     try {
       await (isVisitor(request) ? answerVisitor : answerDesk)(
         site,
@@ -85,6 +96,14 @@ export const startBookingSite = Effect.fnUntraced(function* startBookingSite() {
     } catch (error) {
       sendJson(response, 500, { error: String(error) });
     }
-  });
+  };
+  const port = yield* startLocalServer(answer, (request, socket) =>
+    countWebSocketMessages(request, socket, () =>
+      site.answer({
+        method: webSocketMethod,
+        url: `http://${request.headers.host}${request.url}`,
+      })
+    )
+  );
   return { port, deskUrl: `http://127.0.0.1:${port}` };
 });

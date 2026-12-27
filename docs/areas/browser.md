@@ -15,9 +15,9 @@ This doc holds only the rules that are true in code. They come from the Browser 
   - the deadline (`time_limit`);
   - the money: the Owner Cost Limit (`cost_limit`), and the money of the job (`job_cost_limit`), which is its cost cap or its daily [Budget](schedules-and-proactivity.md#budgets);
   - the progress (`no_progress`): `browserTaskMaxMovesWithNothingNew` moves in a row brought nothing new. A move brings something new when its step ran and the page then has an address, a text, and elements that the task did not see before, or when it kept a new picture. So a step that fails again and again, a refused move, and a click that goes in a circle count. After half of these moves, a line tells the model to try a different way or to finish. After a dropped connection, the count starts again.
-- **Closed moves:** open, click, type, choose, scroll, go back, and finish. The model writes no code for a page.
+- **Closed moves:** open, click, type, choose, scroll, go back, and finish. A [form errand](#a-form-errand) has two more. The model writes no code for a page.
 - **A page cannot choose an address.** After the first page, the task opens only the start URL, a URL in the goal, and a page that it already saw. It reaches each other page through a link of the page.
-- **Code gives each step a class:** `look` or `commit`, with the rule of [The class of a step](#the-class-of-a-step). The engine acts only on the same element of the last look. Only a `look` step runs.
+- **Code gives each step a class:** `look` or `commit`, with the rule of [The class of a step](#the-class-of-a-step). The engine acts only on the same element of the last look. Only a `look` step and a [safe click](#the-safe-click) run.
 - **A `commit` step ends the task** as `needs_owner`. The Owner gets the reason, the link, and the screenshot. When the first address is itself the refused step, there is no page and no screenshot, and the Owner gets the reason and the link only in the result of the job.
 - **The result** has one outcome: `found`, `not_found`, `blocked`, `needs_owner`, or `failed`, with a fixed reason for the last three, the step kinds, and the final URL. Each string of a page is Untrusted Content.
 - **`found` needs exact quotes**, except when pictures are the whole answer. Then it has no quote, and code drops an answer in words. Code accepts it only when at least one picture was kept. Before it accepts `found`, code takes a new look and checks that each quote is in it. A quote that is crossed out or disabled in that look is refused, and the task continues. So a time that the page shows only as crossed out is never given as free. The model can add an answer that says which quotes belong together. Code refuses an answer with a number that is not in the usable text of the look, the address, the goal, or the current time.
@@ -48,14 +48,41 @@ Decided in [decision 0158](../decisions/0158-form-actions-of-the-browser.md). `s
 - **A word with a lasting effect wins.** The rule reads the name, the visible text, the label, and the title of a button. When one of them sends, pays, orders, saves, signs in, or votes, the click is a `commit`.
 - **The submit button of a form with a personal field is always a `commit`**, whatever its words are. The submit button of another form that posts is a `commit` when its words go on or name a value.
 - **An answer to a cookie dialog** has only words of such an answer ("Accept all", "Zapisz ustawienia"), so "Agree and pay" is none. The text around the button must speak of cookies, and a link to a cookie page is not such a text. Outside a dialog, the part of the page that holds the button and that text must have no text about anything else than cookies and privacy, and the cookie text must have no answer button of its own. The same is true for a button that posts a form.
-- **A button that books** ("Rezerwuj", "Book") is always a `commit`, because code cannot see if it opens a form or makes the booking. A link with an address and such a word is a `look`. A link with no address gets the rule of a button.
+- **A button that books** ("Rezerwuj", "Book") has an unknown effect, because code cannot see if it opens a form or makes the booking. A link with an address and such a word is a `look`, unless its address has a word such as `confirm`, `cancel`, or `unsubscribe`. A link with no address gets the rule of a button.
 - **A vote:** a button inside a question for a vote or a rating is a `commit`, unless it goes away or shows something.
 - **A page with no `form` element** counts as one form: a personal field anywhere on it is "around" each button that is in no form. A form with only an email field and its own button is a newsletter, and it does not change the other buttons.
 - **Always a `commit`:** a step on a field for a password, a payment, a name, an email address, a phone number, a postal address, or an identity (a date of birth, or the number of an identity document); a typed value that holds an email address or a phone number; a file upload; free text in a large field.
 - **The model can only be stricter.** A click can have `sends: true`, and code then stops it. There is no value that makes a step less strict.
-- **The model sees which steps stop.** The brackets of such an element have the word `stops`, so the model can look for a different way first.
+- **The model sees which steps stop.** The brackets of such an element have the word `stops`, or `careful` when a safe click can run it, so the model can look for a different way first.
 - **A form in a frame of another site.** No step runs inside a frame. When a visible frame of at least 100 by 100 pixels has a field, the look shows it as the link `The form in a frame of <host>`. A click opens the address of the frame as a page. Code reads each frame for at most 2 seconds.
-- **Known limits.** A button whose words are the name of a service or a place, and a button with no name, stop with no reason of their own. A button in a language that is not in the lists stops more often.
+- **Known limits.** A button whose words are the name of a service or a place, and a button with no name, have an unknown effect with no reason of their own. A button in a language that is not in the lists too.
+
+### The safe click
+
+Decided in [decision 0158](../decisions/0158-form-actions-of-the-browser.md#how-the-block-works). A click whose effect code does not know (`unknown_effect`) runs while code blocks each request with which the page can send data.
+
+- **Which clicks.** Only a click on a button or a link with the reason `unknown_effect`. A step with a known effect (`lasting_effect`, `sends_form`), a field, and a click that the model marks with `sends` stay a `commit`. So does each click on a page that holds a value in a personal field.
+- **What code blocks.** `request-guard.ts` refuses each request that is not `GET` or `HEAD`, of each page, frame, and worker. `socket-guard.ts` stops the messages of WebSockets, and `open-sockets.ts` closes the sockets that are open. The other ways to send do not exist for a page of the engine `computer`.
+- **How long.** From before the click until the browser closes. No code and no model ends the block earlier.
+- **When the page needs data to go on.** The model sees that the page tried to send data. When the page then stays the same, or the model says that the page cannot go on, the task ends as `needs_owner` with the reason `sending_stopped`. A page that goes on after a stopped request, such as one of its statistics, does not end that way. A request that a scroll sends does not count.
+- **Which engine.** An engine says with `canStopSending` that it has the block. `browser-run` has none, so there an unknown effect ends the task.
+
+## A form errand
+
+Built in [#1258](https://github.com/kacperborowieckb/billy/issues/1258). A Browser Task with the input `form` brings a public form to its last step and gives a **Prepared Form**. It sends nothing. One code serves each kind of form: `src/prepared-form` and `form-errand.ts`.
+
+- **Who can start it.** A job that the Owner asked for in the chat (`preparesForms` in the facts of the run). A job of a Schedule, a watch, or a goal cannot yet ([#1262](https://github.com/kacperborowieckb/billy/issues/1262)).
+- **What the site gets before the tap.** No Contact Detail and no free text of the Owner. The model of the task does not see them either: it sees only that there is a text. Code writes a mark in place of each known Contact Detail and of the text in the goal. A step on a personal field or a large text field is a `commit`, so it does not run, also when the page asks for it.
+- **`prepare_form`** has the facts as exact quotes, the number of the last button, and the field for the text. Code takes a new look and refuses the move when:
+  - a quote is not in the **settled text** of the page: its text with no crossed-out text and with no button, link, or box that is only an offer. So "19:00" on a free time is not a fact, and "Time: 19:00" is;
+  - the last button is not a `commit`, or code does not know that it is the last step;
+  - a box for marketing or an extra service is on.
+- **What code reads itself,** and not the model: the host, the needed details by name, the other required fields, the terms, and the options that are on.
+- **What the last page does not show.** Many sites do not repeat the choice on the last page, or the address does not hold it. Code reads both from the saved path, and the message says them outside the facts. `path-choices.ts` keeps the newest click with a number, typed number, and chosen option of each kind, but no box, because a click can also switch a box off. It names each one that no fact holds: "On the way I also chose "13" and "18:00". Check that before you finish." When the address stayed the same after a choice, the message also says that the link opens the page as it was before.
+- **`anotherOption`** keeps the form and goes on to the next one, for at most three.
+- **The stops.** A password, a code, a payment or a deposit, a date of birth or an identity number, a required file, and a proof that a person is there end the errand. Code finds them on the page of the form, also when the model calls `prepare_form`. The model can also call `hand_over` with the reason and a quote that shows it. A password is no stop when it is not required and the same form requires two or more kinds of contact details: that page also has a way for a guest.
+- **The saved path** has each step that ran, with elements by kind, name, and position. No step with a value of the Owner can run, so the path holds none. It also says which clicks had the block.
+- **What the Owner gets.** `form-message.ts` writes the message: the facts, the text, what is left to do, and the link. On a stop it gives the reason, the link, and what is ready. The model only places it in the result ([Background Jobs](background-jobs.md#pictures-and-the-form-of-the-result)). The message says when the place confirms later, and it never says that something is booked.
 
 ## Pictures
 
@@ -109,13 +136,15 @@ The look-ups with the real model of [#1086](https://github.com/kacperborowieckb/
 - **Content.** The address, the title, the HTTP status, the visible text, the numbered elements, and a JPEG screenshot only when the caller asks for one.
 - **Visible text.** Text that a person cannot see (transparent, hidden, cut to one pixel, or outside the start of the page) is not in the look. Crossed-out text and the text of a disabled element are between `~~` marks.
 - **Elements.** Each element has a number, a kind (`link`, `button`, `field`, `checkbox`, `radio`, `select`, `file_upload`), a name, and its states: `enabled`, or `disabled` and `crossed_out`, and also `selected`. A select has its options with their states. A field has its value. A password field never has one, also not as its name. A radio button or a checkbox with a crossed-out label is crossed out.
-- **Personal fields.** `asksFor` names the personal data that a field asks for: `password`, `payment`, `name`, `email`, `phone`, `address`, or `identity`. `tapReason` says why a step on the element needs a tap ([the class of a step](#the-class-of-a-step)). Code finds them from the type, the autocomplete value, and the words of the field, in some languages.
+- **Elements with no name or no listener of their own.** An arrow that is only an icon gets a name such as `icon chevron right`. The short cells of a table with one click listener are buttons, and so is a day that listens inside a `label`. An element with a class such as `selected` is selected.
+- **Settled text.** `settledText` is the text with no control that only offers something. `asksHumanProof` says that the page shows a CAPTCHA. A field has the number of its form and says if it is required.
+- **Personal fields.** `asksFor` names the personal data that a field asks for: `password`, `code`, `payment`, `name`, `email`, `phone`, `address`, or `identity`. `tapReason` says why a step on the element needs a tap ([the class of a step](#the-class-of-a-step)). Code finds them from the type, the autocomplete value, and the words of the field, in some languages.
 - **Page text is from a stranger.** The caller must treat each string of a look as Untrusted Content.
 
 ## A step
 
 - **Steps.** `Open` (an `http` or `https` address), `Click`, `Type`, `Choose`, `Scroll`, and `Back`. After a step, also a failed one, the engine waits until the page is quiet for 1 second, for at most 8 seconds after the page is ready. A request that is still open after this wait does not hold the next step.
-- **Real input.** A click is a mouse press at the place of the element in the window, after the page scrolled to it and stopped. It fails when another part of the page covers the element, and the failure names the elements of that part. Typing empties the field and then sends one key press for each character, so a field with suggestions shows them. A line break or a tab in the text becomes a space, so typed text can never send a form or move to a different field.
+- **Real input.** A click is a mouse press at the place of the element in the window, after the page scrolled to it and stopped. It fails when another part of the page covers the element, and the failure names the elements of that part. When the scroll moved a box that a person cannot scroll, such as a row of times with arrows, code puts that box back after the click (`undone-scroll.ts`), so the row shows the place that the page chose. Typing empties the field and then sends one key press for each character, so a field with suggestions shows them. A line break or a tab in the text becomes a space, so typed text can never send a form or move to a different field.
 - **Back** skips a page that did not open.
 - **Numbers belong to the last look.** They end after each step, so each step needs a new look. A step on a number that the last look does not have, or on an element that changed since the look, fails with `element_not_found`. A disabled element or option fails with `element_not_usable`.
 - **One tab.** A page that opens a new window opens in the same tab. Downloads and permission questions of the browser are refused. Code closes each dialog of a page with "Cancel". The one exception is the question if the browser can leave the page: code accepts it, because else the page can hold the task.
@@ -159,6 +188,10 @@ The look-ups with the real model of [#1086](https://github.com/kacperborowieckb/
 - With `browser-run`, some sites that open with `computer` give no answer, for example the ticket search of PKP Intercity. The task ends as `failed` with `timed_out`.
 - A page that changes by itself, such as one with a clock, looks new after each step that ran. There, only a failed step counts as a move with nothing new, and the time and the money end the task.
 - There is no step for the Enter key or for a file upload.
+- When Chrome refuses a command that prepares a new frame or worker during the block, code only writes a warning. HTTP requests stay blocked, but that part could send a WebSocket message. It holds no value of the Owner.
+- One free time on a page, as a button with no other of its kind, counts as chosen in the settled text, because sites also show a chosen value as such a button.
+- A form can draw its boxes for the terms as plain buttons, as `mojstolik.pl` does. Then the message of a form errand does not name the terms. The model does not click them, because their words stop a step.
+- A page can mark a choice only with a color or with a class of its own. Code does not take that as a choice, so the choice is no fact, and the message names it as chosen on the way.
 - Local development runs with containers off, so there `computer` fails with `engine_unavailable`. Use `pnpm control browser` ([Browser](../verification/agent.md#browser)).
 
 ## Deploy

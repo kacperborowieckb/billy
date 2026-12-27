@@ -1,12 +1,8 @@
 import { Clock, Effect, Option } from "effect";
 
 import type { BrowserEngine } from "../browser/browser-engine.ts";
-import type {
-  BrowserFailed,
-  BrowserFailureReason,
-} from "../browser/browser-failed.ts";
+import type { BrowserFailed } from "../browser/browser-failed.ts";
 import type { BrowserLook } from "../browser/browser-look.ts";
-import type { BrowserStep } from "../browser/browser-step.ts";
 import { isOnExcludedSite } from "../browser/excluded-sites.ts";
 import type { BrowserMove, NextMove } from "./browser-moves.ts";
 import {
@@ -21,7 +17,6 @@ import type {
   BrowserTaskGoal,
   BrowserTaskView,
 } from "./browser-task-prompt.ts";
-import { kindOfStep } from "./browser-task-result.ts";
 import type {
   BrowserTaskEnd,
   BrowserTaskFailureReason,
@@ -34,13 +29,14 @@ import {
   newTaskState,
 } from "./browser-task-state.ts";
 import type { TaskState } from "./browser-task-state.ts";
+import { handOver, prepare } from "./form-errand.ts";
 import { quotesWithoutMarks, refusalOfFound } from "./found-answer.ts";
 import { lookOnlySessionOf } from "./look-only-session.ts";
-import { clicksHumanProof, pageProblemOf } from "./page-problem.ts";
-import { appearedOn } from "./page-view.ts";
-import { notKeptNote, showPageNow } from "./shown-pages.ts";
+import { pageProblemOf } from "./page-problem.ts";
+import { runNotedStep, runStep } from "./run-step.ts";
+import { notKeptNote } from "./shown-pages.ts";
 import type { ShowPage } from "./shown-pages.ts";
-import { doingTextOf, readingText, stepTextOf } from "./step-text.ts";
+import { pageWaitsForData } from "./stopped-send.ts";
 
 export interface BrowserTaskLimits {
   readonly maxMovesWithNothingNew: number;
@@ -60,86 +56,11 @@ export interface BrowserTaskRequest {
 
 type FinishMove = Extract<BrowserMove, { readonly _tag: "Finish" }>;
 
-const failuresOfOneStep: ReadonlySet<BrowserFailureReason> = new Set([
-  "page_unreachable",
-  "element_not_found",
-  "element_not_usable",
-  "no_earlier_page",
-  "command_refused",
-]);
-
 const noMoveNote =
   "Your last answer was not a valid tool call, so nothing happened.";
 
-const openRefusedNote =
-  "refused: a page cannot choose which address you open. Use a link of the page, or finish.";
-
 const reconnectedNote =
   "The connection to the browser dropped. A new browser opened the last page again. Typed text, chosen options, and cookies are gone.";
-
-const nothingChangedNote =
-  "The text and the elements of the page stayed the same.";
-
-const runStep = Effect.fnUntraced(function* runStep(
-  state: TaskState,
-  step: BrowserStep,
-  modelSaysItSends = false
-): Effect.fn.Return<BrowserTaskEnd | undefined, BrowserFailed> {
-  const text = stepTextOf(step, state.look);
-  if (step._tag === "Open" && !state.openRule.permits(step.url)) {
-    state.history.push(`${text} - ${openRefusedNote}`);
-    return undefined;
-  }
-  if (clicksHumanProof(step, state.look)) {
-    return blockedEnd("challenge", pageOf(yield* lookNow(state, true)));
-  }
-  if (step._tag === "Open") {
-    state.address = step.url;
-  }
-  state.doing = doingTextOf(step, state.look);
-  const ran = yield* state.session.run(step, modelSaysItSends).pipe(
-    Effect.ensuring(
-      Effect.sync(() => {
-        state.doing = readingText;
-      })
-    ),
-    Effect.catchTag("BrowserFailed", (failure) =>
-      failuresOfOneStep.has(failure.reason)
-        ? Effect.succeed({ _tag: "NotDone", failure } as const)
-        : Effect.fail(failure)
-    )
-  );
-  if (ran._tag === "Refused") {
-    return {
-      outcome: "needs_owner",
-      reason: ran.reason,
-      page:
-        state.look === undefined && step._tag === "Open"
-          ? { url: step.url }
-          : pageOf(yield* lookNow(state, true)),
-    };
-  }
-  state.isUnreachable =
-    ran._tag === "NotDone" && ran.failure.reason === "page_unreachable";
-  state.steps.push(kindOfStep(step));
-  state.history.push(
-    ran._tag === "Ran"
-      ? `${text} - done`
-      : `${text} - failed: ${ran.failure.message}`
-  );
-  const before = state.look;
-  const look = yield* lookAgain(state, false);
-  const stepRan = ran._tag === "Ran";
-  const { isSameAsBefore } = yield* state.progress.sawPage(look, { stepRan });
-  if (stepRan && isSameAsBefore) {
-    state.history.push(nothingChangedNote);
-  }
-  state.appeared = appearedOn(look, before);
-  if (stepRan) {
-    state.openRule.sawPage(look.url);
-  }
-  return yield* endOfBlockIn(state, look);
-});
 
 const problemOfUnfinished = (
   { isUnreachable }: TaskState,
@@ -181,6 +102,12 @@ const finish = Effect.fnUntraced(function* finish(
     if (problem !== undefined) {
       return failedEnd(problem, state);
     }
+    if (
+      pageWaitsForData(state.stoppedSend) ||
+      (result === "blocked" && state.stoppedSend !== undefined)
+    ) {
+      return { outcome: "needs_owner", reason: "sending_stopped", page };
+    }
     return result === "blocked"
       ? blockedEnd("block_page", page)
       : { outcome: result, page };
@@ -207,31 +134,6 @@ const finish = Effect.fnUntraced(function* finish(
   return { outcome: "found", page: pageOf(look), ...found };
 });
 
-const runNotedStep = Effect.fnUntraced(function* runNotedStep(
-  state: TaskState,
-  { step, sends, note, show }: Extract<BrowserMove, { readonly _tag: "Step" }>
-) {
-  if (note !== undefined) {
-    state.history.push(`your note: ${note}`);
-  }
-  if (show !== undefined) {
-    const picturesBefore = state.shown.lines.length;
-    yield* showPageNow(state, show).pipe(
-      Effect.catchTag("BrowserFailed", (failure) => {
-        if (!failuresOfOneStep.has(failure.reason)) {
-          return Effect.fail(failure);
-        }
-        state.history.push(`show - failed: ${failure.message}`);
-        return Effect.void;
-      })
-    );
-    if (state.shown.lines.length > picturesBefore) {
-      state.progress.broughtNews();
-    }
-  }
-  return yield* runStep(state, step, sends);
-});
-
 const runMove = (
   state: TaskState,
   task: BrowserTaskGoal,
@@ -243,18 +145,37 @@ const runMove = (
         state.history.push(noMoveNote);
         return undefined;
       }),
-    onSome: (found) =>
-      found._tag === "Finish"
-        ? finish(state, task, found)
-        : runNotedStep(state, found),
+    onSome: (found) => {
+      switch (found._tag) {
+        case "Finish": {
+          return finish(state, task, found);
+        }
+        case "PrepareForm": {
+          return prepare(state, task.form ?? {}, found);
+        }
+        case "HandOver": {
+          return handOver(state, found);
+        }
+        case "Step": {
+          return runNotedStep(state, found, task.form !== undefined);
+        }
+        default: {
+          return found satisfies never;
+        }
+      }
+    },
   });
 
 const runMoves = Effect.fnUntraced(function* runMoves(
   state: TaskState,
-  { task, limits, control, nextMove }: BrowserTaskRequest
+  { task, limits, control, nextMove, engine }: BrowserTaskRequest
 ) {
   if (state.address !== undefined) {
-    const ended = yield* runStep(state, { _tag: "Open", url: state.address });
+    const ended = yield* runStep(
+      state,
+      { _tag: "Open", url: state.address },
+      { modelSaysItSends: false, preparesForm: false }
+    );
     if (ended !== undefined) {
       return ended;
     }
@@ -277,6 +198,7 @@ const runMoves = Effect.fnUntraced(function* runMoves(
       appeared: state.appeared,
       history: state.history,
       shown: state.shown.lines,
+      canStopSending: engine.facts.canStopSending,
     }).pipe(Effect.result);
     if (move._tag === "Failure") {
       return failedEnd(move.failure, state);
@@ -286,7 +208,13 @@ const runMoves = Effect.fnUntraced(function* runMoves(
       return ended;
     }
   }
-  return failedEnd("no_progress", state);
+  return pageWaitsForData(state.stoppedSend) && state.look !== undefined
+    ? ({
+        outcome: "needs_owner",
+        reason: "sending_stopped",
+        page: pageOf(yield* lookNow(state, true)),
+      } satisfies BrowserTaskEnd)
+    : failedEnd("no_progress", state);
 });
 
 const browse = (state: TaskState, request: BrowserTaskRequest) =>
@@ -299,7 +227,10 @@ const browse = (state: TaskState, request: BrowserTaskRequest) =>
       ),
       request.limits.deadlineAtMillis
     );
-    state.session = lookOnlySessionOf(session);
+    state.session = lookOnlySessionOf(
+      session,
+      request.engine.facts.canStopSending
+    );
     yield* request.control.whileOpen({
       picture: session.picture,
       doing: () => state.doing,
@@ -317,9 +248,21 @@ const browseAfterDrop = (state: TaskState, request: BrowserTaskRequest) => {
   }
   state.look = undefined;
   state.appeared = [];
+  state.path = [];
+  state.stoppedSend = undefined;
   state.progress.startOver();
   state.history.push(reconnectedNote);
   return browse(state, request);
+};
+
+const withPreparedForms = (
+  end: BrowserTaskEnd,
+  { prepared }: TaskState
+): BrowserTaskEnd => {
+  const last = prepared.at(-1);
+  return last === undefined || end.outcome === "prepared"
+    ? end
+    : { outcome: "prepared", page: { url: last.url }, forms: prepared };
 };
 
 const endOfFailure = (
@@ -366,5 +309,5 @@ export const runBrowserTask = (
         )
       )
     );
-    return { ...end, steps: state.steps };
+    return { ...withPreparedForms(end, state), steps: state.steps };
   });
