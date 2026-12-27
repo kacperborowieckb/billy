@@ -24,6 +24,11 @@ describe("A card status in the text of a reply", () => {
     ["on its own line", `One.\n${status}\nTwo.`, "One.\nTwo."],
     ["at the start", `${status}\nOne.`, "One."],
     ["two times", `${status} One. ${status}`, "One."],
+    [
+      "with an open bracket in it",
+      `One. ${codeStatusTextOf("Approval for a note :(: rejected")}\n1) Two.`,
+      "One.\n1) Two.",
+    ],
     ["with no end", `One. ${status.slice(0, -1)}\nTwo.`, "One.\nTwo."],
   ])("is left out %s", (_place, text, rest) => {
     expect(withoutCodeStatuses(text)).toBe(rest);

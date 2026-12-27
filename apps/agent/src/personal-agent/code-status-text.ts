@@ -8,20 +8,18 @@ const writtenOpening = /\(Card status that code wrote[^:\n]*:/u;
 
 const startsWithWord = /^[\p{L}\p{N}]/u;
 
-const lineEndOf = (text: string) => {
-  const end = text.indexOf("\n");
-  return end === -1 ? text.length : end;
-};
+const firstLineOf = (text: string) => text.split("\n", 1).join("");
 
 const statusLengthOf = (text: string) => {
+  const line = firstLineOf(text);
   let depth = 0;
-  for (const { index, 0: parenthesis } of text.matchAll(/[()]/gu)) {
+  for (const { index, 0: parenthesis } of line.matchAll(/[()]/gu)) {
     depth += parenthesis === "(" ? 1 : -1;
     if (depth === 0) {
       return index + 1;
     }
   }
-  return lineEndOf(text);
+  return line.length;
 };
 
 const joined = (before: string, after: string) =>

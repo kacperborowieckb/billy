@@ -53,6 +53,7 @@ import {
 } from "../src/personal-agent/approval-result-turn.ts";
 import { ownerAskingOf } from "../src/personal-agent/approval-step.ts";
 import { changedTargetReason } from "../src/personal-agent/changed-targets.ts";
+import { codeStatusTextOf } from "../src/personal-agent/code-status-text.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { Redactor } from "../src/tracing/redactor.ts";
 import { testAiGatewayToken } from "./ai-gateway-token.ts";
@@ -372,12 +373,16 @@ beforeEach(() => {
   resetFakes();
 });
 
-const offeredWithText = async (userId: number, lastText: string) => {
+const offeredWithText = async (
+  userId: number,
+  lastText: string,
+  offerText = "The milk task is old."
+) => {
   const ownerId = await ownerWithTasks(userId, "buy milk");
   const noteId = await noteIdOf(ownerId, "buy milk");
   const { callTool: tool, input } = offer("Drop it", noteId);
   scriptModel([
-    { say: "The milk task is old.", callTools: [{ tool, input }] },
+    { say: offerText, callTools: [{ tool, input }] },
     { say: lastText },
   ]);
   await say(userId, ownerId, "what is old?");
@@ -400,6 +405,23 @@ describe("the text that the model writes with its offer", () => {
     ]);
     const stored = await conversationOf(ownerId);
     expect(stored.split("The milk task is old.")).toHaveLength(2);
+  });
+
+  it("reaches the Owner without a copied card status", async () => {
+    const ownerId = await offeredWithText(
+      8892,
+      "",
+      `The milk task is old.${codeStatusTextOf("Proposal a1 (offer_form): withdrawn")}`
+    );
+
+    expect(sentTexts()).toEqual([
+      "Kept.",
+      "The milk task is old.",
+      shownDropIt,
+    ]);
+    expect(await conversationOf(ownerId)).not.toContain(
+      "Card status that code wrote"
+    );
   });
 
   it("stays out of the reply when the last step has a text", async () => {
