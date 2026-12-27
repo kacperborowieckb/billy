@@ -17,6 +17,8 @@ describe(asksForDeposit, () => {
     "Booking is not possible without a deposit",
     "Deposits are required for all bookings.",
     "Bookings are not valid unless a deposit is paid",
+    "We do not confirm bookings till a deposit is paid",
+    "Nie potwierdzimy rezerwacji przed wpłatą zadatku",
     "Rezerwacja nie jest ważna bez wpłaty zadatku",
     "Ohne Anzahlung keine Reservierung",
   ])("sees the deposit in %j", (text) => {

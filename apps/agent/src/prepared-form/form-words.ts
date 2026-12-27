@@ -32,7 +32,7 @@ export const namesExtra = (name: string) => extraWords.test(plainWordsOf(name));
 export const namesTerms = (name: string) => termsWords.test(plainWordsOf(name));
 
 const onlyWithDeposit =
-  /\b(?:until|unless|before|dopoki|chyba ze|bis|bevor)\b/u;
+  /\b(?:until|till|unless|before|dopoki|chyba ze|przed|bis|bevor|vor)\b/u;
 
 const saysNoDeposit = (words: string) =>
   (negatedDeposit.test(words) || notNeeded.test(words)) &&

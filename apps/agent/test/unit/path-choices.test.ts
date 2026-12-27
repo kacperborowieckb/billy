@@ -35,6 +35,21 @@ describe("the choices on the way to a form", () => {
     ).toStrictEqual(["13", "Wybierz 2 gości", "14:00"]);
   });
 
+  it("does not name a box as chosen, because the click can switch it off", () => {
+    expect(
+      choicesOf([
+        {
+          _tag: "Click",
+          element: {
+            kind: "checkbox",
+            name: "Insurance for 15 zł",
+            occurrence: 0,
+          },
+        },
+      ])
+    ).toStrictEqual([]);
+  });
+
   it("starts again when a page is opened", () => {
     expect(
       choicesOf([...bookingPath, { _tag: "Open", url: "https://place.test/" }])

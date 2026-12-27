@@ -16,8 +16,8 @@ const numbersIn = (text: string): readonly string[] =>
 const choiceOf = (step: SavedStep): PathChoice | undefined => {
   switch (step._tag) {
     case "Click": {
-      const { name } = step.element;
-      return numbersIn(name).length === 0
+      const { kind, name } = step.element;
+      return kind === "checkbox" || numbersIn(name).length === 0
         ? undefined
         : { about: shapeOf(name), choice: name };
     }
