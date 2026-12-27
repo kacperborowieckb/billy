@@ -34,6 +34,13 @@ describe("a phone number in words", () => {
   ])("is whole: %s in %s", (value, words) => {
     expect(phoneCut(value, words)).toBe(false);
   });
+
+  it("is checked at once next to many invisible characters", () => {
+    const invisible = "\uFEFF".repeat(5000);
+    expect(phoneCut("+48 555 010 203", `+48 555 010 203${invisible}x`)).toBe(
+      false
+    );
+  }, 2000);
 });
 
 describe("an email address in words", () => {

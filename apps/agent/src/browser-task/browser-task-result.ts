@@ -116,7 +116,8 @@ const kindsOfSteps: Readonly<Record<BrowserStep["_tag"], BrowserStepKind>> = {
   Back: "back",
 };
 
-export const kindOfStep = ({ _tag }: BrowserStep) => kindsOfSteps[_tag];
+export const kindOfStep = ({ _tag }: Pick<BrowserStep, "_tag">) =>
+  kindsOfSteps[_tag];
 
 export const commitReasonTexts: Readonly<Record<CommitReason, string>> = {
   asks_password: "The next step needs a password.",

@@ -6,7 +6,7 @@ import type {
   PreparedForm,
 } from "./prepared-form.ts";
 
-const stopTexts: Readonly<Record<FormStopReason, string>> = {
+export const stopTexts: Readonly<Record<FormStopReason, string>> = {
   asks_password: "the site asks you to sign in",
   asks_code: "the site asks for a code that it sends to you",
   asks_payment: "the site asks for a payment",
@@ -36,7 +36,7 @@ const joinedClauses = (clauses: readonly string[]) => {
     : `${clauses.slice(0, -1).join(", ")}, and ${last}`;
 };
 
-const joinedWords = (words: readonly string[]) =>
+export const joinedWords = (words: readonly string[]) =>
   words.length < 3 ? words.join(" and ") : joinedClauses(words);
 
 const quoted = (text: string) => `"${text}"`;
@@ -85,7 +85,9 @@ const formLinesOf = (form: PreparedForm) => [
   "",
   `To finish, ${joinedClauses(thingsToDoOf(form))}: ${form.url}`,
   ...choiceLinesOf(form),
-  ...(form.isConfirmedLater ? ["The place then confirms it later."] : []),
+  ...(form.laterQuote === undefined
+    ? []
+    : ["The place then confirms it later."]),
 ];
 
 const hostsOf = (forms: readonly PreparedForm[]) =>

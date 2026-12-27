@@ -4,7 +4,7 @@ Status: accepted
 
 Date: 2026-12-26
 
-Spec [#1253](https://github.com/kacperborowieckb/billy/issues/1253). Terms follow [CONTEXT.md](../../CONTEXT.md). [#1256](https://github.com/kacperborowieckb/billy/issues/1256) built items 1 to 4. [#1258](https://github.com/kacperborowieckb/billy/issues/1258) built items 5, 9, and 11. The later tickets of the spec build items 6 to 8. The current rules are in [Browser](../areas/browser.md#the-class-of-a-step).
+Spec [#1253](https://github.com/kacperborowieckb/billy/issues/1253). Terms follow [CONTEXT.md](../../CONTEXT.md). [#1256](https://github.com/kacperborowieckb/billy/issues/1256) built items 1 to 4. [#1258](https://github.com/kacperborowieckb/billy/issues/1258) built items 5, 9, and 11. [#1259](https://github.com/kacperborowieckb/billy/issues/1259) built items 6 to 8, as [0161](0161-the-one-send-of-a-form.md) says. The current rules are in [Browser](../areas/browser.md#the-class-of-a-step).
 
 [0129](0129-the-browser-task-and-its-step-classes.md) asks for a new decision before the first `commit` step can run, and [0130](0130-site-identity.md) asks if Billy then signs. This is that decision. It changes items 6 and 7 of 0129.
 

@@ -1,6 +1,6 @@
 # Browser
 
-The accepted design is [decision 0128](../decisions/0128-the-owner-computer-and-the-browser-engine.md), [0129](../decisions/0129-the-browser-task-and-its-step-classes.md), [0130](../decisions/0130-site-identity.md), [0158](../decisions/0158-form-actions-of-the-browser.md), and [0160](../decisions/0160-chrome-starts-from-a-machine-snapshot.md), spec [#1080](https://github.com/kacperborowieckb/billy/issues/1080). Terms follow [CONTEXT.md](../../CONTEXT.md): Owner Computer, Browser Engine, and Browser Task.
+The accepted design is [decision 0128](../decisions/0128-the-owner-computer-and-the-browser-engine.md), [0129](../decisions/0129-the-browser-task-and-its-step-classes.md), [0130](../decisions/0130-site-identity.md), [0158](../decisions/0158-form-actions-of-the-browser.md), [0161](../decisions/0161-the-one-send-of-a-form.md), and [0160](../decisions/0160-chrome-starts-from-a-machine-snapshot.md), spec [#1080](https://github.com/kacperborowieckb/billy/issues/1080). Terms follow [CONTEXT.md](../../CONTEXT.md): Owner Computer, Browser Engine, and Browser Task.
 
 This doc holds only the rules that are true in code. They come from the Browser Engine and the Owner Computer ([#1082](https://github.com/kacperborowieckb/billy/issues/1082)), from the Browser Task ([#1083](https://github.com/kacperborowieckb/billy/issues/1083)), from its honest endings ([#1084](https://github.com/kacperborowieckb/billy/issues/1084)), from its control points ([#1085](https://github.com/kacperborowieckb/billy/issues/1085)), and from the look-ups with the real model ([#1086](https://github.com/kacperborowieckb/billy/issues/1086)). `read_page` does not use it and stays on the quick action of Browser Run ([Page read](mcp-connections.md#page-read)).
 
@@ -82,7 +82,46 @@ Built in [#1258](https://github.com/kacperborowieckb/billy/issues/1258). A Brows
 - **`anotherOption`** keeps the form and goes on to the next one, for at most three.
 - **The stops.** A password, a code, a payment or a deposit, a date of birth or an identity number, a required file, and a proof that a person is there end the errand. Code finds them on the page of the form, also when the model calls `prepare_form`. The model can also call `hand_over` with the reason and a quote that shows it. A password is no stop when it is not required and the same form requires two or more kinds of contact details: that page also has a way for a guest.
 - **The saved path** has each step that ran, with elements by kind, name, and position. No step with a value of the Owner can run, so the path holds none. It also says which clicks had the block.
-- **What the Owner gets.** `form-message.ts` writes the message: the facts, the text, what is left to do, and the link. On a stop it gives the reason, the link, and what is ready. The model only places it in the result ([Background Jobs](background-jobs.md#pictures-and-the-form-of-the-result)). The message says when the place confirms later, and it never says that something is booked.
+- **What the Owner gets.** A ready form becomes a [Form Card](#the-form-card-and-the-send). When code can make no card, `form-message.ts` writes a message: the facts, the text, what is left to do, and the link. On a stop it gives the reason, the link, and what is ready. The model only places it in the result ([Background Jobs](background-jobs.md#pictures-and-the-form-of-the-result)). The message says when the place confirms later, and it never says that something is booked.
+
+## The Form Card and the send
+
+Built in [#1259](https://github.com/kacperborowieckb/billy/issues/1259), decided in [decision 0161](../decisions/0161-the-one-send-of-a-form.md). The code is in `src/form-send`. One code serves each kind of form.
+
+**The card.** The model calls `offer_form` with the number of the form, and code writes the card.
+
+- **What it shows:** the host, each fact, the text of the Owner in full, the choices of the way that the page does not repeat (also a day in words, such as "Tomorrow"), the options that are on, each value that is sent, and the terms that the tap accepts. It has one button for each option, at most three, and no refuse button.
+- **When it ends:** after 7 days, or at the start of the offer when the model gives one that is earlier. The Owner then gets one message.
+- **An offer with no calendar date.** When the offer is at a time and no fact, choice, or field shows a calendar date, or a day stands there only in words ("Tomorrow, 19:00") and no fact has the date, the card ends with the day on which Billy prepared the form, because the same page means another day after midnight. After that day there is no new card, and a tap sends nothing. The card also shows each line of the page with a calendar date.
+- **When there is no card:** the sending is off, a required field has no known value, a detail is split over fields in a way that code does not know, a choice of the way has no clear name, or the card is too long. The Owner then gets the message with the link.
+- **What can send it:** only a tap on this card. The gate gives `offer_form` the class `AlwaysAsk` with the Owner tap `BeforeEveryRun`, and the tool runs only with an approval that code marked as shown in a code card. No Grant, Script, or other Proposal can hold it.
+
+**A missing detail.** `complete_form_details` takes a detail from a fact of the Profile that the model names. Code checks the value as the tool `contact_details` does ([Contact Details](contact-details.md#the-tool)). For the rest, code asks the Owner one time, and the job waits. It goes on when the Owner gives the detail in the chat. The card shows each value before anything is sent.
+
+**After the tap** (`send-form.ts`), with no model:
+
+1. Code opens a new browser and repeats the saved path. A step that is not there any more ends the send.
+2. It compares the page with the card: the facts, the terms, the options, the fields, and the host. A changed layout alone is no difference.
+3. It holds the values: no request with data can leave the page. Then it types them and ticks the terms.
+4. It compares again, and checks that each field holds what code typed.
+5. It writes `send_started_at` in the row of the form. Only the first write counts.
+6. It clicks one time. It closes the open connections of Chrome before the request leaves, because Chrome sends a form again by itself on a used connection.
+7. It looks at the page for at most 10 seconds and writes the result.
+
+**The results.** Code writes each message (`send-texts.ts`), and the model does not repeat it.
+
+| Result | When | What follows |
+| --- | --- | --- |
+| confirmed | the new page says that it is booked or sent | nothing |
+| request sent | the place confirms later | the message says that it is not booked yet |
+| not confirmed | an error, a question, a request for money, a sentence that the time is taken, no known sentence, a dropped connection, or a restart after `send_started_at` | the message says where to check. Code never clicks again |
+| a code | the page asks for a code that the site sent | the message says that nothing is confirmed ([#1265](https://github.com/kacperborowieckb/billy/issues/1265)) |
+| changed | a fact, a term, or a field is different | nothing is sent, and a new card shows the page of now |
+| ask again | the site did not answer in time, the browser was busy, a detail changed, the site asks one more question, or a restart came before `send_started_at` | nothing is sent, and a new card comes |
+| failed | the form is gone, or a stop | nothing is sent, and the message has the link |
+
+- **The hosts.** While code types, no request with data leaves. After the click, only the host of the card can get data. So a site that needs a request to a different host, such as one with a human check, ends with nothing sent.
+- **Records.** The `FormSendEnded` Journal Entry has the host, the step kinds, the time of the tap, and the outcome. No Trace, Journal Entry, or log has a typed value, a full URL, or page text. The machine time writes a `browser_task` Usage row.
 
 ## Pictures
 
@@ -127,6 +166,7 @@ The look-ups with the real model of [#1086](https://github.com/kacperborowieckb/
 - **One contract.** `BrowserEngine` opens a browser session for a visitor (the locale and the time zone). A session gives a look and runs one step. The end of the session closes the browser. The engine also states its price for an hour, the reasons with which it can fail, and whether it signs its requests.
 - **One setting.** `BROWSER_ENGINE` is `computer` or `browser-run`, and nothing else changes with it. A missing or unknown value gives an error with the name of the setting and the permitted values. It never falls back to an engine. Each Turn reads the setting with the other settings of its environment, so a wrong value fails each Turn, as a wrong `WEB_SEARCH_PROVIDER` does. `pnpm control doctor` finds it before a deploy.
 - **One driver.** Code in the Worker controls both engines through the Chrome DevTools Protocol. An engine only starts, connects, and stops a Chrome.
+- **The setting for sends.** `BROWSER_FORM_SENDS` is `on` or `off` for the Instance. With `off`, Billy still looks things up and prepares forms, and gives the link in place of a card. A card from before does not send. A missing or unknown value fails each Turn, as a wrong `BROWSER_ENGINE` does. An engine that has no block (`canStopSending`) never sends.
 - **Excluded sites.** An engine gets the list of excluded sites when code makes it, and it opens none of them. No caller can go around the list.
 - **No headers in the contract.** No caller reads or sets a request header. What a browser tells a site about itself stays inside its engine, so a Site Identity can come later with no change of a caller.
 - **Language and time zone.** Both engines show the language and the time zone of the Owner to a site. The computer starts its Chrome with them. `browser-run` sets them, with the `Accept-Language` header and a window of 1366 by 900, on its tab. It keeps the user agent of Browser Run.
@@ -190,7 +230,7 @@ The look-ups with the real model of [#1086](https://github.com/kacperborowieckb/
 - There is no step for the Enter key or for a file upload.
 - When Chrome refuses a command that prepares a new frame or worker during the block, code only writes a warning. HTTP requests stay blocked, but that part could send a WebSocket message. It holds no value of the Owner.
 - One free time on a page, as a button with no other of its kind, counts as chosen in the settled text, because sites also show a chosen value as such a button.
-- A form can draw its boxes for the terms as plain buttons, as `mojstolik.pl` does. Then the message of a form errand does not name the terms. The model does not click them, because their words stop a step.
+- A form can draw its boxes for the terms as plain buttons, as `mojstolik.pl` does. Code cannot tick them by name, so it makes no card. The message names them and gives the link. The model does not click them, because their words stop a step.
 - A page can mark a choice only with a color or with a class of its own. Code does not take that as a choice, so the choice is no fact, and the message names it as chosen on the way.
 - Local development runs with containers off, so there `computer` fails with `engine_unavailable`. Use `pnpm control browser` ([Browser](../verification/agent.md#browser)).
 

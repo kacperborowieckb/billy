@@ -7,6 +7,7 @@ import {
 import { expiredStatus } from "../approval/approval-status.ts";
 import type { PendingApproval } from "../approval/pending-approval.ts";
 import { wakeJobOf } from "../background-job/job-owner-wait.ts";
+import { settleExpiredFormCard } from "../form-send/form-cards.ts";
 import type { OwnerId } from "../owner-id.ts";
 import { AgentStorage } from "./agent-storage.ts";
 import { editMessageOfApproval } from "./approval-message-edit.ts";
@@ -43,6 +44,7 @@ const expireWithConversationEntry = Effect.fnUntraced(
       recordedAs: approval.pendingApprovalId,
       rows: [approvalStatusRowOf(approval, expiredStatus)],
     });
+    yield* settleExpiredFormCard(approval);
     return Option.some(approval);
   }
 );

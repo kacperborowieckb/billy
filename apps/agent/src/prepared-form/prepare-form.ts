@@ -1,8 +1,16 @@
 import { quotesNotUsableIn } from "../browser-task/page-quotes.ts";
 import type { BrowserElement, BrowserLook } from "../browser/browser-look.ts";
 import type { PersonalDataKind } from "../browser/personal-data.ts";
+import { plainWordsOf } from "../browser/plain-words.ts";
 import { contactDetailNames } from "../contact-details/contact-detail-names.ts";
 import { pageHostOf } from "../page-read/page-url.ts";
+import { isAtATimeWithNoDate } from "./day-words.ts";
+import { detailFieldsOf, detailOf, fieldsForDetails } from "./detail-fields.ts";
+import {
+  conditionsBeside,
+  datesBeside,
+  termsBesideBoxes,
+} from "./form-conditions.ts";
 import { asksForDeposit, namesExtra, namesTerms } from "./form-words.ts";
 import { choicesOf, choicesToCheck } from "./path-choices.ts";
 import type {
@@ -29,9 +37,11 @@ export type PrepareResult =
   | { readonly _tag: "Refused"; readonly why: string }
   | { readonly _tag: "Stopped"; readonly reason: FormStopReason };
 
-interface FormSituation {
+export interface FormSituation {
   readonly look: BrowserLook;
   readonly errand: FormErrand;
+  readonly locale: string;
+  readonly today: string;
   readonly path: readonly SavedStep[];
   readonly pathOnAddress: readonly SavedStep[];
   readonly buttonThatNeedsData: SavedElement | undefined;
@@ -47,13 +57,6 @@ const stopsOfKinds: Readonly<
 };
 
 const isSelected = ({ states }: BrowserElement) => states.includes("selected");
-
-const isEmpty = ({ value = "", options }: BrowserElement) =>
-  options === undefined
-    ? value.trim() === ""
-    : !options.some(
-        ({ name, states }) => states.includes("selected") && name.trim() !== ""
-      );
 
 const formAround = (
   submit: BrowserElement,
@@ -149,13 +152,50 @@ const refusalOfSubmit = (
 };
 
 const detailsOf = (form: readonly BrowserElement[]) => {
-  const fields = form.filter(({ asksFor }) => asksFor !== undefined);
-  const required = fields.filter(({ isRequired }) => isRequired === true);
-  const asked = new Set(
-    (required.length === 0 ? fields : required).map(({ asksFor }) => asksFor)
-  );
+  const asked = new Set(fieldsForDetails(form).map(detailOf));
   return contactDetailNames.filter((name) => asked.has(name));
 };
+
+const chosenIn = ({ value = "", options }: BrowserElement) =>
+  options === undefined
+    ? value.trim()
+    : options
+        .filter(({ states }) => states.includes("selected"))
+        .map(({ name }) => name.trim())
+        .join(", ");
+
+const isSaidByFact = (value: string, facts: readonly FormFact[]) => {
+  const words = plainWordsOf(value);
+  return facts.some(({ quote }) => {
+    const wordsOfFact = plainWordsOf(quote);
+    return (
+      wordsOfFact === words ||
+      wordsOfFact.endsWith(` ${words}`) ||
+      (` ${wordsOfFact} `.includes(` ${words} `) && /\p{Letter}/u.test(words))
+    );
+  });
+};
+
+const filledIn = (
+  form: readonly BrowserElement[],
+  facts: readonly FormFact[],
+  textField: number | undefined
+) =>
+  form.flatMap((element) => {
+    if (element.kind === "radio") {
+      return isSelected(element) && !isSaidByFact(element.name, facts)
+        ? [element.name]
+        : [];
+    }
+    const isOwn =
+      (element.kind === "field" || element.kind === "select") &&
+      element.number !== textField &&
+      detailOf(element) === undefined;
+    const chosen = isOwn ? chosenIn(element) : "";
+    return chosen === "" || isSaidByFact(chosen, facts)
+      ? []
+      : [`${element.name}: ${chosen}`];
+  });
 
 const isBox = ({ kind }: BrowserElement) => kind === "checkbox";
 
@@ -200,19 +240,28 @@ const refusalOfTextField = (
     readonly textField: number | undefined;
     readonly text: string | undefined;
   }
-) =>
-  text !== undefined &&
-  field?.kind !== "field" &&
-  (textField !== undefined ||
-    form.some(({ tapReason }) => tapReason === "writes_text"))
+) => {
+  if (text === undefined) {
+    return;
+  }
+  if (field?.asksFor !== undefined) {
+    return `the field ${textField} asks for something else than the text of the person. Leave textField out when no field is for a text.`;
+  }
+  return field?.kind !== "field" &&
+    (textField !== undefined ||
+      form.some(
+        ({ tapReason, asksFor }) =>
+          tapReason === "writes_text" && asksFor === undefined
+      ))
     ? "the person has a text for this form. Give textField, the number of the field for it."
     : undefined;
+};
 
 export const prepareForm = (
   { facts, submit, textField, laterQuote }: FormToPrepare,
   situation: FormSituation
 ): PrepareResult => {
-  const { look, errand, path } = situation;
+  const { look, errand, locale, path, today } = situation;
   const { elements, url } = look;
   const button = elements.find(({ number }) => number === submit);
   const form = button === undefined ? elements : formAround(button, elements);
@@ -222,7 +271,11 @@ export const prepareForm = (
   }
   const wrongSubmit = refusalOfSubmit(button, form, situation);
   const saved = savedElementOf(elements, submit);
-  if (wrongSubmit !== undefined || saved === undefined) {
+  if (
+    wrongSubmit !== undefined ||
+    saved === undefined ||
+    button === undefined
+  ) {
     return refused(wrongSubmit ?? "submit is not on the page.");
   }
   const boxes = form.filter(isBox);
@@ -242,6 +295,13 @@ export const prepareForm = (
     return refused(wrongWords);
   }
   const { text } = errand;
+  const choices = choicesToCheck(path, facts);
+  const filled = filledIn(form, facts, field?.number);
+  const hasNoDate = isAtATimeWithNoDate({
+    facts,
+    choices: [...choicesOf(path).map(({ shown }) => shown), ...filled],
+  });
+  const termsOfPage = termsBesideBoxes(look, form, button);
   const savedField =
     text === undefined || textField === undefined
       ? undefined
@@ -256,6 +316,8 @@ export const prepareForm = (
         boxes.filter((box) => isSelected(box) && !agreesToTerms(box))
       ),
       details: detailsOf(form),
+      detailFields: detailFieldsOf(form, elements),
+      filled,
       openFields: namesOf(
         form.filter(
           (element) =>
@@ -263,15 +325,26 @@ export const prepareForm = (
             element.isRequired === true &&
             element.asksFor === undefined &&
             element.number !== field?.number &&
-            isEmpty(element)
+            chosenIn(element) === ""
         )
       ),
       ...(text === undefined ? {} : { text }),
       ...(savedField === undefined ? {} : { textField: savedField }),
       terms: namesOf(boxes.filter(agreesToTerms)),
-      isConfirmedLater: laterQuote !== undefined,
-      choicesToCheck: choicesToCheck(path, facts),
+      termsByTheTap: termsOfPage.byTheTap,
+      unnamedTerms: termsOfPage.unnamed,
+      conditions: [
+        ...new Set([
+          ...(hasNoDate ? datesBeside(look.settledText) : []),
+          ...conditionsBeside(look.settledText, facts),
+        ]),
+      ],
+      ...(laterQuote === undefined ? {} : { laterQuote }),
+      choicesToCheck: choices.map(({ shown }) => shown),
+      hasUnclearChoice: choices.some(({ isClear }) => !isClear),
+      ...(hasNoDate ? { onlyOnDay: today } : {}),
       linkKeepsChoices: choicesOf(situation.pathOnAddress).length === 0,
+      locale,
       submit: saved,
       path,
     },

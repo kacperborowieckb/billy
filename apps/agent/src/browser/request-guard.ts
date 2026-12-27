@@ -4,11 +4,18 @@ import { BrowserFailed } from "./browser-failed.ts";
 import type { CdpConnection, CdpEvent } from "./cdp-connection.ts";
 import { isOnExcludedSite } from "./excluded-sites.ts";
 import type { ExcludedSites } from "./excluded-sites.ts";
+import type { ValueHold } from "./send-click.ts";
+import { leaksValue, onlyReads, SendGate } from "./send-gate.ts";
+import type { GatedRequest } from "./send-gate.ts";
 
 const isPausedRequest = Schema.is(
   Schema.Struct({
     requestId: Schema.String,
-    request: Schema.Struct({ url: Schema.String, method: Schema.String }),
+    request: Schema.Struct({
+      url: Schema.String,
+      method: Schema.String,
+      postData: Schema.optional(Schema.String),
+    }),
     frameId: Schema.String,
     resourceType: Schema.String,
   })
@@ -21,7 +28,36 @@ const patternOfNoRequest = { urlPattern: "*//nothing.invalid/*" };
 
 const patternOfEachRequest = { urlPattern: "*" };
 
-const readingMethods: ReadonlySet<string> = new Set(["GET", "HEAD"]);
+interface OpenGate {
+  readonly gate: SendGate;
+  readonly beforeSend: () => Promise<void>;
+}
+
+const refusalOf = (requestId: string, errorReason: string) => ({
+  method: "Fetch.failRequest",
+  params: { requestId, errorReason },
+});
+
+const answerAtGate = async (
+  requestId: string,
+  request: GatedRequest,
+  { gate, beforeSend }: OpenGate
+) => {
+  const answer = gate.answerTo(request);
+  if (answer === "refuse") {
+    return refusalOf(requestId, "Aborted");
+  }
+  if (answer === "send") {
+    try {
+      await beforeSend();
+      gate.sends();
+    } catch (error) {
+      console.warn("A send was stopped before it left", error);
+      return refusalOf(requestId, "Aborted");
+    }
+  }
+  return { method: "Fetch.continueRequest", params: { requestId } };
+};
 
 export class RequestGuard {
   readonly #connection: CdpConnection;
@@ -30,6 +66,9 @@ export class RequestGuard {
   #refusedUrl: string | undefined;
   #stopsSending = false;
   #stoppedSends = 0;
+  #hold: ValueHold | undefined;
+  #openGate: OpenGate | undefined;
+  #turn: Promise<void> = Promise.resolve();
 
   private constructor(
     connection: CdpConnection,
@@ -61,6 +100,21 @@ export class RequestGuard {
     await this.#pause([patternOfEachRequest]);
   }
 
+  holdValues(hold: ValueHold) {
+    this.#hold = hold;
+    this.#openGate = undefined;
+  }
+
+  openGate(hold: ValueHold, beforeSend: () => Promise<void>) {
+    const gate = new SendGate(hold);
+    this.#openGate = { gate, beforeSend };
+    return gate;
+  }
+
+  closeGate() {
+    this.#openGate = undefined;
+  }
+
   async whileOnPermittedSites<Value>(work: () => Promise<Value>) {
     try {
       const value = await work();
@@ -89,27 +143,27 @@ export class RequestGuard {
     }
   }
 
-  #answerTo({
-    requestId,
-    request,
-  }: {
-    readonly requestId: string;
-    readonly request: { readonly url: string; readonly method: string };
-  }) {
+  async #answerTo(requestId: string, request: GatedRequest) {
     if (isOnExcludedSite(request.url, this.#sites)) {
-      return {
-        method: "Fetch.failRequest",
-        params: { requestId, errorReason: "BlockedByClient" },
-      };
+      return refusalOf(requestId, "BlockedByClient");
     }
-    if (this.#stopsSending && !readingMethods.has(request.method)) {
+    if (this.#hold !== undefined && leaksValue(request, this.#hold)) {
+      return refusalOf(requestId, "BlockedByClient");
+    }
+    if (this.#openGate !== undefined) {
+      return await answerAtGate(requestId, request, this.#openGate);
+    }
+    if (this.#stopsSending && !onlyReads(request)) {
       this.#stoppedSends += 1;
-      return {
-        method: "Fetch.failRequest",
-        params: { requestId, errorReason: "Aborted" },
-      };
+      return refusalOf(requestId, "Aborted");
     }
     return { method: "Fetch.continueRequest", params: { requestId } };
+  }
+
+  #inTurn(work: () => Promise<void>) {
+    const turn = this.#turn.then(work);
+    this.#turn = turn;
+    return turn;
   }
 
   async #observe({ method, sessionId, params }: CdpEvent) {
@@ -120,7 +174,7 @@ export class RequestGuard {
     ) {
       return;
     }
-    const { request, frameId, resourceType } = params;
+    const { requestId, request, frameId, resourceType } = params;
     if (
       isOnExcludedSite(request.url, this.#sites) &&
       resourceType === "Document" &&
@@ -128,10 +182,20 @@ export class RequestGuard {
     ) {
       this.#refusedUrl ??= request.url;
     }
-    try {
-      await this.#connection.send(this.#answerTo(params));
-    } catch (error) {
-      console.warn("A paused request of a page was not answered", error);
-    }
+    const answer = async () => {
+      try {
+        await this.#connection.send(
+          await this.#answerTo(requestId, {
+            ...request,
+            resourceType,
+            isMainDocument:
+              resourceType === "Document" && frameId === this.#mainFrameId,
+          })
+        );
+      } catch (error) {
+        console.warn("A paused request of a page was not answered", error);
+      }
+    };
+    await (this.#openGate === undefined ? answer() : this.#inTurn(answer));
   }
 }

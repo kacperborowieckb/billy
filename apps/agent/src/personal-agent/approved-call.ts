@@ -92,6 +92,7 @@ const toolsAfterTap = Effect.fnUntraced(function* toolsAfterTap(
       cards: {
         database: (yield* AgentStorage).database,
         draftCard: (yield* PendingApprovals).draft,
+        draftProposal: (yield* PendingApprovals).draftProposal,
       },
     }),
   });

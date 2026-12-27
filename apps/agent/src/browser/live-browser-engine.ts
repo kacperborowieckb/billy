@@ -1,12 +1,13 @@
-import type { Layer } from "effect";
+import { Effect, Layer } from "effect";
 
 import type { OwnerId } from "../owner-id.ts";
 import type { BrowserEngineName } from "./browser-engine-name.ts";
-import type { BrowserEngine } from "./browser-engine.ts";
+import { BrowserEngine } from "./browser-engine.ts";
 import { browserRunEngine } from "./browser-run-engine.ts";
 import type { BrowserRunBinding } from "./browser-run-engine.ts";
 import { computerEngine } from "./computer-engine.ts";
 import type { ExcludedSites } from "./excluded-sites.ts";
+import type { FormSends } from "./form-sends.ts";
 import type { OwnerComputer } from "./owner-computer.ts";
 
 export interface BrowserEngineBindings {
@@ -31,10 +32,18 @@ const engines: Record<
 export interface BrowserSettings {
   readonly engine: BrowserEngineName;
   readonly excludedSites: ExcludedSites;
+  readonly formSends: FormSends;
 }
 
 export const liveBrowserEngine = (
-  { engine, excludedSites }: BrowserSettings,
+  { engine, excludedSites, formSends }: BrowserSettings,
   env: BrowserEngineBindings,
   ownerId: OwnerId
-) => engines[engine](env, ownerId, excludedSites);
+) =>
+  Layer.effect(
+    BrowserEngine,
+    Effect.map(BrowserEngine, (service) => ({
+      ...service,
+      maySendForms: service.maySendForms && formSends === "on",
+    }))
+  ).pipe(Layer.provide(engines[engine](env, ownerId, excludedSites)));

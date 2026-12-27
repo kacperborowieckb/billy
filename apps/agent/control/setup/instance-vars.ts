@@ -8,6 +8,7 @@ import {
   ExcludedSitesSchema,
   excludedSitesVar,
 } from "../../src/browser/excluded-sites.ts";
+import { FormSendsSchema, formSendsVar } from "../../src/browser/form-sends.ts";
 import {
   modelAccessFieldsOf,
   modelPathVar,
@@ -32,6 +33,7 @@ export const deployedCommitVar = "DEPLOYED_COMMIT";
 
 export const varsOfInstance: ReadonlySet<string> = new Set([
   browserEngineVar,
+  formSendsVar,
   publicUrlVar,
   modelPathVar,
   webSearchProviderVar,
@@ -87,6 +89,7 @@ const checkedVarsOf = (
   [webSearchProviderVar]: WebSearchSettingSchema,
   [browserEngineVar]: BrowserEngineNameSchema,
   [excludedSitesVar]: ExcludedSitesSchema,
+  [formSendsVar]: FormSendsSchema,
 });
 
 export const stopWhenVarIsUnusable = Effect.fnUntraced(

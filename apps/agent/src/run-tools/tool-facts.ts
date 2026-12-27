@@ -15,6 +15,7 @@ export interface ToolFacts {
   readonly needsWorkLog?: true;
   readonly needsGoal?: true;
   readonly needsPictures?: true;
+  readonly needsForms?: true;
   readonly steps?: StepLoop;
 }
 
@@ -55,6 +56,9 @@ export const missingReasonOf = (
   }
   if (tool.needsPictures === true && run.sendsPictures !== true) {
     return "the run sends no pictures";
+  }
+  if (tool.needsForms === true && run.preparesForms !== true) {
+    return "the run prepares no forms";
   }
   const unread = outsideOf(tool.reads, run.reads);
   if (unread.length > 0) {

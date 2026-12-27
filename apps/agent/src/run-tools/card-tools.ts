@@ -1,5 +1,6 @@
 import { forgetExecuteTool } from "../forget/forget-execute-tool.ts";
 import { forgetExecuteToolName } from "../forget/forget-plans.ts";
+import { offerFormToolName } from "../form-send/form-tool-names.ts";
 import { startPartToolName } from "../job-part/part-values.ts";
 import { storedScriptToolServicesOf } from "../personal-agent/stored-script-tool-services-of.ts";
 import { triggerToolServicesOf } from "../personal-agent/trigger-tool-services-of.ts";
@@ -25,7 +26,7 @@ import {
   lookForWatchTool,
   startWatchTool,
 } from "../trigger/watch-card-tools.ts";
-import { startPartOf } from "./job-tools.ts";
+import { offerFormOf, startPartOf } from "./job-tools.ts";
 import { ownerTimeZoneOf } from "./run-services.ts";
 import { cardServicesOf } from "./tool-declaration.ts";
 import type { ToolDeclaration, ToolRun } from "./tool-declaration.ts";
@@ -49,6 +50,15 @@ export const cardTools: readonly ToolDeclaration[] = [
       needsOwner: "tapped a card of a job",
     },
     make: startPartOf,
+  },
+  {
+    name: offerFormToolName,
+    facts: {
+      reads: ["web pages"],
+      changes: [],
+      needsOwner: "tapped a card of a job",
+    },
+    make: (run) => offerFormOf(run, cardServicesOf(run)),
   },
   {
     name: lookForWatchToolName,

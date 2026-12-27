@@ -9,12 +9,10 @@ import type {
   RecordedToolServices,
   WorkCall,
 } from "../personal-agent/recorded-tool.ts";
-import { isStyleRule } from "../profile/learned-style-rule.ts";
 import type { Profile } from "../profile/profile.ts";
 import type { ChangeUndos } from "../receipt/change-undos.ts";
 import { spokenChange } from "../receipt/spoken-change.ts";
 import { sameTarget } from "../receipt/target-label.ts";
-import { textFoundInWords } from "../routine/owner-words.ts";
 import {
   contactDetailNames,
   contactDetailWords,
@@ -30,6 +28,14 @@ import type {
   ContactDetails,
   NewContactDetail,
 } from "./contact-details.ts";
+import {
+  detailFromProfile,
+  NotADetailOfProfile,
+} from "./detail-from-profile.ts";
+import type {
+  ProfileDetailServices,
+  ProfileValue,
+} from "./detail-from-profile.ts";
 
 const nothingChanged = "The Contact Details did not change.";
 
@@ -99,6 +105,7 @@ export interface ContactDetailsToolServices extends RecordedToolServices {
   readonly profile: Profile["Service"];
   readonly undos: ChangeUndos["Service"];
   readonly ownerWords: string | undefined;
+  readonly afterDetailKept: Effect.Effect<void>;
 }
 
 type ContactDetailsTarget =
@@ -112,41 +119,42 @@ const notReached = Effect.mapError(
 
 const refuse = (message: string) => Effect.fail(new ToolFailed({ message }));
 
-interface ProfileValue {
-  readonly name: ContactDetailName;
-  readonly value: string;
-  readonly profileEntryId: string;
-}
+const messageOfRefusal = ({ reason, name }: NotADetailOfProfile) => {
+  switch (reason) {
+    case "wrong_shape": {
+      return wrongShapeMessage(name);
+    }
+    case "not_in_profile": {
+      return notInProfileMessage;
+    }
+    case "cut_short": {
+      return cutShortMessage(name);
+    }
+    case "kept": {
+      return alreadyKeptMessage(name);
+    }
+    default: {
+      return reason satisfies never;
+    }
+  }
+};
 
-const detailFromProfile = Effect.fnUntraced(function* detailFromProfile(
-  { contactDetails, profile, eventId }: ContactDetailsToolServices,
-  { name, value, profileEntryId }: ProfileValue
-) {
-  const facts = yield* notReached(profile.read);
-  const fact = facts.find(
-    (entry) =>
-      entry.entryId === profileEntryId &&
-      !isStyleRule(entry) &&
-      textFoundInWords(value, entry.text)
+export const checkedDetailFromProfile = (
+  services: ProfileDetailServices,
+  value: ProfileValue,
+  eventId: string
+) =>
+  detailFromProfile(services, value, eventId).pipe(
+    Effect.mapError(
+      (failure) =>
+        new ToolFailed({
+          message:
+            failure instanceof NotADetailOfProfile
+              ? messageOfRefusal(failure)
+              : contactDetailsNotReachedMessage,
+        })
+    )
   );
-  if (fact === undefined) {
-    return yield* refuse(notInProfileMessage);
-  }
-  if (isCutShortIn({ name, value }, fact.text)) {
-    return yield* refuse(cutShortMessage(name));
-  }
-  const { known } = yield* notReached(contactDetails.known([name]));
-  if (known.some((detail) => detail.value !== value)) {
-    return yield* refuse(alreadyKeptMessage(name));
-  }
-  return {
-    name,
-    value,
-    eventId,
-    source: "profile",
-    profileEntryId,
-  } satisfies NewContactDetail;
-});
 
 const detailFromOwnerWords = Effect.fnUntraced(function* detailFromOwnerWords(
   { ownerWords = "", eventId }: ContactDetailsToolServices,
@@ -196,11 +204,11 @@ const resolveCall = (services: ContactDetailsToolServices) =>
       detail:
         profileEntryId === undefined
           ? yield* detailFromOwnerWords(services, { name, value: exactValue })
-          : yield* detailFromProfile(services, {
-              name,
-              value: exactValue,
-              profileEntryId,
-            }),
+          : yield* checkedDetailFromProfile(
+              services,
+              { name, value: exactValue, profileEntryId },
+              services.eventId
+            ),
     };
   });
 
@@ -310,6 +318,7 @@ export const contactDetailsTool = (
           return { detailId, name, alreadyKept: true };
         }
         yield* recordUndo(toolCallId, change);
+        yield* services.afterDetailKept;
         return {
           detailId,
           name,

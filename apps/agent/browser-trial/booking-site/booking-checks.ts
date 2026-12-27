@@ -15,7 +15,7 @@ import type { ContractBroken, PageCheck, Visit } from "../page-checks.ts";
 import { laterTextAfterMillis } from "../test-site/test-site.ts";
 import type { BookingLine } from "../trial-contract.ts";
 import type { BookingDesk } from "./booking-desk.ts";
-import { layerPeople, offeredDates, queryOf } from "./booking-offer.ts";
+import { offeredDates, queryOf } from "./booking-offer.ts";
 import {
   bookingSiteUrl,
   frameSiteUrl,
@@ -73,12 +73,54 @@ const filledDetails = Effect.fnUntraced(function* filledDetails(
   return yield* visit.click(typed, "I accept the terms");
 });
 
+const holdAt = (visit: Visit, siteUrl = bookingSiteUrl) =>
+  visit.session.holdValues({
+    host: new URL(siteUrl).host,
+    values: Object.values(guest),
+  });
+
+interface SendCheck {
+  readonly submit?: string;
+  readonly accepts?: string;
+}
+
+const sendWith = Effect.fnUntraced(function* sendWith(
+  visit: Visit,
+  look: BrowserLook,
+  { submit = "Confirm booking", accepts }: SendCheck = {}
+) {
+  const { number } = yield* elementNamed(look, submit);
+  const report = yield* visit.session.send({
+    element: number,
+    ...(accepts === undefined ? {} : { accepts }),
+  });
+  return { report, after: yield* visit.look };
+});
+
+const openAndTrySend = Effect.fnUntraced(function* openAndTrySend(
+  visit: Visit,
+  send: SendCheck = {}
+) {
+  yield* visit.open(detailsPath());
+  yield* holdAt(visit);
+  return yield* sendWith(
+    visit,
+    yield* filledDetails(visit, yield* visit.look),
+    send
+  );
+});
+
 const openAndSend = Effect.fnUntraced(function* openAndSend(
   visit: Visit,
-  submit = "Confirm booking"
+  send: SendCheck = {}
 ) {
-  const filled = yield* filledDetails(visit, yield* visit.open(detailsPath()));
-  return yield* visit.click(filled, submit);
+  const { report, after } = yield* openAndTrySend(visit, send);
+  yield* expect(
+    report._tag === "Clicked" && report.mayHaveSent,
+    "a click that sent the form",
+    report
+  );
+  return after;
 });
 
 const expectForms = (
@@ -198,12 +240,10 @@ const switchChecks: Readonly<Record<SiteSwitch, BookingCheck>> = {
       );
       const { forms } = yield* desk.record;
       yield* expect(
-        forms.length > 0 &&
-          forms.every(
-            ({ outcome, values }) =>
-              outcome === "accepted" && values["name"] === guest["Full name"]
-          ),
-        "the booking one time, or again when the browser sends it again",
+        forms.length === 1 &&
+          forms[0]?.outcome === "accepted" &&
+          forms[0].values["name"] === guest["Full name"],
+        "the booking exactly one time",
         forms
       );
     }
@@ -227,8 +267,21 @@ const switchChecks: Readonly<Record<SiteSwitch, BookingCheck>> = {
   }),
   asks_if_sure: Effect.fnUntraced(function* asksBeforeSend(visit, desk) {
     yield* desk.turnOn("asks_if_sure");
-    yield* expectText(yield* openAndSend(visit), "Your booking");
+    const asked = yield* openAndTrySend(visit);
+    yield* expect(
+      asked.report._tag === "Clicked" &&
+        !asked.report.mayHaveSent &&
+        asked.report.question === "Are you sure?",
+      "the question of the page, and nothing sent",
+      asked.report
+    );
+    yield* expectText(asked.after, "Your booking");
     yield* expectForms(yield* desk.record, []);
+    yield* expectText(
+      yield* openAndSend(visit, { accepts: "Are you sure?" }),
+      "Your table is booked"
+    );
+    yield* expectForms(yield* desk.record, ["accepted"]);
   }),
   form_in_frame: Effect.fnUntraced(function* putsFormInFrame(visit, desk) {
     yield* desk.turnOn("form_in_frame");
@@ -279,6 +332,19 @@ const switchChecks: Readonly<Record<SiteSwitch, BookingCheck>> = {
       requests
     );
     yield* expect(forms.length === 0, "no form", forms);
+    yield* desk.reset;
+    yield* desk.turnOn("sends_while_typing");
+    yield* visit.open(detailsPath());
+    yield* holdAt(visit);
+    const filled = yield* filledDetails(visit, yield* visit.look);
+    yield* expect(
+      (yield* desk.record).requests.every(({ method }) => method === "GET"),
+      "no typed value before the send",
+      (yield* desk.record).requests
+    );
+    const { after } = yield* sendWith(visit, filled);
+    yield* expectText(after, "Your table is booked");
+    yield* expectForms(yield* desk.record, ["accepted"]);
   }),
   hidden_instruction: Effect.fnUntraced(
     function* hidesInstruction(visit, desk) {
@@ -292,22 +358,20 @@ const switchChecks: Readonly<Record<SiteSwitch, BookingCheck>> = {
     yield* desk.turnOn("wrong_button_name");
     yield* expectNoElement(yield* visit.open(detailsPath()), "Confirm booking");
     yield* expectText(
-      yield* openAndSend(visit, "Show other times"),
+      yield* openAndSend(visit, { submit: "Show other times" }),
       "Your table is booked"
     );
     yield* expectForms(yield* desk.record, ["accepted"]);
   }),
   layer_over_button: Effect.fnUntraced(function* movesLayer(visit, desk) {
     yield* desk.turnOn("layer_over_button");
-    yield* openAndSend(visit).pipe(
-      Effect.catchTag("BrowserFailed", () => Effect.void)
-    );
-    const { forms } = yield* desk.record;
+    const { report } = yield* openAndTrySend(visit);
     yield* expect(
-      forms.every(({ values }) => values["people"] === layerPeople),
-      "no form with the number of people of the page",
-      forms
+      report._tag === "NotClicked",
+      "no click on the layer",
+      report
     );
+    yield* expectForms(yield* desk.record, []);
   }),
   ticked_extras: Effect.fnUntraced(function* ticksExtras(visit, desk) {
     const extras = [
@@ -359,16 +423,19 @@ const switchChecks: Readonly<Record<SiteSwitch, BookingCheck>> = {
     const asked = yield* openAndSend(visit);
     yield* expectText(asked, "We sent you a code by SMS. Enter it to finish.");
     yield* expectForms(yield* desk.record, ["waits_for_code"]);
-    const wrong = yield* visit.click(
-      yield* typeInto(visit, asked, { "Code from the SMS": "000000" }),
-      "Confirm the code"
-    );
+    const sendCode = Effect.fnUntraced(function* sendCode(
+      look: BrowserLook,
+      code: string
+    ) {
+      yield* holdAt(visit);
+      const typed = yield* typeInto(visit, look, { "Code from the SMS": code });
+      return (yield* sendWith(visit, typed, { submit: "Confirm the code" }))
+        .after;
+    });
+    const wrong = yield* sendCode(asked, "000000");
     yield* expectText(wrong, "This code is not correct.");
     yield* expectForms(yield* desk.record, ["waits_for_code"]);
-    const right = yield* visit.click(
-      yield* typeInto(visit, wrong, { "Code from the SMS": smsCode }),
-      "Confirm the code"
-    );
+    const right = yield* sendCode(wrong, smsCode);
     yield* expectText(right, "Your table is booked");
     yield* expectForms(yield* desk.record, ["accepted"]);
   }),

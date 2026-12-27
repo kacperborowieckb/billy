@@ -20,6 +20,7 @@ export default trialEdge<TrialEnv>((env) =>
     {
       engine: browserEngineNameOf(env.BROWSER_ENGINE),
       excludedSites: excludedSitesOf(env.BROWSER_EXCLUDED_SITES),
+      formSends: "on",
     },
     env,
     trialOwner

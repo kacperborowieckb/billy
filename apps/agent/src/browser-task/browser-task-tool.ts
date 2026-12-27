@@ -274,7 +274,7 @@ const lookUpDescription =
   "Look something up on a public website that needs a person's steps, such as a search field, a filter, or a date. A browser of its own does the steps and gives the exact text of the last page. It only looks: it never books, buys, signs in, or gives personal data. Use search_web or read_page when one page answers the question.";
 
 const formDescription =
-  "With form, it brings a public form to its last step for the Owner, such as a booking or a contact form, and sends nothing: the Owner does the last step.";
+  "With form, it brings a public form to its last step for the Owner, such as a booking or a contact form, and sends nothing.";
 
 export const browserTaskTool = (
   {
@@ -353,12 +353,16 @@ export const browserTaskTool = (
         });
         yield* journalTask(journal, scope.eventId, result);
         yield* kept.keepEnd(result);
+        const form =
+          task.form === undefined
+            ? undefined
+            : yield* keptFormOf(backgroundJobs, scope, result);
         return browserTaskOutputOf(
           result,
           kept.taken,
-          task.form === undefined
+          form === undefined
             ? undefined
-            : yield* keptFormOf(backgroundJobs, scope, result)
+            : { number: form, maySendForms: browserEngine.maySendForms }
         );
       }),
     }

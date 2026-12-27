@@ -11,6 +11,7 @@ import {
 } from "../approval/proposal-tool-names.ts";
 import { withdrawProposalTool } from "../approval/withdraw-proposal-tool.ts";
 import { ownWordsOf } from "../background-job/job-start.ts";
+import { wakeAskingJobs } from "../background-job/wake-asking-jobs.ts";
 import { contactDetailsToolName } from "../contact-details/contact-details-tool-name.ts";
 import { contactDetailsTool } from "../contact-details/contact-details-tool.ts";
 import {
@@ -105,6 +106,7 @@ export const ownerTools: readonly ToolDeclaration[] = [
         ...services,
         eventId,
         ownerWords: ownerWordsOfTurn(burst),
+        afterDetailKept: wakeAskingJobs(services.backgroundJobs),
       }),
   },
   {

@@ -2,17 +2,18 @@ import { Effect, Option } from "effect";
 
 import { dropDraftsOf } from "../approval/pending-approvals.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
+import { settledFormWordsOf } from "../form-send/form-lines.ts";
 import { TurnProgress } from "../personal-agent/turn-progress.ts";
 import { Schedules } from "../schedule/schedules.ts";
 import { BackgroundJobs } from "./background-jobs.ts";
 import type { BackgroundJob } from "./background-jobs.ts";
 import { endDueWaits, stopJobsWithoutGoal } from "./end-due-waits.ts";
-import { callsOfJob } from "./job-call-outcomes.ts";
+import { callsOfJob, callsWithoutForms } from "./job-call-outcomes.ts";
 import type { JobCall } from "./job-call-outcomes.ts";
-import { withdrawPartCardsOf } from "./job-cards-withdraw.ts";
+import { withdrawCardsOfRunningJob } from "./job-cards-withdraw.ts";
 import { alertPartsOf, quotedGoalOf } from "./job-goal-quote.ts";
 import {
-  formTextsOf,
+  untoldFormTextsOf,
   pageItemsOf,
   unsentPictureItemsOf,
 } from "./job-message-items.ts";
@@ -38,12 +39,18 @@ const approvedChangesText = (doneCalls: readonly JobCall[]) =>
     ...doneCalls.map(({ summary }) => `- ${summary}`),
   ].join("\n");
 
+interface ChangesOfJob {
+  readonly untappedChanges: number;
+  readonly settledForms: readonly string[];
+}
+
 const changesText = (
   doneCalls: readonly JobCall[],
-  untappedChanges: number
+  { untappedChanges, settledForms }: ChangesOfJob
 ) => {
   const parts = [
     ...(untappedChanges > 0 ? [changesStayText] : []),
+    ...settledForms.map((words) => `About ${words}.`),
     ...(doneCalls.length > 0 ? [approvedChangesText(doneCalls)] : []),
   ];
   return parts.length === 0 ? "I changed nothing." : parts.join(" ");
@@ -52,7 +59,7 @@ const changesText = (
 export const failedJobText = (
   job: Pick<BackgroundJob, "startContext" | "stepsDone">,
   calls: readonly JobCall[],
-  untappedChanges: number
+  changes: ChangesOfJob
 ) => {
   const goal = quotedGoalOf(job);
   return [
@@ -62,8 +69,8 @@ export const failedJobText = (
       : `I could not finish the work that you asked for: "${goal}".`,
     `I did ${stepsText(job.stepsDone)} of it, but I did not get to the result, so I have no result to send.`,
     changesText(
-      calls.filter(({ outcome }) => outcome === "done"),
-      untappedChanges
+      callsWithoutForms(calls).filter(({ outcome }) => outcome === "done"),
+      changes
     ),
   ].join(" ");
 };
@@ -80,19 +87,22 @@ export const failBackgroundJob = Effect.fnUntraced(function* failBackgroundJob(
   const failedEventId = jobTurnEventIdOf(jobId, stepsDone + 1);
   const progress = yield* TurnProgress;
   yield* dropDraftsOf(failedEventId);
-  yield* withdrawPartCardsOf(failedEventId, job.value);
+  yield* withdrawCardsOfRunningJob(failedEventId, job.value);
   const calls = yield* callsOfJob(jobId, stepsDone);
   const untappedChanges = (yield* progress.outsideChangesFor(jobId)).length;
   const made = yield* jobs.madeForOwner(jobId);
   const pictureItems = unsentPictureItemsOf(made.pictures);
-  const formItems = formTextsOf(made.forms).map((text) => ({ text }));
+  const formItems = untoldFormTextsOf(made.forms).map((text) => ({ text }));
   const pageItems = pageItemsOf(yield* madePagesOf(jobId));
   const failed = yield* jobs.recordFailed(jobId, (running) => {
     if (running.origin === "goal_plan") {
       return;
     }
     const text = [
-      failedJobText(running, calls, untappedChanges),
+      failedJobText(running, calls, {
+        untappedChanges,
+        settledForms: settledFormWordsOf(made.forms),
+      }),
       ...(pictureItems.length === 0 ? [] : [picturesBeforeFailureText]),
       ...(pageItems.length === 0 ? [] : [pagesBeforeFailureText]),
     ].join(" ");

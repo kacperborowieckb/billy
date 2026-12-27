@@ -4,11 +4,12 @@ import type { BrowserFailed } from "../browser/browser-failed.ts";
 import type { BrowserElement, BrowserLook } from "../browser/browser-look.ts";
 import { isSameElement } from "../browser/same-element.ts";
 import { factsNotShown, prepareForm } from "../prepared-form/prepare-form.ts";
-import type { FormErrand } from "../prepared-form/prepare-form.ts";
+import type { FormSituation } from "../prepared-form/prepare-form.ts";
 import type {
   FormFact,
   FormStopReason,
 } from "../prepared-form/prepared-form.ts";
+import { localDayNow } from "../time/local-day.ts";
 import type { HandOverMove, PrepareFormMove } from "./browser-moves.ts";
 import { pageOf } from "./browser-task-end.ts";
 import { isBlockReason } from "./browser-task-result.ts";
@@ -53,7 +54,11 @@ const stoppedFormEnd = (
 
 export const prepare = Effect.fnUntraced(function* prepare(
   state: TaskState,
-  errand: FormErrand,
+  {
+    errand,
+    locale,
+    timeZone,
+  }: Pick<FormSituation, "errand" | "locale"> & { readonly timeZone: string },
   move: PrepareFormMove
 ): Effect.fn.Return<BrowserTaskEnd | undefined, BrowserFailed> {
   if (state.look === undefined) {
@@ -72,6 +77,8 @@ export const prepare = Effect.fnUntraced(function* prepare(
   const result = prepareForm(move, {
     look,
     errand,
+    locale,
+    today: yield* localDayNow(timeZone),
     path: state.path,
     pathOnAddress: state.pathOnAddress,
     buttonThatNeedsData: buttonThatNeedsData(state.stoppedSend),

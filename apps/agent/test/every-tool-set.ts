@@ -63,6 +63,7 @@ const longWork = {
       isJobRunning: Effect.succeed(true),
       isJobMoneySpent: Effect.succeed(false),
       onMessageWaits: vi.fn<() => void>(),
+      hasFormCard: () => false,
     },
   },
   jobStep: {} as never,

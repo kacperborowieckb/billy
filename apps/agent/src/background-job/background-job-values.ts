@@ -35,6 +35,7 @@ export const jobMessageKinds = [
   "keep_going",
   "receipt",
   "pictures",
+  "form",
 ] as const;
 
 export type JobMessageKind = (typeof jobMessageKinds)[number];

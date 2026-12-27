@@ -1,7 +1,7 @@
 import { escapedForPattern, lowered } from "../routine/owner-words.ts";
 import type { ContactDetailName } from "./contact-detail-names.ts";
 
-const digitGap = String.raw`(?:[^\S\n\r]|[()/\p{Pd}\p{Cf}]|\.(?=\d))*`;
+const digitGap = String.raw`(?:[^\S\n\r\uFEFF]|[()/\p{Pd}\p{Cf}]|\.(?=\d))*`;
 
 const wholePhoneNumber = (value: string) =>
   String.raw`(?<!\d${digitGap})(?<!\+[(\p{Cf}]*)${value}(?!${digitGap}\d)`;

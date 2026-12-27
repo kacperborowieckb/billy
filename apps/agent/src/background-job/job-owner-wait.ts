@@ -2,6 +2,8 @@ import { Effect, Option } from "effect";
 
 import type { PendingApproval } from "../approval/pending-approval.ts";
 import { PendingApprovals } from "../approval/pending-approvals.ts";
+import { ContactDetails } from "../contact-details/contact-details.ts";
+import { Schedules } from "../schedule/schedules.ts";
 import { BackgroundJobs } from "./background-jobs.ts";
 import {
   callsOfJob,
@@ -9,6 +11,7 @@ import {
   waitsForOwner,
 } from "./job-call-outcomes.ts";
 import type { OwnerWait } from "./run-job-turn.ts";
+import { waitsForDetailOf } from "./waits-for-form.ts";
 
 export const waitsAfterStep = Effect.fnUntraced(function* waitsAfterStep(
   jobId: string,
@@ -16,6 +19,13 @@ export const waitsAfterStep = Effect.fnUntraced(function* waitsAfterStep(
 ) {
   const callsOfStep = yield* callsOfJobStep(jobId, stepNumber);
   if (waitsForOwner(callsOfStep.filter(({ startsPart }) => !startsPart))) {
+    return true;
+  }
+  const services = {
+    backgroundJobs: yield* BackgroundJobs,
+    contactDetails: yield* ContactDetails,
+  };
+  if (yield* waitsForDetailOf(services, jobId)) {
     return true;
   }
   const parts = yield* (yield* BackgroundJobs).parts.ofJob(jobId);
@@ -52,6 +62,7 @@ export const wakeJobOf = Effect.fnUntraced(
       return;
     }
     const jobs = yield* BackgroundJobs;
+    yield* (yield* Schedules).rearmWithoutFailing;
     yield* jobs.parts.startDue;
     yield* jobs.wake(origin.jobId);
   },

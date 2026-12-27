@@ -6,10 +6,14 @@ import { runEngineContract } from "../browser-trial/engine-contract.ts";
 import { fakeBrowserEngine } from "../browser-trial/test-site/fake-browser-engine.ts";
 import type { ContractLine } from "../browser-trial/trial-contract.ts";
 import { browserEngineNameOf } from "../src/browser/browser-engine-name.ts";
+import { BrowserEngine } from "../src/browser/browser-engine.ts";
 import {
   excludedSitesOf,
   isOnExcludedSite,
 } from "../src/browser/excluded-sites.ts";
+import type { FormSends } from "../src/browser/form-sends.ts";
+import { liveBrowserEngine } from "../src/browser/live-browser-engine.ts";
+import { OwnerIdSchema } from "../src/owner-id.ts";
 import { decodeTurnEnv } from "../src/personal-agent/turn-services.ts";
 
 describe("the fake Browser Engine", () => {
@@ -51,6 +55,41 @@ describe("BROWSER_ENGINE", () => {
       )
     );
     expect(error.names).toStrictEqual(["BROWSER_ENGINE"]);
+  });
+});
+
+const maySend = (engine: "computer" | "browser-run", formSends: FormSends) =>
+  Effect.runPromise(
+    BrowserEngine.pipe(
+      Effect.map(({ maySendForms }) => maySendForms),
+      Effect.provide(
+        liveBrowserEngine(
+          { engine, formSends, excludedSites: [] },
+          env,
+          OwnerIdSchema.make("owner")
+        )
+      )
+    )
+  );
+
+describe("BROWSER_FORM_SENDS", () => {
+  it("permits a send only when it is on and the engine can hold the values", async () => {
+    expect(await maySend("computer", "on")).toBe(true);
+    expect(await maySend("computer", "off")).toBe(false);
+    expect(await maySend("browser-run", "on")).toBe(false);
+  });
+
+  it.each(["", "yes", undefined])("refuses %s", async (setting) => {
+    const error = await Effect.runPromise(
+      Effect.flip(
+        decodeTurnEnv({
+          ...env,
+          AI_GATEWAY_URL: "https://gateway.example",
+          BROWSER_FORM_SENDS: setting,
+        } as unknown as Env)
+      )
+    );
+    expect(error.names).toStrictEqual(["BROWSER_FORM_SENDS"]);
   });
 });
 

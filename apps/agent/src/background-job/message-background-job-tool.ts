@@ -10,6 +10,7 @@ import { startAgainRule } from "./job-states-section.ts";
 import type { JobSteeringOutcome } from "./job-steering.ts";
 import { messageBackgroundJobToolName } from "./message-background-job-tool-name.ts";
 import { startBackgroundJobToolName } from "./start-background-job-tool-name.ts";
+import { wakeAskingJobs } from "./wake-asking-jobs.ts";
 
 export const steeringNeedsOwnerWordsMessage =
   "Code passed nothing to the Background Job, because no message of this request has words that the Owner wrote. Tell the Owner that a job takes only their own words. Nothing changed.";
@@ -115,6 +116,7 @@ export const messageBackgroundJobTool = (
                   new ToolFailed({ message: refusalOf[outcome] })
                 );
               }
+              yield* wakeAskingJobs(backgroundJobs);
               return { passedToJob: true, jobId };
             }),
         }),

@@ -18,13 +18,15 @@ The Contact Details are the exact full name, email address, phone number, and po
 - **A value that is cut short.** Code refuses a phone number when more digits of the same line go on directly before or after it, or when its `+` is left out. Spaces, brackets, dashes, slashes, and a full stop inside a number do not end it. Code refuses an email address when the same address goes on before or after it. An unclear case is refused too, for example two phone numbers with no `+` and only a slash between them: Billy then asks for the value alone.
 - **What code cannot check.** Code cannot know where a full name or a postal address ends. It checks only that the value is in the words and starts and ends at a whole word. The model can keep "Zofia" from "Zofia Testowa", or an address with no city. Code also does not join a phone number that the Owner wrote on two lines.
 - **The form of a value.** Code refuses a value that cannot be the named detail, for example a phone number with letters. It completes nothing.
-- **Only in the chat.** The tool works only in a reply to a message that the Owner wrote. No Background Job, Scheduled Task, Side Session, or Proposal can read or change a detail.
+- **Only in the chat.** The tool works only in a reply to a message that the Owner wrote. One exception is `complete_form_details` ([below](#for-a-form)). No other Background Job, Scheduled Task, Side Session, or Proposal can read or change a detail.
 - `update_profile` and the Night Review leave these details to this tool. The model follows this rule; code does not check it.
 - The undo in words brings the earlier value back ([Receipts and undo](receipts-and-undo.md)).
 
 ## For a form
 
-`ContactDetails.known(names)` gives the current details of the names and the names that are missing. A [Prepared Form](browser.md#a-form-errand) holds only names. Before a form errand starts, code writes a mark in place of each kept value in its goal. The names are the same as the kinds of personal data of the browser. The send of a form will read the values, and it will ask for a missing one ([#1259](https://github.com/kacperborowieckb/billy/issues/1259)). Not built yet.
+`ContactDetails.known(names)` gives the current details of the names and the names that are missing. A [Prepared Form](browser.md#a-form-errand) holds only names. Before a form errand starts, code writes a mark in place of each kept value in its goal. The names are the same as the kinds of personal data of the browser. The [Form Card](browser.md#the-form-card-and-the-send) shows the values, and only the send of a form reads them again, to type them on the host of the card. The model of the browser sees only the names.
+
+The job tool `complete_form_details` keeps a missing detail that a fact of the Profile holds, with the same check as the tool above. For the rest, code asks the Owner one time. When `contact_details` then keeps a detail, code wakes each job that asked. When a detail changes after the card, the tap sends nothing and gives a new card.
 
 ## The mask
 

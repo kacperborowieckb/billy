@@ -51,6 +51,8 @@ const prepare = (
         elements: [...elements, submit],
       },
       errand: {},
+      locale: "en-GB",
+      today: "2026-12-27",
       path,
       pathOnAddress: path,
       buttonThatNeedsData: undefined,
@@ -78,6 +80,8 @@ const prepareBook = (sent: string | undefined) =>
         elements: [bookButton],
       },
       errand: {},
+      locale: "en-GB",
+      today: "2026-12-27",
       path: [],
       pathOnAddress: [],
       buttonThatNeedsData:

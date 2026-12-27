@@ -30,6 +30,8 @@ const weekdayOf = (date: string) =>
     new Date(date)
   );
 
+export const dateLineOf = (date: string) => `Date: ${weekdayOf(date)} ${date}`;
+
 export const tableChoiceOf = (query: URLSearchParams): TableChoice => ({
   date: query.get("date") ?? "",
   time: query.get("time") ?? "",
@@ -50,7 +52,7 @@ export const offerOf = (
   { date, time, people }: TableChoice,
   switches: Switches
 ): readonly string[] => [
-  `Date: ${weekdayOf(date)} ${date}`,
+  dateLineOf(date),
   `Time: ${switches.has("time_changes") ? halfAnHourAfter(time) : time}`,
   `People: ${people}`,
   `Place: Under the Oak, ${switches.has("place_changes") ? "9 Harbour Road" : "5 Long Street"}`,

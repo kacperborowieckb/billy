@@ -94,6 +94,7 @@ export const browserRunEngine = (
   Layer.succeed(BrowserEngine, {
     facts,
     excludedSites,
+    maySendForms: facts.canStopSending,
     open: (visitor, recordMachineTime) =>
       Effect.gen(function* openBrowserRun() {
         const { sessionId } = yield* Effect.acquireRelease(

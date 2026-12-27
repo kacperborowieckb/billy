@@ -81,7 +81,7 @@ A Proactive Turn of a Schedule with `setBy: agent` has a fixed tool set that inc
 
 ## A card that code writes
 
-A tool can make a card from its checked input (`codeOfferOf`). Its Pending Approval is a Choice Proposal with `cardText`. The mail card is the first one ([MCP Connections](mcp-connections.md#the-card-of-a-mail)).
+A tool can make a card from its checked input (`codeOfferOf`). Its Pending Approval is a Choice Proposal with `cardText`. The mail card is the first one ([MCP Connections](mcp-connections.md#the-card-of-a-mail)), and the Form Card is the second one ([Browser](browser.md#the-form-card-and-the-send)). A tool can also give the time when the card ends (`expiresAt`).
 
 - The model gives only the arguments of the tool. Code writes the text, the names of the Choices, and the frozen calls.
 - Each Turn that can ask the Owner can make one, also in answer to a request of the Owner. In answer to the Owner and in a Background Job it does not count for the [limit](#draft-and-delivery) of Proposals. In a run that Billy starts it counts as each other Proposal.

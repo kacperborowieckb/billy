@@ -71,6 +71,7 @@ export const computerEngine = (
   Layer.succeed(BrowserEngine, {
     facts,
     excludedSites,
+    maySendForms: facts.canStopSending,
     open: (visitor, recordMachineTime) =>
       Effect.acquireRelease(
         Effect.sync(() =>

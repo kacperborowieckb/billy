@@ -125,9 +125,69 @@ export const formMoveOn = (page: string) => {
   }
 };
 
-export const formErrandInputOf = (form: string, text: string | undefined) => ({
+const formErrandInputOf = (form: string, text: string | undefined) => ({
   goal: "Bring the form to its last step",
   startUrl: `${bookingSiteUrl}${startPaths[form] ?? "/"}`,
   locale: "en-GB",
   form: text === undefined ? {} : { text },
 });
+
+const formNumber = 1;
+
+const isSettled = (jobContext: string) =>
+  jobContext.includes("Code told the Owner.");
+
+const isReady = (jobContext: string) =>
+  jobContext.includes(`- form ${formNumber}: ready, not sent`);
+
+const finishJob = (result: unknown) => ["finish_job", { result }] as const;
+
+const placesForm = finishJob([{ form: formNumber }]);
+
+const offersForm = ["offer_form", { form: formNumber }] as const;
+
+const nextAfterOffer = (offered: string | undefined) => {
+  if (offered === undefined) {
+    return offersForm;
+  }
+  if (offered.includes("complete_form_details")) {
+    return [
+      "complete_form_details",
+      { form: formNumber, fromProfile: [] },
+    ] as const;
+  }
+  return offered.includes("finish_job")
+    ? placesForm
+    : (["keep_working", { notepad: "The card waits." }] as const);
+};
+
+export interface FakeFormJob {
+  readonly jobContext: string;
+  readonly form: string;
+  readonly text: string | undefined;
+  readonly results: readonly string[];
+}
+
+export const formJobMoveOf = ({
+  jobContext,
+  form,
+  text,
+  results,
+}: FakeFormJob) => {
+  if (isSettled(jobContext)) {
+    return placesForm;
+  }
+  if (isReady(jobContext)) {
+    return nextAfterOffer(results.at(-1));
+  }
+  const [browserResult, ...later] = results;
+  if (browserResult === undefined) {
+    return ["run_browser_task", formErrandInputOf(form, text)] as const;
+  }
+  if (!browserResult.includes('"form":')) {
+    return finishJob("The browser prepared no form.");
+  }
+  return browserResult.includes("offer_form")
+    ? nextAfterOffer(later.at(-1))
+    : placesForm;
+};

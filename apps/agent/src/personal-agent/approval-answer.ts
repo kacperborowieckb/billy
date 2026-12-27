@@ -2,10 +2,7 @@ import { DateTime, Effect, Option } from "effect";
 
 import type { ApprovalRunOutcome } from "../approval/approval-answering.ts";
 import { approvalPathLog } from "../approval/approval-log.ts";
-import {
-  statusOfApproval,
-  withdrawnNotice,
-} from "../approval/approval-status.ts";
+import { withdrawnNotice } from "../approval/approval-status.ts";
 import {
   approvedCallsOf,
   holdsStoredActions,
@@ -19,12 +16,14 @@ import { PendingApprovals } from "../approval/pending-approvals.ts";
 import { ProposalActionRuns } from "../approval/proposal-action-runs.ts";
 import { Channel } from "../channels/channel.ts";
 import { Files } from "../file/files.ts";
+import { lostRunOutcomeOf } from "../form-send/form-cards.ts";
 import { Journal } from "../journal/journal.ts";
 import type { ServerAnswer } from "../mcp/mcp-server-question.ts";
 import type { OwnerId } from "../owner-id.ts";
 import type { RecordedOutcome } from "../proactive/proactive-outcomes.ts";
 import { AgentStorage } from "./agent-storage.ts";
 import { answerWithoutResultTurn } from "./answer-without-result-turn.ts";
+import { appendApprovalStatus } from "./append-approval-status.ts";
 import {
   channelAnswerTimeoutMillis,
   editApprovalMessage,
@@ -34,11 +33,9 @@ import {
   approvalRunOf,
   recordApprovedCallSteps,
 } from "./approval-result-turn.ts";
-import { approvalStatusRowOf } from "./approval-status-row.ts";
 import { hasExternalEffect, runApprovedCall } from "./approved-call.ts";
 import type { ApprovalAnswerSettings } from "./approved-call.ts";
 import { stoppedByChangedTargets } from "./changed-targets.ts";
-import { Conversation } from "./conversation.ts";
 import { recordApprovalAnswerMetric } from "./friction-metrics.ts";
 import { storeGrantOf } from "./grant-of-press.ts";
 import { Inbox } from "./inbox.ts";
@@ -49,33 +46,6 @@ import {
 } from "./outcome-records.ts";
 import { pressMatchOf, pressNoticeOf } from "./press-match.ts";
 import type { MatchedPress } from "./press-match.ts";
-
-const appendApprovalStatus = Effect.fnUntraced(function* appendApprovalStatus(
-  eventId: string,
-  pendingApprovalId: string
-) {
-  const pendingApprovals = yield* PendingApprovals;
-  const conversation = yield* Conversation;
-  const answered = yield* pendingApprovals.byId(pendingApprovalId);
-  if (Option.isNone(answered)) {
-    return;
-  }
-  const status = statusOfApproval(answered.value);
-  if (status !== undefined) {
-    const actionRuns = yield* ProposalActionRuns;
-    yield* conversation.append({
-      eventId,
-      recordedAs: `${eventId}:approval-status`,
-      rows: [
-        approvalStatusRowOf(
-          answered.value,
-          status,
-          yield* actionRuns.endedRunOf(answered.value)
-        ),
-      ],
-    });
-  }
-});
 
 interface AnsweredPress {
   readonly ownerId: OwnerId;
@@ -315,9 +285,13 @@ const settleLostRun = Effect.fnUntraced(function* settleLostRun(
   const calls = approvedCallsOf(approval);
   const position = yield* lostCallPositionOf(approval, calls);
   yield* database.transaction(() =>
-    recordCallOutcome(
-      { eventId: event.eventId, approval, calls, position },
-      { result: "unconfirmed" }
+    lostRunOutcomeOf(approval, calls[position]).pipe(
+      Effect.flatMap((outcome) =>
+        recordCallOutcome(
+          { eventId: event.eventId, approval, calls, position },
+          outcome
+        )
+      )
     )
   );
   yield* recordButtonAnswerMetric({

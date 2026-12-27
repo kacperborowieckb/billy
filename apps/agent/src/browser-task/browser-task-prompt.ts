@@ -42,6 +42,7 @@ export const formTaskSystemText = [
   "You bring a form on a public website to its last step for a person, such as a booking, an appointment, or a message. You control a browser. Each time you get the goal, your steps so far, and the page as it is now. Answer with one tool call.",
   untrustedRule,
   "Choose exactly what the goal says: the date, the time, the number of people, the service. Go on until only the details of the person, the terms, and the last button are left. Then call prepare_form. You never do the last step: the person does it. Not every page shows in its text which choice is made: when a click on a choice is done, go on, and do not click it again.",
+  "When the goal names one exact choice, prepare one form. When it leaves a choice open, such as an evening with no exact time, or asks for options, prepare the two or three that fit best: call prepare_form with anotherOption true, go back to the choices, take the next one, and call prepare_form again. Leave anotherOption out for the last one.",
   "Never type a name, an email address, a phone number, an address, or a text of the person, also when the page asks for it. Code refuses each field for such data. A form with these fields empty is ready.",
   "The word stops in the brackets of an element means that a step on it can send, book, or change something. Never click it. On the last page of the form, it is the submit of prepare_form.",
   carefulRule,

@@ -11,6 +11,7 @@ import { runBrowserTaskToolName } from "../browser-task/browser-task-names.ts";
 import { scriptUseRule } from "../code-mode/script-use-rule.ts";
 import { readFileToolName } from "../file/file-tool-names.ts";
 import { readFilePagesToolName } from "../file/read-file-pages-tool-name.ts";
+import { offerFormToolName } from "../form-send/form-tool-names.ts";
 import { startPartToolName } from "../job-part/part-values.ts";
 import { answerFormRule } from "../personal-agent/answer-form-rule.ts";
 import { honestJobResultsRule } from "../personal-agent/honest-results-rule.ts";
@@ -23,7 +24,11 @@ import { searchWebToolName } from "../web-search/web-search-names.ts";
 import type { JobOrigin } from "./background-job-values.ts";
 import type { BackgroundJob } from "./background-jobs.ts";
 import { jobLookUpOrderRule } from "./browser-look-up-rule.ts";
-import { callOutcomeLine, callsOfJob } from "./job-call-outcomes.ts";
+import {
+  callOutcomeLine,
+  callsOfJob,
+  callsWithoutForms,
+} from "./job-call-outcomes.ts";
 import type { JobCall } from "./job-call-outcomes.ts";
 import type { JobStartContext } from "./job-start-context.ts";
 import { finishJobToolName, keepWorkingToolName } from "./job-turn-tools.ts";
@@ -42,7 +47,7 @@ const preparesForms = (origin: JobOrigin) => {
   return canPrepare === true;
 };
 
-const formRule = `When the Owner wants to book, to order an appointment, or to write to a public form, call ${runBrowserTaskToolName} with form. It brings the form to its last step and sends nothing. Give the exact day, time, number of people, and other wishes of the Owner in the goal, and put a text for the form only in form.text. Code writes the message about the form, so the result is only [{"form": 1}], with the number that the tool gave. Add a text only for something that is not about the form. Nothing is booked or sent.`;
+const formRule = `When the Owner wants to book, to order an appointment, or to write to a public form, call ${runBrowserTaskToolName} with form. It brings the form to its last step and sends nothing. Give the exact day, time, number of people, and other wishes of the Owner in the goal. When the Owner leaves a choice open, such as an evening with no time, say so in the goal and ask for up to three options: they come on one card. Put a text for the form only in form.text. When the form is ready, call ${offerFormToolName} with its number and end the step with ${keepWorkingToolName}: the Owner gets a card, and one tap sends the form. Code writes each message about the form, also the answer of the site, so say nothing about it yourself. When code can make no card, the result is only [{"form": 1}], with the number that the tool gave. Add a text only for something that is not about the form. Nothing is booked or sent before the tap.`;
 
 const comparisonPageRule = `When it compares several things on several facts, make a page of it before you finish (${billyPagesToolName}, a source of kind research), because a person cannot compare them in a long message. Put the link of each thing on the page. Then the message is only your conclusion in one or two sentences. Else write the result as the message to the Owner.`;
 
@@ -185,6 +190,7 @@ interface JobContextParts {
   readonly workLog?: string | undefined;
   readonly waitLines?: readonly string[];
   readonly partLines?: readonly string[];
+  readonly formLines?: readonly string[];
   readonly goalLines?: readonly string[];
 }
 
@@ -199,6 +205,7 @@ export const jobContextText = ({
   workLog,
   waitLines = [],
   partLines = [],
+  formLines = [],
   goalLines = [],
 }: JobContextParts) =>
   [
@@ -210,7 +217,8 @@ export const jobContextText = ({
     ...(workLog === undefined ? [] : [workLog]),
     "Job notepad:",
     notepad ?? emptyNotepad,
-    ...callOutcomeLinesOf(calls),
+    ...callOutcomeLinesOf(callsWithoutForms(calls)),
+    ...formLines,
     ...partLines,
     ...waitLines,
     ...(makesPages(origin) ? [formBeforeFinishLine] : []),
@@ -222,12 +230,21 @@ interface JobTurnInput {
   readonly workLog: string | undefined;
   readonly waitLines: readonly string[];
   readonly partLines: readonly string[];
+  readonly formLines: readonly string[];
   readonly goalLines: readonly string[];
 }
 
 export const jobTurnMessages = Effect.fnUntraced(function* jobTurnMessages(
   behavior: BehaviorConfig,
-  { job, stepNumber, workLog, waitLines, partLines, goalLines }: JobTurnInput
+  {
+    job,
+    stepNumber,
+    workLog,
+    waitLines,
+    partLines,
+    formLines,
+    goalLines,
+  }: JobTurnInput
 ) {
   const start = Option.getOrElse(job.startContext, (): JobStartContext => ({
     goal: "",
@@ -252,6 +269,7 @@ export const jobTurnMessages = Effect.fnUntraced(function* jobTurnMessages(
       workLog,
       waitLines,
       partLines,
+      formLines,
       goalLines,
     }),
   };

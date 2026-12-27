@@ -5,6 +5,7 @@ import type { BrowserFailed, BrowserFailureReason } from "./browser-failed.ts";
 import type { BrowserLook, PagePicture } from "./browser-look.ts";
 import type { BrowserStep } from "./browser-step.ts";
 import type { ExcludedSites } from "./excluded-sites.ts";
+import type { SendClick, SendReport, ValueHold } from "./send-click.ts";
 
 export interface BrowserVisitor {
   readonly locale: string;
@@ -21,6 +22,8 @@ export interface BrowserSession {
   ) => Effect.Effect<BrowserLook, BrowserFailed>;
   readonly picture: Effect.Effect<PagePicture, BrowserFailed>;
   readonly run: (step: BrowserStep) => Effect.Effect<void, BrowserFailed>;
+  readonly holdValues: (hold: ValueHold) => Effect.Effect<void, BrowserFailed>;
+  readonly send: (click: SendClick) => Effect.Effect<SendReport, BrowserFailed>;
 }
 
 export type RecordMachineTime = (millis: number) => Effect.Effect<void>;
@@ -38,6 +41,7 @@ export class BrowserEngine extends Context.Service<
   {
     readonly facts: BrowserEngineFacts;
     readonly excludedSites: ExcludedSites;
+    readonly maySendForms: boolean;
     readonly open: (
       visitor: BrowserVisitor,
       recordMachineTime: RecordMachineTime

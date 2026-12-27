@@ -35,7 +35,7 @@ export const draftCodeOffer = Effect.fnUntraced(
   function* draftCodeOffer(
     { turnEventId, trustLevel, origin, expiryMillis }: ApprovalDrafting,
     { tool, call }: { tool: AgentTool; call: ApprovalRequestedCall },
-    { cardText, choices }: CodeOffer
+    { cardText, choices, expiresAt }: CodeOffer
   ) {
     const redactor = yield* Redactor;
     const proposal = {
@@ -58,9 +58,9 @@ export const draftCodeOffer = Effect.fnUntraced(
       toolCallId: call.callId,
       trustLevel,
       origin,
-      expiresAt: yield* expiryInstantAfter(
-        tool.approvalExpiryMillis ?? expiryMillis
-      ),
+      expiresAt:
+        expiresAt ??
+        (yield* expiryInstantAfter(tool.approvalExpiryMillis ?? expiryMillis)),
     });
     return { _tag: "Drafted", draft } satisfies DraftOutcome;
   },

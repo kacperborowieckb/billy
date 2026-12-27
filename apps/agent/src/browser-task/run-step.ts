@@ -112,7 +112,7 @@ const lookAfterRun = Effect.fnUntraced(function* lookAfterRun(
 ) {
   const before = state.look;
   const stoppedBefore = stoppedSendsOf(state);
-  const saved = savedStepOf(step, before?.elements ?? []);
+  const saved = savedStepOf(step, before ?? { elements: [], text: "" });
   const added = saved === undefined ? [] : [saved];
   state.path = [...state.path, ...added];
   const look = yield* lookAgain(state, false);

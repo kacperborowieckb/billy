@@ -205,6 +205,7 @@ const runOfPart = Effect.fnUntraced(function* runOfPart(
         isJobRunning: isRunning,
         isJobMoneySpent: yield* jobMoneyCheckOf(jobId, behavior),
         onMessageWaits,
+        hasFormCard: () => false,
       },
     },
   });

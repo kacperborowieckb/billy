@@ -26,4 +26,5 @@ export interface JobTurnScope {
   readonly isJobRunning: Effect.Effect<boolean>;
   readonly isJobMoneySpent: Effect.Effect<boolean>;
   readonly onMessageWaits: () => void;
+  readonly hasFormCard: () => boolean;
 }

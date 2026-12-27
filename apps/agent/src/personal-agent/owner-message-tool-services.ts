@@ -10,6 +10,7 @@ import type { LookAtPage } from "../billy-page/look-at-page.ts";
 import type { PagePictures } from "../billy-page/page-pictures.ts";
 import type { RefusedLooks } from "../billy-page/refused-looks.ts";
 import type { BrowserTaskQueue } from "../browser-task/browser-task-queue.ts";
+import type { BrowserEngine } from "../browser/browser-engine.ts";
 import type { CoachingSignals } from "../coaching/coaching-signals.ts";
 import type { ContactDetails } from "../contact-details/contact-details.ts";
 import type { Files } from "../file/files.ts";
@@ -77,6 +78,7 @@ export interface OwnerMessageToolServices
   readonly withdrawProposal: PendingApprovals["Service"]["withdraw"];
   readonly scriptRuns: ScriptRunServices;
   readonly backgroundJobs: BackgroundJobs["Service"];
+  readonly browserEngine: BrowserEngine["Service"];
   readonly browserTaskQueue: BrowserTaskQueue["Service"];
   readonly startJob: StartJob;
   readonly stopJob: StopJobForOwner;

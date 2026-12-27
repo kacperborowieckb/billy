@@ -63,6 +63,7 @@
     "AI_GATEWAY_ID": "assistant",
     "WEB_SEARCH_PROVIDER": "exa",
     "BROWSER_ENGINE": "computer",
+    "BROWSER_FORM_SENDS": "on",
     "BROWSER_EXCLUDED_SITES": [
       "amazon.com",
       "amazon.ae",

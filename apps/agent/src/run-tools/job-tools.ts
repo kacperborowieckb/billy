@@ -25,16 +25,24 @@ import { startBackgroundJobToolName } from "../background-job/start-background-j
 import { startBackgroundJobTool } from "../background-job/start-background-job-tool.ts";
 import { stopBackgroundJobToolName } from "../background-job/stop-background-job-tool-name.ts";
 import { stopBackgroundJobTool } from "../background-job/stop-background-job-tool.ts";
+import { refusalOfFirstTextBesideForms } from "../background-job/text-beside-settled-form.ts";
 import {
   waitUntilTool,
   waitUntilToolName,
 } from "../background-job/wait-until-tool.ts";
+import { refusalWhileFormWaits } from "../background-job/waits-for-form.ts";
 import { runBrowserTaskToolName } from "../browser-task/browser-task-names.ts";
 import { browserTaskTool } from "../browser-task/browser-task-tool.ts";
 import {
   readFilePagesTool,
   readFilePagesToolName,
 } from "../file/read-file-pages-tool.ts";
+import { completeFormDetailsTool } from "../form-send/complete-form-details-tool.ts";
+import {
+  completeFormDetailsToolName,
+  offerFormToolName,
+} from "../form-send/form-tool-names.ts";
+import { offerFormTool } from "../form-send/offer-form-tool.ts";
 import { finishGoalJobTool } from "../goal-work/finish-goal-job-tool.ts";
 import { finishPartTool } from "../job-part/finish-part-tool.ts";
 import {
@@ -50,10 +58,25 @@ import {
   justWrittenBurstOf,
   pageResearchOf,
 } from "./tool-declaration.ts";
-import type { ToolDeclaration, ToolRun } from "./tool-declaration.ts";
+import type {
+  CardServices,
+  ToolDeclaration,
+  ToolRun,
+} from "./tool-declaration.ts";
 
 export const startPartOf = (run: ToolRun) =>
   startPartTool({ ...run.services, eventId: run.eventId }, jobStepOf(run));
+
+export const offerFormOf = (run: ToolRun, cards?: CardServices) =>
+  offerFormTool(
+    {
+      ...run.services,
+      ownerTimeZone: ownerTimeZoneOf(run.services),
+      eventId: run.eventId,
+    },
+    jobStepOf(run),
+    cards
+  );
 
 const reachedCostLimitOf = ({ services: { scriptRuns, behavior } }: ToolRun) =>
   Effect.map(scriptRuns.reachedCostLimitOf(behavior), Option.isSome);
@@ -227,6 +250,30 @@ export const stepTools: readonly ToolDeclaration[] = [
     make: startPartOf,
   },
   {
+    name: offerFormToolName,
+    facts: {
+      reads: ["web pages"],
+      changes: [],
+      steps: "Background Job",
+      needsForms: true,
+    },
+    make: (run) => offerFormOf(run),
+  },
+  {
+    name: completeFormDetailsToolName,
+    facts: {
+      reads: [],
+      changes: [],
+      steps: "Background Job",
+      needsForms: true,
+    },
+    make: (run) =>
+      completeFormDetailsTool(
+        { ...run.services, eventId: run.eventId },
+        jobWorkOf(run).scope
+      ),
+  },
+  {
     name: finishPartToolName,
     facts: { reads: [], changes: [], steps: "Part" },
     make: ({ services }) => finishPartTool(services.behavior),
@@ -256,25 +303,24 @@ export const stepTools: readonly ToolDeclaration[] = [
     name: finishJobToolName,
     facts: { reads: [], changes: [], steps: "Background Job" },
     make: (run) => {
-      const { jobId } = jobWorkOf(run).scope;
+      const { scope } = jobWorkOf(run);
       const { backgroundJobs } = run.services;
       const pageRefusalOf = refusalWithoutNewResult(
         backgroundJobs,
         pageResearchOf(run)
       );
+      const textRefusalOf = refusalOfFirstTextBesideForms();
       return finishJobTool((finished) =>
-        backgroundJobs.madeForOwner(jobId).pipe(
-          Effect.map((made) =>
-            Option.fromUndefinedOr(refusalOfFinished(finished, made))
-          ),
-          Effect.flatMap(
-            Option.match({
-              onNone: () => pageRefusalOf,
-              onSome: (reason) => Effect.succeedSome(reason),
-            })
-          ),
-          Effect.orDie
-        )
+        Effect.gen(function* refusalOfFinish() {
+          const made = yield* backgroundJobs.madeForOwner(scope.jobId);
+          const refusal =
+            (yield* refusalWhileFormWaits(run.services, scope)) ??
+            refusalOfFinished(finished, made) ??
+            textRefusalOf(finished, made.forms);
+          return refusal === undefined
+            ? yield* pageRefusalOf
+            : Option.some(refusal);
+        }).pipe(Effect.orDie)
       );
     },
   },

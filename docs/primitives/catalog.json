@@ -497,12 +497,27 @@
         "prepareForm is the one check: it refuses a fact that the settled text of the last look does not show, a button that is not the last one, and an extra that is on, and it finds a login, a code, a payment, an identity number, a file, and a CAPTCHA.",
         "saved-path keeps each step that ran, with an element by its kind, its name, and its position among the same ones, and never a value of the Owner.",
         "formMessageOf writes the message to the Owner from a FormReport: the prepared forms, or the reason of a stop with the link and what is ready. No model writes it.",
-        "BackgroundJobs.forms (job-forms) keeps the reports in background_job_forms until the job ends."
+        "BackgroundJobs.forms (job-forms) keeps the reports in background_job_forms until the job ends, with the time when a send started and how it ended."
       ],
       "roots": ["apps/agent/src/prepared-form"],
       "docs": [
         "docs/areas/browser.md",
         "docs/decisions/0158-form-actions-of-the-browser.md"
+      ]
+    },
+    {
+      "id": "form-send",
+      "purpose": [
+        "The Form Card and the one send of a Prepared Form. It is the same for each kind of form, and no model takes part after the tap.",
+        "offer_form makes the code card (form-card, form-offer), and complete_form_details keeps a missing detail of the Profile or asks the Owner one time.",
+        "sendForm repeats the saved path (repeat-path), compares the page with the card (form-check), types the held values, compares again, claims the send, clicks one time, and reads the result (result-page).",
+        "BackgroundJobs.forms.claimSend is the one lock: only the run that sets send_started_at clicks.",
+        "settleSend writes the outcome, the message of code (send-texts), and a new card after a change. settleLostSend does the same after a restart, and it never clicks."
+      ],
+      "roots": ["apps/agent/src/form-send"],
+      "docs": [
+        "docs/areas/browser.md",
+        "docs/decisions/0161-the-one-send-of-a-form.md"
       ]
     },
     {

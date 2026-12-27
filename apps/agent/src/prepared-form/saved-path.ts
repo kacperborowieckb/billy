@@ -1,8 +1,9 @@
 import { Schema } from "effect";
 
 import { elementKinds } from "../browser/browser-look.ts";
-import type { BrowserElement } from "../browser/browser-look.ts";
+import type { BrowserElement, BrowserLook } from "../browser/browser-look.ts";
 import type { BrowserStep } from "../browser/browser-step.ts";
+import { isBareDay, monthShownIn } from "./month-shown.ts";
 
 const SavedElementSchema = Schema.Struct({
   kind: Schema.Literals(elementKinds),
@@ -17,6 +18,7 @@ const SavedStepSchema = Schema.Union([
   Schema.TaggedStruct("Click", {
     element: SavedElementSchema,
     stopsSending: Schema.optionalKey(Schema.Literal(true)),
+    month: Schema.optionalKey(Schema.String),
   }),
   Schema.TaggedStruct("Type", {
     element: SavedElementSchema,
@@ -59,6 +61,11 @@ export const savedElementOf = (
   };
 };
 
+export const numberOfSaved = (
+  { kind, name, occurrence }: SavedElement,
+  elements: readonly BrowserElement[]
+) => elements.filter(isLike({ kind, name }))[occurrence]?.number;
+
 export const isSameSavedElement = (
   one: SavedElement | undefined,
   other: SavedElement | undefined
@@ -68,9 +75,14 @@ export const isSameSavedElement = (
   one.name === other.name &&
   one.occurrence === other.occurrence;
 
+const monthOfDay = ({ name }: SavedElement, text: string) => {
+  const month = isBareDay(name) ? monthShownIn(text) : undefined;
+  return month === undefined ? {} : { month };
+};
+
 export const savedStepOf = (
   step: BrowserStep,
-  elements: readonly BrowserElement[]
+  { elements, text }: Pick<BrowserLook, "elements" | "text">
 ): SavedStep | undefined => {
   switch (step._tag) {
     case "Open":
@@ -78,7 +90,12 @@ export const savedStepOf = (
     case "Back": {
       return step;
     }
-    case "Click":
+    case "Click": {
+      const element = savedElementOf(elements, step.element);
+      return element === undefined
+        ? undefined
+        : { ...step, element, ...monthOfDay(element, text) };
+    }
     case "Type":
     case "Choose": {
       const element = savedElementOf(elements, step.element);
