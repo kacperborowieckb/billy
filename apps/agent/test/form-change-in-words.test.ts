@@ -521,6 +521,36 @@ describe("A change in words before the tap", { timeout: 60_000 }, () => {
     ).toContain("Goal: one hour later");
   });
 
+  it("does not end the errand with a text about the old form while no form holds the new words", async () => {
+    const oldPlan = "It is the table for two. Tap the card above.";
+    const ownerId = await startErrand(9916, [
+      ...firstOffer,
+      step(finishJobToolName, { result: oldPlan }),
+      ...forThree(2),
+    ]);
+    await cardNumber(1);
+    await passWords(9916, { text: "three people", answer: "I ask." });
+    const second = await cardNumber(2);
+    expect(second.text).toContain("People: 3");
+    expect(await cardStates(ownerId)).toEqual(["withdrawn", "pending"]);
+    expect(sentTexts()).not.toContain(oldPlan);
+    expect(lastJobPrompt()).toContain("no form holds them yet");
+  });
+
+  it("ends the errand with a text after the job was asked one time", async () => {
+    const nothingFits = "No table for three is free tomorrow.";
+    const ownerId = await startErrand(9917, [
+      ...firstOffer,
+      step(finishJobToolName, { result: nothingFits }),
+      step(finishJobToolName, { result: nothingFits }),
+    ]);
+    await cardNumber(1);
+    await passWords(9917, { text: "three people", answer: "I ask." });
+    await waitForText(nothingFits);
+    await waitForJobEnd(ownerId);
+    expect(shownCards()).toHaveLength(1);
+  });
+
   it("offers the same form again when the words change nothing in it, and ends with no message after a refusal", async () => {
     const ownerId = await startErrand(9909, [
       ...firstOffer,

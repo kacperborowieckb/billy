@@ -4,6 +4,7 @@ import type { DraftApproval } from "../approval/pending-approvals.ts";
 import { makeProposalToolName } from "../approval/proposal-tool-names.ts";
 import type { ModelReply } from "../model-gateway/model-gateway.ts";
 import type { ModelStep } from "../model-gateway/model-step.ts";
+import { withoutCodeStatuses } from "./code-status-text.ts";
 import { holdsOnlyStubs } from "./stub-reply.ts";
 
 interface ReplyOfTurn {
@@ -23,7 +24,7 @@ const textOfMessage = (message: ModelMessage) => {
 };
 
 const textOfStep = (step: ModelStep) =>
-  step.responseMessages.map(textOfMessage).join("").trim();
+  withoutCodeStatuses(step.responseMessages.map(textOfMessage).join("")).trim();
 
 const offersWithText = (step: ModelStep) => {
   const text = textOfStep(step);

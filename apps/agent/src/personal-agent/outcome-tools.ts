@@ -20,6 +20,7 @@ import { ToolPlacement } from "../model-gateway/tool-host.ts";
 import type { RunHold } from "../own-work/held-run.ts";
 import { ownerAskingOf } from "./approval-step.ts";
 import type { ApprovalAsking } from "./approval-step.ts";
+import { withoutCodeStatuses } from "./code-status-text.ts";
 import {
   failedModelCall,
   reachedStepLimit,
@@ -214,7 +215,10 @@ export const generateWithOutcomeTools = Effect.fnUntraced(
           .pipe(Effect.orDie))
       );
       const reply = withWrittenOutcomeCalled(
-        generated.reply,
+        {
+          ...generated.reply,
+          text: withoutCodeStatuses(generated.reply.text),
+        },
         tools,
         defaultReaction
       );
@@ -265,9 +269,9 @@ export const generateWithOutcomeTools = Effect.fnUntraced(
       };
       if (calls.length === 0) {
         const end = yield* endWithoutCallOf(reply.text, run);
-        const rejection = rejectionOf(reply.text, end);
+        const rejection = rejectionOf(generated.reply.text, end);
         if (rejection !== undefined) {
-          rejectedStubReplies.push(reply.text);
+          rejectedStubReplies.push(generated.reply.text);
           earlier = withoutReplyText(steps);
           if (rejectedStubReplies.length > stubReplyRetries) {
             return unusableReply(records, { reply, steps: earlier }, rejection);

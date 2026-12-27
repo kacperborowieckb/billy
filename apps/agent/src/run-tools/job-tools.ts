@@ -31,6 +31,7 @@ import {
   waitUntilToolName,
 } from "../background-job/wait-until-tool.ts";
 import { refusalWhileFormWaits } from "../background-job/waits-for-form.ts";
+import { refusalOfFirstFinishBeforeNewForm } from "../background-job/words-without-form.ts";
 import { runBrowserTaskToolName } from "../browser-task/browser-task-names.ts";
 import { browserTaskTool } from "../browser-task/browser-task-tool.ts";
 import {
@@ -311,12 +312,16 @@ export const stepTools: readonly ToolDeclaration[] = [
         pageResearchOf(run)
       );
       const textRefusalOf = refusalOfFirstTextBesideForms();
+      const newWordsRefusalOf = refusalOfFirstFinishBeforeNewForm(
+        scope.newestWords
+      );
       return finishJobTool((finished) =>
         Effect.gen(function* refusalOfFinish() {
           const made = yield* backgroundJobs.madeForOwner(scope.jobId);
           const refusal =
             (yield* refusalWhileFormWaits(run.services, scope)) ??
             refusalOfFinished(finished, made) ??
+            newWordsRefusalOf(finished, made.forms) ??
             textRefusalOf(finished, made.forms);
           return refusal === undefined
             ? yield* pageRefusalOf

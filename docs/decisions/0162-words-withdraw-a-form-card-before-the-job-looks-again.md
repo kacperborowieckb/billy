@@ -17,6 +17,7 @@ Issue [#1260](https://github.com/kacperborowieckb/billy/issues/1260), part of th
 7. **A changed form starts from the last one.** The input `form.changes` has the number of a form. Code gives the browser the page where that form started and what it holds. The goal is the new words of the Owner, and code sets it. The model needs to write no URL and no goal. Words that hold a contact value or are too long are not used as the goal, and the gate then checks the goal of the model as before. When the model leaves the number out and its goal is not in the words of the Owner, code takes the last ready form that does not hold the new words. In a real run the first look failed, and the model then tried again with its own goal and no number, so the gate refused it and the errand ended.
 8. **Words during a tapped send wait for its end.** The inbox handles one Event at a time, so code reads the words after the send. When the send made a new card for the same plan, the words withdraw that card.
 9. **New words are those that no ready form holds yet.** A step can read words and make no form. The next step gets them again together with later words.
+10. **A job does not end with a text while no form holds the new words.** Code refuses the first such `finish_job`. In a real run the job read "three people", made no new look, and told the Owner to tap the card that the words had withdrawn. (Added on 2026-12-27 by [#1278](https://github.com/kacperborowieckb/billy/issues/1278).)
 
 ## Reasons
 

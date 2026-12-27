@@ -1,18 +1,12 @@
 import type { ModelMessage } from "ai";
 
 import { conversationEntryOf } from "../approval/approval-status.ts";
+import { codeStatusTextOf } from "./code-status-text.ts";
 import type { ConversationRow } from "./conversation.ts";
 
-export const codeStatusOpening = "(Card status that code wrote, not you:";
-
-export const codeStatusTextOf = (entry: string) =>
-  `${codeStatusOpening} ${entry})`;
-
 export const codeStatusMessageOf = (message: ModelMessage): ModelMessage =>
-  message.role === "assistant" &&
-  typeof message.content === "string" &&
-  !message.content.startsWith(codeStatusOpening)
-    ? { ...message, content: codeStatusTextOf(message.content) }
+  message.role === "assistant" && typeof message.content === "string"
+    ? { role: "user", content: codeStatusTextOf(message.content) }
     : message;
 
 export const approvalStatusRowOf = (

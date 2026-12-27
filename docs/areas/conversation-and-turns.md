@@ -112,6 +112,8 @@ Only the main Conversation defers ([#982](https://github.com/kacperborowieckb/bi
 
 ### Stub replies
 
+A copied card status in a reply is cut out by code before the reply is sent and stored (`code-status-text.ts`). The rest of the reply stays. A reply that holds only card statuses follows the rules below.
+
 - A reply that holds only Stubs is never sent and never stored. Code drops its text, keeps the tool calls that ran, and runs the model step again.
 - After `maxStubReplyRetries` (2) retries, the Turn ends as a failed model call with the honest failure text. Each retry counts against the step limit.
 - The Trace records each refused text in `rejectedStubReplies`.
@@ -285,7 +287,7 @@ A planned miss is a cache miss of step 1 that code knows the reason for: `no_ear
 - The request sends each row that is not compacted, with no window. Only Compaction shortens the history. No message is dropped one at a time.
 - A Turn reads the history one time, at its start. A Turn that runs again after a reset reads it again, with its steps from Turn progress.
 - The request sends no thinking of earlier Turns. The stored rows keep it, but the provider binds a signed thinking block to the content before it, and the Owner context block at the start of the request changes when the time zone, the Identity Preset, or the Profile changes. A Claude route refuses an old block after such a change with HTTP 400 ([#793](https://github.com/kacperborowieckb/billy/issues/793)). The steps that a Turn kept before a restart lose it too, because the restart builds a new Owner context block. Inside one model call, the steps keep their thinking for the tool loop. A Claude route accepts a tool call with no thinking in front of it.
-- An Approval line (an answered, expired, or withdrawn Pending Approval) is an appended `approval_status` row. The line of an `untrusted` Pending Approval names only its id, the tool, and the status. Code stores the bare line and adds the marker when it reads the row for a model request: "(Card status that code wrote, not you: <line>)", so the model does not take it as its own words, also for rows stored before #645; the system prompt says never to repeat, claim, or apologize for card statuses and Receipt lines ([#645](https://github.com/kacperborowieckb/billy/issues/645)).
+- An Approval line (an answered, expired, or withdrawn Pending Approval) is an appended `approval_status` row. The line of an `untrusted` Pending Approval names only its id, the tool, and the status. Code stores the bare line and adds the marker when it reads the row for a model request: "(Card status that code wrote, not the Owner and not you: <line>)", so the model does not take it as its own words, also for rows stored before #645. The model gets the row with the role `user`: a provider joins two assistant messages in a row, so with the role `assistant` the status stands at the end of the reply before it, and the model copies that form ([#1278](https://github.com/kacperborowieckb/billy/issues/1278)). The system prompt says never to repeat, claim, or apologize for card statuses and Receipt lines ([#645](https://github.com/kacperborowieckb/billy/issues/645)).
 
 ### The stored form
 

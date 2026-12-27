@@ -43,6 +43,7 @@ export class PressNotShown extends Data.TaggedError("PressNotShown")<{
 export interface AfterPress {
   readonly messages: readonly string[];
   readonly firstIndex?: number;
+  readonly seenMessages?: number | undefined;
   readonly workerUrl: URL;
   readonly secrets: {
     readonly TELEGRAM_WEBHOOK_SECRET: string;
@@ -59,7 +60,7 @@ export interface AfterPress {
   readonly fakeMcp: { readonly calls: () => readonly string[] } | undefined;
 }
 
-const sentLine = ({ text, buttons = [] }: FakeTelegramMessage) =>
+export const sentLine = ({ text, buttons = [] }: FakeTelegramMessage) =>
   `Telegram sendMessage: "${text}"${buttons.map((button) => ` [${button.text}]`).join("")}`;
 
 const waitForNewMessage = Effect.fnUntraced(function* waitForNewMessage(
@@ -199,7 +200,7 @@ export const sendAfterPress = Effect.fnUntraced(function* sendAfterPress(
     fakeMcp,
   } = afterPress;
   const lines: string[] = [];
-  let shown = fakes.sentTelegramMessages().length;
+  let shown = afterPress.seenMessages ?? fakes.sentTelegramMessages().length;
   let stepStart = shown;
   let pressedAt: number | undefined;
   for (const [position, text] of messages.entries()) {

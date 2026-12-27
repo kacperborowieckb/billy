@@ -1,8 +1,9 @@
 import type { ModelStep } from "../model-gateway/model-step.ts";
+import { withoutCodeStatuses } from "./code-status-text.ts";
 import { toolPartsOf } from "./turn-record.ts";
 
 export const stubOnlyReplyReason =
-  "The model sent only history Stubs in place of a reply";
+  "The model sent only history Stubs or card statuses in place of a reply";
 
 const stubPatterns = [
   /\{\s*"removed"\s*:\s*"\[Input removed from the history\]"\s*\}/gu,
@@ -18,7 +19,7 @@ const linesAroundStubs = [
 const letterOrDigit = /[\p{L}\p{N}]/u;
 
 export const holdsOnlyStubs = (text: string) => {
-  let rest = text;
+  let rest = withoutCodeStatuses(text);
   for (const pattern of stubPatterns) {
     rest = rest.replaceAll(pattern, "");
   }
