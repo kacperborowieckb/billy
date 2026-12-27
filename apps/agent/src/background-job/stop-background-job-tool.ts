@@ -1,8 +1,10 @@
-import { Effect, Schema } from "effect";
+import { Effect, Option, Schema } from "effect";
 
 import { targetArguments } from "../approval/deciding-values.ts";
+import type { RepliedJobsOf } from "../form-send/replied-form-cards.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import type { AgentTool } from "../model-gateway/agent-tool.ts";
+import type { Burst } from "../personal-agent/burst.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type { RecordedToolServices } from "../personal-agent/recorded-tool.ts";
 import { spokenChange, spokenNameOf } from "../receipt/spoken-change.ts";
@@ -24,6 +26,9 @@ export const severalJobsToStopNote =
 export const noJobToStopNote =
   "No such Background Job runs now, so code stopped nothing. Tell the Owner that this work is already over.";
 
+export const otherJobRepliedNote =
+  "The Owner replied to the card of another job, so code stopped nothing. repliedJobIds holds the job of that card. Stop that one, or ask the Owner which one they mean.";
+
 const StopBackgroundJobInput = Schema.Struct({
   jobId: Schema.optionalKey(
     Schema.String.pipe(
@@ -39,6 +44,7 @@ type StopInput = typeof StopBackgroundJobInput.Type;
 type JobToStop =
   | { readonly _tag: "Found"; readonly job: RunningJob }
   | { readonly _tag: "None" }
+  | { readonly _tag: "OtherReplied"; readonly jobIds: readonly string[] }
   | { readonly _tag: "Several" };
 
 export type StopJob = (
@@ -48,12 +54,24 @@ export type StopJob = (
 
 interface StopJobServices extends RecordedToolServices, RunningJobsServices {
   readonly stopJob: StopJob;
+  readonly repliedJobsOf: RepliedJobsOf;
+  readonly burst: Option.Option<Burst>;
 }
 
 const jobToStopOf = (
   running: readonly RunningJob[],
-  { jobId }: StopInput
+  repliedJobIds: readonly string[],
+  { jobId: namedJobId }: StopInput
 ): JobToStop => {
+  if (
+    namedJobId !== undefined &&
+    repliedJobIds.length > 0 &&
+    !repliedJobIds.includes(namedJobId)
+  ) {
+    return { _tag: "OtherReplied", jobIds: repliedJobIds };
+  }
+  const jobId =
+    namedJobId ?? (repliedJobIds.length === 1 ? repliedJobIds[0] : undefined);
   const [job, ...others] =
     jobId === undefined
       ? running
@@ -74,6 +92,8 @@ export const stopBackgroundJobTool = ({
   backgroundJobs,
   ownerTimeZone,
   stopJob,
+  repliedJobsOf,
+  burst,
   eventId,
   progress,
   redactor,
@@ -96,8 +116,19 @@ export const stopBackgroundJobTool = ({
       change: changing("stop of a Background Job"),
       runsOutsideTransaction: true,
       resolve: (input) =>
-        backgroundJobs.running.pipe(
-          Effect.map((running) => jobToStopOf(running, input)),
+        Effect.all([
+          backgroundJobs.running,
+          Option.match(burst, {
+            onNone: () => Effect.succeed<readonly string[]>([]),
+            onSome: (messages) =>
+              Effect.map(repliedJobsOf(messages), (replied) => [
+                ...new Set(replied.values()),
+              ]),
+          }),
+        ]).pipe(
+          Effect.map(([running, repliedJobIds]) =>
+            jobToStopOf(running, repliedJobIds, input)
+          ),
           Effect.mapError(
             () => new ToolFailed({ message: jobNotStoppedMessage })
           )
@@ -123,6 +154,14 @@ export const stopBackgroundJobTool = ({
       work: Effect.fnUntraced(function* stopChosenJob(target) {
         if (target._tag === "None") {
           return nothingStopped;
+        }
+        if (target._tag === "OtherReplied") {
+          return {
+            stopped: false,
+            changed: false,
+            note: otherJobRepliedNote,
+            repliedJobIds: target.jobIds,
+          };
         }
         if (target._tag === "Several") {
           return {

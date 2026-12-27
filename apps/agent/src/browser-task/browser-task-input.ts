@@ -50,6 +50,14 @@ export const FormTaskInput = Schema.Struct({
   ...lookUpFields,
   form: Schema.optionalKey(
     Schema.Struct({
+      changes: Schema.optionalKey(
+        Schema.Int.pipe(
+          Schema.annotate({
+            description:
+              "The number of a form of this job, when new words of the Owner change what it holds. Code starts the browser where that form started, tells it what the form holds, and gives it the new words of the Owner as the goal. Then leave startUrl out.",
+          })
+        )
+      ),
       text: Schema.optionalKey(
         Schema.String.pipe(
           Schema.check(

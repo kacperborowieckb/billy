@@ -3,13 +3,14 @@ import { DateTime } from "effect";
 import type { CodeOfferChoice } from "../approval/code-offer.ts";
 import type { ContactDetail } from "../contact-details/contact-details.ts";
 import type { PreparedForm } from "../prepared-form/prepared-form.ts";
-import { formCardOf, whyNoCardFor } from "./form-card.ts";
+import { formCardOf, longestCard, whyNoCardFor } from "./form-card.ts";
 
 export interface FormsToOffer {
   readonly formNumber: number;
   readonly forms: readonly PreparedForm[];
   readonly details: readonly ContactDetail[];
   readonly until: DateTime.Utc;
+  readonly earlierSends: readonly string[];
 }
 
 export interface FormOffer {
@@ -35,12 +36,17 @@ export const formOfferOf = ({
   forms,
   details,
   until,
+  earlierSends,
 }: FormsToOffer): FormOffer | undefined => {
   const card = formCardOf(forms, details);
-  return card === undefined
+  if (card === undefined) {
+    return undefined;
+  }
+  const cardText = [...earlierSends, card.text].join("\n\n");
+  return cardText.length > longestCard
     ? undefined
     : {
-        cardText: card.text,
+        cardText,
         choices: forms.map((form, option) => {
           const name = card.labels[option] ?? `Option ${option + 1}`;
           return {

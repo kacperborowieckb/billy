@@ -47,7 +47,7 @@ const preparesForms = (origin: JobOrigin) => {
   return canPrepare === true;
 };
 
-const formRule = `When the Owner wants to book, to order an appointment, or to write to a public form, call ${runBrowserTaskToolName} with form. It brings the form to its last step and sends nothing. Give the exact day, time, number of people, and other wishes of the Owner in the goal. When the Owner leaves a choice open, such as an evening with no time, say so in the goal and ask for up to three options: they come on one card. Put a text for the form only in form.text. When the form is ready, call ${offerFormToolName} with its number and end the step with ${keepWorkingToolName}: the Owner gets a card, and one tap sends the form. Code writes each message about the form, also the answer of the site, so say nothing about it yourself. When code can make no card, the result is only [{"form": 1}], with the number that the tool gave. Add a text only for something that is not about the form. Nothing is booked or sent before the tap.`;
+const formRule = `When the Owner wants to book, to order an appointment, or to write to a public form, call ${runBrowserTaskToolName} with form. It brings the form to its last step and sends nothing. Give the exact day, time, number of people, and other wishes of the Owner in the goal. When the Owner leaves a choice open, such as an evening with no time, say so in the goal and ask for up to three options: they come on one card. Put a text for the form only in form.text. When the form is ready, call ${offerFormToolName} with its number and end the step with ${keepWorkingToolName}: the Owner gets a card, and one tap sends the form. Code writes each message about the form, also the answer of the site, so say nothing about it yourself. When code can make no card, the result is only [{"form": 1}], with the number that the tool gave. Add a text only for something that is not about the form. Nothing is booked or sent before the tap. New words of the Owner withdraw the open card, also when they come before a tap. When they change the wish, prepare the form again: call ${runBrowserTaskToolName} with the number of the last form as form.changes. Code then gives the browser the new words and what that form holds. Then offer the new form: each change needs a new card. When the last form still fits the words, offer it again with its number. When nothing fits, say what is free near it. When the Owner no longer wants it, the result is only the last form, and code sends no message.`;
 
 const comparisonPageRule = `When it compares several things on several facts, make a page of it before you finish (${billyPagesToolName}, a source of kind research), because a person cannot compare them in a long message. Put the link of each thing on the page. Then the message is only your conclusion in one or two sentences. Else write the result as the message to the Owner.`;
 
@@ -153,13 +153,23 @@ const startLinesOf = (origin: JobOrigin, start: JobStartContext) => [
   ...forwardAndFileLinesOf(start),
 ];
 
-const steeringLinesOf = (steering: readonly string[]) =>
-  steering.length === 0
-    ? []
-    : [
-        "Messages that the Owner sent to this job while it runs, in their own words, oldest first:",
-        ...steering,
-      ];
+const newWordsHeading =
+  "New words of the Owner since the last step. The forms below have the older words in them already, so change the last plan only by these:";
+
+const steeringLinesOf = (
+  steering: readonly string[],
+  readBefore: number | undefined
+) => {
+  if (steering.length === 0) {
+    return [];
+  }
+  const newWords = readBefore === undefined ? [] : steering.slice(readBefore);
+  return [
+    "Messages that the Owner sent to this job while it runs, in their own words, oldest first:",
+    ...steering.slice(0, steering.length - newWords.length),
+    ...(newWords.length === 0 ? [] : [newWordsHeading, ...newWords]),
+  ];
+};
 
 export interface SteeredJob extends BackgroundJob {
   readonly steering: readonly string[];
@@ -191,6 +201,7 @@ interface JobContextParts {
   readonly waitLines?: readonly string[];
   readonly partLines?: readonly string[];
   readonly formLines?: readonly string[];
+  readonly earlierWords?: number;
   readonly goalLines?: readonly string[];
 }
 
@@ -206,6 +217,7 @@ export const jobContextText = ({
   waitLines = [],
   partLines = [],
   formLines = [],
+  earlierWords = 0,
   goalLines = [],
 }: JobContextParts) =>
   [
@@ -213,7 +225,10 @@ export const jobContextText = ({
     currentTime,
     ...startLinesOf(origin, start),
     ...goalLines,
-    ...steeringLinesOf(steering),
+    ...steeringLinesOf(
+      steering,
+      formLines.length === 0 ? undefined : earlierWords
+    ),
     ...(workLog === undefined ? [] : [workLog]),
     "Job notepad:",
     notepad ?? emptyNotepad,
@@ -231,6 +246,7 @@ interface JobTurnInput {
   readonly waitLines: readonly string[];
   readonly partLines: readonly string[];
   readonly formLines: readonly string[];
+  readonly earlierWords: number;
   readonly goalLines: readonly string[];
 }
 
@@ -243,6 +259,7 @@ export const jobTurnMessages = Effect.fnUntraced(function* jobTurnMessages(
     waitLines,
     partLines,
     formLines,
+    earlierWords,
     goalLines,
   }: JobTurnInput
 ) {
@@ -270,6 +287,7 @@ export const jobTurnMessages = Effect.fnUntraced(function* jobTurnMessages(
       waitLines,
       partLines,
       formLines,
+      earlierWords,
       goalLines,
     }),
   };

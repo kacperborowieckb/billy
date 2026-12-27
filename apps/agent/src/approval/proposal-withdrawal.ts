@@ -1,6 +1,7 @@
 import { Option } from "effect";
 import type { DateTime } from "effect";
 
+import { isFormCard } from "../form-send/form-approvals.ts";
 import { closureOf } from "./approval-status.ts";
 import type { Closure } from "./approval-status.ts";
 import { isBatch, isProposal } from "./pending-approval.ts";
@@ -14,7 +15,7 @@ export interface WithdrawalRequest {
 export type WithdrawalRefusal = "not_an_open_proposal" | Closure;
 
 export const isWithdrawable = (approval: PendingApproval) =>
-  isProposal(approval) || isBatch(approval);
+  !isFormCard(approval) && (isProposal(approval) || isBatch(approval));
 
 export const withdrawalRefusalOf = (
   approval: Option.Option<PendingApproval>,

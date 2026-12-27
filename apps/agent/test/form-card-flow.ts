@@ -72,10 +72,10 @@ export const offerForm = (form: number, more: object = {}) =>
 export const endQuietly = (form: number) =>
   step(finishJobToolName, { result: [{ form }] });
 
-const bookingFacts = (time: string) => [
+export const bookingFacts = (time: string, people = "2") => [
   { kind: "date", quote: dateLineOf(date) },
   { kind: "time", quote: `Time: ${time}` },
-  { kind: "people", quote: "People: 2" },
+  { kind: "people", quote: `People: ${people}` },
   { kind: "place", quote: "Place: Under the Oak, 5 Long Street" },
   { kind: "price", quote: "Price: 40 zł for each person" },
 ];
@@ -159,9 +159,11 @@ export const startFormJob = async (
   {
     details = ownerDetails,
     prepare = () => Promise.resolve(),
+    goal = "Do it on the site",
   }: {
     readonly details?: Readonly<Partial<Record<ContactDetailName, string>>>;
     readonly prepare?: (ownerId: string) => Promise<unknown>;
+    readonly goal?: string;
   } = {}
 ) => {
   const ownerId = await addOwner(telegramUserId);
@@ -172,9 +174,7 @@ export const startFormJob = async (
     { callTool: startBackgroundJobToolName, input: {} },
     { say: "I am on it." },
   ]);
-  await telegramWebhook(
-    textUpdate({ fromUserId: telegramUserId, text: "Do it on the site" })
-  );
+  await telegramWebhook(textUpdate({ fromUserId: telegramUserId, text: goal }));
   return ownerId;
 };
 
@@ -265,5 +265,15 @@ export const bookingCard = (changed: Partial<typeof bookingCardFacts> = {}) => {
   ].join("\n");
 };
 
-export const write = (telegramUserId: number, text: string) =>
-  telegramWebhook(textUpdate({ fromUserId: telegramUserId, text }));
+export const write = (
+  telegramUserId: number,
+  text: string,
+  replyToMessageId?: number
+) =>
+  telegramWebhook(
+    textUpdate({
+      fromUserId: telegramUserId,
+      text,
+      ...(replyToMessageId === undefined ? {} : { replyToMessageId }),
+    })
+  );

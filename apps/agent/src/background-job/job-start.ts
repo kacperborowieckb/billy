@@ -23,11 +23,14 @@ const forwardTextOf = (event: OwnerMessageEvent) => {
   return typeof content === "string" ? content : "";
 };
 
-export const ownWordsOf = (burst: Burst): Option.Option<string> => {
-  const ownWords = burst
+export const ownMessagesOf = (burst: Burst) =>
+  burst
     .filter((event) => !isForward(event))
-    .map(({ text }) => text.trim())
-    .filter((text) => text !== "");
+    .map(({ eventId, text }) => ({ eventId, text: text.trim() }))
+    .filter(({ text }) => text !== "");
+
+export const ownWordsOf = (burst: Burst): Option.Option<string> => {
+  const ownWords = ownMessagesOf(burst).map(({ text }) => text);
   return ownWords.length === 0
     ? Option.none()
     : Option.some(ownWords.join("\n"));

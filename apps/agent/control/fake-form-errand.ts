@@ -29,6 +29,9 @@ const click = (element = 0) => ["click", { element }] as const;
 
 const firstDayNumber = /\[(?<number>\d+)\] \d{1,2}(?= \[|$)/mu;
 
+const goalOn = (page: string) =>
+  /^Goal: (?<goal>.*)$/mu.exec(page)?.groups?.["goal"] ?? "";
+
 const factLine = /^(?<label>Date|Time|People|Place|Price|Terms): .+$/gmu;
 
 const kindOfLabel: Readonly<Record<string, string>> = {
@@ -40,11 +43,15 @@ const kindOfLabel: Readonly<Record<string, string>> = {
   Terms: "cancellation",
 };
 
+const openPageLabel = "The page as it is now:";
+
 const factsOn = (page: string) =>
-  [...page.matchAll(factLine)].map(([quote, label = ""]) => ({
-    kind: kindOfLabel[label],
-    quote,
-  }));
+  [...page.slice(page.indexOf(openPageLabel)).matchAll(factLine)].map(
+    ([quote, label = ""]) => ({
+      kind: kindOfLabel[label],
+      quote,
+    })
+  );
 
 const formMoveOf = (page: string) => {
   const frame = numberOf(page, frameName);
@@ -68,6 +75,24 @@ const formMoveOf = (page: string) => {
   ] as const;
 };
 
+const timeToChoose = (page: string) => {
+  const held = /Time: (?<hour>\d{2}):00;/u.exec(page)?.groups?.["hour"];
+  if (held === undefined) {
+    return "19:00";
+  }
+  const hour = Number(held) + (goalOn(page).includes("one hour later") ? 1 : 0);
+  return `${hour}:00`;
+};
+
+const peopleToChoose = (page: string) => {
+  const held = /People: (?<count>\d);/u.exec(page)?.groups?.["count"] ?? "2";
+  const people = goalOn(page).includes("three people") ? "3" : held;
+  const select = numberOf(page, "People");
+  return select === undefined || page.includes(`"${people}" (selected)`)
+    ? undefined
+    : (["choose_option", { element: select, option: people }] as const);
+};
+
 const nothingFound = ["finish", { result: "not_found" }] as const;
 
 export const formMoveOn = (page: string) => {
@@ -77,6 +102,10 @@ export const formMoveOn = (page: string) => {
       return click(numberOf(page, "Book a table"));
     }
     case "Book a table": {
+      const people = peopleToChoose(page);
+      if (people !== undefined) {
+        return people;
+      }
       return click(
         numberOf(page, "Show free times") ??
           Number(firstDayNumber.exec(page)?.groups?.["number"] ?? 0)
@@ -84,7 +113,7 @@ export const formMoveOn = (page: string) => {
     }
     case "Free times": {
       return click(
-        numberOf(page, "19:00") ?? numberOf(page, "icon arrow right")
+        numberOf(page, timeToChoose(page)) ?? numberOf(page, "icon arrow right")
       );
     }
     case "Your table": {
@@ -132,34 +161,40 @@ const formErrandInputOf = (form: string, text: string | undefined) => ({
   form: text === undefined ? {} : { text },
 });
 
-const formNumber = 1;
+const formLinePattern = /^- form (?<number>\d+): (?<state>.*)$/gmu;
 
-const isSettled = (jobContext: string) =>
-  jobContext.includes("Code told the Owner.");
+const newWordsPattern =
+  /^New words of the Owner since the last step\..*\n(?<words>[^\n]+)$/mu;
 
-const isReady = (jobContext: string) =>
-  jobContext.includes(`- form ${formNumber}: ready, not sent`);
+const lastFormIn = (jobContext: string) => {
+  const last = [...jobContext.matchAll(formLinePattern)].at(-1)?.groups;
+  return {
+    number: Number(last?.["number"] ?? 0),
+    state: last?.["state"] ?? "",
+  };
+};
 
 const finishJob = (result: unknown) => ["finish_job", { result }] as const;
 
-const placesForm = finishJob([{ form: formNumber }]);
+const placesForm = (form: number) => finishJob([{ form }]);
 
-const offersForm = ["offer_form", { form: formNumber }] as const;
-
-const nextAfterOffer = (offered: string | undefined) => {
+const nextAfterOffer = (form: number, offered: string | undefined) => {
   if (offered === undefined) {
-    return offersForm;
+    return ["offer_form", { form }] as const;
   }
   if (offered.includes("complete_form_details")) {
-    return [
-      "complete_form_details",
-      { form: formNumber, fromProfile: [] },
-    ] as const;
+    return ["complete_form_details", { form, fromProfile: [] }] as const;
   }
   return offered.includes("finish_job")
-    ? placesForm
+    ? placesForm(form)
     : (["keep_working", { notepad: "The card waits." }] as const);
 };
+
+const changeInputOf = (changes: number, jobContext: string) => ({
+  goal: newWordsPattern.exec(jobContext)?.groups?.["words"] ?? "",
+  locale: "en-GB",
+  form: { changes },
+});
 
 export interface FakeFormJob {
   readonly jobContext: string;
@@ -174,20 +209,29 @@ export const formJobMoveOf = ({
   text,
   results,
 }: FakeFormJob) => {
-  if (isSettled(jobContext)) {
-    return placesForm;
+  const last = lastFormIn(jobContext);
+  if (last.state.includes("Code told the Owner.")) {
+    return placesForm(last.number);
   }
-  if (isReady(jobContext)) {
-    return nextAfterOffer(results.at(-1));
+  if (last.state.startsWith("ready, not sent")) {
+    return nextAfterOffer(last.number, results.at(-1));
   }
   const [browserResult, ...later] = results;
   if (browserResult === undefined) {
-    return ["run_browser_task", formErrandInputOf(form, text)] as const;
+    return [
+      "run_browser_task",
+      last.number === 0
+        ? formErrandInputOf(form, text)
+        : changeInputOf(last.number, jobContext),
+    ] as const;
   }
-  if (!browserResult.includes('"form":')) {
+  const prepared = /"form":(?<number>\d+)/u.exec(browserResult)?.groups?.[
+    "number"
+  ];
+  if (prepared === undefined) {
     return finishJob("The browser prepared no form.");
   }
   return browserResult.includes("offer_form")
-    ? nextAfterOffer(later.at(-1))
-    : placesForm;
+    ? nextAfterOffer(Number(prepared), later.at(-1))
+    : placesForm(Number(prepared));
 };

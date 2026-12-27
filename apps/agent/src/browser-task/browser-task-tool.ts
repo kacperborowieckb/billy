@@ -42,6 +42,7 @@ import type { BrowserTaskOutput } from "./browser-task-output.ts";
 import type { BrowserTaskGoal } from "./browser-task-prompt.ts";
 import type { BrowserTaskQueue } from "./browser-task-queue.ts";
 import type { BrowserTaskResult } from "./browser-task-result.ts";
+import { withFormToChange, withGoalOfChange } from "./form-to-change.ts";
 import { runBrowserTask } from "./run-browser-task.ts";
 
 export const browserTaskFailedMessage =
@@ -93,6 +94,7 @@ export interface BrowserTaskScope {
   readonly eventId: string;
   readonly deadlineAtMillis: number;
   readonly ownerWords: string;
+  readonly newestWords: string;
   readonly isJobRunning: Effect.Effect<boolean>;
   readonly isJobMoneySpent: Effect.Effect<boolean>;
   readonly onMessageWaits: () => void;
@@ -106,8 +108,9 @@ const knownUrlsOf = ({ goal, startUrl }: TaskInput) => [
 ];
 
 const browseRequestIn =
-  (ownerWords: string) =>
-  (input: TaskInput): BrowseRequest => {
+  ({ ownerWords, newestWords }: BrowserTaskScope) =>
+  (given: TaskInput): BrowseRequest => {
+    const input = withGoalOfChange(given, newestWords);
     const urlsOfOwner = urlsInText(ownerWords);
     return {
       urlsToFind: knownUrlsOf(input).filter(
@@ -304,16 +307,24 @@ export const browserTaskTool = (
         : lookUpDescription,
       inputSchema: scope.preparesForms ? FormTaskInput : BrowserTaskInput,
       callClass: "Read",
-      browseRequestOf: browseRequestIn(scope.ownerWords),
+      browseRequestOf: browseRequestIn(scope),
       hasExternalEffect: true as const,
       failureMessage: browserTaskFailedMessage,
-      work: Effect.fnUntraced(function* work(input) {
-        yield* refusedWhenPrivate(input.goal, privateQueryRefusalOf);
-        const task = yield* taskGoalOf(
-          { ownerTimeZone, contactDetails },
-          input,
-          scope.sendsPictures
+      work: Effect.fnUntraced(function* work(given) {
+        yield* refusedWhenPrivate(given.goal, privateQueryRefusalOf);
+        const { input, lastPlan } = yield* withFormToChange(
+          backgroundJobs,
+          scope.jobId,
+          withGoalOfChange(given, scope.newestWords)
         );
+        const task = {
+          ...(yield* taskGoalOf(
+            { ownerTimeZone, contactDetails },
+            input,
+            scope.sendsPictures
+          )),
+          lastPlan,
+        };
         const kept = keptPicturesOf(backgroundJobs, scope, task);
         const result = yield* runBrowserTask({
           task,

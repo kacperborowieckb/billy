@@ -18,6 +18,7 @@ import type { PreparedForm } from "../prepared-form/prepared-form.ts";
 import type { CardServices, JobStep } from "../run-tools/tool-declaration.ts";
 import { lastMinuteOfLocalDay } from "../time/local-day.ts";
 import { instantOfLocalDueTime } from "../time/local-due-time.ts";
+import { earlierSendTextsOf, isToldForm } from "./form-lines.ts";
 import { formOfferOf, noCardReasonOf, tooLongReason } from "./form-offer.ts";
 import {
   completeFormDetailsToolName,
@@ -131,11 +132,12 @@ const offerOf = Effect.fnUntraced(function* offerOf(
   if (row === undefined) {
     return yield* refuse(`This job has no form with the number ${formNumber}.`);
   }
-  if (row.sendOutcome !== null || row.sendStartedAt !== null) {
+  if (isToldForm(row)) {
     return yield* refuse(
       `The Owner tapped this form already and has the message about it. End with ${finishJobToolName} and [{"form": ${formNumber}}]: code then says nothing twice.`
     );
   }
+  yield* notReached(backgroundJobs.forms.offerAgain(row));
   const forms = formsOfReport(row.report);
   if (forms.length === 0) {
     return yield* refuse(
@@ -168,7 +170,15 @@ const offerOf = Effect.fnUntraced(function* offerOf(
     );
   }
   const until = end.value;
-  const offer = formOfferOf({ formNumber, forms, details: known, until });
+  const offer = formOfferOf({
+    formNumber,
+    forms,
+    details: known,
+    until,
+    earlierSends: earlierSendTextsOf(
+      yield* notReached(backgroundJobs.forms.ofJob(jobId))
+    ),
+  });
   if (offer === undefined) {
     return yield* refuse(
       `Code can make no card, because ${tooLongReason}. ${finishWithLinkHint(formNumber)}`

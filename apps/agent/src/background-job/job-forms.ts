@@ -36,6 +36,13 @@ const isForm = ({ jobId, formNumber }: FormKey) =>
     eq(backgroundJobForms.formNumber, formNumber)
   );
 
+const isNotSent = (jobId: string, formNumbers: readonly number[]) =>
+  and(
+    eq(backgroundJobForms.jobId, jobId),
+    inArray(backgroundJobForms.formNumber, [...formNumbers]),
+    isNull(backgroundJobForms.sendStartedAt)
+  );
+
 const nowIso = Effect.map(DateTime.now, DateTime.formatIso);
 
 export const jobFormsOf = (
@@ -89,6 +96,28 @@ export const jobFormsOf = (
 
   const remove = (key: FormKey) =>
     database.delete(backgroundJobForms).where(isForm(key));
+
+  const withdraw = (jobId: string, formNumbers: readonly number[]) =>
+    database
+      .update(backgroundJobForms)
+      .set({ sendOutcome: "withdrawn" })
+      .where(
+        and(
+          isNotSent(jobId, formNumbers),
+          isNull(backgroundJobForms.sendOutcome)
+        )
+      );
+
+  const offerAgain = ({ jobId, formNumber }: FormKey) =>
+    database
+      .update(backgroundJobForms)
+      .set({ sendOutcome: null })
+      .where(
+        and(
+          isNotSent(jobId, [formNumber]),
+          eq(backgroundJobForms.sendOutcome, "withdrawn")
+        )
+      );
 
   const askOwner = (key: FormKey, message: JobMessage) =>
     database.transaction(() =>
@@ -215,6 +244,8 @@ export const jobFormsOf = (
   return {
     keep,
     remove,
+    withdraw,
+    offerAgain,
     ofJob,
     byKey,
     askOwner,

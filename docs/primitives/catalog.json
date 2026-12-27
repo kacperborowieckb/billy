@@ -512,12 +512,14 @@
         "offer_form makes the code card (form-card, form-offer), and complete_form_details keeps a missing detail of the Profile or asks the Owner one time.",
         "sendForm repeats the saved path (repeat-path), compares the page with the card (form-check), types the held values, compares again, claims the send, clicks one time, and reads the result (result-page).",
         "BackgroundJobs.forms.claimSend is the one lock: only the run that sets send_started_at clicks.",
-        "settleSend writes the outcome, the message of code (send-texts), and a new card after a change. settleLostSend does the same after a restart, and it never clicks."
+        "settleSend writes the outcome, the message of code (send-texts), and a new card after a change. settleLostSend does the same after a restart, and it never clicks.",
+        "form-approvals finds the Form Cards among the Pending Approvals with their job and their forms, and replied-form-cards finds the job of the card that a message of the Owner replies to (decision 0162)."
       ],
       "roots": ["apps/agent/src/form-send"],
       "docs": [
         "docs/areas/browser.md",
-        "docs/decisions/0161-the-one-send-of-a-form.md"
+        "docs/decisions/0161-the-one-send-of-a-form.md",
+        "docs/decisions/0162-words-withdraw-a-form-card-before-the-job-looks-again.md"
       ]
     },
     {
@@ -1158,7 +1160,7 @@
       "id": "browser-task",
       "purpose": [
         "The Browser Task: run_browser_task, a Read tool of a Job Turn, runs one goal on public sites as a loop of look and move over the Browser Engine, and gives one result: found, not_found, blocked, needs_owner, or failed.",
-        "With the input form, form-errand brings a public form to its last step: prepare_form gives a Prepared Form (the prepared-form primitive), and hand_over gives a stop with its reason.",
+        "With the input form, form-errand brings a public form to its last step: prepare_form gives a Prepared Form (the prepared-form primitive), and hand_over gives a stop with its reason. form.changes names a form of the job: form-to-change gives the browser its start page and what it holds, so the goal is only the new words of the Owner.",
         "run-browser-task is the loop over the state of browser-task-state, browser-moves holds the closed moves of the model, page-view makes the one text of a look that the model reads, with the number of each element at its place, step-text names a step in the history, browser-task-result holds the outcomes and the reasons, and browser-task-model makes one background_job model call for each move.",
         "browser-task-control ends a task at a Stop, at a reached Owner Cost Limit or cost limit of its job, and at the deadline of the wait. No count of moves ends a task: task-progress ends it after browserTaskMaxMovesWithNothingNew moves in a row that brought nothing new. browser-task-queue lets one task of the Owner run at a time, and a Forget ends each task through it. The machine time of each session writes one browser_task Usage row.",
         "step-class gives each step the class look, look with sending stopped (the safe click), or commit from the element of the last look. A step is a look only when code knows that it has no lasting effect, and the model can only make it stricter. look-only-session is the only way from the loop to the engine: it refuses each commit step, and it adds stopsSending to a safe click.",
@@ -1707,6 +1709,7 @@
         "forgetJobsOfSubjects forgets the jobs of forgotten Goal Plans, Schedules, and watches in the Forget transaction, and outsideHeldJobsIn keeps back the messages of own jobs in the pause.",
         "jobStatesSection puts the running jobs of the Owner and the last ended job of the recent chat into the Turn Context Block of each Owner message Turn, with no text of a job.",
         "message_background_job is a Read tool of the Owner message Turn: code passes the Owner's own words of the Burst to one running job (the given job id, or the only running job that the Owner asked for) as a row of background_job_steering, and the next Job Turn reads every steering message of that job in its fixed context with the Trust Level owner; a job that has ended or was stopped gets a plain refusal and nothing changes.",
+        "steerJobForOwner is the one way of words into a job: one transaction keeps each message and withdraws the open Form Cards of the job (withdraw-form-cards), and then a job with a form wakes. A step that ends after new words came shows no Form Card and does not end the job (decision 0162).",
         "BackgroundJobs keeps one job row for each job (job id, Owner Id, origin, status, Workflow instance id, start context, Trust Level and its facts, notepad, steps done) and starts the Workflow instance through JobWorkflows, the port of the Workflow binding.",
         "The Personal Agent serves BackgroundJobsPort as an RpcTarget: openJobTurn checks the Owner Cost Limit, the daily Budget, and then the job limits, then gives the fixed context, a Tool Host, and a JobTurnTarget that records Usage under the Model Task background_job, adds the time of the Job Turn to the job, and finishes the Job Turn. At the daily Budget (job-budget-wait.ts), a job of a Scheduled Task or a goal waits for the next local day with no place and no question, and the alarm wakes it (decision 0136).",
         "The engine does not know the tools of a Job Turn: the facts of a job give the Job Turn tool set (the run-tools primitive): Recall and queries (Notes, find_files, read_file, run_script), search_web, find_mcp_tools, call_mcp_tool with the call class of each call, read_file_pages (a PDF by page range, also over the 30-page File limit), save_job_file (a text File of the job), run_browser_task (the browser-task primitive), start_part (the job-part primitive), the change tools set_schedule, capture_note, close_open_loop, change_routine (only a draft log), and triggers (only an offer and the list), and the outcome tools keep_working (the new notepad), wait_until (a Wait), and finish_job (the result).",

@@ -17,6 +17,12 @@ export const waitsAfterStep = Effect.fnUntraced(function* waitsAfterStep(
   jobId: string,
   stepNumber: number
 ) {
+  const { forms, steering } = yield* BackgroundJobs;
+  const isFormErrand = (yield* forms.ofJob(jobId)).length > 0;
+  if (isFormErrand && (yield* steering.hasNewWords(jobId))) {
+    const calls = yield* callsOfJob(jobId, stepNumber);
+    return waitsForOwner(calls.filter(({ sendsForm }) => sendsForm));
+  }
   const callsOfStep = yield* callsOfJobStep(jobId, stepNumber);
   if (waitsForOwner(callsOfStep.filter(({ startsPart }) => !startsPart))) {
     return true;

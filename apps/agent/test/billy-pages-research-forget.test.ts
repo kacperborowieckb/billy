@@ -58,7 +58,10 @@ const steersWithWish = async (userId: number, ownerId: string) => {
   });
   scriptModel([
     { callTool: captureNoteToolName, input: { text: wish } },
-    { callTool: messageBackgroundJobToolName, input: {} },
+    {
+      callTool: messageBackgroundJobToolName,
+      input: { withMessageBefore: false },
+    },
     { say: "The job knows it." },
   ]);
   await say(

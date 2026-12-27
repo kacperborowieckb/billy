@@ -81,8 +81,8 @@ The rule for each run of Billy, decided in [decision 0133](../decisions/0133-any
 - **One job.** The input is the job id, from the start call or from `list_background_jobs`. With no id, code takes the only running job; with no running job or more than one, the model gets a plain answer, and nothing changes.
 - **A Goal Job** takes steering as each other job. With no id, it counts as a running job.
 - **An ended job** (`done`, `failed`, `stopped`, or `forgotten`) takes no words, and nothing changes. The answer tells the model to start a new job when the words answer or correct the ended one, or ask again for work that ended with no result, else to say plainly that the job is over.
-- **Storage.** Each steering message is a row of `background_job_steering` (job id, Event id of the Turn, text, time). The Event id keys the row, so a replayed call adds no second row.
-- **The next Job Turn reads it.** The fixed context lists every steering message of the job, oldest first, after the goal, as the Owner's words with the Trust Level `owner`: they have no Untrusted Content marks. They do not change the Trust Level of the job, so an `untrusted` job stays `untrusted`. A Job Turn that runs when the message arrives does not see it; the next one does. A job that waits for a tap reads it after the tap. A job in a [Wait](#the-wait) wakes and reads it.
+- **Storage.** Each message of the Owner is a row of `background_job_steering` (job id, Event id of the message, text, time, and the step that read it). The Event id keys the row, so a replayed call adds no second row, and a Turn that starts again with one more message adds only that message.
+- **The next Job Turn reads it.** The fixed context lists every steering message of the job, oldest first, after the goal, as the Owner's words with the Trust Level `owner`: they have no Untrusted Content marks. They do not change the Trust Level of the job, so an `untrusted` job stays `untrusted`. A Job Turn that runs when the message arrives does not see it; the next one does. A job that waits for a tap reads it after the tap, but a job with a [Form Card](browser.md#a-change-in-words-before-the-tap) wakes at once: code withdraws the card first. A job in a [Wait](#the-wait) wakes and reads it.
 - **Not consent.** A steering message gives no Owner words to the gate. Each call that is not `Read` or `Blocked` still waits for a tap, unless the Undoable rule or a Grant under the rule of a run without Owner words lets it run.
 - **At the end.** Code deletes the steering rows when the job ends, when the Owner stops it, and in the Forget step of the job.
 
@@ -292,7 +292,7 @@ Decided in [decision 0113](../decisions/0113-standing-permission-over-typed-effe
 
 - A crash while a message is sent leaves it in the state `sending`, and code does not send it again when no part was sent yet. After the first part, code sends the rest 5 minutes later. A message with a card is sent again 5 minutes after a send that did not end, so it can arrive twice, and its card opens once. Code arms the alarm for the retry before it sends, and the hourly check of a waiting job tries it too; Quiet Hours hold it as any job message.
 - The 7 days of a job card count from the draft, not from the send. A card held by Quiet Hours expires that much sooner.
-- A steering message does not wake a job that waits for a tap or for "Keep going". The job reads it after the tap.
+- A steering message does not wake a job that waits for "Keep going" or for a tap on a card that is not a Form Card. The job reads it after the tap.
 - The steering messages of a job have no count or size limit beyond the length of the Owner's messages. The job cost cap bounds what they cost in the Job Turns.
 - A Job Turn that crashes before it ends adds no job time; its retry does.
 - The Stop button of a "Keep going?" message stays after a "Keep going" tap.

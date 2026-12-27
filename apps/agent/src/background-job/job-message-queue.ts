@@ -1,3 +1,4 @@
+import { and, eq, inArray } from "drizzle-orm";
 import { DateTime, Effect } from "effect";
 
 import type { TrustLevel } from "../notes/note.ts";
@@ -51,5 +52,27 @@ export const jobMessageQueueOf = (
       answersTap,
     });
   });
+
+export const takeBackCardMessagesOf =
+  (database: AgentStorage["Service"]["database"]) =>
+  (jobId: string, approvalsEventIds: readonly string[]) =>
+    database.transaction(() =>
+      Effect.gen(function* takeBackCardMessages() {
+        const ofCards = and(
+          eq(backgroundJobMessages.jobId, jobId),
+          eq(backgroundJobMessages.kind, "cards"),
+          inArray(backgroundJobMessages.approvalsEventId, [
+            ...approvalsEventIds,
+          ])
+        );
+        yield* database
+          .delete(backgroundJobMessages)
+          .where(and(ofCards, eq(backgroundJobMessages.answersTap, false)));
+        yield* database
+          .update(backgroundJobMessages)
+          .set({ kind: "form", approvalsEventId: null })
+          .where(ofCards);
+      })
+    );
 
 export type InsertJobMessage = ReturnType<typeof jobMessageQueueOf>;

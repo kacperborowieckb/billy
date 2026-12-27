@@ -22,6 +22,7 @@ export interface JobTurnScope {
   readonly eventId: string;
   readonly deadlineAtMillis: number;
   readonly ownerWords: string;
+  readonly newestWords: string;
   readonly trustLevel: () => TrustLevel;
   readonly isJobRunning: Effect.Effect<boolean>;
   readonly isJobMoneySpent: Effect.Effect<boolean>;
