@@ -125,6 +125,37 @@ describe("The page that the queue holds", () => {
     );
   });
 
+  it("says why a page closed, and nothing when a wanted turn takes it", () => {
+    const { seen, entry } = pageOfJob();
+    const closes: string[] = [];
+    const told: PageToHold = {
+      ...entry,
+      whenClosed: (why) =>
+        Effect.sync(() => {
+          closes.push(why);
+        }),
+    };
+    return run(
+      Effect.gen(function* tellsWhy() {
+        const queue = yield* heldInQueue(told);
+        yield* TestClock.adjust(holdMillis);
+        expect(closes).toEqual(["hold_ended"]);
+        yield* heldInQueue(told);
+        yield* Effect.scoped(queue.turn(isOfJob));
+        yield* TestClock.adjust(holdMillis);
+        expect(closes).toEqual(["hold_ended"]);
+        yield* heldInQueue(told);
+        yield* Effect.scoped(queue.turn(noHeldPage));
+        yield* TestClock.adjust("2 seconds");
+        expect(closes).toEqual(["hold_ended", "closed"]);
+        yield* heldInQueue(told);
+        seen.isJobRunning = false;
+        yield* TestClock.adjust("2 seconds");
+        expect(closes).toEqual(["hold_ended", "closed", "closed"]);
+      })
+    );
+  });
+
   it("closes when the job cannot be read", () => {
     const { seen, entry } = pageOfJob();
     return run(

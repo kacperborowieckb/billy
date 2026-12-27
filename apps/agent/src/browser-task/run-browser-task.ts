@@ -323,7 +323,10 @@ const browseFrom = Effect.fnUntraced(function* browseFrom(
 ) {
   if (Option.isSome(held)) {
     const { page, shows } = held.value;
-    if (yield* takeOverPage(state, page, shows)) {
+    if (
+      shows._tag === "PreparedForm" &&
+      (yield* takeOverPage(state, page, shows))
+    ) {
       return yield* browseOn(state, request, {
         getPage: Effect.acquireRelease(
           Effect.succeed(page),

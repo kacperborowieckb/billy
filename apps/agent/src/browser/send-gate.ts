@@ -21,7 +21,7 @@ const partsOfPage: ReadonlySet<string> = new Set([
 
 const shortestValue = 4;
 
-const signsOf = (text: string) =>
+export const signsOf = (text: string) =>
   text.toLowerCase().replaceAll(/[^\p{Letter}\p{Number}]+/gu, "");
 
 const decoded = (text: string) => {
@@ -77,6 +77,10 @@ export class SendGate {
   constructor(hold: ValueHold, keptRequests: ReadonlySet<string>) {
     this.#hold = hold;
     this.#kept = keptRequests;
+  }
+
+  get asked(): ReadonlySet<string> {
+    return this.#asked;
   }
 
   get hasSent() {

@@ -3,7 +3,11 @@ import type { ContactDetailName } from "../contact-details/contact-detail-names.
 import { joinedWords, stopTexts } from "../prepared-form/form-message.ts";
 import type { PreparedForm } from "../prepared-form/prepared-form.ts";
 import type { FormChange } from "./form-check.ts";
-import type { SendOutcomeName, SendResult } from "./send-outcome.ts";
+import type {
+  AnsweredSend,
+  SendOutcomeName,
+  SendResult,
+} from "./send-outcome.ts";
 
 type SentForm = Pick<PreparedForm, "host" | "url" | "text" | "facts">;
 
@@ -14,7 +18,7 @@ const shortText = 100;
 const clipped = (text: string) =>
   text.length > shortText ? `${text.slice(0, shortText)}...` : text;
 
-const saidOf = (lines: readonly string[]) =>
+export const saidOf = (lines: readonly string[]) =>
   quoted(lines.map((line) => line.replace(/[.:;,]$/u, "")).join(". "));
 
 const changeTextOf = ({ was, now }: FormChange) => {
@@ -31,9 +35,12 @@ const changesTextOf = (changes: readonly FormChange[]) =>
     ? "the form is different now"
     : joinedWords(changes.map(changeTextOf));
 
+export const pageSaysText = (lines: readonly string[]) =>
+  lines.length === 0 ? [] : [`The page says ${saidOf(lines)}.`];
+
 export const sentTextOf = (
-  { host, url }: SentForm,
-  answer: Extract<SendResult, { readonly _tag: "Answered" }>["answer"],
+  { host }: Pick<SentForm, "host">,
+  answer: AnsweredSend["answer"],
   lines: readonly string[]
 ) => {
   switch (answer) {
@@ -47,13 +54,10 @@ export const sentTextOf = (
         ? `Your request is at ${host}. It is not booked until the place confirms it.`
         : `Your request is at ${host}. It is not booked until the place confirms it: ${saidOf(lines)}.`;
     }
-    case "asks_code": {
-      return `I sent it, but ${host} asks for a code that it sent to you, so nothing is confirmed yet. I cannot enter the code. Ask the place, or do it again yourself: ${url}`;
-    }
     case "unconfirmed": {
       return [
         `I sent it one time, but ${host} did not confirm it, so I do not know if it worked.`,
-        ...(lines.length === 0 ? [] : [`The page says ${saidOf(lines)}.`]),
+        ...pageSaysText(lines),
         "Look for a mail or a message from the place, or ask there, before you send it again.",
       ].join(" ");
     }
@@ -68,7 +72,10 @@ export const doItYourselfText = ({ url }: Pick<PreparedForm, "url">) =>
 
 export const notSentTextOf = (
   { host, url }: SentForm,
-  result: Exclude<SendResult, { readonly _tag: "Answered" }>
+  result: Exclude<
+    SendResult,
+    { readonly _tag: "Answered" | "AsksCode" | "CodeNotEntered" }
+  >
 ) => {
   switch (result._tag) {
     case "NotSent": {
@@ -134,7 +141,8 @@ export const formCardsText = "This is ready. Nothing is sent before you tap.";
 export const outcomeWords: Readonly<Record<SendOutcomeName, string>> = {
   confirmed: "sent, and the site confirmed it",
   requested: "sent as a request, and the place confirms it later",
-  asks_code: "sent, but the site asks for a code, so it is not confirmed",
+  asks_code:
+    "sent, and the site sent the Owner a code, so it is not confirmed yet",
   unconfirmed: "sent one time, but it is not confirmed",
   failed: "nothing was sent",
   changed: "nothing was sent, because the form changed",

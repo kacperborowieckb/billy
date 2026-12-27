@@ -9,6 +9,7 @@ import {
   backgroundJobs,
 } from "./background-job-schema.ts";
 import { outsideHeldJobsIn } from "./held-job-messages.ts";
+import { formCodeAlarmsAt } from "./job-form-codes.ts";
 import { jobWaitAlarmsAt } from "./job-waits.ts";
 
 export const jobRetryMinutes = 5;
@@ -64,6 +65,7 @@ export const backgroundJobAlarmAt = Effect.fnUntraced(
       .where(isNotNull(backgroundJobParts.runnerDueAt));
     return earliestOf([
       ...(yield* jobWaitAlarmsAt(database)),
+      ...(yield* formCodeAlarmsAt(database)),
       ...partsToStart.map(({ runnerDueAt }) =>
         Option.fromNullishOr(runnerDueAt).pipe(
           Option.flatMap((dueAt) => DateTime.make(dueAt))

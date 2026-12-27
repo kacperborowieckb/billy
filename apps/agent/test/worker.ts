@@ -37,7 +37,10 @@ import { testAnthropicApiKey } from "./fake-anthropic-api.ts";
 import { fakeChannels } from "./fake-channels.ts";
 import { fakeJobLimits } from "./fake-job-model.ts";
 import { fakeModelProvider } from "./fake-model-provider.ts";
-import { fakeOwnerBrowserLayer } from "./fake-owner-browser.ts";
+import {
+  fakeOwnerBrowser,
+  fakeOwnerBrowserLayer,
+} from "./fake-owner-browser.ts";
 import { fakePagePicturesLayer } from "./fake-page-pictures.ts";
 import {
   fakeBurstWait,
@@ -240,6 +243,9 @@ export class PersonalAgent extends LivePersonalAgent {
     browserLatePageWaitMillis: laterTextAfterMillis + 1000,
     typingRepeatMillis: testTypingRepeatMillis,
     endedJobInstanceDeleteDelayMillis: 200,
+    get browserPageHoldMillis() {
+      return fakeOwnerBrowser.pageHoldMillis;
+    },
     get jobCostCapUsd() {
       return fakeJobLimits.jobCostCapUsd;
     },

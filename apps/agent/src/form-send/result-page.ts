@@ -4,6 +4,7 @@ import type { TextMask } from "../contact-details/contact-detail-mask.ts";
 import { asksForDeposit } from "../prepared-form/form-words.ts";
 import { numberOfSaved } from "../prepared-form/saved-path.ts";
 import type { SavedElement } from "../prepared-form/saved-path.ts";
+import { codeFieldsOf } from "./code-page.ts";
 
 export type PageAnswer =
   | "confirmed"
@@ -63,9 +64,6 @@ const linesOf = ({ title, text }: Pick<BrowserLook, "title" | "text">) => [
   ),
 ];
 
-const asksCode = ({ elements }: BrowserLook) =>
-  elements.some(({ asksFor }) => asksFor === "code");
-
 const asksForMoneyIn = (text: string) =>
   asksForMoney.test(plainWordsOf(text)) || asksForDeposit(text);
 
@@ -98,6 +96,13 @@ export interface SentFrom {
 const matching = (pattern: RegExp) => (line: string) =>
   pattern.test(plainWordsOf(line));
 
+export const saysFailure = (after: BrowserLook, before: BrowserLook) => {
+  const known = new Set(linesOf(before));
+  return linesOf(after).some(
+    (line) => !known.has(line) && matching(failed)(line)
+  );
+};
+
 export const resultOnPage = (
   after: BrowserLook,
   { before, submit, isConfirmedLater, isOnlyText, mask }: SentFrom
@@ -111,7 +116,7 @@ export const resultOnPage = (
     answer: "unconfirmed",
     lines: isErrorPageOfTheBrowser(fresh) ? [] : showable(fresh, mask),
   };
-  if (asksCode(after) && !asksCode(before)) {
+  if (codeFieldsOf(after).length > 0 && codeFieldsOf(before).length === 0) {
     return { answer: "asks_code", lines: [] };
   }
   const isError =

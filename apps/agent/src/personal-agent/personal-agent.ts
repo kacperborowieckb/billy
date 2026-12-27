@@ -73,7 +73,6 @@ import {
   acknowledgePressAtOnce,
   pressNotAcknowledged,
 } from "./press-acknowledgement.ts";
-import { receiveMessage } from "./receive-file-message.ts";
 import { receiveInAgent } from "./receive-in-agent.ts";
 import type { StoreConfirmation } from "./receive-in-agent.ts";
 import { alarmCallback, alarmOptions, moveSdkAlarm } from "./sdk-alarm.ts";
@@ -241,10 +240,9 @@ export class PersonalAgent extends Agent<Env> {
       ? Promise.resolve("access_ended")
       : receiveInAgent(
           {
-            store: () =>
-              this.runtime.runPromise(
-                receiveMessage(this.ownerId, event, file)
-              ),
+            ownerId: this.ownerId,
+            behavior: this.behavior,
+            runForValue: (work) => this.runtime.runPromise(work),
             run: (work) =>
               this.runtime.runPromise(work.pipe(this.withTurnServices)),
             runInBackground: this.workInBackground,
@@ -255,7 +253,6 @@ export class PersonalAgent extends Agent<Env> {
             },
             rearmSchedules: () => this.rearmSchedules(),
             queueTurnWhenDue: () => this.queueTurnWhenDue(),
-            typingRepeatMillis: this.behavior.typingRepeatMillis,
           },
           event,
           file

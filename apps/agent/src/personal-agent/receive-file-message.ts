@@ -56,14 +56,23 @@ const receiveFileMessage = Effect.fnUntraced(function* receiveFileMessage(
   }
   const eventId = yield* eventIdOfFileMessage(ownerId, message);
   const kept = yield* keepFile(message, eventId, file);
-  return yield* receiveEvent(message, { eventId, fileId: kept.fileId });
+  return yield* receiveEvent(message, {
+    file: { eventId, fileId: kept.fileId },
+  });
 });
 
 export const receiveMessage = (
   ownerId: OwnerId,
-  event: Event,
-  file: ReceivedFile | undefined
+  {
+    event,
+    file,
+    isHandledByCode,
+  }: {
+    readonly event: Event;
+    readonly file: ReceivedFile | undefined;
+    readonly isHandledByCode: boolean;
+  }
 ) =>
   file === undefined || event._tag !== "OwnerMessage"
-    ? receiveEvent(event)
+    ? receiveEvent(event, { isHandledByCode })
     : receiveFileMessage(ownerId, event, file);

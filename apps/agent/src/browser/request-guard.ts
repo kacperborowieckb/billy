@@ -72,6 +72,7 @@ export class RequestGuard {
   readonly #kept = new KeptRequests();
   #hold: ValueHold | undefined;
   #openGate: OpenGate | undefined;
+  readonly #sentEarlier = new Set<string>();
   #turn: Promise<void> = Promise.resolve();
 
   private constructor(
@@ -112,13 +113,19 @@ export class RequestGuard {
 
   holdValues(hold: ValueHold) {
     this.#hold = hold;
+    for (const fingerprint of this.#openGate?.gate.asked ?? []) {
+      this.#sentEarlier.add(fingerprint);
+    }
     this.#openGate = undefined;
   }
 
   openGate(hold: ValueHold, beforeSend: () => Promise<void>) {
     const gate = new SendGate(
       hold,
-      this.#kept.refusedAtSend(hold.submitWasLastClick === true)
+      new Set([
+        ...this.#sentEarlier,
+        ...this.#kept.refusedAtSend(hold.submitWasLastClick === true),
+      ])
     );
     this.#openGate = { gate, beforeSend };
     return gate;

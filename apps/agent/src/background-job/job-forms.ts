@@ -255,6 +255,22 @@ export const jobFormsOf = (
       })
     );
 
+  const settleCode = (key: FormKey, outcome: SendOutcomeName) =>
+    database
+      .update(backgroundJobForms)
+      .set({ sendOutcome: outcome })
+      .where(and(isForm(key), eq(backgroundJobForms.sendOutcome, "asks_code")));
+
+  const tell = Effect.fnUntraced(function* tell(
+    jobId: string,
+    message: JobMessage
+  ) {
+    const job = yield* jobThatIsKept(jobId);
+    if (job !== undefined) {
+      yield* insertMessage(jobId, { ...message, ...job, answersTap: true });
+    }
+  });
+
   return {
     keep,
     remove,
@@ -267,6 +283,8 @@ export const jobFormsOf = (
     jobsThatAsked,
     claimSend,
     settleSend,
+    settleCode,
+    tell,
   };
 };
 

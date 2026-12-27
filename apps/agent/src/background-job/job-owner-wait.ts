@@ -31,7 +31,10 @@ export const waitsAfterStep = Effect.fnUntraced(function* waitsAfterStep(
     backgroundJobs: yield* BackgroundJobs,
     contactDetails: yield* ContactDetails,
   };
-  if (yield* waitsForDetailOf(services, jobId)) {
+  if (
+    (yield* waitsForDetailOf(services, jobId)) ||
+    (yield* services.backgroundJobs.formCodes.waitsForCode(jobId))
+  ) {
     return true;
   }
   const parts = yield* (yield* BackgroundJobs).parts.ofJob(jobId);

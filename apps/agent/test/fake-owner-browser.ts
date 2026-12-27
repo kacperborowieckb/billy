@@ -2,6 +2,7 @@ import { Effect, Layer } from "effect";
 
 import { BookingSite } from "../browser-trial/booking-site/booking-site.ts";
 import { fakeBrowserEngine } from "../browser-trial/test-site/fake-browser-engine.ts";
+import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { BrowserEngine } from "../src/browser/browser-engine.ts";
 import type {
   BrowserSession,
@@ -60,6 +61,7 @@ export const fakeOwnerBrowser = {
   mostRunning: 0,
   hourCostUsd: 0,
   maySendForms: true,
+  pageHoldMillis: defaultBehaviorConfig.browserPageHoldMillis,
   dropsAt: undefined as BrowserStep["_tag"] | undefined,
   holdNextStart: () => {
     const { hold, ...held } = newHold();
@@ -88,6 +90,7 @@ export const fakeOwnerBrowser = {
       mostRunning: 0,
       hourCostUsd: 0,
       maySendForms: true,
+      pageHoldMillis: defaultBehaviorConfig.browserPageHoldMillis,
       dropsAt: undefined,
     });
     fakeOwnerBrowser.bookingSite.reset();

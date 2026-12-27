@@ -44,4 +44,9 @@ export const webReadRecords = {
     tappedAt: TimeText,
     outcome: Schema.Literals(sendOutcomeNames),
   },
+  FormCodeEnded: {
+    eventId: IdText,
+    host: ContentText,
+    outcome: Schema.Literals(sendOutcomeNames),
+  },
 } as const;

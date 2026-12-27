@@ -212,9 +212,12 @@ export const personalAgentLayer = (
   ).pipe(Layer.provideMerge(AgentStorage.layer(storage)));
 };
 
+export type PersonalAgentServices = Layer.Success<
+  ReturnType<typeof personalAgentLayer>
+>;
+
 export type AgentWork = Effect.Effect<
   void,
   unknown,
-  | Layer.Success<ReturnType<typeof personalAgentLayer>>
-  | Layer.Success<TurnServices>
+  PersonalAgentServices | Layer.Success<TurnServices>
 >;

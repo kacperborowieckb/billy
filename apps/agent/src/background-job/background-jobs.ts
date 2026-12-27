@@ -18,6 +18,7 @@ import { endedJobInstancesOf } from "./ended-job-instances.ts";
 import { forgottenJobsOf } from "./forgotten-jobs.ts";
 import { InstanceDeleteRetry } from "./instance-delete-retry.ts";
 import { jobAllowanceQueriesOf } from "./job-allowances.ts";
+import { jobFormCodesOf } from "./job-form-codes.ts";
 import { deleteFormsOf, jobFormsOf } from "./job-forms.ts";
 import {
   jobMessageQueueOf,
@@ -85,6 +86,7 @@ const makeBackgroundJobs = (ownerId: OwnerId, behavior: () => BehaviorConfig) =>
     const pictures = takenPicturesOf(database, files);
     const insertMessage = jobMessageQueueOf(database);
     const forms = jobFormsOf(database, insertMessage);
+    const formCodes = jobFormCodesOf(database, forms);
     const madeForOwner = (jobId: string) =>
       Effect.all({
         pictures: pictures.ofJob(jobId),
@@ -394,6 +396,7 @@ const makeBackgroundJobs = (ownerId: OwnerId, behavior: () => BehaviorConfig) =>
       parts,
       pictures,
       forms,
+      formCodes,
       madeForOwner,
       takeBackCardMessages: takeBackCardMessagesOf(database),
       queuePictures: pictureQueueOf(database, pictures, insertMessage),

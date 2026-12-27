@@ -1,12 +1,15 @@
 import type { JobForm } from "../background-job/job-forms.ts";
-import { finishJobToolName } from "../background-job/job-turn-tools.ts";
+import {
+  finishJobToolName,
+  keepWorkingToolName,
+} from "../background-job/job-turn-tools.ts";
 import { planOfReport } from "../browser-task/form-to-change.ts";
 import { markUntrustedContent } from "../notes/note.ts";
 import type { FormReport } from "../prepared-form/prepared-form.ts";
 import type { SendOutcomeName } from "./send-outcome.ts";
 import { earlierSendTextOf, outcomeWords } from "./send-texts.ts";
 
-const hostOfReport = (report: FormReport) =>
+export const hostOfReport = (report: FormReport) =>
   report._tag === "Prepared" ? (report.forms[0]?.host ?? "") : report.host;
 
 type SettledForm = Pick<
@@ -50,6 +53,8 @@ export const settledFormWordsOf = (forms: readonly SettledForm[]) =>
       : [`the form at ${hostOfReport(form.report)}: ${outcomeWords[outcome]}`];
   });
 
+const asksForCode = (form: SettledForm) => outcomeOfForm(form) === "asks_code";
+
 const planLineOf = (report: FormReport) => {
   const plan = planOfReport(report);
   return plan === "" ? "" : ` It holds: ${markUntrustedContent(plan)}`;
@@ -64,6 +69,9 @@ const stateLineOf = (form: SettledForm) => {
   if (outcome === undefined) {
     return `- form ${formNumber}: ${report._tag === "Prepared" ? "ready, not sent." : "stopped before the last step"}${planLineOf(report)}`;
   }
+  if (outcome === "asks_code") {
+    return `- form ${formNumber}: ${outcomeWords.asks_code}. Code asked the Owner for that code and enters it. You never see the code: ask nothing about it, and end the step with ${keepWorkingToolName}.`;
+  }
   return `- form ${formNumber}: ${outcomeWords[outcome]}. Code told the Owner.`;
 };
 
@@ -71,7 +79,7 @@ export const formLinesOf = (forms: readonly SettledForm[]) => [
   ...(forms.length === 0
     ? []
     : ["Forms of this job:", ...forms.map(stateLineOf)]),
-  ...(forms.some(isToldForm)
+  ...(forms.some(isToldForm) && !forms.some(asksForCode)
     ? [
         `The Owner has the message about each form that code told about. Say nothing about it again. When nothing else is left to do, end with ${finishJobToolName} and place only that form: code then sends no message.`,
       ]
