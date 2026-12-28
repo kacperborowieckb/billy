@@ -67,7 +67,7 @@ const manifestUrlOf = (api: AccountApi, { repository, tag }: RegistryImage) =>
 
 const readCatalog = Effect.fnUntraced(function* readCatalog(api: AccountApi) {
   const headers = yield* logInToRegistry(api, "pull");
-  const catalog: Record<string, readonly string[]> = {};
+  const catalog: Record<string, string[]> = {};
   let page: URL | undefined = new URL("/v2/_catalog?tags=true", registryUrl);
   while (page !== undefined) {
     const answer: Effect.Success<ReturnType<typeof fetchText>> =
@@ -77,7 +77,9 @@ const readCatalog = Effect.fnUntraced(function* readCatalog(api: AccountApi) {
     }
     const { repositories } = yield* decodeAnswerText(CatalogSchema, answer);
     for (const [repository, tags] of Object.entries(repositories)) {
-      catalog[repository] = [...(catalog[repository] ?? []), ...tags];
+      const known = catalog[repository] ?? [];
+      known.push(...tags);
+      catalog[repository] = known;
     }
     page = yield* nextPageOf(answer.headers, page);
   }

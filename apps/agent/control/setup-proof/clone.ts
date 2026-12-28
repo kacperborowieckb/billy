@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import nodePath from "node:path";
 import { promisify } from "node:util";
 
@@ -66,11 +66,13 @@ export const putClone = Effect.fnUntraced(function* putClone({
   readonly log: ProofLog;
   readonly report: CleanupReport;
 }) {
-  if (existsSync(folder)) {
-    return yield* new NotOwned({
-      message: `The folder ${folder} exists already, so this run does not own it.`,
-    });
-  }
+  yield* Effect.try({
+    try: () => mkdirSync(folder),
+    catch: () =>
+      new NotOwned({
+        message: `The folder ${folder} exists already, so this run does not own it.`,
+      }),
+  });
   yield* Effect.addFinalizer(() =>
     Effect.sync(() => log.note(`[proof] removing the clone ${folder}`)).pipe(
       Effect.andThen(

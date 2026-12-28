@@ -1,7 +1,7 @@
 import { Schema } from "effect";
 import { Flag } from "effect/cli";
 
-const longestName = 40;
+export const longestName = 40;
 
 const InstanceNameSchema = Schema.String.pipe(
   Schema.check(

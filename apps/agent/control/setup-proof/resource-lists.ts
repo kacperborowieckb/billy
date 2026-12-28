@@ -191,3 +191,12 @@ export const linesNaming = (
       .filter((line) => nameTokens(line).some((token) => names.includes(token)))
       .map((line) => `${kind}: ${line}`)
   );
+
+export const newLines = (
+  before: ResourceLists,
+  after: ResourceLists,
+  kind: string
+): readonly string[] =>
+  withoutAll(after[kind] ?? [], before[kind] ?? []).map(
+    (line) => `${kind}: ${line}`
+  );

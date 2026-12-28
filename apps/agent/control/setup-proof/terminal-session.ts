@@ -4,6 +4,7 @@ import type { ChildProcessWithoutNullStreams } from "node:child_process";
 import { Data, Effect, Schedule } from "effect";
 
 import type { ProofLog } from "./proof-log.ts";
+import { TerminalNotStarted } from "./terminal-not-started.ts";
 
 export class TerminalTimedOut extends Data.TaggedError("TerminalTimedOut")<{
   readonly message: string;
@@ -59,6 +60,7 @@ const startInTerminal = (
     line: "",
     exitCode: undefined as number | undefined,
     lastNoted: "",
+    failure: undefined as string | undefined,
   };
   const note = (line: string) => {
     if (
@@ -81,6 +83,13 @@ const startInTerminal = (
     for (const line of lines.toReversed()) {
       note(line);
     }
+  });
+  child.on("error", (failure) => {
+    state.failure = `The terminal could not run: ${failure.message}`;
+    state.exitCode ??= 1;
+  });
+  child.stdin.on("error", (failure) => {
+    state.failure ??= `The terminal did not take the input: ${failure.message}`;
   });
   child.on("close", (code) => {
     note(state.line);
@@ -167,6 +176,9 @@ export const runInTerminal = <E>({
             ),
         });
         progress.set(reaction, next);
+      }
+      if (state.failure !== undefined) {
+        return yield* new TerminalNotStarted({ message: state.failure });
       }
       if (state.exitCode !== undefined) {
         log.note(`exit code ${state.exitCode}`);

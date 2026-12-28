@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   differenceOf,
   linesNaming,
+  newLines,
   renderDifference,
 } from "./resource-lists.ts";
 
@@ -61,5 +62,17 @@ describe("linesNaming", () => {
     expect(
       linesNaming(lists, ["billy-test-1-agent-ownercomputer-chrome"])
     ).toEqual([]);
+  });
+});
+
+describe("newLines", () => {
+  it("gives the lines of one kind that the first lists do not have", () => {
+    expect(
+      newLines(
+        { "Machine snapshots": ["a (app)"] },
+        { "Machine snapshots": ["a (app)", "b (app-2)"], Queues: ["q"] },
+        "Machine snapshots"
+      )
+    ).toEqual(["Machine snapshots: b (app-2)"]);
   });
 });

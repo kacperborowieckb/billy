@@ -27,6 +27,7 @@ import type { ResourceLists } from "./resource-lists.ts";
 import {
   differenceOf,
   linesNaming,
+  newLines,
   readResourceLists,
   renderDifference,
   renderLists,
@@ -56,6 +57,25 @@ const ownedFoldersOf = (api: AccountApi, instance: string) => [
   nodePath.join(proofFolder, `${instance}.stand-in`),
 ];
 
+const instanceResourceNamesOf = (instance: string) => {
+  const {
+    worker,
+    workflow,
+    database,
+    bucket,
+    containerApplication,
+    imageRepository,
+  } = instanceNamesOf(instance);
+  return [
+    worker,
+    workflow,
+    database,
+    bucket,
+    containerApplication,
+    imageRepository,
+  ];
+};
+
 const refuseWhatIsNotAbsent = ({
   instance,
   before,
@@ -65,22 +85,9 @@ const refuseWhatIsNotAbsent = ({
   readonly before: ResourceLists;
   readonly folders: readonly string[];
 }) => {
-  const {
-    worker,
-    workflow,
-    database,
-    bucket,
-    containerApplication,
-    imageRepository,
-  } = instanceNamesOf(instance);
   const found = [
     ...linesNaming(before, [
-      worker,
-      workflow,
-      database,
-      bucket,
-      containerApplication,
-      imageRepository,
+      ...instanceResourceNamesOf(instance),
       standInNameOf(instance),
     ]),
     ...folders.filter((folder) => existsSync(folder)),
@@ -112,6 +119,8 @@ const endsWell = Effect.fnUntraced(function* endsWell<E, R>(
 });
 
 const reinspectionsOfLeftovers = 2;
+
+const lateListChecks = 6;
 
 const removeInstanceAtTheEnd = ({
   api,
@@ -175,12 +184,14 @@ const runProof = ({
   log,
   report,
   accountFolderExisted,
+  before,
 }: {
   readonly api: AccountApi;
   readonly instance: string;
   readonly log: ProofLog;
   readonly report: CleanupReport;
   readonly accountFolderExisted: boolean;
+  readonly before: ResourceLists;
 }) =>
   Effect.gen(function* runProofEffect() {
     const bot = String(botNumberBase + randomInt(botNumberRange));
@@ -241,7 +252,7 @@ const runProof = ({
     );
     yield* endsWell(
       "The delete",
-      /./u,
+      /is deleted\./u,
       runInTerminal({
         command: ["./billy", "delete", "--name", instance],
         folder,
@@ -254,7 +265,40 @@ const runProof = ({
         log,
       })
     );
+    yield* checkDeleteLeftNothing({ api, instance, before, report });
   }).pipe(Effect.scoped);
+
+const checkDeleteLeftNothing = Effect.fnUntraced(
+  function* checkDeleteLeftNothing({
+    api,
+    instance,
+    before,
+    report,
+  }: {
+    readonly api: AccountApi;
+    readonly instance: string;
+    readonly before: ResourceLists;
+    readonly report: CleanupReport;
+  }) {
+    const left = yield* readResourceLists(api).pipe(
+      Effect.map((after) => [
+        ...linesNaming(after, instanceResourceNamesOf(instance)),
+        ...newLines(before, after, "Machine snapshots"),
+        ...(existsSync(instanceFolderOf(api.account.id, instance))
+          ? [`Local folder: ${instanceFolderOf(api.account.id, instance)}`]
+          : []),
+      ]),
+      Effect.repeat({
+        schedule: Schedule.spaced("5 seconds"),
+        times: lateListChecks,
+        until: (lines) => lines.length === 0,
+      })
+    );
+    if (left.length > 0) {
+      report.add(`./billy delete left: ${left.join("; ")}`);
+    }
+  }
+);
 
 const readListsUntilTheyAreBack = (api: AccountApi, before: ResourceLists) =>
   readResourceLists(api).pipe(
@@ -274,7 +318,9 @@ const proof = Effect.fnUntraced(function* proof(
   );
   const log = createProofLog(nodePath.join(proofFolder, `${instance}.log`));
   const token = yield* logInToCloudflare;
-  const api = yield* openAccount(token, askForAccount);
+  const api = yield* openAccount(token, askForAccount).pipe(
+    retryOnNetworkFailure
+  );
   log.hide(api.account.id);
   log.hide(api.account.name);
   log.note(`[proof] account ${api.account.name}, Instance ${instance}`);
@@ -291,9 +337,12 @@ const proof = Effect.fnUntraced(function* proof(
   });
   const report = createCleanupReport(log);
   const outcome = yield* Effect.exit(
-    runProof({ api, instance, log, report, accountFolderExisted })
+    runProof({ api, instance, log, report, accountFolderExisted, before })
   );
 
+  if (report.problems.length > 0) {
+    log.note(`[proof] left behind:\n${report.problems.join("\n")}`);
+  }
   const { differences } = yield* readListsUntilTheyAreBack(api, before);
   if (differences.length > 0) {
     log.note(`[proof] the lists differ:\n${renderDifference(differences)}`);

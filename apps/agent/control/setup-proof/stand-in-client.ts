@@ -1,5 +1,6 @@
-import { Effect, Option, Schedule, Schema } from "effect";
+import { Effect, Option, Schema } from "effect";
 
+import { untilNewAddressAnswers } from "../setup/instance-connection.ts";
 import { StandInNotReached, retryOnNetworkFailure } from "./network-retry.ts";
 
 const serverErrorStatus = 500;
@@ -42,25 +43,20 @@ const answersWell = (url: string) =>
       const response = await fetch(`${url}${readyCheckPath}`, {
         signal: AbortSignal.timeout(answerTimeoutMillis),
       });
-      return response.status === 200;
+      if (response.status !== 200) {
+        throw new Error(`The status is ${response.status}`);
+      }
     },
-    catch: () =>
-      new StandInNotReached({ message: `${hostOf(url)} is not there.` }),
-  });
-
-const waitsForAddress = {
-  schedule: Schedule.spaced("2 seconds"),
-  times: 90,
-};
+    catch: (failure) =>
+      new StandInNotReached({
+        message: `${hostOf(url)} did not answer with 200 in time. ${String(failure)}`,
+      }),
+  }).pipe(Effect.retry(untilNewAddressAnswers));
 
 export const waitUntilAddressAnswers = Effect.fnUntraced(
   function* waitUntilAddressAnswers(url: string) {
-    let answersInARow = 0;
-    while (answersInARow < consecutiveAnswers) {
-      const isWell = yield* answersWell(url).pipe(
-        Effect.retry(waitsForAddress)
-      );
-      answersInARow = isWell ? answersInARow + 1 : 0;
+    for (let answer = 1; answer <= consecutiveAnswers; answer += 1) {
+      yield* answersWell(url);
       yield* Effect.sleep("1 second");
     }
   }
