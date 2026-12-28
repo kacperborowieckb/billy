@@ -57,12 +57,10 @@ const ownedFoldersOf = (api: AccountApi, instance: string) => [
 ];
 
 const refuseWhatIsNotAbsent = ({
-  api,
   instance,
   before,
   folders,
 }: {
-  readonly api: AccountApi;
   readonly instance: string;
   readonly before: ResourceLists;
   readonly folders: readonly string[];
@@ -91,7 +89,7 @@ const refuseWhatIsNotAbsent = ({
     ? Effect.void
     : Effect.fail(
         new NotOwned({
-          message: `${api.account.name} or this computer has these already, so this run does not own them. Nothing was made.\n${found.join("\n")}`,
+          message: `The account or this computer has these already, so this run does not own them. Nothing was made.\n${found.join("\n")}`,
         })
       );
 };
@@ -287,7 +285,6 @@ const proof = Effect.fnUntraced(function* proof(
     nodePath.dirname(instanceFolderOf(api.account.id, instance))
   );
   yield* refuseWhatIsNotAbsent({
-    api,
     instance,
     before,
     folders: ownedFoldersOf(api, instance),
