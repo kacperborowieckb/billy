@@ -1,11 +1,14 @@
 import { execFile } from "node:child_process";
-import { readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import nodePath from "node:path";
 import { promisify } from "node:util";
 
 import { Data, Effect } from "effect";
 
 import { repositoryRoot } from "../workspace.ts";
+import { settle } from "./cleanup-report.ts";
+import type { CleanupReport } from "./cleanup-report.ts";
+import { NotOwned } from "./not-owned.ts";
 import type { ProofLog } from "./proof-log.ts";
 
 const run = promisify(execFile);
@@ -57,15 +60,27 @@ export const pointCloneAtStandIn = (folder: string, standInUrl: string) =>
 export const putClone = Effect.fnUntraced(function* putClone({
   folder,
   log,
+  report,
 }: {
   readonly folder: string;
   readonly log: ProofLog;
+  readonly report: CleanupReport;
 }) {
+  if (existsSync(folder)) {
+    return yield* new NotOwned({
+      message: `The folder ${folder} exists already, so this run does not own it.`,
+    });
+  }
   yield* Effect.addFinalizer(() =>
-    Effect.sync(() => {
-      log.note(`[proof] removing the clone ${folder}`);
-      rmSync(folder, { recursive: true, force: true });
-    })
+    Effect.sync(() => log.note(`[proof] removing the clone ${folder}`)).pipe(
+      Effect.andThen(
+        settle(
+          report,
+          `The clone ${folder} is not removed`,
+          Effect.try(() => rmSync(folder, { recursive: true, force: true }))
+        )
+      )
+    )
   );
   log.note(`[proof] cloning ${repositoryRoot} into ${folder}`);
   yield* Effect.tryPromise({

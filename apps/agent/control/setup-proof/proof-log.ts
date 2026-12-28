@@ -23,8 +23,12 @@ export const createProofLog = (file: string) => {
     note: (line: string) => {
       const seconds = ((Date.now() - startedAt) / 1000).toFixed(1);
       const text = `${seconds.padStart(secondsWidth)} ${redacted(line)}`;
-      appendFileSync(file, `${text}\n`);
-      console.log(text);
+      try {
+        appendFileSync(file, `${text}\n`);
+        console.log(text);
+      } catch (error) {
+        console.error(`The log could not be written. ${String(error)}`);
+      }
     },
   };
 };

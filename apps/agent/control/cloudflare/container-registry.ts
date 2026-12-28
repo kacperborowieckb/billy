@@ -65,12 +65,9 @@ const isGone = (status: number) => status === 404;
 const manifestUrlOf = (api: AccountApi, { repository, tag }: RegistryImage) =>
   new URL(`/v2/${api.account.id}/${repository}/manifests/${tag}`, registryUrl);
 
-export const listImages = Effect.fnUntraced(function* listImages(
-  api: AccountApi,
-  repository: string
-) {
+const readCatalog = Effect.fnUntraced(function* readCatalog(api: AccountApi) {
   const headers = yield* logInToRegistry(api, "pull");
-  const images: RegistryImage[] = [];
+  const catalog: Record<string, readonly string[]> = {};
   let page: URL | undefined = new URL("/v2/_catalog?tags=true", registryUrl);
   while (page !== undefined) {
     const answer: Effect.Success<ReturnType<typeof fetchText>> =
@@ -79,11 +76,36 @@ export const listImages = Effect.fnUntraced(function* listImages(
       return yield* refusalOf(answer.status, "the list of images");
     }
     const { repositories } = yield* decodeAnswerText(CatalogSchema, answer);
-    const tags = repositories[`${api.account.id}/${repository}`] ?? [];
-    images.push(...tags.map((tag) => ({ repository, tag })));
+    for (const [repository, tags] of Object.entries(repositories)) {
+      catalog[repository] = [...(catalog[repository] ?? []), ...tags];
+    }
     page = yield* nextPageOf(answer.headers, page);
   }
-  return images;
+  return catalog;
+});
+
+export const listImages = Effect.fnUntraced(function* listImages(
+  api: AccountApi,
+  repository: string
+) {
+  const catalog = yield* readCatalog(api);
+  const tags = catalog[`${api.account.id}/${repository}`] ?? [];
+  return tags.map((tag): RegistryImage => ({ repository, tag }));
+});
+
+export const listAllImages = Effect.fnUntraced(function* listAllImages(
+  api: AccountApi
+) {
+  const catalog = yield* readCatalog(api);
+  const accountPrefix = `${api.account.id}/`;
+  return Object.entries(catalog)
+    .filter(([repository]) => repository.startsWith(accountPrefix))
+    .flatMap(([repository, tags]) =>
+      tags.map((tag): RegistryImage => ({
+        repository: repository.slice(accountPrefix.length),
+        tag,
+      }))
+    );
 });
 
 const isDeleted = (status: number) => status >= 200 && status < 300;

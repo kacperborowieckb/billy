@@ -1,5 +1,5 @@
 import { randomInt } from "node:crypto";
-import { rmdirSync } from "node:fs";
+import { existsSync, rmdirSync } from "node:fs";
 import nodePath from "node:path";
 
 import { Cause, Data, Effect, Option, Schedule } from "effect";
@@ -12,15 +12,21 @@ import { exitWithFailureWhen } from "../exit-code.ts";
 import { deleteInstance } from "../instance/delete-instance.ts";
 import { nameQuestion } from "../instance/delete-texts.ts";
 import { instanceFolderOf } from "../instance/instance-folder.ts";
+import { instanceNamesOf } from "../instance/instance-names.ts";
 import { repositoryRoot } from "../workspace.ts";
+import { createCleanupReport, settle } from "./cleanup-report.ts";
+import type { CleanupReport } from "./cleanup-report.ts";
 import { pointCloneAtStandIn, putClone } from "./clone.ts";
+import { LeftBehind } from "./left-behind.ts";
 import { retryOnNetworkFailure } from "./network-retry.ts";
+import { NotOwned } from "./not-owned.ts";
 import { makePerson } from "./person.ts";
 import { createProofLog } from "./proof-log.ts";
 import type { ProofLog } from "./proof-log.ts";
 import type { ResourceLists } from "./resource-lists.ts";
 import {
   differenceOf,
+  linesNaming,
   readResourceLists,
   renderDifference,
   renderLists,
@@ -44,6 +50,52 @@ class ProofStepFailed extends Data.TaggedError("ProofStepFailed")<{
   readonly message: string;
 }> {}
 
+const ownedFoldersOf = (api: AccountApi, instance: string) => [
+  instanceFolderOf(api.account.id, instance),
+  nodePath.join(proofFolder, instance),
+  nodePath.join(proofFolder, `${instance}.stand-in`),
+];
+
+const refuseWhatIsNotAbsent = ({
+  api,
+  instance,
+  before,
+  folders,
+}: {
+  readonly api: AccountApi;
+  readonly instance: string;
+  readonly before: ResourceLists;
+  readonly folders: readonly string[];
+}) => {
+  const {
+    worker,
+    workflow,
+    database,
+    bucket,
+    containerApplication,
+    imageRepository,
+  } = instanceNamesOf(instance);
+  const found = [
+    ...linesNaming(before, [
+      worker,
+      workflow,
+      database,
+      bucket,
+      containerApplication,
+      imageRepository,
+      standInNameOf(instance),
+    ]),
+    ...folders.filter((folder) => existsSync(folder)),
+  ];
+  return found.length === 0
+    ? Effect.void
+    : Effect.fail(
+        new NotOwned({
+          message: `${api.account.name} or this computer has these already, so this run does not own them. Nothing was made.\n${found.join("\n")}`,
+        })
+      );
+};
+
 const listChecksAfterTheRun = 24;
 
 const claimLinkPattern = /start=(?<code>claim_[\w-]{20,})/u;
@@ -61,54 +113,76 @@ const endsWell = Effect.fnUntraced(function* endsWell<E, R>(
   }
 });
 
+const reinspectionsOfLeftovers = 2;
+
 const removeInstanceAtTheEnd = ({
   api,
   instance,
-  log,
+  report,
+  accountFolderExisted,
 }: {
   readonly api: AccountApi;
   readonly instance: string;
-  readonly log: ProofLog;
-}) =>
-  Effect.addFinalizer(() =>
-    deleteInstance({
-      api,
-      instance,
-      folder: instanceFolderOf(api.account.id, instance),
-      askForName: () => Effect.succeed(instance),
-    }).pipe(
-      retryOnNetworkFailure,
-      Effect.tap((isRemoved) =>
-        Effect.sync(() =>
-          log.note(
-            isRemoved
-              ? `[proof] nothing of ${instance} is left`
-              : `[proof] something of ${instance} is left`
-          )
+  readonly report: CleanupReport;
+  readonly accountFolderExisted: boolean;
+}) => {
+  const accountFolder = nodePath.dirname(
+    instanceFolderOf(api.account.id, instance)
+  );
+  return Effect.addFinalizer(() =>
+    settle(
+      report,
+      `The Instance ${instance} is not fully removed`,
+      deleteInstance({
+        api,
+        instance,
+        folder: instanceFolderOf(api.account.id, instance),
+        askForName: () => Effect.succeed(instance),
+      }).pipe(
+        retryOnNetworkFailure,
+        Effect.repeat({
+          schedule: Schedule.spaced("5 seconds"),
+          times: reinspectionsOfLeftovers,
+          until: (isRemoved) => isRemoved,
+        }),
+        Effect.flatMap((isRemoved) =>
+          isRemoved
+            ? Effect.void
+            : Effect.fail(
+                new LeftBehind({
+                  message: "Parts are left, see the lines above.",
+                })
+              )
         )
-      ),
-      Effect.tapCause((cause) =>
-        Effect.sync(() => log.note(`[proof] ${Cause.pretty(cause)}`))
-      ),
-      Effect.ignore,
+      )
+    ).pipe(
       Effect.andThen(
-        Effect.try(() =>
-          rmdirSync(
-            nodePath.dirname(instanceFolderOf(api.account.id, instance))
-          )
-        ).pipe(Effect.ignore)
+        settle(
+          report,
+          `The folder ${accountFolder} is not removed`,
+          Effect.try(() => {
+            if (!accountFolderExisted && existsSync(accountFolder)) {
+              rmdirSync(accountFolder);
+            }
+          })
+        )
       )
     )
   );
+};
 
 const runProof = ({
   api,
   instance,
   log,
+  report,
+  accountFolderExisted,
 }: {
   readonly api: AccountApi;
   readonly instance: string;
   readonly log: ProofLog;
+  readonly report: CleanupReport;
+  readonly accountFolderExisted: boolean;
 }) =>
   Effect.gen(function* runProofEffect() {
     const bot = String(botNumberBase + randomInt(botNumberRange));
@@ -119,11 +193,17 @@ const runProof = ({
       name: standInNameOf(instance),
       configFolder: nodePath.join(proofFolder, `${instance}.stand-in`),
       log,
+      report,
     });
     const folder = nodePath.join(proofFolder, instance);
-    yield* putClone({ folder, log });
+    yield* putClone({ folder, log, report });
     yield* pointCloneAtStandIn(folder, standIn.url);
-    yield* removeInstanceAtTheEnd({ api, instance, log });
+    yield* removeInstanceAtTheEnd({
+      api,
+      instance,
+      report,
+      accountFolderExisted,
+    });
 
     const person = makePerson(standInClientOf(standIn), bot, log);
     const setupReactions = [
@@ -203,13 +283,30 @@ const proof = Effect.fnUntraced(function* proof(
   const before = yield* readResourceLists(api);
   log.note(`[proof] lists before:\n${renderLists(before)}`);
 
-  const outcome = yield* Effect.exit(runProof({ api, instance, log }));
+  const accountFolderExisted = existsSync(
+    nodePath.dirname(instanceFolderOf(api.account.id, instance))
+  );
+  yield* refuseWhatIsNotAbsent({
+    api,
+    instance,
+    before,
+    folders: ownedFoldersOf(api, instance),
+  });
+  const report = createCleanupReport(log);
+  const outcome = yield* Effect.exit(
+    runProof({ api, instance, log, report, accountFolderExisted })
+  );
 
   const { differences } = yield* readListsUntilTheyAreBack(api, before);
   if (differences.length > 0) {
     log.note(`[proof] the lists differ:\n${renderDifference(differences)}`);
   } else {
     log.note("[proof] the lists after the run equal the lists before");
+  }
+  if (report.problems.length > 0) {
+    return yield* new ProofStepFailed({
+      message: `These are left behind, remove them by hand:\n${report.problems.join("\n")}`,
+    });
   }
   if (outcome._tag === "Failure") {
     return yield* new ProofStepFailed({ message: Cause.pretty(outcome.cause) });

@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { differenceOf, renderDifference } from "./resource-lists.ts";
+import {
+  differenceOf,
+  linesNaming,
+  renderDifference,
+} from "./resource-lists.ts";
 
 describe("differenceOf", () => {
   it("is empty when the lists are equal", () => {
@@ -34,5 +38,28 @@ describe("differenceOf", () => {
     expect(differenceOf({ Queues: ["jobs"] }, { Queues: [] })).toEqual([
       { kind: "Queues", added: [], removed: ["jobs"] },
     ]);
+  });
+});
+
+describe("linesNaming", () => {
+  const lists = {
+    "Workers scripts": ["billy-agent", "billy-test-1-agent"],
+    Workflows: ["billy-test-1-background-job (billy-test-1-agent)"],
+    "Container images": ["billy-test-12-agent-ownercomputer-chrome:wrangler-a"],
+  };
+
+  it("finds each line that holds one of the names", () => {
+    expect(
+      linesNaming(lists, ["billy-test-1-agent", "billy-test-1-stand-in"])
+    ).toEqual([
+      "Workers scripts: billy-test-1-agent",
+      "Workflows: billy-test-1-background-job (billy-test-1-agent)",
+    ]);
+  });
+
+  it("does not take a longer name for a shorter one", () => {
+    expect(
+      linesNaming(lists, ["billy-test-1-agent-ownercomputer-chrome"])
+    ).toEqual([]);
   });
 });

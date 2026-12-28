@@ -4,7 +4,7 @@ import type {
   AccountApi,
   AccountFailure,
 } from "../cloudflare/cloudflare-api.ts";
-import { CloudflareRefused } from "../cloudflare/cloudflare-refused.ts";
+import { listAllImages } from "../cloudflare/container-registry.ts";
 import { listContainerApplications } from "../instance/container-application.ts";
 import { retryOnNetworkFailure } from "./network-retry.ts";
 
@@ -105,6 +105,12 @@ const readers: Readonly<
     api
       .read("queues", Schema.Array(QueueSchema))
       .pipe(Effect.map((queues) => queues.map(({ queue_name: name }) => name))),
+  "Container images": (api) =>
+    listAllImages(api).pipe(
+      Effect.map((images) =>
+        images.map(({ repository, tag }) => `${repository}:${tag}`)
+      )
+    ),
   "Machine snapshots": (api) =>
     api
       .readTokenPages("containers/snapshots", SnapshotSchema)
@@ -117,20 +123,12 @@ const readers: Readonly<
       ),
 };
 
-const unreadableLine = (failure: CloudflareRefused) =>
-  `cannot be read: ${failure.status} ${failure.code ?? "no code"}`;
-
 const readList = (
   api: AccountApi,
   read: (api: AccountApi) => Effect.Effect<readonly string[], AccountFailure>
 ) =>
   read(api).pipe(
     retryOnNetworkFailure,
-    Effect.catchIf(
-      (failure): failure is CloudflareRefused =>
-        failure instanceof CloudflareRefused,
-      (failure) => Effect.succeed([unreadableLine(failure)])
-    ),
     Effect.map((lines) => lines.toSorted())
   );
 
@@ -181,3 +179,15 @@ export const renderLists = (lists: ResourceLists) =>
   Object.entries(lists)
     .map(([kind, lines]) => `${kind}: ${lines.length}`)
     .join("\n");
+
+const nameTokens = (line: string) => line.split(/[^a-z0-9-]+/u);
+
+export const linesNaming = (
+  lists: ResourceLists,
+  names: readonly string[]
+): readonly string[] =>
+  Object.entries(lists).flatMap(([kind, lines]) =>
+    lines
+      .filter((line) => nameTokens(line).some((token) => names.includes(token)))
+      .map((line) => `${kind}: ${line}`)
+  );
