@@ -344,7 +344,7 @@ A refusal gives a `not_done` item, as for each other change. A later undo of the
 - The put back Schedule is the same stored row, so its kind, text, next due time, recurrence, origin, and Open Loop links are the stored ones.
 - A `RestorePreference` puts the earlier value back, or removes the stored value when none existed before, so the default applies. For `own_work` it stores `on` in that case, because the time of the resume must stay known ([own-work.md](own-work.md)).
 - The undo of a changed repeating Schedule uses its earlier due time, or the next occurrence of the earlier rule when that time has passed.
-- The undo of the time zone also moves back each Schedule that the change moved, when it is still active, with the same repeat rule, in the new zone. It gets its earlier due time when it did not change since the move and that time did not pass, and else its next occurrence in the earlier zone. A held due time stays. The Brief that the first time zone created stays.
+- The undo of the time zone also moves back each Schedule that the change moved, when it is still active, with the same repeat rule, in the new zone. A moved one-time Reminder gets its earlier due time and zone back. It gets its earlier due time when it did not change since the move and that time did not pass, and else its next occurrence in the earlier zone. A held due time stays. The Brief that the first time zone created stays.
 - The undo of Quiet Hours also moves the Brief back, but only when the change moved it (`briefMoved`). Only a Brief that is still at the changed end moves, to the earlier end (the default end when no value was stored). A Brief that the Owner moved since then stays.
 
 ### When an undo in words waits for the Owner

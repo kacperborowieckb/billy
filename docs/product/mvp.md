@@ -17,7 +17,7 @@ The MVP limits scope, not quality (vision principle 11). Each part in scope is b
 ## User journeys
 
 1. **Invite.** Built. The Operator makes a link in the control CLI. The tester opens it in Telegram, taps `Let's go`, and becomes a new Owner with a separate Personal Agent. The Operator can remove a tester, undo it for 30 days, and after that code deletes the data of the tester. Registration stays closed to everyone else ([Invites](../areas/invites.md)).
-2. **Onboarding.** Built ([#562](https://github.com/kacperborowieckb/billy/issues/562), spec [#566](https://github.com/kacperborowieckb/billy/issues/566)). In the first conversation, Billy asks short questions about the daily rhythm (the time zone only when he has no guess, wake time, work hours, Quiet Hours, the time of the Brief) and offers its voice. The next Briefs each end with one question: first about the Owner's goals and the habits to start or stop, then about the services to connect. Billy saves the answers in the Profile and in Owner Preferences and sets its first Schedules. After onboarding, Billy runs on its own.
+2. **Onboarding.** Built ([#562](https://github.com/kacperborowieckb/billy/issues/562), spec [#1286](https://github.com/kacperborowieckb/billy/issues/1286)). Billy asks one open question about what to take off the Owner's plate. One Turn sets up the goals, the habits, and the Reminders of the answer, and the reply shows each time and default that Billy assumed. Then come the buttons to connect services, a first look at what they hold, and the voice card. Billy asks the city only when no source gives a time zone. After onboarding, Billy runs on its own.
 3. **Capture.** The Owner sends "buy a gift for Ana before Friday" or a link. Billy acknowledges at once, files Notes, links them, and creates a Reminder when the message asks for one.
 4. **Burst.** The Owner sends three messages in five seconds. Billy answers them as one Turn. A later value replaces an earlier one.
 5. **Recall.** The Owner asks "what was the name of the restaurant Tom liked?" Billy answers from its Notes and names the source and date, or says that it does not know.
@@ -42,7 +42,7 @@ The MVP limits scope, not quality (vision principle 11). Each part in scope is b
 - `apps/agent`: one Cloudflare Worker with the Edge, the Directory, the Personal Agent Durable Object, the MCP Hub, and the Telegram Channel.
 - Multi-owner: Directory, Owner Id on all storage, Traces, Usage, and jobs. Registration by invite only.
 - A cost limit for each Owner that covers all Turns, daily and monthly, that only the Operator can change for one Owner, so that the Operator can pay for testers safely ([#561](https://github.com/kacperborowieckb/billy/issues/561), decision [0090](../decisions/0090-owner-cost-limit.md)).
-- Onboarding: goals and habits, daily rhythm, connected services, and the voice card.
+- Onboarding: one open question, the setup of goals, habits, and Reminders in one Turn, connected services with a first look, and the voice card.
 - Capture of text and links only.
 - Memory: Notes in the Personal Agent's SQLite with keyword search, metadata on each Note, Open Loops, and a Profile in every Turn.
 - Journal: append-only, with Tombstones for Forget.
@@ -64,7 +64,7 @@ The MVP limits scope, not quality (vision principle 11). Each part in scope is b
 
 ## Starter Eval set
 
-- Onboarding: the answers become the right Profile entries, Owner Preferences, and Schedules.
+- Onboarding: one answer becomes the right Goal Plans, Routines, and Reminders, and the reply names each with its time.
 - Capture: the right Notes, links, and Reminders from realistic messages.
 - Recall: correct answers with sources, and an honest "I do not know".
 - Burst: merged messages, and a later value replaces an earlier one.

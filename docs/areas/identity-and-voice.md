@@ -15,7 +15,7 @@ The current rules for how Billy sounds: the one character in every message, the 
 ## Place in the request
 
 - The Core Identity is the first part of the system message. The system message is the same for all Owners, so its prefix cache stays valid ([conversation-and-turns.md](conversation-and-turns.md)).
-- The Owner Context Block holds the active Identity Preset: its title, its voice, and its sample, marked as "never a reply to copy". The `witty` sample stays out, because the model repeated its joke word for word; only the card shows it. It holds only the active preset. The next line holds the active Detail Level and what it means.
+- The Owner Context Block holds the active Identity Preset: its title, its voice, and its sample, marked as "never a reply to copy". The `witty` sample stays out, because the model repeated its joke word for word. The model gets it from no other place: only the Owner sees the card text. It holds only the active preset. The next line holds the active Detail Level and what it means.
 - The Owner Context Block also holds the Profile. Each line shows the entry id, the kind, the source, and the text. The prompt tells the model to follow the style rules.
 - The main Conversation and a Side Session both get the Core Identity and the Owner Context Block. So every Turn that writes to the Owner gets the Identity, also a Turn that Billy starts itself.
 - Compaction, Auto-review, the Judge, and the style writer get none of the Identity. Each has its own fixed instructions.
@@ -70,7 +70,7 @@ Each preset is fixed text in code: a title, a voice, and a one-line sample.
 - The description of the tool lists the four voices. It returns the preset, its voice, and whether it changed. The model writes the reply after the change in the returned voice.
 - A call with the preset that is already stored changes nothing and returns `changed: false`. A call when no value is stored always writes the value, also for `friendly`.
 - The change is undoable. The Owner can undo it in words ([receipts-and-undo.md](receipts-and-undo.md)). The gate treats it as an undoable local change ([approvals-and-trust.md](approvals-and-trust.md)).
-- It can be an action of a Choice. Its Approval line is "Sound <Title> from now on, for example "<sample>"" ([proposals.md](proposals.md)).
+- It can be an action of a Choice. Its Approval line is "Sound <Title> from now on". It has no sample, because the model reads this line in the summary of an open or tapped card ([proposals.md](proposals.md)).
 - **Prompt rule.** When the Owner asks in words to change how Billy sounds, for example "be more serious" or "switch to Witty", the model calls `settings` with op `identity_preset` and the preset that fits best.
 - **Prompt rule.** A correction about one detail of the style, such as "no emoji", is a style rule, not a new preset. The model calls `learn_style` for it.
 
@@ -78,21 +78,10 @@ Each preset is fixed text in code: a title, a voice, and a one-line sample.
 
 - Code writes the voice card (`voiceCard` in `onboarding/voice-card.ts`). Its text has the question "how should i sound?", one line for each voice with its title and sample, and the last line: say "shorter" or "more detail" any time. It has one button for each voice, with only the title, and no internal words.
 - The card is a Proposal with a card text ([proposals.md](proposals.md)). Each button has one action of `settings` with op `identity_preset`. The card is a value apart from the tool that sends it, so other code can send it too.
+- **In the onboarding**, code sends the card one time, as the last message ([Onboarding](schedules-and-proactivity.md#onboarding)).
 - The tool `offer_voices` takes no input and sends the card under the reply. Only a main Conversation Turn has it. Its call class is `AlwaysAsk`, and nothing changes before a tap.
 - When the model writes its answer in the step of `offer_voices` and its last step has no text, code sends that answer, as for `make_proposal` ([proposals.md](proposals.md)).
-
-### Onboarding offer
-
-- The Owner Context Block holds the line "The Owner has not picked an Identity." only when all of these are true:
-  - no Identity Preset is stored;
-  - no Choice Proposal with an action of `settings` with op `identity_preset` exists, in any state. An offer from before the tool `settings` counts too;
-  - the Turn is in the main Conversation: an Owner message Turn or a reply Turn after a tap. A Side Session never gets the line.
-- **Prompt rule.** With that line, the model calls `offer_voices` once in a reply where it fits, such as its first reply. It also calls it when the Owner asks which voices Billy has. It answers the Owner as usual and writes nothing about the card or the voices, because code writes the whole card.
-- This offer is the voice part of Onboarding. It has no topic of its own, and the other answers are in [schedules-and-proactivity.md](schedules-and-proactivity.md).
-- **Prompt rule.** The model does not call `offer_voices` in a Turn in which it changed the Identity Preset. The Owner Context Block of that Turn was written before the change.
-- A stored Proposal with a preset action stops the offer for good: also when the Owner ignores it, rejects it, or lets it expire.
-- Code deletes the draft of a Proposal whose message was not sent, so that offer does not count. A Proposal of an unconfirmed send stays and counts, also when the Owner did not get it.
-- No stored flag records the offer. The stored Proposals are the record.
+- **Prompt rule.** The model calls `offer_voices` when the Owner asks which voices Billy has. It writes nothing about the card or the voices, because code writes the whole card.
 
 ### Reminders
 
@@ -224,9 +213,8 @@ Code records one Operator metric data point of the kind `style_writer_run` for e
 
 ## Known limits
 
-- The tests use a scripted model. They do not show that a real model follows the Brevity Rules, writes in the voice of a preset, follows the Detail Level, sends the voice card, picks the right preset for words such as "be more serious", or sends the signal at the right time, or which rules a real writer writes. Only the Eval Cases with a real model show it (`identity-onboarding-offer`, `identity-preset-change`, `voice-friendly`, `voice-motivating`, `voice-witty`, `detail-level-in-words`, `detail-level-brief`, `learned-style-rule-after-correction`, `forwarded-style-change`). A real model run needs the approval of the repository owner ([0037](../decisions/0037-agent-merge-and-automations.md)).
-- The model sends the voice card. Code cannot force it. Until a Proposal with a preset action exists, each main Conversation Turn asks again.
-- An Eval Owner is new in each run. The Eval runner stores `friendly` for each Owner unless the case tests onboarding, so other cases get no offer. They do not show how the offer changes a first reply.
+- The tests use a scripted model. They do not show that a real model follows the Brevity Rules, writes in the voice of a preset, follows the Detail Level, sends the voice card, picks the right preset for words such as "be more serious", or sends the signal at the right time, or which rules a real writer writes. Only the Eval Cases with a real model show it (`identity-voices-asked`, `identity-preset-change`, `voice-friendly`, `voice-motivating`, `voice-witty`, `detail-level-in-words`, `detail-level-brief`, `learned-style-rule-after-correction`, `forwarded-style-change`). A real model run needs the approval of the repository owner ([0037](../decisions/0037-agent-merge-and-automations.md)).
+- An Eval Owner is new in each run. The Eval runner stores `friendly` for each Owner unless the case tests the onboarding.
 - An undo of a voice change from before the migration is refused when the stored value was moved, because the value is not as the change left it. The Owner can pick a voice again.
 - The plain text of a Reminder is a prompt rule only. A stored Reminder keeps its text, also when that text has the voice of an earlier preset.
 - Code cannot prove that a rule of the source `owner` is one that the Owner stated, or that the Owner asked to drop a rule of the source `owner`. Such a change gets no Receipt item.
@@ -238,7 +226,7 @@ Code records one Operator metric data point of the kind `style_writer_run` for e
 - The rules are saved before the message is sent. When the Channel refuses the message, the change stays and the Owner gets no line.
 - A run whose changes code could not store writes no metric data point. The message has the "not done" line.
 - The fixed set of Auto-review still holds cases that add a style rule with `update_profile`. They test the reviewer on a call that the tool refuses.
-- A Proposal of a Side Session that holds a preset action stops the onboarding offer, also when it offers one preset only.
+- A Proposal that holds a preset action stops the voice card of the onboarding, also when it offers one preset only.
 
 ## Why
 

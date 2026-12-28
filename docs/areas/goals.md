@@ -69,7 +69,7 @@ The news about goals does not need the Brief ([0152](../decisions/0152-the-brief
 ### The question about a reached goal
 
 - The goal step names an active plan and its evidence: an Owner message, or a linked Routine. Code then opens a question. Each plan has at most one question that waits.
-- The next Brief with no onboarding question asks it: `Your goal "learn Spanish" looks reached. Is it done?`, with the buttons Done and Keep going. One Brief asks about one goal. A Brief with this question has no [Profile question](schedules-and-proactivity.md#the-profile-question).
+- The next Brief asks it: `Your goal "learn Spanish" looks reached. Is it done?`, with the buttons Done and Keep going. One Brief asks about one goal. A Brief with this question has no [Profile question](schedules-and-proactivity.md#the-profile-question).
 - **Done** ends the plan with the reason `reached`. **Keep going** and no answer keep the plan active.
 - The same evidence never opens a second question. A change of the goal or of `doneWhen` deletes the questions of the plan, because "done" means something else then.
 
@@ -105,7 +105,7 @@ Goal Help is what a look brings. The table `goal_helps` keeps it.
 | `plan_paused` | The line that says that code paused the plan | None |
 
 - **Its own message.** Only help that loses its use before the next Brief, when the goal is not muted, when the help of a Goal Job has [earned it](#what-billy-learns), and the rules for a Check-in give `Send`: no Quiet Hours now, and room in the send Budget. A send after a restart checks both again. It is a Proactive Message, so it counts toward the send Budget and records an Outcome.
-- **In the Brief.** All other help is in the next Brief with its buttons. One Brief has one question. The order is: the onboarding topic, the reached goal, the oldest question of a look or a Goal Job, the Profile fact. A suggested watch is such a question.
+- **In the Brief.** All other help is in the next Brief with its buttons. One Brief has one question. The order is: the reached goal, the oldest question of a look or a Goal Job, the Profile fact. A suggested watch is such a question.
 - **Once.** Code plans the help into its message before the send, and marks it as told when the message may have reached the Owner. A send that surely failed leaves it for the Brief. Help with the same text or the same result as earlier help of the goal is dropped, and so is help that the fourth call finds in earlier help. Help that waits for a Brief longer than `daysHelpWaitsForBrief` (7) days is dropped.
 - **In words.** `goal_plan` with op `list` gives the told help that has no answer, with its result, so the Owner can ask for it in words. It leaves out a suggested watch, because only the tap on Start can start it. It also gives [what Billy learned](#what-billy-learns) for each goal.
 - **The Outcome of a tap.** Show me, Yes, and Start record `acted` for the message, and Not now and No record `replied`.
