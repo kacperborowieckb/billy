@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 import {
   differenceOf,
   linesNaming,
-  newLines,
   renderDifference,
+  withoutSnapshots,
 } from "./resource-lists.ts";
 
 describe("differenceOf", () => {
@@ -65,14 +65,16 @@ describe("linesNaming", () => {
   });
 });
 
-describe("newLines", () => {
-  it("gives the lines of one kind that the first lists do not have", () => {
-    expect(
-      newLines(
-        { "Machine snapshots": ["a (app)"] },
-        { "Machine snapshots": ["a (app)", "b (app-2)"], Queues: ["q"] },
-        "Machine snapshots"
-      )
-    ).toEqual(["Machine snapshots: b (app-2)"]);
+describe("withoutSnapshots", () => {
+  it("drops the machine snapshots of other applications from a compare", () => {
+    const before = withoutSnapshots({
+      Queues: [],
+      "Machine snapshots": ["a (app)"],
+    });
+    const after = withoutSnapshots({
+      Queues: [],
+      "Machine snapshots": ["a (app)", "b (other)"],
+    });
+    expect(differenceOf(before, after)).toEqual([]);
   });
 });

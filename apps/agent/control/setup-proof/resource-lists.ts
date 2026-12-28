@@ -44,6 +44,8 @@ const SnapshotSchema = Schema.Struct({
   application_id: Schema.String,
 });
 
+const snapshotsKind = "Machine snapshots";
+
 const readers: Readonly<
   Record<
     string,
@@ -111,7 +113,7 @@ const readers: Readonly<
         images.map(({ repository, tag }) => `${repository}:${tag}`)
       )
     ),
-  "Machine snapshots": (api) =>
+  [snapshotsKind]: (api) =>
     api
       .readTokenPages("containers/snapshots", SnapshotSchema)
       .pipe(
@@ -192,11 +194,7 @@ export const linesNaming = (
       .map((line) => `${kind}: ${line}`)
   );
 
-export const newLines = (
-  before: ResourceLists,
-  after: ResourceLists,
-  kind: string
-): readonly string[] =>
-  withoutAll(after[kind] ?? [], before[kind] ?? []).map(
-    (line) => `${kind}: ${line}`
+export const withoutSnapshots = (lists: ResourceLists): ResourceLists =>
+  Object.fromEntries(
+    Object.entries(lists).filter(([kind]) => kind !== snapshotsKind)
   );

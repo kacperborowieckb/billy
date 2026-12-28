@@ -51,16 +51,14 @@ const answersWell = (url: string) =>
       new StandInNotReached({
         message: `${hostOf(url)} did not answer with 200 in time. ${String(failure)}`,
       }),
-  }).pipe(Effect.retry(untilNewAddressAnswers));
+  });
 
-export const waitUntilAddressAnswers = Effect.fnUntraced(
-  function* waitUntilAddressAnswers(url: string) {
-    for (let answer = 1; answer <= consecutiveAnswers; answer += 1) {
-      yield* answersWell(url);
-      yield* Effect.sleep("1 second");
-    }
-  }
-);
+export const waitUntilAddressAnswers = (url: string) =>
+  Effect.forEach(
+    Array.from({ length: consecutiveAnswers }),
+    () => answersWell(url).pipe(Effect.andThen(Effect.sleep("1 second"))),
+    { discard: true }
+  ).pipe(Effect.retry(untilNewAddressAnswers));
 
 const HookSchema = Schema.Struct({
   url: Schema.String,

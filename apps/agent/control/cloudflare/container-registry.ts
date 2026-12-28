@@ -78,7 +78,9 @@ const readCatalog = Effect.fnUntraced(function* readCatalog(api: AccountApi) {
     const { repositories } = yield* decodeAnswerText(CatalogSchema, answer);
     for (const [repository, tags] of Object.entries(repositories)) {
       const known = catalog[repository] ?? [];
-      known.push(...tags);
+      for (const tag of tags) {
+        known.push(tag);
+      }
       catalog[repository] = known;
     }
     page = yield* nextPageOf(answer.headers, page);

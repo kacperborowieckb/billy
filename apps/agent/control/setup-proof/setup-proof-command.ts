@@ -12,12 +12,16 @@ import { exitWithFailureWhen } from "../exit-code.ts";
 import { deleteInstance } from "../instance/delete-instance.ts";
 import { nameQuestion } from "../instance/delete-texts.ts";
 import { instanceFolderOf } from "../instance/instance-folder.ts";
-import { instanceNamesOf } from "../instance/instance-names.ts";
 import { repositoryRoot } from "../workspace.ts";
 import { createCleanupReport, settle } from "./cleanup-report.ts";
 import type { CleanupReport } from "./cleanup-report.ts";
 import { pointCloneAtStandIn, putClone } from "./clone.ts";
 import { LeftBehind } from "./left-behind.ts";
+import {
+  findApplicationId,
+  instanceResourceNamesOf,
+  waitForNoLeftovers,
+} from "./leftovers.ts";
 import { retryOnNetworkFailure } from "./network-retry.ts";
 import { NotOwned } from "./not-owned.ts";
 import { makePerson } from "./person.ts";
@@ -27,10 +31,10 @@ import type { ResourceLists } from "./resource-lists.ts";
 import {
   differenceOf,
   linesNaming,
-  newLines,
   readResourceLists,
   renderDifference,
   renderLists,
+  withoutSnapshots,
 } from "./resource-lists.ts";
 import { standInClientOf } from "./stand-in-client.ts";
 import { putStandIn } from "./stand-in.ts";
@@ -56,25 +60,6 @@ const ownedFoldersOf = (api: AccountApi, instance: string) => [
   nodePath.join(proofFolder, instance),
   nodePath.join(proofFolder, `${instance}.stand-in`),
 ];
-
-const instanceResourceNamesOf = (instance: string) => {
-  const {
-    worker,
-    workflow,
-    database,
-    bucket,
-    containerApplication,
-    imageRepository,
-  } = instanceNamesOf(instance);
-  return [
-    worker,
-    workflow,
-    database,
-    bucket,
-    containerApplication,
-    imageRepository,
-  ];
-};
 
 const refuseWhatIsNotAbsent = ({
   instance,
@@ -117,6 +102,11 @@ const endsWell = Effect.fnUntraced(function* endsWell<E, R>(
     });
   }
 });
+
+interface RunState {
+  applicationId: Option.Option<string>;
+  readonly deleteLeft: string[];
+}
 
 const reinspectionsOfLeftovers = 2;
 
@@ -184,14 +174,14 @@ const runProof = ({
   log,
   report,
   accountFolderExisted,
-  before,
+  state,
 }: {
   readonly api: AccountApi;
   readonly instance: string;
   readonly log: ProofLog;
   readonly report: CleanupReport;
   readonly accountFolderExisted: boolean;
-  readonly before: ResourceLists;
+  readonly state: RunState;
 }) =>
   Effect.gen(function* runProofEffect() {
     const bot = String(botNumberBase + randomInt(botNumberRange));
@@ -240,6 +230,7 @@ const runProof = ({
     });
 
     yield* endsWell("The first setup", /Billy is alive/u, setup);
+    state.applicationId = yield* findApplicationId(api, instance);
     yield* endsWell(
       "The second setup",
       /Billy is (?:up to date|updated)/u,
@@ -265,44 +256,23 @@ const runProof = ({
         log,
       })
     );
-    yield* checkDeleteLeftNothing({ api, instance, before, report });
+    const left = yield* waitForNoLeftovers(api, {
+      names: instanceResourceNamesOf(instance),
+      applicationId: state.applicationId,
+      folders: [instanceFolderOf(api.account.id, instance)],
+      checks: lateListChecks,
+    });
+    state.deleteLeft.push(...left);
   }).pipe(Effect.scoped);
-
-const checkDeleteLeftNothing = Effect.fnUntraced(
-  function* checkDeleteLeftNothing({
-    api,
-    instance,
-    before,
-    report,
-  }: {
-    readonly api: AccountApi;
-    readonly instance: string;
-    readonly before: ResourceLists;
-    readonly report: CleanupReport;
-  }) {
-    const left = yield* readResourceLists(api).pipe(
-      Effect.map((after) => [
-        ...linesNaming(after, instanceResourceNamesOf(instance)),
-        ...newLines(before, after, "Machine snapshots"),
-        ...(existsSync(instanceFolderOf(api.account.id, instance))
-          ? [`Local folder: ${instanceFolderOf(api.account.id, instance)}`]
-          : []),
-      ]),
-      Effect.repeat({
-        schedule: Schedule.spaced("5 seconds"),
-        times: lateListChecks,
-        until: (lines) => lines.length === 0,
-      })
-    );
-    if (left.length > 0) {
-      report.add(`./billy delete left: ${left.join("; ")}`);
-    }
-  }
-);
 
 const readListsUntilTheyAreBack = (api: AccountApi, before: ResourceLists) =>
   readResourceLists(api).pipe(
-    Effect.map((after) => ({ differences: differenceOf(before, after) })),
+    Effect.map((after) => ({
+      differences: differenceOf(
+        withoutSnapshots(before),
+        withoutSnapshots(after)
+      ),
+    })),
     Effect.repeat({
       schedule: Schedule.spaced("5 seconds"),
       times: listChecksAfterTheRun,
@@ -336,32 +306,45 @@ const proof = Effect.fnUntraced(function* proof(
     folders: ownedFoldersOf(api, instance),
   });
   const report = createCleanupReport(log);
+  const state: RunState = { applicationId: Option.none(), deleteLeft: [] };
   const outcome = yield* Effect.exit(
-    runProof({ api, instance, log, report, accountFolderExisted, before })
+    runProof({ api, instance, log, report, accountFolderExisted, state })
   );
 
-  if (report.problems.length > 0) {
-    log.note(`[proof] left behind:\n${report.problems.join("\n")}`);
-  }
+  const accountFolder = nodePath.dirname(
+    instanceFolderOf(api.account.id, instance)
+  );
+  const handList = yield* waitForNoLeftovers(api, {
+    names: [...instanceResourceNamesOf(instance), standInNameOf(instance)],
+    applicationId: state.applicationId,
+    folders: [
+      ...ownedFoldersOf(api, instance),
+      ...(accountFolderExisted ? [] : [accountFolder]),
+    ],
+    checks: listChecksAfterTheRun,
+  });
   const { differences } = yield* readListsUntilTheyAreBack(api, before);
-  if (differences.length > 0) {
-    log.note(`[proof] the lists differ:\n${renderDifference(differences)}`);
-  } else {
-    log.note("[proof] the lists after the run equal the lists before");
+  const complaints = [
+    ...(outcome._tag === "Failure" ? [Cause.pretty(outcome.cause)] : []),
+    ...(state.deleteLeft.length > 0
+      ? [`./billy delete left: ${state.deleteLeft.join("; ")}`]
+      : []),
+    ...(report.problems.length > 0
+      ? [`A cleanup step failed:\n${report.problems.join("\n")}`]
+      : []),
+    ...(handList.length > 0
+      ? [
+          `Still there after the cleanup, remove by hand:\n${handList.join("\n")}`,
+        ]
+      : []),
+    ...(differences.length > 0
+      ? [`The lists differ:\n${renderDifference(differences)}`]
+      : []),
+  ];
+  if (complaints.length > 0) {
+    return yield* new ProofStepFailed({ message: complaints.join("\n\n") });
   }
-  if (report.problems.length > 0) {
-    return yield* new ProofStepFailed({
-      message: `These are left behind, remove them by hand:\n${report.problems.join("\n")}`,
-    });
-  }
-  if (outcome._tag === "Failure") {
-    return yield* new ProofStepFailed({ message: Cause.pretty(outcome.cause) });
-  }
-  if (differences.length > 0) {
-    return yield* new ProofStepFailed({
-      message: "The account has other resources than before the run.",
-    });
-  }
+  log.note("[proof] the lists after the run equal the lists before");
   log.note("[proof] passed");
 });
 
