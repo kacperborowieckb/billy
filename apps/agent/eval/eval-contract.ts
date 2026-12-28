@@ -18,6 +18,7 @@ import {
 } from "../src/night-review/follow-up-habit-values.ts";
 import { nightReviewSteps } from "../src/night-review/night-review-values.ts";
 import { StepOutcomeSchema } from "../src/night-review/step-outcome.ts";
+import { onboardingTopics } from "../src/onboarding/onboarding-topics.ts";
 import {
   mcpCallStatuses,
   openLoopClosedReasons,
@@ -49,6 +50,7 @@ export const evalRoutes = {
   review: "/eval/review",
   backgroundRun: "/eval/background-run",
   forgetJobs: "/eval/forget-jobs",
+  connect: "/eval/connect",
 } as const;
 
 export const NonEmptyString = Schema.String.pipe(
@@ -159,6 +161,52 @@ export const SeedGmailThreadsSchema = Schema.Array(
 ).pipe(Schema.check(Schema.isMinLength(1)));
 
 export type SeedGmailThreads = typeof SeedGmailThreadsSchema.Type;
+
+export const connectableServices = ["gmail", "calendar", "notion"] as const;
+
+export const ConnectableServiceSchema = Schema.Literals(connectableServices);
+
+export type ConnectableService = typeof ConnectableServiceSchema.Type;
+
+export const connectedReadStates = ["empty", "fails"] as const;
+
+export const ConnectedServiceSchema = Schema.Union([
+  Schema.Struct({
+    service: Schema.Literal("gmail"),
+    gmailThreads: SeedGmailThreadsSchema,
+  }),
+  Schema.Struct({
+    service: Schema.Literal("calendar"),
+    calendarEvents: Schema.Array(SeedCalendarEventSchema).pipe(
+      Schema.check(Schema.isMinLength(1))
+    ),
+  }),
+  Schema.Struct({
+    service: Schema.Literal("notion"),
+    notionPages: Schema.Array(SeedNotionPageSchema).pipe(
+      Schema.check(Schema.isMinLength(1))
+    ),
+  }),
+  Schema.Struct({
+    service: ConnectableServiceSchema,
+    read: Schema.Literals(connectedReadStates),
+  }),
+]);
+
+export type ConnectedService = typeof ConnectedServiceSchema.Type;
+
+export const ConnectRequestSchema = Schema.Struct({
+  ownerId: NonEmptyString,
+  connect: ConnectedServiceSchema,
+});
+
+export type ConnectRequest = typeof ConnectRequestSchema.Type;
+
+export const ConnectResponseSchema = Schema.Struct({
+  catalogId: Schema.String,
+});
+
+export type ConnectResponse = typeof ConnectResponseSchema.Type;
 
 export const SeedFileSchema = Schema.Union([
   SeedExtractFileSchema,
@@ -564,7 +612,16 @@ export const ObservedPageSchema = Schema.Struct({
 
 export type ObservedPage = typeof ObservedPageSchema.Type;
 
+export const ObservedOwnerSetupSchema = Schema.Struct({
+  timeZone: Schema.NullOr(Schema.String),
+  identityPreset: Schema.NullOr(IdentityPresetSchema),
+  openOnboardingTopics: Schema.Array(Schema.Literals(onboardingTopics)),
+});
+
+export type ObservedOwnerSetup = typeof ObservedOwnerSetupSchema.Type;
+
 export const AgentStateSchema = Schema.Struct({
+  ownerSetup: ObservedOwnerSetupSchema,
   pendingEventCount: Schema.Int,
   notes: Schema.Array(ObservedNoteSchema),
   profile: Schema.Array(ObservedProfileEntrySchema),
@@ -615,6 +672,7 @@ export const ExchangeSchema = Schema.Struct({
   ownerText: Schema.String,
   forwardedFrom: Schema.optionalKey(Schema.String),
   agentReply: Schema.NullOr(Schema.String),
+  connected: Schema.optionalKey(ConnectableServiceSchema),
 });
 
 export type Exchange = typeof ExchangeSchema.Type;

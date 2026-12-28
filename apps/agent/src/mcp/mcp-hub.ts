@@ -78,7 +78,7 @@ export class McpHub extends DurableObject<Env> implements McpHubRpc {
 
   private readonly ledger = new McpConnectionLedger(this.ctx.storage);
 
-  private readonly entryQueue = new KeyedQueue();
+  protected readonly entryQueue = new KeyedQueue();
 
   private readonly health = new McpConnectionHealth({
     entryQueue: this.entryQueue,
@@ -180,7 +180,7 @@ export class McpHub extends DurableObject<Env> implements McpHubRpc {
       this.sendToolCopyAgainQuietly(catalogId, epoch),
   });
 
-  private readonly setup = new McpConnectionSetup({
+  protected readonly setup = new McpConnectionSetup({
     catalog: this.catalog,
     entryQueue: this.entryQueue,
     health: this.health,
@@ -213,7 +213,7 @@ export class McpHub extends DurableObject<Env> implements McpHubRpc {
     credentials: (ownerId) => this.credentialsOf(ownerId),
   });
 
-  private ownerName() {
+  protected ownerName() {
     return this.ctx.id.name ?? "";
   }
 

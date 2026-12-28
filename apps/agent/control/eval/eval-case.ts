@@ -2,6 +2,7 @@ import { Schema } from "effect";
 
 import {
   BriefRunSchema,
+  ConnectedServiceSchema,
   FollowUpHabitSchema,
   NightReviewRunSchema,
   NonEmptyString,
@@ -73,19 +74,42 @@ export const PdfArrivesEventSchema = Schema.Struct({
 
 export type PdfArrivesEvent = typeof PdfArrivesEventSchema.Type;
 
+export const ConnectEventSchema = Schema.Struct({
+  connect: ConnectedServiceSchema,
+  owner: Schema.optionalKey(OwnerLabelSchema),
+});
+
+export type ConnectEvent = typeof ConnectEventSchema.Type;
+
 export const CaseEventSchema = Schema.Union([
   BackgroundRunEventSchema,
   OwnerEventSchema,
   ForgetJobsEventSchema,
   TapCardEventSchema,
   PdfArrivesEventSchema,
+  ConnectEventSchema,
 ]);
 
 export type CaseEvent = typeof CaseEventSchema.Type;
 
+const setupSeeds = ["timeZone", "identityPreset", "onboardingDone"] as const;
+
+const newOwnerHasNoSetup = Schema.makeFilter(
+  ({
+    newOwner,
+    seed,
+  }: {
+    readonly newOwner?: boolean;
+    readonly seed?: Partial<Record<(typeof setupSeeds)[number], unknown>>;
+  }) =>
+    newOwner !== true ||
+    setupSeeds.every((field) => seed?.[field] === undefined),
+  { expected: `a new Owner with no seeded ${setupSeeds.join(", ")}` }
+);
+
 export const EvalCaseSchema = Schema.Struct({
   description: NonEmptyString,
-  identityNotPicked: Schema.optionalKey(Schema.Boolean),
+  newOwner: Schema.optionalKey(Schema.Boolean),
   seed: Schema.optionalKey(
     Schema.Struct({
       timeZone: Schema.optionalKey(NonEmptyString),
@@ -126,7 +150,7 @@ export const EvalCaseSchema = Schema.Struct({
   checks: Schema.Array(EvalCheckSchema).pipe(
     Schema.check(Schema.isMinLength(1))
   ),
-});
+}).pipe(Schema.check(newOwnerHasNoSetup));
 
 export type EvalCaseFile = typeof EvalCaseSchema.Encoded;
 

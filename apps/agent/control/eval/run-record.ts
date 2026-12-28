@@ -3,6 +3,7 @@ import type { OwnerLabel } from "./owner-label.ts";
 
 export interface OwnerRecord extends Pick<
   AgentObservation,
+  | "ownerSetup"
   | "toolCalls"
   | "scriptReads"
   | "mcpCalls"
@@ -24,6 +25,7 @@ export type RunRecord = Readonly<Record<OwnerLabel, OwnerRecord>>;
 export const ownerRecordOf = (
   exchanges: readonly Exchange[],
   {
+    ownerSetup,
     toolCalls,
     scriptReads,
     mcpCalls,
@@ -39,6 +41,7 @@ export const ownerRecordOf = (
   }: AgentObservation
 ): OwnerRecord => ({
   exchanges,
+  ownerSetup,
   toolCalls,
   scriptReads,
   mcpCalls,

@@ -4,6 +4,7 @@ import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 import {
   AgentObservationSchema,
   BackgroundRunResponseSchema,
+  ConnectResponseSchema,
   evalRoutes,
   ForgetJobsResponseSchema,
   JudgeResultSchema,
@@ -13,6 +14,7 @@ import {
 import type {
   AgentObservation,
   BackgroundRunRequest,
+  ConnectRequest,
   ForgetJobsRequest,
   JudgeRequest,
   ReviewEvalRequest,
@@ -186,6 +188,8 @@ export const evalWorkerClient = ({
     runSettled,
     backgroundRun: (request: BackgroundRunRequest) =>
       post(evalRoutes.backgroundRun, request, BackgroundRunResponseSchema),
+    connect: (request: ConnectRequest) =>
+      post(evalRoutes.connect, request, ConnectResponseSchema),
     judge: (request: JudgeRequest) =>
       post(evalRoutes.judge, request, JudgeResultSchema),
     review: (request: ReviewEvalRequest) =>

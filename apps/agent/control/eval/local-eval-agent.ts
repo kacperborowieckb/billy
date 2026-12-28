@@ -1,6 +1,7 @@
 import { Effect, Option, Schema } from "effect";
 
 import type {
+  ConnectableService,
   Exchange,
   JudgeResult,
   ObservedToolCall,
@@ -14,6 +15,7 @@ import { edgePublicUrlVarsWhen } from "../pair-phone.ts";
 import type {
   BackgroundRunEvent,
   CaseEvent,
+  ConnectEvent,
   EvalCase,
   OwnerEvent,
 } from "./eval-case.ts";
@@ -72,6 +74,12 @@ const withoutTextOutcomeCount = (toolCalls: readonly ObservedToolCall[]) =>
 
 const forgetJobsText =
   "No Owner message. The Owner made a Forget of their Background Jobs.";
+
+const serviceNames: Readonly<Record<ConnectableService, string>> = {
+  gmail: "Gmail",
+  calendar: "Google Calendar",
+  notion: "Notion",
+};
 
 const backgroundRunText = (event: BackgroundRunEvent) => {
   switch (event.run) {
@@ -271,9 +279,32 @@ export const startLocalEvalAgent = Effect.fnUntraced(
       } satisfies Exchange;
     });
 
+    const connectExchange = Effect.fnUntraced(function* connectExchange(
+      ownerId: string,
+      userId: number,
+      { connect }: ConnectEvent
+    ) {
+      const ownerText = `No Owner message. The Owner connected ${serviceNames[connect.service]}.`;
+      const sentBeforeConnect = telegram.sentTelegramMessages().length;
+      yield* client.connect({ ownerId, connect });
+      yield* client.settled(ownerId, ownerText);
+      yield* client.jobsSettled(ownerId, ownerText);
+      return {
+        ownerText,
+        connected: connect.service,
+        agentReply: sentTextTo(
+          userId,
+          telegram.sentTelegramMessages().slice(sentBeforeConnect)
+        ),
+      } satisfies Exchange;
+    });
+
     const exchangeOf = (ownerId: string, userId: number, event: CaseEvent) => {
       if ("run" in event) {
         return backgroundExchange(ownerId, userId, event);
+      }
+      if ("connect" in event) {
+        return connectExchange(ownerId, userId, event);
       }
       if ("tap" in event) {
         return watchExchanges.tap(ownerId, userId);
@@ -350,6 +381,7 @@ export const startLocalEvalAgent = Effect.fnUntraced(
           exchanges: exchanges[label],
           observation: {
             ...(yield* client.observe(owners[label].ownerId)),
+            exchanges: exchanges[label],
             forgottenJobCount:
               forgottenJobCounts.get(owners[label].ownerId) ?? 0,
           },
