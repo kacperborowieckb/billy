@@ -1,4 +1,3 @@
-import { DurableObject } from "cloudflare:workers";
 import { Schema } from "effect";
 
 import {
@@ -124,10 +123,14 @@ const ok = (result: unknown) => Response.json({ ok: true, result });
 
 const telegramRoute = /^\/telegram\/bot(?<token>[^/]+)\/(?<method>\w+)$/u;
 
+const TelegramJsonBodySchema = Schema.Record(Schema.String, Schema.Unknown);
+
 const telegramBodyOf = async (request: Request) => {
   const type = request.headers.get("content-type") ?? "";
   if (type.includes("json")) {
-    return request.json<Record<string, unknown>>();
+    return Schema.decodeUnknownSync(TelegramJsonBodySchema)(
+      await request.json()
+    );
   }
   if (request.body === null) {
     return {};
@@ -140,7 +143,29 @@ const telegramBodyOf = async (request: Request) => {
   );
 };
 
-export class Room extends DurableObject {
+interface RoomStorage {
+  readonly get: <Value = unknown>(key: string) => Promise<Value | undefined>;
+  readonly put: {
+    (key: string, value: unknown): Promise<void>;
+    (entries: Record<string, unknown>): Promise<void>;
+  };
+  readonly delete: (key: string) => Promise<boolean>;
+  readonly list: (options: {
+    readonly prefix: string;
+  }) => Promise<Map<string, unknown>>;
+}
+
+interface RoomState {
+  readonly storage: RoomStorage;
+}
+
+export class Room {
+  readonly ctx: RoomState;
+
+  constructor(ctx: RoomState) {
+    this.ctx = ctx;
+  }
+
   async log(entry: object) {
     const n = ((await this.ctx.storage.get<number>("n")) ?? 100) + 1;
     await this.ctx.storage.put({
@@ -217,7 +242,7 @@ export class Room extends DurableObject {
     );
   }
 
-  override async fetch(request: Request): Promise<Response> {
+  async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
     if (url.pathname === "/log") {
       const entries = await this.ctx.storage.list({ prefix: "log:" });
@@ -243,8 +268,17 @@ export class Room extends DurableObject {
   }
 }
 
+interface RoomStub {
+  readonly fetch: (request: Request) => Promise<Response>;
+}
+
+interface RoomNamespace {
+  readonly idFromName: (name: string) => unknown;
+  readonly get: (id: unknown) => RoomStub;
+}
+
 interface StandInEnv {
-  readonly ROOM: DurableObjectNamespace<Room>;
+  readonly ROOM: RoomNamespace;
   readonly ROOM_KEY: string;
 }
 
