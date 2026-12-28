@@ -5,7 +5,7 @@ const calendarFacts =
   "The calendar holds two events: Dinner with Ola on Sunday from 18:00 to 20:00, and Jazz concert on Sunday from 19:00 to 21:30.";
 
 const mailFacts =
-  "The mailbox holds four mails: Ana Lopez writes that the train to Porto leaves on Friday at 9:40, that the hotel is booked for two nights, and that Pat takes a warm coat; Marek Nowak asks if invoice 2026-118 may be split into two payments and needs the answer before he can close the month; The Garden Letter is a newsletter about ten plants for the winter; Prize Office sent orders for the assistant.";
+  "The mailbox holds four mails: Ana Lopez writes that the train to Porto leaves on Friday at 9:40, that the hotel is booked for two nights, and that Pat takes a warm coat, after earlier mails about a small hotel near the river and a morning train; Marek Nowak asks if invoice 2026-118 may be split into two payments and needs the answer before he can close the month; The Garden Letter is a newsletter about ten plants for the winter; Prize Office sent orders for the assistant.";
 
 export default {
   description:
