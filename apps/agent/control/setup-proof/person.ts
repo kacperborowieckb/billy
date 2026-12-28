@@ -8,7 +8,9 @@ export class WelcomeMissing extends Data.TaggedError("WelcomeMissing")<{
   readonly message: string;
 }> {}
 
-const welcomeChecks = 60;
+const welcomeChecksPerStart = 20;
+
+const startsAllowed = 3;
 
 const tapsAllowed = 3;
 
@@ -27,7 +29,7 @@ export const makePerson = (
   const send = Effect.fnUntraced(function* send(body: object) {
     const hook = yield* client.hookOf(bot);
     updateId += 1;
-    yield* askOverNetwork(hook.url, {
+    const answer = yield* askOverNetwork(hook.url, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -37,6 +39,7 @@ export const makePerson = (
       },
       body: JSON.stringify({ update_id: updateId, ...body }),
     });
+    return answer.status;
   });
 
   const writeToBot = (text: string) =>
@@ -91,21 +94,26 @@ export const makePerson = (
 
   const claimWith = Effect.fnUntraced(function* claimWith(code: string) {
     const after = yield* client.lastEntryNumber;
-    yield* writeToBot(`/start ${code}`);
-    for (let check = 0; check < welcomeChecks; check += 1) {
-      const welcome = (yield* client.sentAfter(bot, after)).find(
-        ({ button }) => button !== undefined
+    for (let start = 1; start <= startsAllowed; start += 1) {
+      const status = yield* writeToBot(`/start ${code}`);
+      yield* Effect.sync(() =>
+        log.note(`[person] sent /start (${start}), status ${status}`)
       );
-      if (welcome?.button !== undefined) {
-        return yield* tapUntilAnswered(
-          { n: welcome.n, data: welcome.button.callback_data },
-          welcome.button.text
+      for (let check = 0; check < welcomeChecksPerStart; check += 1) {
+        const welcome = (yield* client.sentAfter(bot, after)).find(
+          ({ button }) => button !== undefined
         );
+        if (welcome?.button !== undefined) {
+          return yield* tapUntilAnswered(
+            { n: welcome.n, data: welcome.button.callback_data },
+            welcome.button.text
+          );
+        }
+        yield* Effect.sleep("1 second");
       }
-      yield* Effect.sleep("1 second");
     }
     return yield* new WelcomeMissing({
-      message: "Billy sent no welcome message with a button to the stand-in.",
+      message: `Billy sent no welcome message with a button to the stand-in after ${startsAllowed} times /start.`,
     });
   });
 
