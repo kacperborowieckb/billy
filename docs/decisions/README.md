@@ -102,3 +102,4 @@ A record gives the reason for a choice. The current rules of an area are in [doc
 - [0163: One errand keeps its page and its path](0163-one-errand-keeps-its-page-and-its-path.md)
 - [0164: The code of the Owner never reaches a model](0164-the-code-of-the-owner-never-reaches-a-model.md)
 - [0165: A form of own work becomes an errand of the Owner](0165-a-form-of-own-work-becomes-an-errand-of-the-owner.md)
+- [0168: A guessed time zone keeps its source](0168-a-guessed-time-zone-keeps-its-source.md)

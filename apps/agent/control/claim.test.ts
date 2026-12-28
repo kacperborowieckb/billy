@@ -109,6 +109,18 @@ describe("The wait for the first Owner", () => {
     ).toMatchObject({ failure: { reason: "refused" } });
   });
 
+  it("sends the time zone of this computer with the request for a link", async () => {
+    answerInTurn([{ status: 409 }]);
+
+    await settled(makeClaimLink(wait));
+
+    expect(vi.mocked(fetch).mock.calls[0]?.[1]?.body).toBe(
+      JSON.stringify({
+        timeZone: new Intl.DateTimeFormat().resolvedOptions().timeZone,
+      })
+    );
+  });
+
   it("says that an Instance with an Owner takes no link", async () => {
     answerInTurn([{ status: 409 }]);
 

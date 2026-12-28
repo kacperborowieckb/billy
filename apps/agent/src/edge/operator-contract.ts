@@ -174,6 +174,12 @@ export const FirstMessageSchema = Schema.Union([
 
 export type FirstMessage = typeof FirstMessageSchema.Type;
 
+export const AddClaimLinkRequestSchema = Schema.Struct({
+  timeZone: Schema.optionalKey(Schema.String),
+});
+
+export type AddClaimLinkRequest = typeof AddClaimLinkRequestSchema.Type;
+
 export const ClaimLinkSchema = Schema.Struct({
   link: Schema.String,
   expiresAt: Schema.String,

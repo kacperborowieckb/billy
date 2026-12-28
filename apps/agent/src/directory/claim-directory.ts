@@ -1,5 +1,5 @@
 import { and, eq, gt, isNull, notExists, sql } from "drizzle-orm";
-import { Effect } from "effect";
+import { Effect, Option } from "effect";
 
 import type { OwnerId } from "../owner-id.ts";
 import { firstOwnerClaim, owners } from "./directory-schema.ts";
@@ -12,6 +12,7 @@ export interface NewClaim {
   readonly codeHash: string;
   readonly createdAt: string;
   readonly expiresAt: string;
+  readonly setupTimeZone: string | null;
 }
 
 export type ClaimStatus =
@@ -38,6 +39,7 @@ export const claimDirectory = (database: D1Database) => {
     codeHash,
     createdAt,
     expiresAt,
+    setupTimeZone,
   }: NewClaim) {
     const db = yield* primary();
     const stored = yield* db
@@ -51,13 +53,16 @@ export const claimDirectory = (database: D1Database) => {
             expiresAt: sql<string>`${expiresAt}`.as("expires_at"),
             claimedAt: sql<null>`NULL`.as("claimed_at"),
             ownerId: sql<null>`NULL`.as("owner_id"),
+            setupTimeZone: sql<string | null>`${setupTimeZone}`.as(
+              "setup_time_zone"
+            ),
           })
           .from(sql`(SELECT 1)`)
           .where(hasNoOwner(db))
       )
       .onConflictDoUpdate({
         target: firstOwnerClaim.singleton,
-        set: { codeHash, createdAt, expiresAt },
+        set: { codeHash, createdAt, expiresAt, setupTimeZone },
       })
       .returning({ singleton: firstOwnerClaim.singleton })
       .pipe(Effect.mapError(unavailable));
@@ -100,6 +105,18 @@ export const claimDirectory = (database: D1Database) => {
     );
   });
 
+  const setupTimeZoneOf = Effect.fnUntraced(function* setupTimeZoneOf(
+    codeHash: string
+  ) {
+    const db = yield* primary();
+    const [claim] = yield* db
+      .select({ setupTimeZone: firstOwnerClaim.setupTimeZone })
+      .from(firstOwnerClaim)
+      .where(eq(firstOwnerClaim.codeHash, codeHash))
+      .pipe(Effect.mapError(unavailable));
+    return Option.fromNullishOr(claim?.setupTimeZone);
+  });
+
   const claimStatus = Effect.fnUntraced(function* claimStatus(now: string) {
     const db = yield* primary();
     const ownersBeforeClaimRead = yield* db
@@ -133,5 +150,11 @@ export const claimDirectory = (database: D1Database) => {
     } satisfies ClaimStatus;
   });
 
-  return { replaceClaim, isClaimUsable, joinWithClaim, claimStatus };
+  return {
+    replaceClaim,
+    isClaimUsable,
+    joinWithClaim,
+    setupTimeZoneOf,
+    claimStatus,
+  };
 };

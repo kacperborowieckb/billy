@@ -442,6 +442,7 @@ Accepted in [decision 0127](../decisions/0127-private-additions-need-no-tap.md) 
 - The Edge refuses a login or a token whose Owner has another routing id than `r`, so a forwarded button starts nothing.
 - Each failure gives one error page and starts nothing. The hub is not called.
 - **GET shows, POST starts.** The GET only describes the consent: the server name from the catalog, the origin of the authorization endpoint, and the client mode. The POST starts the sign-in. The consent page repeats the login fields or the token, so the POST proves the Owner again with no cookie.
+- **The time zone of the connection.** After a valid Owner proof, the GET gives the time zone of the request (`request.cf.timezone`) to the Personal Agent, which uses it only to replace a guessed zone ([Schedules and proactivity](schedules-and-proactivity.md#time-and-time-zone)). A missing or unknown zone or a failure changes nothing, and the page opens. The page has no script.
 - The hub uses up the proof id (the login `hash` in lowercase, or `app-token:<nonce>` for a token) at the first POST that passes discovery, inside the queue of the entry. It keeps the used proof for 15 minutes.
 - The POST answers a page that goes to the authorization URL at once (`meta` refresh) and holds a "Continue to <server>" link. The policy stays `form-action 'self'`. No Edge page redirects after a form.
 - The pages are `no-store`, send no referrer, and cannot be framed.

@@ -78,6 +78,7 @@ import type { StoreConfirmation } from "./receive-in-agent.ts";
 import { alarmCallback, alarmOptions, moveSdkAlarm } from "./sdk-alarm.ts";
 import type { McpConnectionState } from "./storage-values.ts";
 import { tendApprovals } from "./tend-approvals.ts";
+import { TimeZonePort } from "./time-zone-port.ts";
 import type { TurnServices } from "./turn-services-type.ts";
 import { liveTurnServices } from "./turn-services.ts";
 import { takeTurn, unshapedTools } from "./turn.ts";
@@ -260,20 +261,12 @@ export class PersonalAgent extends Agent<Env> {
   }
 
   async showLineSelection(press: LineSelectionPress): Promise<void> {
-    await this.runtime.runPromise(
-      showPickedLines(press).pipe(
-        inChannel(press.channel),
-        this.withTurnServices
-      )
-    );
+    await this.runWork(showPickedLines(press).pipe(inChannel(press.channel)));
   }
 
   async showApprovalDetails(press: ApprovalDetailsPress): Promise<void> {
-    await this.runtime.runPromise(
-      showApprovalDetails(press).pipe(
-        inChannel(press.channel),
-        this.withTurnServices
-      )
+    await this.runWork(
+      showApprovalDetails(press).pipe(inChannel(press.channel))
     );
   }
 
@@ -291,11 +284,8 @@ export class PersonalAgent extends Agent<Env> {
   }
 
   async receiveMcpConnected(copy: McpConnectedCopy): Promise<void> {
-    await this.runtime.runPromise(
-      receiveMcpConnected(this.mcpCatalog, copy).pipe(
-        inPrimaryChannel,
-        this.withTurnServices
-      )
+    await this.runWork(
+      receiveMcpConnected(this.mcpCatalog, copy).pipe(inPrimaryChannel)
     );
   }
 
@@ -322,6 +312,14 @@ export class PersonalAgent extends Agent<Env> {
     return await this.runtime.runPromise(
       setOwnerCostLimit(this.behavior, window, setting)
     );
+  }
+
+  timeZones() {
+    return new TimeZonePort({
+      behavior: this.behavior,
+      run: (work) => this.runtime.runPromise(work),
+      runInBackground: this.workInBackground,
+    });
   }
 
   operatorReports() {
@@ -394,10 +392,11 @@ export class PersonalAgent extends Agent<Env> {
       );
     });
 
+  private readonly runWork = (work: AgentWork) =>
+    this.runtime.runPromise(work.pipe(this.withTurnServices));
+
   private readonly workInBackground = (work: AgentWork) =>
-    this.ctx.waitUntil(
-      this.runtime.runPromise(work.pipe(this.withTurnServices))
-    );
+    this.ctx.waitUntil(this.runWork(work));
 
   private async setAlarmAt(dueAt: Option.Option<DateTime.Utc>): Promise<void> {
     await moveSdkAlarm(dueAt, {

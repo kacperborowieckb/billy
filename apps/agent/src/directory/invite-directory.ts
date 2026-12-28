@@ -1,9 +1,9 @@
-import { and, asc, eq, gt, isNull } from "drizzle-orm";
+import { and, asc, eq, gt, isNull, notExists } from "drizzle-orm";
 import { Effect, Option } from "effect";
 
 import type { OwnerId } from "../owner-id.ts";
 import type { DeletionStep } from "./deletion-steps.ts";
-import { invites, ownerRemovals } from "./directory-schema.ts";
+import { invites, ownerRemovals, owners } from "./directory-schema.ts";
 import { openDatabase, unavailable } from "./directory-session.ts";
 import { inviteStateAt } from "./invite-state.ts";
 import type { InviteState } from "./invite-state.ts";
@@ -89,6 +89,25 @@ export const inviteDirectory = (database: D1Database) => {
     );
   });
 
+  const inviterOwnerId = Effect.gen(function* inviterOwnerIdEffect() {
+    const db = yield* primary();
+    const [inviter] = yield* db
+      .select({ ownerId: owners.ownerId })
+      .from(owners)
+      .where(
+        notExists(
+          db
+            .select({ inviteId: invites.inviteId })
+            .from(invites)
+            .where(eq(invites.ownerId, owners.ownerId))
+        )
+      )
+      .orderBy(asc(owners.createdAt), asc(owners.ownerId))
+      .limit(1)
+      .pipe(Effect.mapError(unavailable));
+    return Option.fromNullishOr(inviter?.ownerId);
+  });
+
   const listInvites = Effect.fnUntraced(function* listInvites(now: string) {
     const db = yield* primary();
     const rows = yield* db
@@ -151,6 +170,7 @@ export const inviteDirectory = (database: D1Database) => {
     addInvite,
     findUsableInvite,
     joinWithInvite,
+    inviterOwnerId,
     listInvites,
     cancelInvite,
   };

@@ -3,6 +3,7 @@ import { renderANSI } from "uqr";
 
 import { ClaimLinkSchema, ClaimSchema } from "../src/edge/operator-contract.ts";
 import type {
+  AddClaimLinkRequest,
   Claim,
   ClaimLink,
   FailedTurn,
@@ -102,9 +103,18 @@ const askForClaim = <Answer>(
     )
   );
 
+const timeZoneOfThisComputer = () =>
+  new Intl.DateTimeFormat().resolvedOptions().timeZone;
+
 export const makeClaimLink = (instance: OperatorInstance) =>
   askForClaim(
-    operatorPost({ ...instance, path: claimPath, body: {} }),
+    operatorPost({
+      ...instance,
+      path: claimPath,
+      body: {
+        timeZone: timeZoneOfThisComputer(),
+      } satisfies AddClaimLinkRequest,
+    }),
     Schema.fromJsonString(ClaimLinkSchema)
   );
 

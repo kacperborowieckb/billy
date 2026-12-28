@@ -1,4 +1,4 @@
-import { DateTime, Effect, Option } from "effect";
+import { DateTime, Effect, Option, Schema } from "effect";
 
 import {
   ownerLinkUrlOf,
@@ -8,6 +8,8 @@ import { Directory } from "../directory/directory.ts";
 import type { OwnerId } from "../owner-id.ts";
 import { personalAgentFor } from "../personal-agent/personal-agent.ts";
 import { sha256Hex } from "../sha256-hex.ts";
+import { normalizeTimeZoneName } from "../time/time-zone.ts";
+import { AddClaimLinkRequestSchema } from "./operator-contract.ts";
 import type { Claim, ClaimLink, FirstMessage } from "./operator-contract.ts";
 import { newOwnerLinkCode, ownerLinkExpiryAfter } from "./owner-link-code.ts";
 import { bearerToken, matchesSecret } from "./secret.ts";
@@ -18,6 +20,17 @@ const isOperator = (request: Request, env: Env) =>
   matchesSecret(bearerToken(request), env.OPERATOR_TOKEN);
 
 const unauthorized = () => new Response(null, { status: 401 });
+
+const setupTimeZoneIn = (request: Request) =>
+  Effect.tryPromise(() => request.json<unknown>()).pipe(
+    Effect.flatMap(Schema.decodeUnknownEffect(AddClaimLinkRequestSchema)),
+    Effect.option,
+    Effect.map(
+      Option.flatMap(({ timeZone }) =>
+        timeZone === undefined ? Option.none() : normalizeTimeZoneName(timeZone)
+      )
+    )
+  );
 
 export const handleAddClaimLink = Effect.fnUntraced(
   function* handleAddClaimLink(request: Request, env: Env) {
@@ -31,6 +44,7 @@ export const handleAddClaimLink = Effect.fnUntraced(
     if (Option.isNone(botUsername)) {
       return json(502, { error: "Telegram did not give the name of the bot." });
     }
+    const setupTimeZone = yield* setupTimeZoneIn(request);
     const directory = yield* Directory;
     const code = yield* newOwnerLinkCode;
     const now = yield* DateTime.now;
@@ -39,6 +53,7 @@ export const handleAddClaimLink = Effect.fnUntraced(
       codeHash: yield* sha256Hex(code),
       createdAt: DateTime.formatIso(now),
       expiresAt,
+      setupTimeZone: Option.getOrNull(setupTimeZone),
     });
     return isStored
       ? json(201, {

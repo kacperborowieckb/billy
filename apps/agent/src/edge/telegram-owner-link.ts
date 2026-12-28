@@ -26,6 +26,7 @@ import { personalAgentFor } from "../personal-agent/personal-agent.ts";
 import { sha256Hex } from "../sha256-hex.ts";
 import { isOverLimit } from "./client-limits.ts";
 import { recordRefusal } from "./refusal-metric.ts";
+import { startWithGuessedTimeZone } from "./starting-time-zone.ts";
 import { telegramConfigOf } from "./telegram-config.ts";
 
 const sendFixedText = Effect.fnUntraced(function* sendFixedText(
@@ -127,6 +128,10 @@ const answerPressed = Effect.fnUntraced(function* answerPressed(
     now: DateTime.formatIso(yield* DateTime.now),
   });
   if (join._tag === "Joined") {
+    yield* startWithGuessedTimeZone(env, join.ownerId, {
+      kind: link.kind,
+      codeHash,
+    });
     yield* startOnboarding(env, join.ownerId, { codeHash, press });
   } else if (join._tag === "AlreadyOwner") {
     yield* sendFixedText(env, { conversationId, text: alreadyOwnerText });

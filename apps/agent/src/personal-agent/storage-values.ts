@@ -109,7 +109,7 @@ export const ownerPreferenceKeys = [
   "own_work",
 ] as const;
 
-export const ownerPreferenceSources = ["owner"] as const;
+export const ownerPreferenceSources = ["owner", "guess", "connection"] as const;
 
 export const turnResults = [
   "model_replied",
