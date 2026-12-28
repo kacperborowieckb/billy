@@ -15,7 +15,7 @@ The current rules for how Billy sounds: the one character in every message, the 
 ## Place in the request
 
 - The Core Identity is the first part of the system message. The system message is the same for all Owners, so its prefix cache stays valid ([conversation-and-turns.md](conversation-and-turns.md)).
-- The Owner Context Block holds the active Identity Preset: its title, its voice, and its sample, marked as "never a reply to copy". It holds only the active preset. The next line holds the active Detail Level and what it means.
+- The Owner Context Block holds the active Identity Preset: its title, its voice, and its sample, marked as "never a reply to copy". The `witty` sample stays out, because the model repeated its joke word for word; only the card shows it. It holds only the active preset. The next line holds the active Detail Level and what it means.
 - The Owner Context Block also holds the Profile. Each line shows the entry id, the kind, the source, and the text. The prompt tells the model to follow the style rules.
 - The main Conversation and a Side Session both get the Core Identity and the Owner Context Block. So every Turn that writes to the Owner gets the Identity, also a Turn that Billy starts itself.
 - Compaction, Auto-review, the Judge, and the style writer get none of the Identity. Each has its own fixed instructions.
@@ -57,7 +57,7 @@ Each preset is fixed text in code: a title, a voice, and a one-line sample.
 | `friendly` | Friendly | Warm and relaxed, like an organised friend, with a rare emoji and mostly lowercase. | hey, gym didn't happen twice this week, want to try thursday? |
 | `professional` | Professional | Calm and polite, in proper sentences with capitals and full punctuation, also a period at the end. No jokes and no emoji. | You missed two gym sessions this week. Shall I move one to Thursday? |
 | `motivating` | Motivating | On the side of the Owner: celebrates wins, takes a miss lightly, and pushes a little. Mostly lowercase. | two misses, no big deal, thursday is yours, let's get one in |
-| `witty` | Witty | Dry humor and light teasing, never mean. Make a new joke from what the Owner just said, and never use the joke of the example line. Mostly lowercase. | the gym is starting to forget your face, thursday? |
+| `witty` | Witty | Dry humor and light teasing, never mean. Make a new joke from what the Owner just said. Mostly lowercase. | the gym is starting to forget your face, thursday? |
 
 - All samples say the same thing, so that the Owner can compare them.
 - The Owner Preference key is `identity_preset`. With no stored value, the preset is `friendly`.

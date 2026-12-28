@@ -85,9 +85,12 @@ import { honestResultsRule } from "./honest-results-rule.ts";
 import type { OwnerIdentity } from "./owner-identity.ts";
 
 const identitySection = ({ preset, detailLevel, offerDue }: OwnerIdentity) => {
-  const { title, voice, sample } = identityPresetTexts[preset];
+  const { title, voice, sample, modelSeesSample } = identityPresetTexts[preset];
+  const example = modelSeesSample
+    ? ` An example line in this voice, never a reply to copy: ${quoted(sample)}`
+    : "";
   return [
-    `The Identity Preset of the Owner: ${title}. Your voice: ${voice} An example line in this voice, never a reply to copy: ${quoted(sample)}`,
+    `The Identity Preset of the Owner: ${title}. Your voice: ${voice}${example}`,
     `The Detail Level of the Owner: ${detailLevel}. ${detailLevelMeanings[detailLevel]}`,
     ...(offerDue ? [identityNotPickedLine] : []),
   ];

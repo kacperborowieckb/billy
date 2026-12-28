@@ -142,13 +142,15 @@ const ownerContextWith = (
   );
 
 describe("the Identity Preset in the Owner Context Block", () => {
-  it("holds the title, the voice, and the sample of the active preset only", () => {
+  it("holds the title and the voice of the active preset only, and its sample when the model may see it", () => {
     for (const preset of identityPresetKeys) {
       const block = ownerContextWith(preset, false);
       for (const other of identityPresetKeys) {
-        const { voice, sample } = identityPresetTexts[other];
+        const { voice, sample, modelSeesSample } = identityPresetTexts[other];
         expect(block.includes(voice)).toBe(other === preset);
-        expect(block.includes(JSON.stringify(sample))).toBe(other === preset);
+        expect(block.includes(JSON.stringify(sample))).toBe(
+          other === preset && modelSeesSample
+        );
       }
       expect(block).toContain(
         `The Identity Preset of the Owner: ${identityPresetTexts[preset].title}.`
@@ -182,6 +184,10 @@ describe("the Identity Preset in the Owner Context Block", () => {
     expect(ownerContextWith("friendly", false)).not.toContain(
       identityNotPickedLine
     );
+  });
+
+  it("gives the model no witty sample, because it repeats the joke", () => {
+    expect(identityPresetTexts.witty.modelSeesSample).toBe(false);
   });
 
   it("keeps every preset sample out of the system prompt", () => {

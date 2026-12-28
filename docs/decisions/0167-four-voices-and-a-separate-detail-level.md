@@ -8,7 +8,7 @@ Issue [#1288](https://github.com/kacperborowieckb/billy/issues/1288), part of th
 
 ## Decision
 
-1. **Four voices with names that say what the Owner gets**: `friendly` (the default), `professional`, `motivating`, and `witty`. All samples say the same thing.
+1. **Four voices with names that say what the Owner gets**: `friendly` (the default), `professional`, `motivating`, and `witty`. All samples say the same thing. The model does not get the `witty` sample, because in 2 of 4 real runs it repeated that joke word for word.
 2. **`professional` wins over the Brevity Rules about letter case and punctuation.** It writes proper sentences with capitals.
 3. **How much Billy says is a setting apart from the voice.** The Detail Level is `brief`, `normal` (the default), or `detailed`. It is an op of the tool `settings` and can be undone. "Too long" and "more detail" about the replies in general change it. They save no style rule.
 4. **No level cuts required content**: what an Approval changes, exact times, the source of a recalled Note, and what failed.

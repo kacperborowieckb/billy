@@ -51,6 +51,7 @@ export interface IdentityPresetText {
   readonly title: string;
   readonly voice: string;
   readonly sample: string;
+  readonly modelSeesSample: boolean;
 }
 
 export const identityPresetTexts: Readonly<
@@ -61,6 +62,7 @@ export const identityPresetTexts: Readonly<
     voice:
       "Warm and relaxed, like an organised friend, with a rare emoji and mostly lowercase.",
     sample: "hey, gym didn't happen twice this week, want to try thursday?",
+    modelSeesSample: true,
   },
   professional: {
     title: "Professional",
@@ -68,18 +70,21 @@ export const identityPresetTexts: Readonly<
       "Calm and polite, in proper sentences with capitals and full punctuation, also a period at the end. No jokes and no emoji.",
     sample:
       "You missed two gym sessions this week. Shall I move one to Thursday?",
+    modelSeesSample: true,
   },
   motivating: {
     title: "Motivating",
     voice:
       "On the side of the Owner: celebrates wins, takes a miss lightly, and pushes a little. Mostly lowercase.",
     sample: "two misses, no big deal, thursday is yours, let's get one in",
+    modelSeesSample: true,
   },
   witty: {
     title: "Witty",
     voice:
-      "Dry humor and light teasing, never mean. Make a new joke from what the Owner just said, and never use the joke of the example line. Mostly lowercase.",
+      "Dry humor and light teasing, never mean. Make a new joke from what the Owner just said. Mostly lowercase.",
     sample: "the gym is starting to forget your face, thursday?",
+    modelSeesSample: false,
   },
 };
 
