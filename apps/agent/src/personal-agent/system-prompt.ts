@@ -40,7 +40,7 @@ import { listOpenLoopsToolName } from "../notes/list-open-loops-tool.ts";
 import { searchNotesToolName } from "../notes/search-notes-tool.ts";
 import { updateNoteToolName } from "../notes/update-note-tool.ts";
 import { endOnboardingTopicToolName } from "../onboarding/end-onboarding-topic-tool.ts";
-import { offerVoicesToolName } from "../onboarding/offer-voices-tool.ts";
+import { offerVoicesToolName } from "../onboarding/offer-voices-tool-name.ts";
 import { readPageToolName } from "../page-read/page-read-names.ts";
 import { connectPhoneToolName } from "../pairing/connect-phone-tool-name.ts";
 import { showDevicesToolName } from "../pairing/show-devices-tool-name.ts";

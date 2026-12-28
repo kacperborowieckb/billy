@@ -10,8 +10,6 @@ import {
 } from "../model-gateway/agent-tool.ts";
 import { voiceCard } from "./voice-card.ts";
 
-export const offerVoicesToolName = "offer_voices";
-
 export const offerVoicesTool = agentTool({
   ability: {
     group: "Settings",

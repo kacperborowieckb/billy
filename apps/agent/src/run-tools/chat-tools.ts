@@ -24,10 +24,8 @@ import {
   endOnboardingTopicTool,
   endOnboardingTopicToolName,
 } from "../onboarding/end-onboarding-topic-tool.ts";
-import {
-  offerVoicesTool,
-  offerVoicesToolName,
-} from "../onboarding/offer-voices-tool.ts";
+import { offerVoicesToolName } from "../onboarding/offer-voices-tool-name.ts";
+import { offerVoicesTool } from "../onboarding/offer-voices-tool.ts";
 import {
   ownerWordsOfTurn,
   trustLevelOfBurst,

@@ -1,6 +1,6 @@
 import { Option, Schema } from "effect";
 
-import { offerVoicesToolName } from "../src/onboarding/offer-voices-tool.ts";
+import { offerVoicesToolName } from "../src/onboarding/offer-voices-tool-name.ts";
 import { identityNotPickedLine } from "../src/personal-agent/context-labels.ts";
 import { settingsToolName } from "../src/settings/settings-names.ts";
 

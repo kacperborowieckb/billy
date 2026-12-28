@@ -282,7 +282,8 @@
         "docs/areas/triggers.md",
         "docs/decisions/0115-core-and-deferred-tools.md",
         "docs/decisions/0117-removal-and-forget-me-for-the-account.md",
-        "docs/decisions/0124-reply-row-trust-follows-its-own-run.md"
+        "docs/decisions/0124-reply-row-trust-follows-its-own-run.md",
+        "docs/decisions/0167-four-voices-and-a-separate-detail-level.md"
       ]
     },
     {
@@ -694,7 +695,8 @@
         "The gate counts the Proactive Messages with a sent instant in the local day of the Owner against it.",
         "The third preference is muted_proactive_messages, the Open Loop ids, the normalized kinds, and the Goal Plan ids that the Owner asked for less of.",
         "The op mutes of the settings tool mutes, undoes, and lists it, and appends a ProactiveMuteChanged Journal Entry.",
-        "The preference identity_preset is friendly, professional, motivating, or witty, with friendly and the source default when no value is stored (decision 0167). Code reads the earlier keys chill, sharp, and cheeky as friendly, professional, and witty.",
+        "The preference identity_preset is friendly, professional, motivating, or witty, with friendly and the source default when no value is stored (decision 0167).",
+        "Code reads the earlier keys chill, sharp, and cheeky as friendly, professional, and witty.",
         "The preference detail_level is brief, normal, or detailed, with normal when no value is stored; the op detail_level of the settings tool stores it, and it is undoable.",
         "onboarding/voice-card.ts is the voice card that code writes, a Proposal offer with one button for each preset; offer_voices sends it, and other code can send it too.",
         "identity-preset holds the code-written title, voice, and one-line sample of each preset, and no length.",
@@ -713,7 +715,8 @@
         "docs/areas/identity-and-voice.md",
         "docs/decisions/0092-mobile-channel.md",
         "docs/decisions/0094-routines-trackers-and-coaching.md",
-        "docs/areas/own-work.md"
+        "docs/areas/own-work.md",
+        "docs/decisions/0167-four-voices-and-a-separate-detail-level.md"
       ]
     },
     {

@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { makeProposalToolName } from "../src/approval/proposal-tool-names.ts";
 import { Journal } from "../src/journal/journal.ts";
-import { offerVoicesToolName } from "../src/onboarding/offer-voices-tool.ts";
+import { offerVoicesToolName } from "../src/onboarding/offer-voices-tool-name.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { AgentStorage } from "../src/personal-agent/agent-storage.ts";
 import { identityNotPickedLine } from "../src/personal-agent/context-labels.ts";
