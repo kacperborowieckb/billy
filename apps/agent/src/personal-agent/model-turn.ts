@@ -373,7 +373,11 @@ export const runModelTurn = <Failure, Requirements>({
       reaction: decided.reaction,
       replyTo,
     });
-    yield* sendMessagesAfterReply(event, replyTo, delivery._tag);
+    yield* sendMessagesAfterReply(behavior, {
+      event,
+      replyTo,
+      delivery: delivery._tag,
+    });
     if (delivery._tag === "Failed") {
       yield* finished(steps, unanswered);
       if (kind.tracesSendFailure === true) {

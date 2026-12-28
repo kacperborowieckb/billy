@@ -1,5 +1,5 @@
 import type { DateTime } from "effect";
-import { Effect } from "effect";
+import { Effect, Option } from "effect";
 
 import type { OwnerPreferences } from "../preferences/owner-preferences.ts";
 import type { QuietHours } from "../time/quiet-hours.ts";
@@ -11,20 +11,34 @@ export interface OwnerDayServices extends BriefServices {
   readonly defaultQuietHours: QuietHours;
 }
 
+export interface OwnerDayMove {
+  readonly timeZone: DateTime.TimeZone.Named;
+  readonly eventId: string;
+  readonly replacesGuess: boolean;
+}
+
+export const isGuess = (stored: Option.Option<{ readonly source: string }>) =>
+  Option.isSome(stored) && stored.value.source === "guess";
+
 export const moveOwnerDayToTimeZone = Effect.fnUntraced(
   function* moveOwnerDayToTimeZone(
     services: OwnerDayServices,
-    timeZone: DateTime.TimeZone.Named,
-    eventId: string
+    { timeZone, eventId, replacesGuess }: OwnerDayMove
   ) {
     const { preferences, schedules, defaultQuietHours } = services;
-    const moved = yield* schedules.moveRepeatingToTimeZone(timeZone, eventId);
+    const movedOneTime = replacesGuess
+      ? yield* schedules.moveOneTimeToTimeZone(timeZone, eventId)
+      : [];
+    const movedRepeating = yield* schedules.moveRepeatingToTimeZone(
+      timeZone,
+      eventId
+    );
     const { quietHours } = yield* preferences.quietHours(defaultQuietHours);
     yield* ensureBrief(services, {
       timeZone,
       localTime: quietHours.end,
       eventId,
     });
-    return moved;
+    return [...movedRepeating, ...movedOneTime];
   }
 );

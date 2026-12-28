@@ -43,12 +43,6 @@ import { fakeMuteMessage, isFakeMuteMessage } from "./fake-mute.ts";
 import { fakeNoteEditMessage, isFakeNoteEdit } from "./fake-note-edits.ts";
 import { fakeOfferMessage, isFakeOffer } from "./fake-offer.ts";
 import {
-  fakeOnboardingSkipMessage,
-  fakeOnboardingQuestionMessage,
-  isFakeFirstOnboardingTurn,
-  isFakeOnboardingSkip,
-} from "./fake-onboarding.ts";
-import {
   fakeOpenLoopMessage,
   isFakeOpenLoopMessage,
 } from "./fake-open-loops.ts";
@@ -194,7 +188,6 @@ const fakeInvoiceStyleRuleOrEchoMessage = (
 const isFakePreferenceMessage = (ownerText: string) =>
   isFakeIdentityMessage(ownerText) ||
   isFakeTimeZoneMessage(ownerText) ||
-  isFakeOnboardingSkip(ownerText) ||
   isFakeMuteMessage(ownerText) ||
   isFakeOwnWorkMessage(ownerText) ||
   isFakeQuietHoursMessage(ownerText) ||
@@ -207,9 +200,6 @@ const fakePreferenceMessage = (
 ) => {
   if (isFakeIdentityMessage(ownerText)) {
     return fakeIdentityMessage(ownerText, toolResult, systemText);
-  }
-  if (isFakeOnboardingSkip(ownerText)) {
-    return fakeOnboardingSkipMessage(ownerText, toolResult);
   }
   if (isFakeOwnWorkMessage(ownerText)) {
     return fakeOwnWorkMessage(ownerText, toolResult);
@@ -334,9 +324,6 @@ const fakeConversationMessage = (
   systemText: string
 ) => {
   const request = withoutBurstLabel(ownerText);
-  if (isFakeFirstOnboardingTurn(request, systemText)) {
-    return fakeOnboardingQuestionMessage;
-  }
   if (isFakeNotionMessage(request)) {
     return fakeNotionMessage(request, toolResult);
   }

@@ -8,7 +8,6 @@ import { Journal } from "../src/journal/journal.ts";
 import { offerVoicesToolName } from "../src/onboarding/offer-voices-tool-name.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { AgentStorage } from "../src/personal-agent/agent-storage.ts";
-import { identityNotPickedLine } from "../src/personal-agent/context-labels.ts";
 import personalAgentMigrations from "../src/personal-agent/migrations/migrations.js";
 import {
   identityPresetKeys,
@@ -227,172 +226,129 @@ beforeEach(() => {
   resetFakes();
 });
 
-describe(
-  "the onboarding offer of the Identity Presets",
-  multiTurnTimeout,
-  () => {
-    it("tells a new Owner Turn that no Identity is picked and uses Friendly", async () => {
-      const ownerId = await addOwner(100_053);
+describe("the card with the voices", multiTurnTimeout, () => {
+  it("uses Friendly for a new Owner", async () => {
+    const ownerId = await addOwner(100_053);
 
-      await say({ userId: 100_053, ownerId, text: "hi" });
+    await say({ userId: 100_053, ownerId, text: "hi" });
 
-      expect(lastOwnerContext()).toContain(identityNotPickedLine);
-      expect(lastOwnerContext()).toContain(identityPresetTexts.friendly.voice);
-    });
+    expect(lastOwnerContext()).toContain(identityPresetTexts.friendly.voice);
+  });
 
-    it("sends the voice card that code writes, with one button for each voice, and asks only once", async () => {
-      const { ownerId } = await offeredTo(100_054);
+  it("sends the voice card that code writes, with one button for each voice", async () => {
+    const { ownerId } = await offeredTo(100_054);
 
-      const offer = fakeTelegram.sent.at(-1)?.body;
-      expect(
-        offer?.reply_markup?.inline_keyboard.flat().map(({ text }) => text)
-      ).toEqual(["Friendly", "Professional", "Motivating", "Witty"]);
-      expect(offer?.text).toBe(exactCardText);
+    const offer = fakeTelegram.sent.at(-1)?.body;
+    expect(
+      offer?.reply_markup?.inline_keyboard.flat().map(({ text }) => text)
+    ).toEqual(["Friendly", "Professional", "Motivating", "Witty"]);
+    expect(offer?.text).toBe(exactCardText);
+    expect(await storedPresetOf(ownerId)).toEqual([]);
+  });
 
-      await say({ userId: 100_054, ownerId, text: "what is open?" });
+  it("sends the text that the model writes with the voice card when its last step is empty", async () => {
+    const ownerId = await addOwner(100_083);
+    scriptModel([
+      {
+        callTools: [{ tool: offerVoicesToolName, input: {} }],
+        say: "Sure, I can keep that for you.",
+      },
+      { say: "" },
+    ]);
 
-      expect(lastOwnerContext()).not.toContain(identityNotPickedLine);
-      expect(await storedPresetOf(ownerId)).toEqual([]);
-    });
+    await say({ userId: 100_083, ownerId, text: "can you keep notes?" });
 
-    it("sends the text that the model writes with the voice card when its last step is empty", async () => {
-      const ownerId = await addOwner(100_083);
-      scriptModel([
-        {
-          callTools: [{ tool: offerVoicesToolName, input: {} }],
-          say: "Sure, I can keep that for you.",
-        },
-        { say: "" },
+    expect(fakeTelegram.sent.slice(-2).map(({ body }) => body.text)).toEqual([
+      "Sure, I can keep that for you.",
+      exactCardText,
+    ]);
+  });
+
+  it.each(identityPresetKeys.map((preset, index) => ({ preset, index })))(
+    "sets the voice $preset with its button on the card, and shows no internal words after the tap",
+    async ({ preset, index }) => {
+      const userId = 100_070 + index;
+      const { ownerId, proposal } = await offeredTo(userId);
+      scriptModel([{ say: "ok" }]);
+
+      await tap({ userId, ownerId, proposal, preset });
+
+      expect(await storedPresetOf(ownerId)).toEqual([
+        { value: `"${preset}"`, source: "owner" },
       ]);
+      expect(JSON.stringify(fakeTelegram)).not.toMatch(/Identity|Preset/u);
+    }
+  );
 
-      await say({ userId: 100_083, ownerId, text: "can you keep notes?" });
-
-      expect(fakeTelegram.sent.slice(-2).map(({ body }) => body.text)).toEqual([
-        "Sure, I can keep that for you.",
-        exactCardText,
-      ]);
-    });
-
-    it.each(identityPresetKeys.map((preset, index) => ({ preset, index })))(
-      "sets the voice $preset with its button on the card, and shows no internal words after the tap",
-      async ({ preset, index }) => {
-        const userId = 100_070 + index;
-        const { ownerId, proposal } = await offeredTo(userId);
-        scriptModel([{ say: "ok" }]);
-
-        await tap({ userId, ownerId, proposal, preset });
-
-        expect(await storedPresetOf(ownerId)).toEqual([
-          { value: `"${preset}"`, source: "owner" },
-        ]);
-        expect(JSON.stringify(fakeTelegram)).not.toMatch(/Identity|Preset/u);
-      }
-    );
-
-    it.each([
-      { title: "Friendly", earlier: "chill", preset: "friendly" },
-      { title: "Professional", earlier: "sharp", preset: "professional" },
-      { title: "Witty", earlier: "cheeky", preset: "witty" },
-    ] as const)(
-      "keeps an open card with the earlier voice $earlier usable, and it still stops the offer",
-      async ({ earlier, preset }) => {
-        const userId = {
-          chill: 100_080,
-          sharp: 100_081,
-          cheeky: 100_082,
-        }[earlier];
-        const { ownerId, proposal } = await offeredTo(userId, presetOffer);
-        const stored = await storeWithEarlierVoices(ownerId);
-        expect(stored).toContain(`"preset":"${earlier}"`);
-        expect(stored).not.toContain(`"preset":"${preset}"`);
-
-        await say({ userId, ownerId, text: "what is open?" });
-
-        expect(lastOwnerContext()).not.toContain(identityNotPickedLine);
-
-        scriptModel([{ say: "ok" }]);
-        await tap({ userId, ownerId, proposal, preset });
-
-        expect(await storedPresetOf(ownerId)).toEqual([
-          { value: `"${preset}"`, source: "owner" },
-        ]);
-      }
-    );
-
-    it("keeps a card from before the settings tool usable, with its earlier voice", async () => {
-      const userId = 100_068;
+  it.each([
+    { title: "Friendly", earlier: "chill", preset: "friendly" },
+    { title: "Professional", earlier: "sharp", preset: "professional" },
+    { title: "Witty", earlier: "cheeky", preset: "witty" },
+  ] as const)(
+    "keeps an open card with the earlier voice $earlier usable",
+    async ({ earlier, preset }) => {
+      const userId = {
+        chill: 100_080,
+        sharp: 100_081,
+        cheeky: 100_082,
+      }[earlier];
       const { ownerId, proposal } = await offeredTo(userId, presetOffer);
-      await storeWithEarlierVoices(ownerId);
-      const stored = await storeAsBeforeOneSettingsTool(ownerId, {
-        table: "pending_approvals",
-        column: "proposal",
-        op: "identity_preset",
-        earlierName: "set_identity_preset",
-      });
-      expect(stored).toContain(
-        '"toolName":"set_identity_preset","frozenInput":{"preset":"sharp"}'
-      );
+      const stored = await storeWithEarlierVoices(ownerId);
+      expect(stored).toContain(`"preset":"${earlier}"`);
+      expect(stored).not.toContain(`"preset":"${preset}"`);
 
       await say({ userId, ownerId, text: "what is open?" });
 
-      expect(lastOwnerContext()).not.toContain(identityNotPickedLine);
-
       scriptModel([{ say: "ok" }]);
-      await tap({ userId, ownerId, proposal, preset: "professional" });
+      await tap({ userId, ownerId, proposal, preset });
 
       expect(await storedPresetOf(ownerId)).toEqual([
-        { value: '"professional"', source: "owner" },
+        { value: `"${preset}"`, source: "owner" },
       ]);
+    }
+  );
+
+  it("keeps a card from before the settings tool usable, with its earlier voice", async () => {
+    const userId = 100_068;
+    const { ownerId, proposal } = await offeredTo(userId, presetOffer);
+    await storeWithEarlierVoices(ownerId);
+    const stored = await storeAsBeforeOneSettingsTool(ownerId, {
+      table: "pending_approvals",
+      column: "proposal",
+      op: "identity_preset",
+      earlierName: "set_identity_preset",
     });
+    expect(stored).toContain(
+      '"toolName":"set_identity_preset","frozenInput":{"preset":"sharp"}'
+    );
 
-    it("still asks after a Proposal that offers no preset", async () => {
-      const ownerId = await addOwner(100_058);
-      scriptModel([
-        offerOf(
-          choice("Remember it", {
-            tool: "update_profile",
-            input: {
-              action: "add",
-              kind: "fact",
-              text: "identity_preset",
-            },
-          })
-        ),
-        { say: "Tap to remember it." },
-      ]);
-      await say({ userId: 100_058, ownerId, text: "hi" });
+    await say({ userId, ownerId, text: "what is open?" });
 
-      const [stored, ...others] = await proposalsOf(ownerId);
-      expect(others).toEqual([]);
-      expect(stored?.state).toBe("pending");
-      expect(stored?.["proposal"]).toContain('"toolName":"update_profile"');
-      expect(stored?.["proposal"]).toContain('"text":"identity_preset"');
+    scriptModel([{ say: "ok" }]);
+    await tap({ userId, ownerId, proposal, preset: "professional" });
 
-      await say({ userId: 100_058, ownerId, text: "hello again" });
+    expect(await storedPresetOf(ownerId)).toEqual([
+      { value: '"professional"', source: "owner" },
+    ]);
+  });
 
-      expect(lastOwnerContext()).toContain(identityNotPickedLine);
-    });
+  it("uses the preset in a scheduled run", async () => {
+    const ownerId = await addOwner(100_059);
+    scriptModel([{ say: "Hello." }]);
+    await say({ userId: 100_059, ownerId, text: "hi" });
 
-    it("leaves the offer out of a scheduled run, which still uses the preset", async () => {
-      const ownerId = await addOwner(100_059);
-      scriptModel([{ say: "Hello." }]);
-      await say({ userId: 100_059, ownerId, text: "hi" });
+    const withoutChoice = await scheduledRunContext(ownerId);
 
-      const withoutChoice = await scheduledRunContext(ownerId);
+    expect(withoutChoice).toContain(identityPresetTexts.friendly.voice);
 
-      expect(withoutChoice).toContain(identityPresetTexts.friendly.voice);
-      expect(withoutChoice).not.toContain(identityNotPickedLine);
+    scriptModel([setPreset("witty"), { say: "Witty now." }]);
+    await say({ userId: 100_059, ownerId, text: "switch to Witty" });
 
-      scriptModel([setPreset("witty"), { say: "Witty now." }]);
-      await say({ userId: 100_059, ownerId, text: "switch to Witty" });
+    const withChoice = await scheduledRunContext(ownerId);
 
-      const withChoice = await scheduledRunContext(ownerId);
-
-      expect(withChoice).toContain(identityPresetTexts.witty.voice);
-      expect(withChoice).not.toContain(identityNotPickedLine);
-    });
-  }
-);
+    expect(withChoice).toContain(identityPresetTexts.witty.voice);
+  });
+});
 
 describe("a change of the Identity Preset", multiTurnTimeout, () => {
   it("stores the preset of the tapped button and gives it to the next Turn", async () => {
@@ -410,7 +366,6 @@ describe("a change of the Identity Preset", multiTurnTimeout, () => {
     expect(lastOwnerContext()).toContain(
       identityPresetTexts.professional.voice
     );
-    expect(lastOwnerContext()).not.toContain(identityNotPickedLine);
   });
 
   it("sets the preset in words and returns the new voice to the model", async () => {
@@ -430,17 +385,15 @@ describe("a change of the Identity Preset", multiTurnTimeout, () => {
     ).toMatchObject([{ preference: "identity_preset", value: "professional" }]);
   });
 
-  it("stores the default preset when the Owner picks it, so code stops asking", async () => {
+  it("stores the default preset when the Owner picks it", async () => {
     const ownerId = await addOwner(100_062);
     scriptModel([setPreset("friendly"), { say: "Friendly stays." }]);
 
     await say({ userId: 100_062, ownerId, text: "keep it chill" });
-    await say({ userId: 100_062, ownerId, text: "hello" });
 
     expect(await storedPresetOf(ownerId)).toEqual([
       { value: '"friendly"', source: "owner" },
     ]);
-    expect(lastOwnerContext()).not.toContain(identityNotPickedLine);
   });
 
   it("runs a preset with no review and no Receipt line in an untrusted Turn, because it is a Bounded value", async () => {

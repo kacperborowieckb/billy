@@ -58,7 +58,7 @@ For the future hosted business:
 ## Principles
 
 1. **Proactive by default.** Billy starts the conversation when it can help. The Owner should not have to remember to open Billy. Limits (Quiet Hours, Budgets, Merge, "less of this") keep it useful and not annoying. Each Proactive Message records its Outcome, so the behavior can be tuned.
-2. **Setup once, then it runs.** A short onboarding collects the Owner's goals and habits, daily rhythm, connected services, and Billy's voice. After that, Billy sets its own Schedules and keeps them current.
+2. **Setup once, then it runs.** One open question collects the Owner's goals, habits, and things to remember. Billy sets them up in one Turn, offers the services to connect, and offers its voice. After that, Billy sets its own Schedules and keeps them current.
 3. **Autonomy grows with trust.** Today Billy makes undoable local changes freely and shows them in a Receipt, offers bigger changes as a Proposal with one button, and asks for Approval for each change that the Owner cannot undo. Later the Owner can give more autonomy for one kind of action. Code always enforces the limit.
 4. **Behaves like a person in a chat.** One character in every message. It acknowledges at once, merges bursts of messages, sends short messages without markdown, and keeps the chat free during long work.
 5. **Honest results.** Billy never says "done" or "sent" when it cannot confirm it. Numbers about the Owner's records come from code, not from the model: from a query that code runs, or from a Script that the model writes and code runs over the records ([decision 0107](../decisions/0107-code-mode-and-read-only-compute.md)).

@@ -18,6 +18,9 @@ export const ScheduleFieldsSchema = Schema.Struct({
   nextDueAt: Schema.String,
   recurrence: Schema.NullOr(Schema.String),
   recurrenceTimeZone: Schema.NullOr(Schema.String),
+  localTimeZone: Schema.NullOr(Schema.String).pipe(
+    Schema.withDecodingDefaultKey(Effect.succeed(null))
+  ),
 });
 
 export type ScheduleFields = typeof ScheduleFieldsSchema.Type;
@@ -46,6 +49,7 @@ const fieldsOfRow = ({
   nextDueAt,
   recurrence,
   recurrenceTimeZone,
+  localTimeZone,
   changedAt,
 }: ScheduleRow): StoredScheduleFields => ({
   fields: {
@@ -55,6 +59,7 @@ const fieldsOfRow = ({
     nextDueAt,
     recurrence,
     recurrenceTimeZone,
+    localTimeZone,
   },
   changedAt,
 });

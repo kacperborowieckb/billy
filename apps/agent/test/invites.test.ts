@@ -9,12 +9,13 @@ import type {
   InviteList,
 } from "../src/edge/operator-contract.ts";
 import { Journal } from "../src/journal/journal.ts";
+import { onboardingQuestion } from "../src/onboarding/onboarding-question.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { sha256Hex } from "../src/sha256-hex.ts";
 import { everyToolSet } from "./every-tool-set.ts";
 import { advanceUntil, passTime, useFakeClock } from "./fake-clock.ts";
-import { fakeModel, fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
+import { fakeModel, fakeTelegram, resetFakes } from "./fakes.ts";
 import { itInOneLimitWindow } from "./limit-window.ts";
 import {
   addOwner,
@@ -26,7 +27,8 @@ import {
 
 const refusedText = "this link doesn't work, ask for a new one";
 const alreadyInText = "you're already in, just text me";
-const welcomeText = "hey, i'm billy. Alex invited you";
+const welcomeText =
+  "hey, i'm billy. Alex invited you. i remember things for you, chase what you forget, and do small jobs in your calendar and mail";
 const inviteLifetimeMillis = 7 * 24 * 60 * 60 * 1000;
 const welcomeMessageId = 9001;
 
@@ -223,14 +225,13 @@ describe("A friend opens an invite link", () => {
     expect(fakeModel.doGenerateCalls).toEqual([]);
   });
 
-  it("adds one Owner on a double tap and starts one onboarding Turn", async () => {
-    scriptModel([{ say: "Where do you live?" }]);
+  it("adds one Owner on a double tap and asks the opening question one time", async () => {
     const { code, inviteId } = await invite();
     const before = await ownersIn();
 
     await Promise.all([tap(201_002, code), tap(201_002, code)]);
     await advanceUntil(() =>
-      expect(sentTo(201_002)).toEqual(["Where do you live?"])
+      expect(sentTo(201_002)).toEqual([onboardingQuestion])
     );
     await tap(201_002, code);
     await passTime(3000);
@@ -242,16 +243,12 @@ describe("A friend opens an invite link", () => {
     const listed = await listedInvite(inviteId);
     expect(listed).toMatchObject({ state: "joined", friendLabel: "Robin" });
     expect(await receivedEventsOf(listed?.ownerId ?? "")).toHaveLength(1);
-    expect(sentTo(201_002)).toEqual(["Where do you live?"]);
-    expect(fakeModel.doGenerateCalls).toHaveLength(1);
-    expect(JSON.stringify(fakeModel.doGenerateCalls[0]?.prompt)).toContain(
-      "Onboarding: the Owner has not set up these topics with you yet"
-    );
+    expect(sentTo(201_002)).toEqual([onboardingQuestion]);
+    expect(fakeModel.doGenerateCalls).toEqual([]);
     expect(fakeTelegram.pressAnswers).toHaveLength(3);
   });
 
   it("starts the onboarding when Telegram sends the tap again after a lost start", async () => {
-    scriptModel([{ say: "Where do you live?" }]);
     const { code } = await invite();
     await Effect.runPromise(
       Effect.gen(function* joinWithNoStart() {
@@ -267,7 +264,7 @@ describe("A friend opens an invite link", () => {
     await tap(201_003, code);
 
     await advanceUntil(() =>
-      expect(sentTo(201_003)).toEqual(["Where do you live?"])
+      expect(sentTo(201_003)).toEqual([onboardingQuestion])
     );
   });
 

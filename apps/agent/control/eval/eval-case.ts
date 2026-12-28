@@ -1,6 +1,7 @@
 import { Schema } from "effect";
 
 import {
+  FirstChatStartSchema,
   BriefRunSchema,
   ConnectedServiceSchema,
   FollowUpHabitSchema,
@@ -82,6 +83,13 @@ export const ConnectEventSchema = Schema.Struct({
 
 export type ConnectEvent = typeof ConnectEventSchema.Type;
 
+export const StartEventSchema = Schema.Struct({
+  start: FirstChatStartSchema,
+  owner: Schema.optionalKey(OwnerLabelSchema),
+});
+
+export type StartEvent = typeof StartEventSchema.Type;
+
 export const CaseEventSchema = Schema.Union([
   BackgroundRunEventSchema,
   OwnerEventSchema,
@@ -89,11 +97,12 @@ export const CaseEventSchema = Schema.Union([
   TapCardEventSchema,
   PdfArrivesEventSchema,
   ConnectEventSchema,
+  StartEventSchema,
 ]);
 
 export type CaseEvent = typeof CaseEventSchema.Type;
 
-const setupSeeds = ["timeZone", "identityPreset", "onboardingDone"] as const;
+const setupSeeds = ["timeZone", "identityPreset"] as const;
 
 const newOwnerHasNoSetup = Schema.makeFilter(
   ({
@@ -117,7 +126,6 @@ export const EvalCaseSchema = Schema.Struct({
       identityPreset: Schema.optionalKey(IdentityPresetSchema),
       detailLevel: Schema.optionalKey(DetailLevelSchema),
       quietHoursAwayFromNow: Schema.optionalKey(Schema.Boolean),
-      onboardingDone: Schema.optionalKey(Schema.Boolean),
       notes: Schema.optionalKey(Schema.Array(SeedNoteSchema)),
       profile: Schema.optionalKey(Schema.Array(SeedProfileEntrySchema)),
       schedules: Schema.optionalKey(Schema.Array(SeedScheduleSchema)),

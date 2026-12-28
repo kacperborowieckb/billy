@@ -188,7 +188,7 @@
         "It writes the conversation of each Event once, and Journal recovery finishes a write that a reset cut off.",
         "It owns the Drizzle storage schema and the versioned migrations that each Personal Agent applies once, in order, when it starts.",
         "The request follows decision 0033: a fixed system prompt for each Turn kind with no time, Profile, or situation, which starts with the Core Identity (core-identity, decision 0068): the name Billy and the Brevity Rules, the same text for every Owner, in the prompt only, with no code that counts words or retries a long reply.",
-        "Then comes the Owner Context Block (the text of the active Identity Preset, the Detail Level, the time zone, and the Profile, written by code from their current content; in a main Conversation Turn it also says that the Owner has not picked an Identity while no preset is stored and no Proposal holds an action of settings with op identity_preset, which owner-identity reads, and the system prompt then tells the model to send the voice card with offer_voices; a Side Session never says it).",
+        "Then comes the Owner Context Block (the text of the active Identity Preset, the Detail Level, the time zone, and the Profile, written by code from their current content).",
         "Then comes the whole stored Conversation with no window.",
         "The request ends with the new input, which starts with the Turn Context Block (the Owner's current local date, time, weekday, and time zone read from the Effect Clock, or that the time zone is not known, and the situation of the Turn).",
         "The Turn Context Block is kept in Turn progress while the Turn runs and stored in the Conversation as it was sent, also by recovery after a reset.",
@@ -611,7 +611,7 @@
         "A proactive Turn has set_schedule; in each proactive Turn, code ignores the prompt of the model and stores the fixed follow-up prompt that names only the Open Loop ids (fixed-follow-up-prompt, decisions 0034 and 0072).",
         "Each Schedule keeps its Prompt Origin in the column prompt_origin: owner_asked, code, or model_text (prompt-origin: code computes it from set by, the Action, and the Open Loop ids when a Schedule is stored and when change_schedule stores a new Action; settings with op brief gives owner_asked for content in the words of the Owner; a migration gave it to earlier rows; the column default is model_text; a database trigger sets model_text when the text of a code Schedule changes and the write keeps code).",
         "A run of a model_text prompt starts untrusted (decision 0072).",
-        "The Schedules store moves a due instant in two cases that code owns: a time zone change moves repeating Schedules, and a hold moves a Schedule of the agent to the end of Quiet Hours.",
+        "The Schedules store moves a due instant in three cases that code owns: a time zone change moves repeating Schedules, a new zone in place of a guess also moves one-time Reminders that were set as a local time (moveOneTimeToTimeZone, decision 0170), and a hold moves a Schedule of the agent to the end of Quiet Hours.",
         "After a tap, set_schedule counts a Schedule of the same Event as done only while it is active with the requested Action and due time or rule (decision 0062).",
         "A follow-up that a Turn that can ask the Owner stores is the fixed template plus an optional Focus (set_schedule input focus, followUpFocusMaxCharacters); the origin is model_text with a Focus and code without (decision 0077).",
         "The set_schedule tool declares followUp for the gate and gives its saved item.",
@@ -621,6 +621,7 @@
       ],
       "roots": ["apps/agent/src/schedule"],
       "docs": [
+        "docs/decisions/0170-the-onboarding-is-one-chat.md",
         "docs/decisions/0152-the-brief-is-permanent.md",
         "docs/decisions/0003-runtime-and-model-stack.md",
         "docs/decisions/0007-typed-queries-and-migrations.md",
@@ -698,9 +699,9 @@
         "The preference identity_preset is friendly, professional, motivating, or witty, with friendly and the source default when no value is stored (decision 0167).",
         "Code reads the earlier keys chill, sharp, and cheeky as friendly, professional, and witty.",
         "The preference detail_level is brief, normal, or detailed, with normal when no value is stored; the op detail_level of the settings tool stores it, and it is undoable.",
-        "onboarding/voice-card.ts is the voice card that code writes, a Proposal offer with one button for each preset; offer_voices sends it, and other code can send it too.",
+        "onboarding/voice-card.ts is the voice card that code writes, a Proposal offer with one button for each preset; offer_voices sends it when the Owner asks, and the onboarding sends it one time as its last message.",
         "identity-preset holds the code-written title, voice, and one-line sample of each preset, and no length.",
-        "The op identity_preset of the settings tool (call class Undoable) stores it, and the code line of its action holds the sample.",
+        "The op identity_preset of the settings tool (call class Undoable) stores it, and the code line of its action holds only the title.",
         "The preference own_work (on or paused) is the Pause of own work (the own-work primitive); the op own_work of the settings tool reads or changes it."
       ],
       "roots": [
@@ -1463,7 +1464,7 @@
         "The eval Worker gives the Personal Agent a fake WebSearch with fixed results by topic and a fake page reader, so no Eval sends a real search or page read.",
         "The eval Worker MCP Hub answers Notion from a recorded Notion server (eval/eval-notion.ts) with the pages that the case seeds, answers Gmail from the fixed inbox of the fake Gmail server (eval/eval-gmail.ts) with the conversations that the case seeds, answers Google Calendar with the events that the case seeds (eval/eval-calendar.ts), and has no other network; the Personal Agent pins the Notion tools and the read tools of the calendar to the recorded definitions.",
         "A case is a typed file in control/eval/cases, decoded by a schema before any model call: an optional seeded time zone, an identity preset, a Detail Level, a chat history (a summary and past Turns with their tool calls, stored as real Turns), Quiet Hours moved away from now, Notes with Open Loops, Profile entries (each with a source, owner when not given), Schedules, Trackers with entries, Files with extracts, PDF Files built from page texts (eval/text-pdf.ts), Notion pages that connect Notion for the Owner, Gmail conversations that connect Gmail, and calendar events that connect Google Calendar; events (an Owner message, text or forwarded, that also waits for the Background Jobs that it starts unless waitForJobs is false, a background run of a Scheduled Task, a follow-up, or the Brief, a Forget of the Background Jobs, a tap on the newest card, a PDF that the Owner sends, or a service that connects through the entry of a real sign-in, with contents, empty, or with reads that fail); and checks.",
-        "A case with newOwner starts its Owners with no time zone, no Identity Preset, and all onboarding topics open.",
+        "A case with newOwner starts its Owners with no time zone, no Identity Preset, and an onboarding that did not start; the event start plays the tap on Let's go, with an optional guessed time zone.",
         "Code checks read Notes, links, Open Loops, the Profile, active Schedules, Choice Proposals, the tool calls of the Traces of all model Turns and Job Turns with their outputs, the Background Jobs with their status and Trust Level, the job cards, and the job state that is left (job rows, waiting messages, steering messages, job Files, open job cards, and the Workflow instances of the jobs that the run saw), the watches with their fires, the Trigger Turn model calls, the Trigger data that is left, the MCP calls of the Journal, the Script reads of the Traces, and the stored pages with their layout, sources, values, and copies; reply_judged uses the eval_judge Model Task with a fixed rubric."
       ],
       "roots": ["apps/agent/eval", "apps/agent/control/eval"],
@@ -1614,13 +1615,19 @@
     {
       "id": "onboarding",
       "purpose": [
-        "The Onboarding primitive: the first setup of an Owner in three topics, rhythm, goals_habits, and services.",
-        "It adds no table: readOnboardingFacts reads the OnboardingTopicEnded and OnboardingTopicAsked Journal Entries and the stored time zone and Quiet Hours, and pendingTopicsOf says which topics are open.",
-        "The end_onboarding_topic tool (call class Read) appends OnboardingTopicEnded with the outcome answered or skipped.",
-        "The Owner Context Block of an Owner message Turn names the open rhythm topic, and the Run block of the Brief names one follow-up topic that no earlier Brief asked."
+        "The Onboarding primitive: the first chat of a new Owner (decision 0170).",
+        "It adds no table: onboardingState reads the Journal Entries OnboardingQuestionAsked and OnboardingEnded, and an Owner with none has no onboarding.",
+        "startOnboarding sends the fixed open question with no model call; onboardingSection is the part of the Turn context that tells the model to set up the answer in one Turn and to tell the assumed defaults.",
+        "The tool end_onboarding (call class Read, only while the onboarding is open) says that the Owner answered or skipped; advanceOnboardingAfterReply ends the onboarding after the confirmed reply and requests the Connect buttons.",
+        "sendVoiceCardWhenDue sends the voice card one time, after the first look or after the next reply."
       ],
-      "roots": ["apps/agent/src/onboarding"],
+      "roots": [
+        "apps/agent/src/onboarding",
+        "apps/agent/src/personal-agent/onboarding-turns.ts",
+        "apps/agent/src/personal-agent/voice-card-send.ts"
+      ],
       "docs": [
+        "docs/decisions/0170-the-onboarding-is-one-chat.md",
         "docs/areas/schedules-and-proactivity.md",
         "docs/areas/identity-and-voice.md"
       ]
@@ -1836,7 +1843,7 @@
         "The outcomes step (Model Task outcome_review) gives each sent Proactive Message one Outcome Label (useful, not_useful, or unclear) after its response window ended. Each message has a call of its own, so its text can change at most its own label, and makeProactiveLabels stores the label and the kind of the message next to the Outcome.",
         "The goal_help step (Model Task outcome_review) gives each piece of self-started help its own label: it is in the goal-lesson primitive.",
         "The habits step (Model Task outcome_review, one call of its own) learns a Follow-up Habit: followUpPatternsOf counts the clear labels of the last 56 days by part of the local day and by weekday or weekend, the model only says if the time is the cause and picks a supported value of a closed list, and code checks it again. FollowUpHabits holds the active habits; ownerContextOf writes them into the Owner Context Block, and a habit whose pattern is gone is removed with no model call.",
-        "ProfileQuestions holds the one open question about a Profile fact: the memory step opens it, the next Brief with no onboarding question asks it once, and it goes away with its fact.",
+        "ProfileQuestions holds the one open question about a Profile fact: the memory step opens it, the next Brief with no other question asks it once, and it goes away with its fact.",
         "list_changes (receipt/list-changes-tool.ts) is the Read tool of the main Conversation that lists the changes of the chat, of jobs, and of the night, newest first and in pages, with the date, the change, the undo item id, and the undo state, the reason of a night change, and the active Follow-up Habits with their numbers; a new kind of night change needs only its words in night-change-words.ts. undo_receipt_item undoes a change by that id.",
         "NightReviewStore.undoneChanges gives the undone changes of a kind, so that the check of the kind does not make one again.",
         "Each kind of change is one file with its answer form, its instructions, and its check; a failed check drops only that change, and each change stores its inverse in the same transaction.",

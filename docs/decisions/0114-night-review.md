@@ -87,7 +87,7 @@ It follows these records:
 ### 5. Profile
 
 - The run never writes or removes a Profile fact. The Standing Instruction rule does not change.
-- An `ask` is stored, at most one open at a time. The next Brief that has no onboarding question ends with it as one natural question. It is asked once, and never again about the same entry (chosen in [#959](https://github.com/kacperborowieckb/billy/issues/959): an Owner who does not answer gets no second question). The answer goes through the normal path of an Owner message Turn.
+- An `ask` is stored, at most one open at a time. The next Brief ends with it as one natural question. It is asked once, and never again about the same entry (chosen in [#959](https://github.com/kacperborowieckb/billy/issues/959): an Owner who does not answer gets no second question). The answer goes through the normal path of an Owner message Turn.
 
 ### 6. What the Owner sees
 
@@ -180,7 +180,7 @@ This is not a general way past the Call Runner. A new run may apply changes in t
 These rules of the area docs change when the code lands:
 
 - [Receipts and undo](../areas/receipts-and-undo.md): "A Receipt is a function of the recorded calls of the run." The Brief also gets one code line about changes of an earlier Night Review. An inverse can belong to a review change and not only to a tool call. Such an item can be undone by its id, and the Turn Context Block does not list it.
-- [Schedules and proactivity](../areas/schedules-and-proactivity.md): the closed union of Actions gets one more, which the Schedule tools refuse as they refuse `CheckIn` and `Coach`. The instructions for follow-ups also name the habits. A Brief with no onboarding question can end with the one Profile question.
+- [Schedules and proactivity](../areas/schedules-and-proactivity.md): the closed union of Actions gets one more, which the Schedule tools refuse as they refuse `CheckIn` and `Coach`. The instructions for follow-ups also name the habits. A Brief can end with the one Profile question.
 - [Conversation and Turns](../areas/conversation-and-turns.md): the Owner Context Block also holds the active habits. A change of a habit is a planned miss with the reason `owner_context_changed`.
 - [Storage and Forget](../areas/storage-and-forget.md): the expansion and the preview of a Forget Plan include the Replaced Notes of a picked Note.
 - [Code mode](../areas/code-mode.md): the source `notes` gives every Note that is not a Replaced Note.

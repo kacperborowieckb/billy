@@ -4,6 +4,7 @@ import {
   count,
   eq,
   isNotNull,
+  isNull,
   lte,
   ne,
   notExists,
@@ -230,6 +231,19 @@ export const makeScheduleQueries = Effect.fnUntraced(
           )
         );
 
+    const activeOneTimeOutsideZone = (zoneName: string) =>
+      database
+        .select()
+        .from(schedules)
+        .where(
+          and(
+            eq(schedules.ownerId, ownerId),
+            eq(schedules.state, "active"),
+            isNull(schedules.recurrence),
+            ne(schedules.localTimeZone, zoneName)
+          )
+        );
+
     const insert = (values: typeof schedules.$inferInsert) =>
       database
         .insert(schedules)
@@ -291,6 +305,7 @@ export const makeScheduleQueries = Effect.fnUntraced(
       activeAgentDueBy,
       activeCheckInsDueBy,
       activeRepeatingOutsideZone,
+      activeOneTimeOutsideZone,
       insert,
       updateActive,
       updateCancelled,

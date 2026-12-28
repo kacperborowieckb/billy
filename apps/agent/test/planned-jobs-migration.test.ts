@@ -84,7 +84,7 @@ describe("the migration of the Planned Jobs", () => {
       await inStorage(state.storage, AgentStorage);
 
       expect(schedulesBefore.length).toBeGreaterThanOrEqual(2);
-      expect(read(schedulesQuery)).toEqual(schedulesBefore);
+      expect(read(schedulesQuery)).toMatchObject(schedulesBefore);
       expect(read(planQuery)).toEqual(plansBefore);
       expect(read("SELECT * FROM schedule_open_loops")).toEqual([
         { schedule_id: "follow-up", note_id: "note" },

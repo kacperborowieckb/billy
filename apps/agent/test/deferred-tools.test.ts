@@ -195,7 +195,7 @@ describe("The Deferred tools of the main Conversation", () => {
     );
 
     expect(alwaysLoaded.map(({ name }) => name)).toContain(loadToolsToolName);
-    expect(alwaysLoaded).toHaveLength(15);
+    expect(alwaysLoaded).toHaveLength(16);
     expect(estimatedTokensOf(JSON.stringify(alwaysLoaded))).toBeLessThan(
       alwaysLoadedTokenLimit
     );

@@ -10,6 +10,7 @@ import {
   JudgeResultSchema,
   ReviewEvalResultSchema,
   SeedResponseSchema,
+  StartResponseSchema,
 } from "../../eval/eval-contract.ts";
 import type {
   AgentObservation,
@@ -19,6 +20,7 @@ import type {
   JudgeRequest,
   ReviewEvalRequest,
   SeedRequest,
+  StartRequest,
 } from "../../eval/eval-contract.ts";
 import { EvalWorkerFailed } from "./eval-worker-failed.ts";
 import { TurnUnfinished } from "./turn-unfinished.ts";
@@ -191,6 +193,8 @@ export const evalWorkerClient = ({
       post(evalRoutes.backgroundRun, request, BackgroundRunResponseSchema),
     connect: (request: ConnectRequest) =>
       post(evalRoutes.connect, request, ConnectResponseSchema),
+    start: (request: StartRequest) =>
+      post(evalRoutes.start, request, StartResponseSchema),
     judge: (request: JudgeRequest) =>
       post(evalRoutes.judge, request, JudgeResultSchema),
     review: (request: ReviewEvalRequest) =>

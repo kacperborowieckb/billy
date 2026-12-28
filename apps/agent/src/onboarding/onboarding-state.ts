@@ -1,76 +1,25 @@
-import { Effect, Option } from "effect";
+import { Effect } from "effect";
 
-import type { Journal } from "../journal/journal.ts";
-import type { OwnerPreferences } from "../preferences/owner-preferences.ts";
-import { activeBriefScheduleId } from "../schedule/brief.ts";
-import type { Schedules } from "../schedule/schedules.ts";
-import type { QuietHours } from "../time/quiet-hours.ts";
-import { briefTopics, conversationTopics } from "./onboarding-topics.ts";
-import type { OnboardingTopic } from "./onboarding-topics.ts";
+import { Journal } from "../journal/journal.ts";
 
-export interface OnboardingFacts {
-  readonly endedTopics: ReadonlySet<OnboardingTopic>;
-  readonly askedTopics: ReadonlySet<OnboardingTopic>;
-  readonly hasStoredTimeZone: boolean;
-  readonly hasStoredQuietHours: boolean;
-  readonly hasActiveBrief: boolean;
+export const maxOnboardingQuestions = 2;
+
+export interface OnboardingState {
+  readonly questionsAsked: number;
+  readonly endedByEventId: string | undefined;
 }
 
-const isEnded = (topic: OnboardingTopic, facts: OnboardingFacts) =>
-  facts.endedTopics.has(topic) ||
-  (topic === "rhythm" && facts.hasStoredTimeZone && facts.hasStoredQuietHours);
+export const onboardingState = Effect.gen(function* onboardingStateEffect() {
+  const journal = yield* Journal;
+  const asked = yield* journal.readOfKind("OnboardingQuestionAsked");
+  const [ended] = yield* journal.readOfKind("OnboardingEnded");
+  return {
+    questionsAsked: asked.length,
+    endedByEventId: ended?.record.eventId,
+  } satisfies OnboardingState;
+});
 
-const isOpen = (facts: OnboardingFacts) => (topic: OnboardingTopic) =>
-  !isEnded(topic, facts);
-
-export const pendingTopicsOf = (facts: OnboardingFacts) =>
-  [...conversationTopics, ...briefTopics].filter(isOpen(facts));
-
-const rhythmIsOpen = (facts: OnboardingFacts) =>
-  conversationTopics.some(isOpen(facts));
-
-export const pendingConversationTopicsOf = (facts: OnboardingFacts) => {
-  if (rhythmIsOpen(facts)) {
-    return conversationTopics.filter(isOpen(facts));
-  }
-  return facts.hasActiveBrief ? [] : briefTopics.filter(isOpen(facts));
-};
-
-export const briefFollowUpTopicOf = (facts: OnboardingFacts) =>
-  rhythmIsOpen(facts)
-    ? undefined
-    : briefTopics.find(
-        (topic) => isOpen(facts)(topic) && !facts.askedTopics.has(topic)
-      );
-
-export interface OnboardingServices {
-  readonly journal: Journal["Service"];
-  readonly preferences: OwnerPreferences["Service"];
-  readonly schedules: Schedules["Service"];
-  readonly defaultQuietHours: QuietHours;
-}
-
-export const readOnboardingFacts = Effect.fnUntraced(
-  function* readOnboardingFacts(services: OnboardingServices) {
-    const { journal, preferences, defaultQuietHours } = services;
-    const ended = yield* journal.readOfKind("OnboardingTopicEnded");
-    const asked = yield* journal.readOfKind("OnboardingTopicAsked");
-    const quietHours = yield* preferences.quietHours(defaultQuietHours);
-    const timeZone = yield* preferences.timeZone;
-    return {
-      endedTopics: new Set(
-        ended.flatMap(({ record }) =>
-          record._tag === "OnboardingTopicEnded" ? [record.topic] : []
-        )
-      ),
-      askedTopics: new Set(
-        asked.flatMap(({ record }) =>
-          record._tag === "OnboardingTopicAsked" ? [record.topic] : []
-        )
-      ),
-      hasStoredTimeZone: Option.isSome(timeZone),
-      hasStoredQuietHours: quietHours.source !== "default",
-      hasActiveBrief: Option.isSome(yield* activeBriefScheduleId(services)),
-    } satisfies OnboardingFacts;
-  }
-);
+export const isOnboardingOpen = ({
+  questionsAsked,
+  endedByEventId,
+}: OnboardingState) => questionsAsked > 0 && endedByEventId === undefined;

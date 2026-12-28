@@ -6,9 +6,9 @@ import {
   inviteWelcomeText,
   letsGoLabel,
 } from "../src/channels/telegram/owner-link-texts.ts";
+import { onboardingQuestion } from "../src/onboarding/onboarding-question.ts";
 import { readCostLimits, renderCostLimits } from "./cost-limit.ts";
 import { settledDelivery } from "./delivery.ts";
-import { fakeOnboardingQuestion } from "./fake-onboarding.ts";
 import {
   flowCheck,
   shownMessage,
@@ -100,7 +100,7 @@ const joinWithTwoTaps = Effect.fnUntraced(function* joinWithTwoTaps(
   const afterJoin = fakes.sentTelegramMessages().slice(sentBeforeTap);
   yield* flowCheck(
     "First onboarding message",
-    afterJoin.length === 1 && afterJoin[0]?.text === fakeOnboardingQuestion,
+    afterJoin.length === 1 && afterJoin[0]?.text === onboardingQuestion,
     `Telegram got ${JSON.stringify(afterJoin)}`
   );
   yield* Console.log(
@@ -168,12 +168,12 @@ const showResult = Effect.fnUntraced(function* showResult({
   yield* Console.log("\n== 5. List");
   yield* Console.log(renderInviteList(yield* listInvites(instance)));
   yield* flowCheck(
-    "Model requests",
-    fakes.modelRequestOwnerTexts().length === 1,
+    "No model request for the first message",
+    fakes.modelRequestOwnerTexts().length === 0,
     `the model got ${fakes.modelRequestOwnerTexts().length} requests`
   );
   yield* Console.log(
-    "\nResult: the invite flow passed. One friend joined, with one model request."
+    "\nResult: the invite flow passed. One friend joined, with no model request."
   );
 });
 

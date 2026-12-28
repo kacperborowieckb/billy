@@ -15,7 +15,7 @@ Built: make, open, join, list, and cancel ([#1000](https://github.com/kacperboro
 
 - **The claim link.** On an Instance with no Owner, `pnpm control claim link` prints a one-time Telegram link and a QR code. The first person who opens it and taps `Let's go` becomes the first Owner. So a new Operator does not look for their Telegram user id.
 - **The same safety as an invite.** The link is `https://t.me/<bot>?start=claim_<code>`. The code has 256 random bits, the Directory stores only its SHA-256 hash, and the link works once and expires after 7 days. The code never reaches a Personal Agent, the Journal, or the model.
-- **Not an invite.** The claim has its own table with one row, so `invite list` does not show it, and `invite remove` cannot remove the first Owner. The welcome is `hey, i'm billy` and names no inviter.
+- **Not an invite.** The claim has its own table with one row, so `invite list` does not show it, and `invite remove` cannot remove the first Owner. The welcome is `hey, i'm billy. i remember things for you, chase what you forget, and do small jobs in your calendar and mail` and names no inviter.
 - **A new link replaces an unused one.** The old link stops at once, so a lost link is no problem.
 - **Only with no Owner.** The Operator route answers 409 when the Instance has an Owner. An unused link adds nobody after an Owner came another way (`owner add` or an invite). The check and the join are one D1 batch, so two people who tap at the same time give one Owner.
 - **The rest is the same as for a friend**: the answers to a link that does not work, to an Owner, and to a person with no link, the rate limit, and [the start](#the-friend) of the onboarding, which a repeated update does not start again.
@@ -40,9 +40,9 @@ Built: make, open, join, list, and cancel ([#1000](https://github.com/kacperboro
 
 ## The friend
 
-- **Open.** Telegram sends `/start <code>`. For a usable invite, code answers `hey, i'm billy. {name} invited you` with the button `Let's go`. Nothing is written, and the model gets no request.
+- **Open.** Telegram sends `/start <code>`. For a usable invite, code answers `hey, i'm billy. {name} invited you. i remember things for you, chase what you forget, and do small jobs in your calendar and mail` with the button `Let's go`. Nothing is written, and the model gets no request.
 - **Tap.** In one D1 batch, the Directory adds the Owner and the Telegram Channel Identity and marks the invite as used, only when the invite is usable and the person is not an Owner. So two taps, or two people, give one Owner. The new Owner has the default [Owner Cost Limit](../decisions/0090-owner-cost-limit.md).
-- **The start.** The Personal Agent of the new Owner gets `Let's go` as an Owner message, and its reply starts the [Onboarding](schedules-and-proactivity.md#onboarding). The message has one fixed id for each invite, so a second tap or a repeated Telegram update starts no second Turn. If the start fails after the join, the repeated update starts it.
+- **The start.** The Personal Agent of the new Owner gets `Let's go` as an Owner message, and code answers with the open question of the [Onboarding](schedules-and-proactivity.md#onboarding), with no model call. The message has one fixed id for each invite, so a second tap or a repeated Telegram update gives no second question. If the start fails after the join, the repeated update starts it.
 - **A link that does not work.** An expired, used, cancelled, or wrong link gets `this link doesn't work, ask for a new one` and adds nothing. Each `/start` with a code counts as a link.
 - **Already an Owner.** An active Owner who opens any link gets `you're already in, just text me`. The invite stays unused. A suspended Owner gets no answer.
 - **No link.** A person who is not an Owner and writes without a link gets no answer.

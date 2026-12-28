@@ -1,4 +1,4 @@
-import { and, desc, eq, lte } from "drizzle-orm";
+import { and, desc, eq, lte, sql } from "drizzle-orm";
 import { Context, DateTime, Effect, Layer, Option, Schema } from "effect";
 
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
@@ -246,6 +246,7 @@ const makeMcpConnections = (
         .select({ catalogId: mcpConnectRequests.catalogId })
         .from(mcpConnectRequests)
         .where(eq(mcpConnectRequests.eventId, eventId))
+        .orderBy(sql`rowid`)
         .pipe(Effect.map((rows) => rows.map(({ catalogId }) => catalogId)));
 
     const settleConnectRequests = (eventId: string) =>

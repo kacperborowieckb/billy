@@ -41,7 +41,7 @@ A fired Schedule enters the same Inbox as an Event. Proactive work and Owner mes
 | Approval | Call class, Trust Level, the gate, Auto-review of changes ([0039](../decisions/archive/0039-auto-review.md)), Pending Approvals, and Owner approval in the Channel. | MVP |
 | Integrations | MCP Connections: the MCP Hub, the MCP Catalog, and OAuth tokens per Owner. | MVP |
 | Routines | Repeated personal work: Routines, Trackers, Metrics (typed queries that code runs), Check-ins, and coaching signals in the Personal Agent ([0094](../decisions/0094-routines-trackers-and-coaching.md)). | MVP |
-| Onboarding | The first conversation: goals and habits, daily rhythm, connected services, and the Identity Preset. | MVP |
+| Onboarding | The first chat: one open question, the setup of the answer in one Turn, connected services, and the voice card. | MVP |
 | Mobile Channel | The iOS app as a second Channel next to Telegram for the same Owner. It has pairing, a WebSocket on the Personal Agent, the Display transcript, and push ([0092](../decisions/0092-mobile-channel.md)). The same functions as Telegram. | Phase 1, started |
 | Platform | Accounts, billing, open Registration, managed Model Credentials. | Later |
 

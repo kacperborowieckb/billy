@@ -5,7 +5,7 @@ import { ToolFailed } from "../model-gateway/tool-failed.ts";
 import { InvalidTimeZone } from "../preferences/invalid-time-zone.ts";
 import { spokenChange } from "../receipt/spoken-change.ts";
 import { sameTarget } from "../receipt/target-label.ts";
-import { moveOwnerDayToTimeZone } from "../schedule/move-owner-day.ts";
+import { isGuess, moveOwnerDayToTimeZone } from "../schedule/move-owner-day.ts";
 import type { OwnerDayServices } from "../schedule/move-owner-day.ts";
 import { namedTimeZone } from "../time/time-zone.ts";
 import { failingWith } from "./setting.ts";
@@ -59,7 +59,11 @@ const changeTimeZone = Effect.fnUntraced(function* changeTimeZone(
     DateTime.zoneToString(zone),
     eventId
   );
-  const movedSchedules = yield* moveOwnerDayToTimeZone(services, zone, eventId);
+  const movedSchedules = yield* moveOwnerDayToTimeZone(services, {
+    timeZone: zone,
+    eventId,
+    replacesGuess: isGuess(earlier),
+  });
   const after = yield* preferences.readRaw("time_zone");
   const changed = result.changed || movedSchedules.length > 0;
   if (changed && Option.isSome(after)) {

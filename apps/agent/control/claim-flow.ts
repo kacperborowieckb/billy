@@ -5,6 +5,7 @@ import {
   claimWelcomeText,
   linkRefusedText,
 } from "../src/channels/telegram/owner-link-texts.ts";
+import { onboardingQuestion } from "../src/onboarding/onboarding-question.ts";
 import {
   makeClaimLink,
   readClaim,
@@ -12,7 +13,6 @@ import {
   waitForClaim,
   waitForFirstMessage,
 } from "./claim.ts";
-import { fakeOnboardingQuestion } from "./fake-onboarding.ts";
 import {
   directoryRows,
   directorySql,
@@ -125,7 +125,7 @@ const claimAtTheSameTime = Effect.fnUntraced(function* claimAtTheSameTime(
   });
   yield* waitForFirstMessage({ ...instance, timeout: waitTimeout });
   const answers = fakes.sentTelegramMessages().slice(sentBefore);
-  const winner = answers.find(({ text }) => text === fakeOnboardingQuestion);
+  const winner = answers.find(({ text }) => text === onboardingQuestion);
   const refused = answers.find(({ text }) => text === linkRefusedText);
   yield* flowCheck(
     "One Owner, one refusal",
@@ -194,8 +194,8 @@ const tryDeadLinks = Effect.fnUntraced(function* tryDeadLinks(
   );
   yield* Console.log(`A new claim link: ${refusal.message}`);
   yield* flowCheck(
-    "One model request",
-    fakes.modelRequestOwnerTexts().length === 1,
+    "No model request for the first message",
+    fakes.modelRequestOwnerTexts().length === 0,
     `the model got ${fakes.modelRequestOwnerTexts().length} requests`
   );
 });
@@ -235,7 +235,7 @@ export const runClaimFlow = claimFromStartToEnd.pipe(
   Effect.andThen(openAfterAnOwnerCame),
   Effect.andThen(
     Console.log(
-      "\nResult: the claim flow passed. One person became the first Owner, with one model request."
+      "\nResult: the claim flow passed. One person became the first Owner, with no model request."
     )
   )
 );

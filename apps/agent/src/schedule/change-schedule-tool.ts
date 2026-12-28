@@ -38,6 +38,7 @@ import {
 import { scheduleTargetText, spokenSchedule } from "./schedule-target-label.ts";
 import { scheduleTargetState } from "./schedule-target-state.ts";
 import type { ScheduleToolServices } from "./schedule-tool-services.ts";
+import { fromNowDescription } from "./set-schedule-input.ts";
 
 export const changeScheduleToolName = "change_schedule";
 
@@ -78,6 +79,9 @@ const ChangeScheduleInput = Schema.Struct({
       })
     )
   ),
+  fromNow: Schema.optionalKey(
+    Schema.Boolean.pipe(Schema.annotate({ description: fromNowDescription }))
+  ),
   repeat: Schema.optionalKey(
     RecurrenceRuleSchema.pipe(
       Schema.annotate({
@@ -98,6 +102,7 @@ const resolveChange = ({
     scheduleId,
     action,
     localDueTime,
+    fromNow,
     repeat,
   }: typeof ChangeScheduleInput.Type) {
     if (
@@ -114,7 +119,7 @@ const resolveChange = ({
       });
     }
     const due = yield* resolveScheduleDue(
-      { localDueTime, repeat },
+      { localDueTime, fromNow, repeat },
       timeZone.value,
       {
         bothGiven: newDueAndRepeatGivenMessage,
@@ -227,14 +232,7 @@ export const changeScheduleTool = (
           .change({
             scheduleId: schedule.scheduleId,
             action,
-            dueAt: due.pipe(
-              Option.map(({ dueAt }) => dueAt),
-              Option.getOrUndefined
-            ),
-            repeat: due.pipe(
-              Option.flatMap(({ repeat: next }) => Option.fromNullishOr(next)),
-              Option.getOrUndefined
-            ),
+            ...Option.getOrUndefined(due),
             eventId,
             activeScheduledTaskLimit: maxActiveScheduledTasks,
           })

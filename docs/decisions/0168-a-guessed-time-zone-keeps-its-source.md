@@ -31,7 +31,7 @@ Issue [#1289](https://github.com/kacperborowieckb/billy/issues/1289), part of th
 
 - The zone of a VPN can be wrong. The line tells the Owner how to correct it.
 - A setup on a server gives the zone of the server, often `UTC`. It is a guess, so the first Connect page or the words of the Owner correct it.
-- A one-time Reminder keeps its instant when the zone changes, as with a change in words. Only repeating Schedules move.
+- A one-time Reminder kept its instant when the zone changed. [0170](0170-the-onboarding-is-one-chat.md) changes this when the replaced zone is a `guess`.
 - A later connection from another place changes nothing, so travel changes nothing.
 
 ## Review

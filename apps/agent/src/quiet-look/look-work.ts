@@ -12,7 +12,7 @@ import { closingObjectOf } from "../model-gateway/closing-object.ts";
 import { unmarkUntrustedContent } from "../notes/note.ts";
 import type { TrustLevel } from "../notes/note.ts";
 import { agentToolServices } from "../personal-agent/agent-tool-services.ts";
-import { identityWithoutOffer } from "../personal-agent/owner-identity.ts";
+import { ownerIdentity } from "../personal-agent/owner-identity.ts";
 import type { OwnerMessageToolServices } from "../personal-agent/owner-message-tool-services.ts";
 import { noteIdsOf } from "../personal-agent/tool-steps.ts";
 import { ownerContextOf } from "../personal-agent/turn-session.ts";
@@ -229,8 +229,7 @@ const workForGoal = Effect.fnUntraced(function* workForGoal(
       : accessOf(yield* webSearchRuleOf(run, services, plan), picked);
   const earlier = helpsOfGoal(helps, plan);
   const ownerContext = yield* ownerContextOf(behavior, {
-    identity: yield* identityWithoutOffer,
-    onboarding: [],
+    identity: yield* ownerIdentity,
   });
   const messages: readonly ModelMessage[] = [
     ownerContext,

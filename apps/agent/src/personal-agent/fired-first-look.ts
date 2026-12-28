@@ -52,6 +52,7 @@ import { scheduledTaskTraceOf } from "./turn-record.ts";
 import { settleFromJournal } from "./turn-recovery.ts";
 import type { Restart } from "./turn-restart.ts";
 import type { SideSession } from "./turn-session.ts";
+import { sendVoiceCardWhenDue } from "./voice-card-send.ts";
 import { writeBackMarkerOf } from "./write-back.ts";
 import type { WriteBackMarker } from "./write-back.ts";
 
@@ -255,60 +256,65 @@ const namesOfAction = Effect.fnUntraced(function* namesOfAction({
   );
 });
 
-export const handleFiredFirstLook = Effect.fnUntraced(
-  function* handleFiredFirstLook(fired: FiredFirstLook) {
-    const { behavior: ownerBehavior, event, schedule } = fired;
-    const { action } = schedule;
-    const behavior = {
-      ...ownerBehavior,
-      maxProposalsPerRun: maxFirstLookOffers,
-    };
-    const inbox = yield* Inbox;
-    const progress = yield* TurnProgress;
-    const marker = yield* progress.keepWriteBackMarker(
-      event.eventId,
-      yield* writeBackMarkerOf(behavior, event, Option.some(schedule))
-    );
-    const state = yield* deliveryStateOf(event.eventId);
-    if (state._tag !== "Unsent") {
-      yield* endOf(fired, outcomeOfEndedSend(state));
-    }
-    const actionNames = yield* namesOfAction(action);
-    const outcome = yield* settleFromJournal(event, {
-      turnKind: "scheduled_task",
-      resumeUnsent: () => Effect.succeed("unanswered" as const),
-      failureNoticeText: () =>
-        Effect.succeed<string | undefined>(firstLookFailureText(actionNames)),
-      session: firstLookSession(behavior, marker, actionNames),
-      trustLevel: "owner",
-      inputs: [],
-    });
-    if (outcome === "settled") {
-      return;
-    }
-    if (!(yield* isStillDueNow(event))) {
-      yield* inbox.markDone([event]);
-      return;
-    }
-    const services = yield* readyServicesOf(action.catalogIds);
-    if (services.length === 0) {
-      yield* endOf(fired, "no_service_left");
-      yield* inbox.markDone([event]);
-      return;
-    }
-    const names = services.map(({ displayName }) => displayName);
-    const run = {
-      ...fired,
-      behavior,
-      services,
-      names,
-      marker,
-      session: firstLookSession(behavior, marker, names),
-    };
-    const reached =
-      (yield* progress.usedStepCount(event.eventId)) === 0
-        ? yield* reachedCostLimit(behavior)
-        : undefined;
-    yield* reached === undefined ? lookAt(run) : tellCostLimit(run, reached);
+const takeFirstLook = Effect.fnUntraced(function* takeFirstLook(
+  fired: FiredFirstLook
+) {
+  const { behavior: ownerBehavior, event, schedule } = fired;
+  const { action } = schedule;
+  const behavior = {
+    ...ownerBehavior,
+    maxProposalsPerRun: maxFirstLookOffers,
+  };
+  const inbox = yield* Inbox;
+  const progress = yield* TurnProgress;
+  const marker = yield* progress.keepWriteBackMarker(
+    event.eventId,
+    yield* writeBackMarkerOf(behavior, event, Option.some(schedule))
+  );
+  const state = yield* deliveryStateOf(event.eventId);
+  if (state._tag !== "Unsent") {
+    yield* endOf(fired, outcomeOfEndedSend(state));
   }
-);
+  const actionNames = yield* namesOfAction(action);
+  const outcome = yield* settleFromJournal(event, {
+    turnKind: "scheduled_task",
+    resumeUnsent: () => Effect.succeed("unanswered" as const),
+    failureNoticeText: () =>
+      Effect.succeed<string | undefined>(firstLookFailureText(actionNames)),
+    session: firstLookSession(behavior, marker, actionNames),
+    trustLevel: "owner",
+    inputs: [],
+  });
+  if (outcome === "settled") {
+    return;
+  }
+  if (!(yield* isStillDueNow(event))) {
+    yield* inbox.markDone([event]);
+    return;
+  }
+  const services = yield* readyServicesOf(action.catalogIds);
+  if (services.length === 0) {
+    yield* endOf(fired, "no_service_left");
+    yield* inbox.markDone([event]);
+    return;
+  }
+  const names = services.map(({ displayName }) => displayName);
+  const run = {
+    ...fired,
+    behavior,
+    services,
+    names,
+    marker,
+    session: firstLookSession(behavior, marker, names),
+  };
+  const reached =
+    (yield* progress.usedStepCount(event.eventId)) === 0
+      ? yield* reachedCostLimit(behavior)
+      : undefined;
+  yield* reached === undefined ? lookAt(run) : tellCostLimit(run, reached);
+});
+
+export const handleFiredFirstLook = (fired: FiredFirstLook) =>
+  takeFirstLook(fired).pipe(
+    Effect.andThen(sendVoiceCardWhenDue(fired.behavior))
+  );

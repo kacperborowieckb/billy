@@ -21,9 +21,9 @@ import {
 import { goalPlanToolName } from "../goal-plan/goal-plan-tool-name.ts";
 import { goalPlanTool } from "../goal-plan/goal-plan-tool.ts";
 import {
-  endOnboardingTopicTool,
-  endOnboardingTopicToolName,
-} from "../onboarding/end-onboarding-topic-tool.ts";
+  endOnboardingTool,
+  endOnboardingToolName,
+} from "../onboarding/end-onboarding-tool.ts";
 import { offerVoicesToolName } from "../onboarding/offer-voices-tool-name.ts";
 import { offerVoicesTool } from "../onboarding/offer-voices-tool.ts";
 import {
@@ -78,13 +78,13 @@ const profileToolServicesOf = ({
 
 export const ownerTools: readonly ToolDeclaration[] = [
   {
-    name: endOnboardingTopicToolName,
+    name: endOnboardingToolName,
     facts: {
       reads: [],
       changes: ["chat signals"],
-      needsOwner: "in the chat",
+      needsOwner: "wrote a message",
     },
-    make: ({ services, eventId }) => endOnboardingTopicTool(services, eventId),
+    make: ({ services, eventId }) => endOnboardingTool(services, eventId),
   },
   {
     name: updateProfileToolName,

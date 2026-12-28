@@ -9,6 +9,7 @@ import { repliedCardSection } from "../form-send/replied-form-cards.ts";
 import { noTools } from "../model-gateway/agent-tool.ts";
 import type { AgentTools } from "../model-gateway/agent-tool.ts";
 import { ensureNightReviewScheduleWithoutFailing } from "../night-review/night-review-schedule.ts";
+import { withoutEndOnboardingUnlessOpen } from "../onboarding/end-onboarding-tool.ts";
 import { ownWorkSection } from "../own-work/own-work-section.ts";
 import { ownWorkState } from "../own-work/own-work-state.ts";
 import type { OwnerId } from "../owner-id.ts";
@@ -26,7 +27,6 @@ import { checkWokenTriggers } from "../trigger/trigger-checks.ts";
 import { whileAcknowledging } from "./acknowledge.ts";
 import { AgentStorage } from "./agent-storage.ts";
 import { agentToolServices } from "./agent-tool-services.ts";
-import { handleApprovalAnswered } from "./approval-answer.ts";
 import { burstWaitOf } from "./burst-wait.ts";
 import {
   burstInputs,
@@ -51,6 +51,7 @@ import { mainConversationInstructions } from "./main-conversation-instructions.t
 import { matchedWatchSection } from "./matched-watch-section.ts";
 import type { ModelTurnResult } from "./model-turn-result.ts";
 import { runModelTurn } from "./model-turn.ts";
+import { openOnboardingSection } from "./onboarding-turns.ts";
 import { openApprovalsSection } from "./open-approvals-section.ts";
 import {
   recordOutcomeMetric,
@@ -63,6 +64,7 @@ import {
   refuseReplyAtCostLimit,
 } from "./owner-cost-limit-gate.ts";
 import { warnWhenCloseToCostLimit } from "./owner-cost-limit-warning.ts";
+import { handleOwnerTap } from "./owner-tap.ts";
 import { readBurstFiles, recordBurstTextReads } from "./read-burst-files.ts";
 import { TurnProgress } from "./turn-progress.ts";
 import { traceOf } from "./turn-record.ts";
@@ -70,7 +72,6 @@ import { ownerMessageRecovery, settleFromJournal } from "./turn-recovery.ts";
 import { restartOf, restartSection } from "./turn-restart.ts";
 import { mainConversation } from "./turn-session.ts";
 import { repliedToIdsOf, undoItemsSection } from "./undo-items-section.ts";
-import { handleUndoPressed } from "./undo-press.ts";
 import { sendDueWatchNoticesWithoutFailing } from "./watch-notices.ts";
 
 interface TurnSettings {
@@ -162,16 +163,20 @@ const answer = (
     const askedPage = yield* askedPageSection(burst);
     const jobStates = yield* jobStatesSection(behavior, burst);
     const ownWork = yield* ownWorkSection(behavior);
+    const onboarding = yield* openOnboardingSection(behavior);
     const fileNotices = fileNoticesOf(burst);
-    const ownerTools = withoutConnectPhoneUnlessShown(
-      toolsOfRun({
-        facts: runFacts.ownerMessage,
-        eventId: turnEventOf(burst).eventId,
-        services: { ...toolServices, behavior },
-        burst: Option.some(burst),
-        answeredBurst: Option.some(burst),
-      }),
-      channel.showsOwnerProofLinks
+    const ownerTools = withoutEndOnboardingUnlessOpen(
+      withoutConnectPhoneUnlessShown(
+        toolsOfRun({
+          facts: runFacts.ownerMessage,
+          eventId: turnEventOf(burst).eventId,
+          services: { ...toolServices, behavior },
+          burst: Option.some(burst),
+          answeredBurst: Option.some(burst),
+        }),
+        channel.showsOwnerProofLinks
+      ),
+      onboarding.length > 0
     );
 
     yield* linkBurst(burst);
@@ -213,6 +218,7 @@ const answer = (
             ...jobStates,
             ...matchedWatches,
             ...preparation.situation,
+            ...onboarding,
           ],
         }),
         traceOf: (model) => traceOf({ event, ...model }),
@@ -311,24 +317,15 @@ export const takeTurn = (
     const newBurstIsDue = dueChannels.length > 0;
     const events = yield* inbox.pending;
     for (const event of events) {
-      if (event._tag === "UndoPressed") {
-        yield* handleUndoPressed({ behavior, tools }, event).pipe(
-          inChannel(event.channel)
-        );
-      }
-      if (event._tag === "ApprovalAnswered") {
-        yield* handleApprovalAnswered(
-          ownerId,
-          {
-            behavior,
-            tools,
-            ...(acknowledgedPresses === undefined
-              ? {}
-              : { acknowledgedPresses }),
-          },
-          event
-        ).pipe(inChannel(event.channel));
-      }
+      yield* handleOwnerTap(
+        ownerId,
+        {
+          behavior,
+          tools,
+          ...(acknowledgedPresses === undefined ? {} : { acknowledgedPresses }),
+        },
+        event
+      );
     }
     const stillPending = new Set(
       (yield* inbox.pending).map((event) => event.eventId)

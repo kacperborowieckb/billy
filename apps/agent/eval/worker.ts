@@ -4,6 +4,8 @@ import { calendarCatalogEntry } from "../control/mcp-flow/calendar-profile-entry
 import { gmailCatalogEntry } from "../control/mcp-flow/gmail-profile-entry.ts";
 import { notionCatalogEntry } from "../control/mcp-flow/notion-profile-entry.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
+import { letsGoLabel } from "../src/channels/telegram/owner-link-texts.ts";
+import { telegramChannelName } from "../src/channels/telegram/telegram-channel.ts";
 import { edge } from "../src/edge/edge.ts";
 import { bearerToken, matchesSecret } from "../src/edge/secret.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
@@ -18,6 +20,7 @@ import {
   ObservationRequestSchema,
   ReviewEvalRequestSchema,
   SeedRequestSchema,
+  StartRequestSchema,
 } from "./eval-contract.ts";
 import type {
   ConnectableService,
@@ -27,6 +30,8 @@ import type {
   SeedGmailThreads,
   SeedNotionPage,
   SeedRequest,
+  StartRequest,
+  StartResponse,
 } from "./eval-contract.ts";
 import { jobInstancesLeft } from "./eval-job-instances.ts";
 import { judgeExchanges } from "./eval-judge.ts";
@@ -162,6 +167,30 @@ const connectDuringCase = Effect.fnUntraced(function* connectDuringCase(
   return { catalogId } satisfies ConnectResponse;
 });
 
+const startFirstChat = Effect.fnUntraced(function* startFirstChat(
+  env: Env,
+  { ownerId, conversationId, channelMessageId, timeZone }: StartRequest
+) {
+  const sentAt = DateTime.formatIso(yield* DateTime.now);
+  return yield* Effect.tryPromise(async (): Promise<StartResponse> => {
+    const agent = await evalPersonalAgentFor(env, OwnerIdSchema.make(ownerId));
+    if (timeZone !== undefined) {
+      using timeZones = await agent.timeZones();
+      await timeZones.guess(timeZone);
+    }
+    await agent.receive({
+      _tag: "OwnerMessage",
+      channel: telegramChannelName,
+      channelUpdateId: `claim:${ownerId}`,
+      conversationId,
+      channelMessageId,
+      text: letsGoLabel,
+      sentAt,
+    });
+    return { started: true };
+  });
+});
+
 const evalHandlers: Record<
   string,
   (request: Request, env: Env) => Effect.Effect<unknown, unknown>
@@ -200,6 +229,10 @@ const evalHandlers: Record<
   [evalRoutes.connect]: (request, env) =>
     readBody(request, ConnectRequestSchema).pipe(
       Effect.flatMap((connection) => connectDuringCase(env, connection))
+    ),
+  [evalRoutes.start]: (request, env) =>
+    readBody(request, StartRequestSchema).pipe(
+      Effect.flatMap((start) => startFirstChat(env, start))
     ),
   [evalRoutes.forgetJobs]: (request, env) =>
     readBody(request, ForgetJobsRequestSchema).pipe(

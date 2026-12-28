@@ -2,8 +2,7 @@ import { Effect, Exit, Schema } from "effect";
 import { describe, expect, it } from "vitest";
 
 import { firstLookUnreadText } from "../../src/first-look/first-look-text.ts";
-import { onboardingTopics } from "../../src/onboarding/onboarding-topics.ts";
-import { fakeOnboardingQuestion } from "../fake-onboarding.ts";
+import { onboardingQuestion } from "../../src/onboarding/onboarding-question.ts";
 import { fakeZonePrefix } from "../fake-time-zone.ts";
 import { fakeCalendarReadPrefix } from "../mcp-flow/fake-calendar-model.ts";
 import { fakeFirstLookReport } from "../mcp-flow/fake-first-look.ts";
@@ -18,7 +17,8 @@ import { casePassed } from "./run-eval.ts";
 
 const startsWithNothing: EvalCase = {
   name: "starts-with-nothing",
-  description: "A new Owner has no time zone, no voice, and all open topics",
+  description:
+    "A new Owner has no time zone, no voice, and no onboarding before a start",
   newOwner: true,
   events: [{ text: "hello" }],
   checks: (["A", "B"] as const).map((owner) => ({
@@ -26,8 +26,31 @@ const startsWithNothing: EvalCase = {
     owner,
     timeZone: null,
     identityPreset: null,
-    openOnboardingTopics: onboardingTopics,
+    onboarding: "not_started",
   })),
+};
+
+const firstChat: EvalCase = {
+  name: "first-chat",
+  description: "The first chat starts, connects Gmail, and ends",
+  newOwner: true,
+  events: [
+    { start: { timeZone: "Europe/Warsaw" } },
+    { text: "keep: the spare key is with Marta" },
+    { connect: { service: "gmail", gmailThreads: ["trip"] } },
+    { text: fakeGmailTripQuestion },
+    { text: "hello" },
+  ],
+  checks: [
+    { check: "note_matches", textIncludes: ["spare key", "Marta"] },
+    {
+      check: "sent_after_connect",
+      service: "gmail",
+      textIncludes: ["Gmail"],
+    },
+    { check: "mcp_calls", tool: "search_threads", min: 1 },
+    { check: "owner_setup", timeZone: "Europe/Warsaw", onboarding: "ended" },
+  ],
 };
 
 const gmailCase = (read: "empty" | "fails"): EvalCase => ({
@@ -98,16 +121,13 @@ describe("the Eval Cases of the first chat", () => {
   it(
     "start as a new Owner and connect a service between two messages",
     async () => {
-      const [firstChat] = await Effect.runPromise(
-        loadEvalCases({ names: ["onboarding-first-chat"] })
-      );
       const [firstLook] = await Effect.runPromise(
         loadEvalCases({ names: ["onboarding-first-look"] })
       );
       const firstLookCase = firstLook as EvalCase;
 
       const results = await runFakeEval([
-        firstChat as EvalCase,
+        firstChat,
         startsWithNothing,
         gmailCase("empty"),
         gmailCase("fails"),
@@ -125,8 +145,8 @@ describe("the Eval Cases of the first chat", () => {
       ).toStrictEqual([]);
       const ownerRecordOf = (name: string) =>
         results.find((result) => result.name === name)?.runs[0]?.record?.A;
-      expect(ownerRecordOf("onboarding-first-chat")?.exchanges).toStrictEqual([
-        { ownerText: "Let's go", agentReply: fakeOnboardingQuestion },
+      expect(ownerRecordOf("first-chat")?.exchanges).toStrictEqual([
+        { ownerText: "Let's go", agentReply: onboardingQuestion },
         {
           ownerText: "keep: the spare key is with Marta",
           agentReply: expect.stringContaining("spare key"),
@@ -140,7 +160,13 @@ describe("the Eval Cases of the first chat", () => {
         },
         {
           ownerText: fakeGmailTripQuestion,
-          agentReply: expect.stringContaining(fakeGmailTripAnswer),
+          agentReply: expect.stringMatching(
+            new RegExp(`${fakeGmailTripAnswer}[\\s\\S]*Connect Notion`, "u")
+          ),
+        },
+        {
+          ownerText: "hello",
+          agentReply: expect.stringContaining("how should i sound?"),
         },
       ]);
       expect(

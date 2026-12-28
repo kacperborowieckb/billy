@@ -7,7 +7,7 @@ import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { OwnerChannelConversation } from "../personal-agent/owner-channel-conversation.ts";
 import { OwnerPreferences } from "../preferences/owner-preferences.ts";
 import type { AssumedTimeZoneSource } from "../preferences/time-zone-preference.ts";
-import { moveOwnerDayToTimeZone } from "../schedule/move-owner-day.ts";
+import { isGuess, moveOwnerDayToTimeZone } from "../schedule/move-owner-day.ts";
 import { Schedules, thenRearm } from "../schedule/schedules.ts";
 import { localClockOf } from "./local-time.ts";
 import { namedTimeZone } from "./time-zone.ts";
@@ -34,6 +34,7 @@ export const assumeTimeZone = Effect.fnUntraced(function* assumeTimeZone(
   const eventId = `time-zone-${source}:${crypto.randomUUID()}`;
   return yield* database.transaction(() =>
     Effect.gen(function* assumeInTransaction() {
+      const earlier = yield* preferences.readRaw("time_zone");
       const { changed } = yield* preferences.assumeTimeZone(zone.value, {
         source,
         eventId,
@@ -41,7 +42,11 @@ export const assumeTimeZone = Effect.fnUntraced(function* assumeTimeZone(
       if (!changed) {
         return Option.none<DateTime.TimeZone.Named>();
       }
-      yield* moveOwnerDayToTimeZone(services, zone.value, eventId);
+      yield* moveOwnerDayToTimeZone(services, {
+        timeZone: zone.value,
+        eventId,
+        replacesGuess: isGuess(earlier),
+      });
       return zone;
     })
   );

@@ -76,3 +76,19 @@ export const instantOfLocalDueTime = (
     ),
     Option.map(DateTime.toUtc)
   );
+
+export const sameLocalTimeIn = (
+  instant: DateTime.Utc,
+  from: DateTime.TimeZone,
+  to: DateTime.TimeZone
+): DateTime.Utc =>
+  DateTime.toUtc(
+    DateTime.makeZonedUnsafe(
+      DateTime.toParts(DateTime.setZone(instant, from)),
+      {
+        timeZone: to,
+        adjustForTimeZone: true,
+        disambiguation: "later",
+      }
+    )
+  );

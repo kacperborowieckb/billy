@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 
 import { defaultBehaviorConfig } from "../../src/behavior/behavior-config.ts";
 import { noTools } from "../../src/model-gateway/agent-tool.ts";
-import { identityNotPickedLine } from "../../src/personal-agent/context-labels.ts";
 import { honestResultsRule } from "../../src/personal-agent/honest-results-rule.ts";
 import { mainConversationInstructions } from "../../src/personal-agent/main-conversation-instructions.ts";
 import {
@@ -126,25 +125,23 @@ describe("the reply rules for Approvals in the system prompt", () => {
 
 const ownerContextWith = (
   preset: IdentityPreset,
-  offerDue: boolean,
   detailLevel: DetailLevel = "normal"
 ) =>
   String(
     ownerContextBlock({
-      identity: { preset, detailLevel, offerDue },
+      identity: { preset, detailLevel },
       routines: [],
       followUpHabits: [],
       profile: [],
       timeZone: Option.none(),
       mcpConnections: { catalog: [], isSetUp: () => false, states: [] },
-      onboarding: [],
     }).content
   );
 
 describe("the Identity Preset in the Owner Context Block", () => {
   it("holds the title and the voice of the active preset only, and its sample when the model may see it", () => {
     for (const preset of identityPresetKeys) {
-      const block = ownerContextWith(preset, false);
+      const block = ownerContextWith(preset);
       for (const other of identityPresetKeys) {
         const { voice, sample, modelSeesSample } = identityPresetTexts[other];
         expect(block.includes(voice)).toBe(other === preset);
@@ -160,7 +157,7 @@ describe("the Identity Preset in the Owner Context Block", () => {
 
   it("holds the active Detail Level only", () => {
     for (const level of detailLevels) {
-      const block = ownerContextWith("friendly", false, level);
+      const block = ownerContextWith("friendly", level);
       for (const other of detailLevels) {
         expect(block.includes(detailLevelMeanings[other])).toBe(
           other === level
@@ -179,13 +176,6 @@ describe("the Identity Preset in the Owner Context Block", () => {
     }
   });
 
-  it("says that the Owner has not picked an Identity only when the offer is due", () => {
-    expect(ownerContextWith("friendly", true)).toContain(identityNotPickedLine);
-    expect(ownerContextWith("friendly", false)).not.toContain(
-      identityNotPickedLine
-    );
-  });
-
   it("gives the model no witty sample, because it repeats the joke", () => {
     expect(identityPresetTexts.witty.modelSeesSample).toBe(false);
   });
@@ -196,13 +186,11 @@ describe("the Identity Preset in the Owner Context Block", () => {
     }
   });
 
-  it("tells the model to use the voice, to change it with the tool, and to offer it", () => {
+  it("tells the model to use the voice, to change it with the tool, and to show it when the Owner asks", () => {
     for (const rule of [
       "Write every message in the voice of the Identity Preset that the Owner Context Block names. A style rule in the Profile wins over that voice. The voice never changes the length of a message.",
       "call settings with op identity_preset and the preset that fits best as preset (friendly, professional, motivating, witty)",
-      `When the Owner Context Block says "${identityNotPickedLine}"`,
-      "call offer_voices once in a reply where it fits",
-      "Do not call it in a Turn in which you changed the Identity Preset.",
+      "When the Owner asks which voices you have, call offer_voices.",
       "A Reminder is fixed text that code sends later unchanged, also after the Owner picks another Identity Preset. So when you set or reword one, write its text as the plain thing to remember, with no joke, opinion, pun, or emoji of your voice.",
     ]) {
       expect(prompt).toContain(rule);

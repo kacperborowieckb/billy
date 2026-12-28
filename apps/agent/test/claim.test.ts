@@ -11,20 +11,14 @@ import type {
   ClaimLink,
 } from "../src/edge/operator-contract.ts";
 import { Journal } from "../src/journal/journal.ts";
+import { onboardingQuestion } from "../src/onboarding/onboarding-question.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { reactToolName } from "../src/personal-agent/react-tool.ts";
 import { sha256Hex } from "../src/sha256-hex.ts";
 import { everyToolSet } from "./every-tool-set.ts";
 import { advanceUntil, passTime, useFakeClock } from "./fake-clock.ts";
-import {
-  failModel,
-  fakeModel,
-  fakeTelegram,
-  holdModel,
-  resetFakes,
-  scriptModel,
-} from "./fakes.ts";
+import { fakeModel, fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
 import {
   addOwner,
   pressUpdate,
@@ -35,8 +29,8 @@ import {
 
 const refusedText = "this link doesn't work, ask for a new one";
 const alreadyInText = "you're already in, just text me";
-const welcomeText = "hey, i'm billy";
-const firstQuestion = "Where do you live?";
+const welcomeText =
+  "hey, i'm billy. i remember things for you, chase what you forget, and do small jobs in your calendar and mail";
 const claimLifetimeMillis = 7 * 24 * 60 * 60 * 1000;
 const welcomeMessageId = 9001;
 
@@ -286,8 +280,7 @@ describe("A person opens the claim link", () => {
   });
 
   it("makes the first Owner and sends the first message once, also when Telegram repeats the update", async () => {
-    const releaseModel = holdModel();
-    scriptModel([{ say: firstQuestion }]);
+    const releaseSends = fakeTelegram.holdSends();
     const { code } = await claimLink();
     const update = tapUpdate(202_003, code);
 
@@ -296,17 +289,14 @@ describe("A person opens the claim link", () => {
       state: "claimed",
       firstMessage: { state: "waiting" },
     });
-    releaseModel();
-    await waitForTexts(202_003, [firstQuestion]);
+    releaseSends();
+    await waitForTexts(202_003, [onboardingQuestion]);
     await telegramWebhook(update);
     await passTime(3000);
 
-    expect(sentTo(202_003)).toEqual([firstQuestion]);
+    expect(sentTo(202_003)).toEqual([onboardingQuestion]);
     expect(await ownerCount()).toEqual(oneOwner);
-    expect(fakeModel.doGenerateCalls).toHaveLength(1);
-    expect(JSON.stringify(fakeModel.doGenerateCalls[0]?.prompt)).toContain(
-      "Onboarding: the Owner has not set up these topics with you yet"
-    );
+    expect(fakeModel.doGenerateCalls).toEqual([]);
     expect(await readClaim()).toEqual({
       state: "claimed",
       ownerId: await firstOwnerId(),
@@ -322,7 +312,7 @@ describe("A person opens the claim link", () => {
 
     await open(202_004, start);
     await write(202_004, "hello");
-    await advanceUntil(() => expect(fakeModel.doGenerateCalls).toHaveLength(2));
+    await advanceUntil(() => expect(fakeModel.doGenerateCalls).toHaveLength(1));
 
     const journal = await journalOf(await firstOwnerId());
     expect(journal.length).toBeGreaterThan(0);
@@ -333,7 +323,6 @@ describe("A person opens the claim link", () => {
   });
 
   it("starts the onboarding when Telegram sends the tap again after a lost start", async () => {
-    scriptModel([{ say: firstQuestion }]);
     const { code } = await claimLink();
     await claimWithNoStart(202_005, code);
     expect(await readClaim()).toMatchObject({
@@ -343,11 +332,10 @@ describe("A person opens the claim link", () => {
 
     await tap(202_005, code);
 
-    await waitForTexts(202_005, [firstQuestion]);
+    await waitForTexts(202_005, [onboardingQuestion]);
   });
 
   it("gives one Owner when two people tap at the same time", async () => {
-    scriptModel([{ say: firstQuestion }]);
     const { code } = await claimLink();
     const people = [202_006, 202_007];
 
@@ -356,8 +344,8 @@ describe("A person opens the claim link", () => {
 
     expect(await ownerCount()).toEqual(oneOwner);
     expect(people.flatMap(sentTo).toSorted()).toEqual([
-      firstQuestion,
       refusedText,
+      onboardingQuestion,
     ]);
   });
 });
@@ -478,7 +466,7 @@ describe("The first Owner", () => {
 
 describe("The state of the first message", () => {
   it("names the failure, and is sent after Billy answers a later message", async () => {
-    failModel(10);
+    fakeTelegram.answerWith("refuse");
     const { code } = await claimLink();
 
     await tap(202_016, code);
@@ -488,24 +476,28 @@ describe("The state of the first message", () => {
       state: "claimed",
       firstMessage: {
         state: "failed",
-        failure: { turnKind: "reply", failureKind: expect.any(String) },
+        failure: { turnKind: "reply", failureKind: "send_failed" },
       },
     });
-    failModel(0);
-    scriptModel([{ say: firstQuestion }]);
+    fakeTelegram.answerWith("confirm");
+    scriptModel([{ say: "i am here" }]);
     await write(202_016, "are you there?");
     await waitForFirstMessageState("sent");
-    expect(sentTo(202_016).at(-1)).toBe(firstQuestion);
+    expect(sentTo(202_016).at(-1)).toBe("i am here");
   });
 
   it("does not count a reaction as a message", async () => {
-    scriptModel([{ callTool: reactToolName, input: { emoji: "👍" } }]);
+    fakeTelegram.answerWith("refuse");
     const { code } = await claimLink();
-
     await tap(202_017, code);
     await waitForFirstMessageState("failed");
+    fakeTelegram.answerWith("confirm");
+    scriptModel([{ callTool: reactToolName, input: { emoji: "👍" } }]);
 
-    expect(sentTo(202_017)).toEqual([]);
+    await write(202_017, "hello?");
+    await advanceUntil(() => expect(fakeTelegram.reactions).toHaveLength(1));
+    await waitForFirstMessageState("failed");
+
     expect(await readClaim()).toMatchObject({
       firstMessage: { state: "failed", failure: null },
     });
