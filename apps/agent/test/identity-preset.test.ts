@@ -255,6 +255,24 @@ describe(
       expect(await storedPresetOf(ownerId)).toEqual([]);
     });
 
+    it("sends the text that the model writes with the voice card when its last step is empty", async () => {
+      const ownerId = await addOwner(100_083);
+      scriptModel([
+        {
+          callTools: [{ tool: offerVoicesToolName, input: {} }],
+          say: "Sure, I can keep that for you.",
+        },
+        { say: "" },
+      ]);
+
+      await say({ userId: 100_083, ownerId, text: "can you keep notes?" });
+
+      expect(fakeTelegram.sent.slice(-2).map(({ body }) => body.text)).toEqual([
+        "Sure, I can keep that for you.",
+        exactCardText,
+      ]);
+    });
+
     it.each(identityPresetKeys.map((preset, index) => ({ preset, index })))(
       "sets the voice $preset with its button on the card, and shows no internal words after the tap",
       async ({ preset, index }) => {
@@ -440,7 +458,7 @@ describe("a change of the Identity Preset", multiTurnTimeout, () => {
 
   it("offers each preset in an untrusted Turn with no review", async () => {
     const ownerId = await untrustedOwner(100_066);
-    scriptModel([presetOffer, { say: "Pick one." }]);
+    scriptModel([voiceCardOffer, { say: "Pick one." }]);
 
     await say({ userId: 100_066, ownerId, text: "hi" });
 
