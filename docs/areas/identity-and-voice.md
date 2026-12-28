@@ -14,7 +14,7 @@ The current rules for how Billy sounds: the one character in every message, the 
 
 ## Place in the request
 
-- The Core Identity is the first part of the system message. The system message is the same for all Owners, so its prefix cache stays valid ([conversation-and-turns.md](conversation-and-turns.md)).
+- The Core Identity is the first part of the system message. The system message is the same for all Owners, except for the tool `end_onboarding` while an Onboarding is open, so its prefix cache stays valid ([conversation-and-turns.md](conversation-and-turns.md)).
 - The Owner Context Block holds the active Identity Preset: its title, its voice, and its sample, marked as "never a reply to copy". The `witty` sample stays out, because the model repeated its joke word for word. The model gets it from no other place: only the Owner sees the card text. It holds only the active preset. The next line holds the active Detail Level and what it means.
 - The Owner Context Block also holds the Profile. Each line shows the entry id, the kind, the source, and the text. The prompt tells the model to follow the style rules.
 - The main Conversation and a Side Session both get the Core Identity and the Owner Context Block. So every Turn that writes to the Owner gets the Identity, also a Turn that Billy starts itself.
