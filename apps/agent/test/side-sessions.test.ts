@@ -53,6 +53,8 @@ const warsaw = DateTime.zoneMakeNamedUnsafe("Europe/Warsaw");
 
 const prompt = "List my open tasks";
 
+const pollLimitMillis = 10_000;
+
 const agentOf = (ownerId: string) =>
   personalAgentFor(env.PERSONAL_AGENT, OwnerIdSchema.make(ownerId));
 
@@ -104,7 +106,7 @@ const waitForNoPendingEvent = (ownerId: string) =>
           "SELECT event_id FROM inbox_events WHERE state = 'pending'"
         )
       ).toEqual([]),
-    { timeout: 10_000 }
+    { timeout: pollLimitMillis }
   );
 
 const ownerSays = async (
@@ -417,7 +419,7 @@ describe("The Write-back of a Side Session", { timeout: 30_000 }, () => {
     });
     await vi.waitFor(
       () => expect(fakeModel.doGenerateCalls.length).toBeGreaterThan(calls),
-      { timeout: 10_000 }
+      { timeout: pollLimitMillis }
     );
     await inAgent(
       ownerId,
