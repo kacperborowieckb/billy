@@ -3,8 +3,8 @@ import { Schema } from "effect";
 import {
   ConnectableServiceSchema,
   NonEmptyString,
+  onboardingStages,
 } from "../../eval/eval-contract.ts";
-import { OnboardingTopicSchema } from "../../src/onboarding/onboarding-topics.ts";
 import { IdentityPresetSchema } from "../../src/preferences/identity-preset.ts";
 import { owner, TextIncludesSchema } from "./check-fields.ts";
 import type { CheckOutcome } from "./check-outcome.ts";
@@ -16,7 +16,7 @@ export const OwnerSetupCheckSchema = Schema.Struct({
   ...owner,
   timeZone: Schema.optionalKey(Schema.NullOr(NonEmptyString)),
   identityPreset: Schema.optionalKey(Schema.NullOr(IdentityPresetSchema)),
-  openOnboardingTopics: Schema.optionalKey(Schema.Array(OnboardingTopicSchema)),
+  onboarding: Schema.optionalKey(Schema.Literals(onboardingStages)),
 });
 
 export const SentAfterConnectCheckSchema = Schema.Struct({
@@ -37,11 +37,7 @@ export const isSetupCheck = <Check extends { readonly check: string }>(
 ): check is Extract<Check, SetupCheck> =>
   check.check === "owner_setup" || check.check === "sent_after_connect";
 
-const setupFields = [
-  "timeZone",
-  "identityPreset",
-  "openOnboardingTopics",
-] as const;
+const setupFields = ["timeZone", "identityPreset", "onboarding"] as const;
 
 const evaluateOwnerSetup = (
   check: OwnerSetupCheck,

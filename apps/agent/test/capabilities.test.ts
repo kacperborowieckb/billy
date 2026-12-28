@@ -7,6 +7,7 @@ import { startBackgroundJobToolName } from "../src/background-job/start-backgrou
 import { scriptUseRule } from "../src/code-mode/script-use-rule.ts";
 import { connectMcpServerToolName } from "../src/mcp/mcp-tool-names.ts";
 import type { AgentTool, AgentTools } from "../src/model-gateway/agent-tool.ts";
+import { endOnboardingToolName } from "../src/onboarding/end-onboarding-tool.ts";
 import { readPageToolName } from "../src/page-read/page-read-names.ts";
 import { honestJobResultsRule } from "../src/personal-agent/honest-results-rule.ts";
 import { reactToolName } from "../src/personal-agent/react-tool.ts";
@@ -127,6 +128,7 @@ describe("The abilities list", () => {
       "call_mcp_tool",
       "capture_note",
       "close_open_loop",
+      "end_onboarding",
       "find_mcp_tools",
       "learn_style",
       "list_open_loops",
@@ -141,7 +143,7 @@ describe("The abilities list", () => {
     ]);
   });
 
-  it("has one line for each tool of the Turn, with its name and hint", async () => {
+  it("has one line for each tool of the Turn, with its name and hint, and none for the end of an onboarding that is not open", async () => {
     const { ownerMessage = {} } = await everyToolSet();
     await addOwner(8310);
     await telegramWebhook(textUpdate({ fromUserId: 8310, text: "hi" }));
@@ -151,6 +153,7 @@ describe("The abilities list", () => {
 
     expect(abilityLinesOfFirstCall().toSorted()).toStrictEqual(
       Object.entries(ownerMessage)
+        .filter(([name]) => name !== endOnboardingToolName)
         .map(([name, { ability }]) => `- ${name}: ${ability?.hint}`)
         .toSorted()
     );

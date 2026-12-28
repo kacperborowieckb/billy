@@ -15,7 +15,7 @@ import { offerFormToolName } from "../form-send/form-tool-names.ts";
 import { startPartToolName } from "../job-part/part-values.ts";
 import { answerFormRule } from "../personal-agent/answer-form-rule.ts";
 import { honestJobResultsRule } from "../personal-agent/honest-results-rule.ts";
-import { identityWithoutOffer } from "../personal-agent/owner-identity.ts";
+import { ownerIdentity } from "../personal-agent/owner-identity.ts";
 import { ownerContextOf } from "../personal-agent/turn-session.ts";
 import { factsOfJob } from "../run-tools/facts-of-run.ts";
 import type { RunFacts } from "../run-tools/run-facts.ts";
@@ -276,8 +276,7 @@ export const jobTurnMessages = Effect.fnUntraced(function* jobTurnMessages(
     fileIds: [],
   }));
   const ownerContext = yield* ownerContextOf(behavior, {
-    identity: yield* identityWithoutOffer,
-    onboarding: [],
+    identity: yield* ownerIdentity,
     outsideRoutineText: "left_out",
   });
   const jobContext: ModelMessage = {

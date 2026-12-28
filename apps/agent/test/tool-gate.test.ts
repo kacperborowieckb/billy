@@ -861,7 +861,7 @@ const readTools = [
   "search_web",
   "read_page",
   "withdraw_proposal",
-  "end_onboarding_topic",
+  "end_onboarding",
   "forget_preview",
   "log_work",
   "read_work_log",

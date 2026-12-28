@@ -1,16 +1,12 @@
 import { runInDurableObject } from "cloudflare:test";
-import { DateTime, Effect } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { makeProposalToolName } from "../src/approval/proposal-tool-names.ts";
-import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import {
   firstLookFailureText,
   firstLookPromise,
   firstLookUnreadText,
 } from "../src/first-look/first-look-text.ts";
-import type { Journal } from "../src/journal/journal.ts";
-import { McpConnections } from "../src/mcp/mcp-connections.ts";
 import {
   secondTestMcpCatalogId,
   testMcpCatalogId,
@@ -19,8 +15,6 @@ import {
   callMcpToolToolName,
   connectMcpServerToolName,
 } from "../src/mcp/mcp-tool-names.ts";
-import type { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
-import type { Schedules } from "../src/schedule/schedules.ts";
 import { settingsToolName } from "../src/settings/settings-names.ts";
 import {
   failModel,
@@ -32,34 +26,21 @@ import {
   scriptModel,
 } from "./fakes.ts";
 import {
+  connect,
+  endedLooksOf,
+  inAgent,
+  looksOf,
+  makeTheLookDue,
+  rowsOf,
+  theLookEnds,
+} from "./first-look-steps.ts";
+import {
   agentOf,
   connectedOwner,
-  hubOf,
-  journalOf,
   newTelegramUserId,
 } from "./mcp-oauth-flow.ts";
 import { quietHoursAndBriefFromNow } from "./quiet-hours-setup.ts";
 import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
-
-const inAgent = async <A, E>(
-  ownerId: string,
-  effect: Effect.Effect<
-    A,
-    E,
-    Journal | McpConnections | OwnerPreferences | Schedules
-  >
-) =>
-  runInDurableObject(await agentOf(ownerId), (instance) =>
-    instance.runtime.runPromise(effect)
-  );
-
-const rowsOf = async <Row extends Record<string, SqlStorageValue>>(
-  ownerId: string,
-  query: string
-) =>
-  runInDurableObject(await agentOf(ownerId), (_, state) =>
-    state.storage.sql.exec<Row>(query).toArray()
-  );
 
 const sentTexts = () => fakeTelegram.sent.map(({ body }) => body.text);
 
@@ -78,74 +59,6 @@ const newOwner = async () => {
   );
   await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(1));
   return { ownerId, telegramUserId };
-};
-
-const connect = async (
-  ownerId: string,
-  catalogId: string,
-  completionId: string = crypto.randomUUID()
-) => {
-  await hubOf(ownerId).addConnection(
-    catalogId,
-    defaultBehaviorConfig.mcpConnectTimeoutMillis
-  );
-  const tools = await inAgent(
-    ownerId,
-    McpConnections.pipe(
-      Effect.flatMap((connections) => connections.tools(catalogId))
-    )
-  );
-  await runInDurableObject(await agentOf(ownerId), (_, state) =>
-    state.storage.sql.exec(
-      "DELETE FROM mcp_connections WHERE catalog_id = ?",
-      catalogId
-    )
-  );
-  const agent = await agentOf(ownerId);
-  await agent.receiveMcpConnected({
-    catalogId,
-    tools,
-    accountLabel: undefined,
-    completionId,
-  });
-};
-
-const looksOf = (ownerId: string) =>
-  rowsOf<{ text: string; state: string }>(
-    ownerId,
-    "SELECT text, state FROM schedules WHERE action = 'first_look'"
-  );
-
-const makeTheLookDue = async (ownerId: string) => {
-  await runInDurableObject(await agentOf(ownerId), async (instance, state) => {
-    state.storage.sql.exec(
-      "UPDATE schedules SET next_due_at = ? WHERE action = 'first_look' AND state = 'active'",
-      DateTime.formatIso(
-        DateTime.subtract(DateTime.nowUnsafe(), { seconds: 1 })
-      )
-    );
-    await instance.fireDueSchedules();
-  });
-};
-
-const endedLooksOf = async (ownerId: string) => {
-  const records = await journalOf(ownerId);
-  return records.filter(({ _tag }) => _tag === "FirstLookEnded");
-};
-
-const theLookEnds = async (ownerId: string, times = 1) => {
-  await vi.waitFor(
-    async () => {
-      expect(await endedLooksOf(ownerId)).toHaveLength(times);
-      expect(
-        await rowsOf(
-          ownerId,
-          "SELECT event_id FROM inbox_events WHERE state = 'pending'"
-        )
-      ).toEqual([]);
-    },
-    { timeout: 10_000 }
-  );
 };
 
 const callOf = (

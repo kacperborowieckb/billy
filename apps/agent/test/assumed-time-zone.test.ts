@@ -22,7 +22,7 @@ import { advanceUntil, passTime, useFakeClock } from "./fake-clock.ts";
 import {
   fakeModel,
   fakeTelegram,
-  ownerContextBlockOf,
+  instructionsAndContextOf,
   resetFakes,
   scriptModel,
 } from "./fakes.ts";
@@ -66,7 +66,7 @@ const tap = async (telegramUserId: number, link: string) => {
   await telegramWebhook(
     pressUpdate({ fromUserId: telegramUserId, data, messageId: 9001 })
   );
-  await advanceUntil(() => expect(fakeModel.doGenerateCalls).toHaveLength(1));
+  await advanceUntil(() => expect(fakeTelegram.sent).toHaveLength(1));
 };
 
 const claimWith = async (telegramUserId: number, body: unknown) => {
@@ -208,8 +208,10 @@ const chattingOwner = async (telegramUserId: number) => {
 
 const sentTexts = () => fakeTelegram.sent.map(({ body }) => body.text);
 
-const firstTurnContext = () =>
-  ownerContextBlockOf(fakeModel.doGenerateCalls[0]?.prompt ?? []);
+const firstTurnContext = async (telegramUserId: number) => {
+  await say(telegramUserId, "hi");
+  return instructionsAndContextOf(fakeModel.doGenerateCalls[0]?.prompt ?? []);
+};
 
 useFakeClock();
 
@@ -242,7 +244,7 @@ describe("The time zone that a new Owner starts with", () => {
       zone: "Europe/Warsaw",
       localDue: briefClock,
     });
-    expect(firstTurnContext()).toContain(
+    expect(await firstTurnContext(203_001)).toContain(
       "The time zone of the Owner: Europe/Warsaw."
     );
   });
@@ -255,10 +257,9 @@ describe("The time zone that a new Owner starts with", () => {
     const ownerId = await claimWith(203_002, body);
 
     expect(await storedZoneOf(ownerId)).toBeNull();
-    expect(firstTurnContext()).toContain(
-      "The time zone of the Owner is not known."
-    );
-    expect(firstTurnContext()).toContain("Onboarding:");
+    const context = await firstTurnContext(203_002);
+    expect(context).toContain("The time zone of the Owner is not known.");
+    expect(context).toContain("one short question for their city");
   });
 
   it("is the zone of the Owner who invited them", async () => {
@@ -271,7 +272,7 @@ describe("The time zone that a new Owner starts with", () => {
       zone: "America/New_York",
       source: "guess",
     });
-    expect(firstTurnContext()).toContain(
+    expect(await firstTurnContext(203_004)).toContain(
       "The time zone of the Owner: America/New_York."
     );
   });
@@ -282,7 +283,7 @@ describe("The time zone that a new Owner starts with", () => {
     const friendId = await joinWithInvite(203_006);
 
     expect(await storedZoneOf(friendId)).toBeNull();
-    expect(firstTurnContext()).toContain(
+    expect(await firstTurnContext(203_006)).toContain(
       "The time zone of the Owner is not known."
     );
   });

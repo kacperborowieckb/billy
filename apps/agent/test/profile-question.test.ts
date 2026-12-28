@@ -87,11 +87,8 @@ const askedSection = (entryId: string, text: string) =>
 
 const anyQuestion = "Profile question:";
 
-const contradictedJob = async (
-  userId: number,
-  endedTopics?: readonly string[]
-) => {
-  const ownerId = await ownerWithBrief(userId, endedTopics);
+const contradictedJob = async (userId: number) => {
+  const ownerId = await ownerWithBrief(userId);
   const entryId = await knowsFact(ownerId, oldJob);
   await says(userId, newJobMessage);
   expect(await night(ownerId, [ask("p1", "m2")])).toMatchObject({
@@ -154,18 +151,6 @@ describe("a contradicted Profile fact", { timeout: 60_000 }, () => {
       `asked if the Profile fact ${entryId} is still true`
     );
     expect(await factsOf(ownerId)).toEqual(["I work at Globex now"]);
-  });
-
-  it("waits while a Brief has an onboarding question", async () => {
-    const { ownerId } = await contradictedJob(959_003, [
-      "rhythm",
-      "goals_habits",
-    ]);
-
-    const first = await brief(ownerId);
-    expect(first).toContain("about the services to connect");
-    expect(first).not.toContain(anyQuestion);
-    expect(await brief(ownerId)).toContain(anyQuestion);
   });
 
   it("stays open after a Brief that was not sent", async () => {

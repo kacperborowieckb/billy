@@ -2,7 +2,6 @@ import { runInDurableObject } from "cloudflare:test";
 import { DateTime } from "effect";
 import { expect, vi } from "vitest";
 
-import { endOnboardingTopicToolName } from "../src/onboarding/end-onboarding-topic-tool.ts";
 import { settingsToolName } from "../src/settings/settings-names.ts";
 import { advanceUntil } from "./fake-clock.ts";
 import {
@@ -46,22 +45,13 @@ export const says = async (
   vi.setSystemTime(Date.now() + 2000);
 };
 
-const endTopic = (topic: string) => ({
-  callTool: endOnboardingTopicToolName,
-  input: { topic, outcome: "skipped" },
-});
-
-export const ownerWithBrief = async (
-  userId: number,
-  endedTopics: readonly string[] = ["rhythm", "goals_habits", "services"]
-) => {
+export const ownerWithBrief = async (userId: number) => {
   const ownerId = await addOwner(userId);
   await says(userId, "I am in Warsaw", [
     {
       callTool: settingsToolName,
       input: { op: "time_zone", timeZone: "Europe/Warsaw" },
     },
-    ...endedTopics.map(endTopic),
     { say: "Done." },
   ]);
   return ownerId;

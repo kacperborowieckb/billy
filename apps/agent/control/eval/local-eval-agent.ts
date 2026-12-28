@@ -1,12 +1,12 @@
 import { Effect, Option, Schema } from "effect";
 
 import type {
-  ConnectableService,
   Exchange,
   JudgeResult,
   ObservedToolCall,
 } from "../../eval/eval-contract.ts";
 import { defaultBehaviorConfig } from "../../src/behavior/behavior-config.ts";
+import { letsGoLabel } from "../../src/channels/telegram/owner-link-texts.ts";
 import type { ModelRouteTable } from "../../src/model-gateway/model-routes.ts";
 import type { FakeTelegramMessage } from "../local-fakes.ts";
 import { startLocalWorker, temporarySecrets } from "../local-worker.ts";
@@ -16,9 +16,15 @@ import type {
   BackgroundRunEvent,
   CaseEvent,
   ConnectEvent,
+  StartEvent,
   EvalCase,
   OwnerEvent,
 } from "./eval-case.ts";
+import {
+  backgroundRunText,
+  forgetJobsText,
+  serviceNames,
+} from "./eval-event-texts.ts";
 import { evalSeedOf } from "./eval-seed.ts";
 import { sentTextTo, telegramUpdateSender, textOf } from "./eval-telegram.ts";
 import type { FakeTelegramApi } from "./eval-telegram.ts";
@@ -71,35 +77,6 @@ const withoutTextOutcomeCount = (toolCalls: readonly ObservedToolCall[]) =>
   toolCalls.filter(
     (call) => !call.failed && isAcceptedWithoutTextOutcome(call.output)
   ).length;
-
-const forgetJobsText =
-  "No Owner message. The Owner made a Forget of their Background Jobs.";
-
-const serviceNames: Readonly<Record<ConnectableService, string>> = {
-  gmail: "Gmail",
-  calendar: "Google Calendar",
-  notion: "Notion",
-};
-
-const backgroundRunText = (event: BackgroundRunEvent) => {
-  switch (event.run) {
-    case "night_review": {
-      return "No Owner message. The Night Review ran.";
-    }
-    case "quiet_look": {
-      return "No Owner message. A Quiet Look ran.";
-    }
-    case "brief": {
-      return "No Owner message. The Brief ran.";
-    }
-    case "reminder": {
-      return `No Owner message. The Reminder "${event.text}" was due${event.modelIsDown === true ? " while the model was down" : ""}.`;
-    }
-    default: {
-      return `No Owner message. A ${event.run === "follow_up" ? "follow-up" : "Scheduled Task"} ran with the prompt: ${event.prompt}`;
-    }
-  }
-};
 
 const replyAfter = (
   sentSinceInput: readonly FakeTelegramMessage[],
@@ -299,9 +276,35 @@ export const startLocalEvalAgent = Effect.fnUntraced(
       } satisfies Exchange;
     });
 
+    const startExchange = Effect.fnUntraced(function* startExchange(
+      ownerId: string,
+      userId: number,
+      { start }: StartEvent
+    ) {
+      const messageId = takeMessageId();
+      const sentBeforeStart = telegram.sentTelegramMessages().length;
+      yield* client.start({
+        ownerId,
+        conversationId: String(userId),
+        channelMessageId: String(messageId),
+        ...start,
+      });
+      yield* client.settled(ownerId, letsGoLabel);
+      return {
+        ownerText: letsGoLabel,
+        agentReply: sentTextTo(
+          userId,
+          telegram.sentTelegramMessages().slice(sentBeforeStart)
+        ),
+      } satisfies Exchange;
+    });
+
     const exchangeOf = (ownerId: string, userId: number, event: CaseEvent) => {
       if ("run" in event) {
         return backgroundExchange(ownerId, userId, event);
+      }
+      if ("start" in event) {
+        return startExchange(ownerId, userId, event);
       }
       if ("connect" in event) {
         return connectExchange(ownerId, userId, event);

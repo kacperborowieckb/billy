@@ -33,7 +33,6 @@ import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { staySilentToolName } from "../src/personal-agent/stay-silent-tool.ts";
 import { TurnProgress } from "../src/personal-agent/turn-progress.ts";
-import { identityPresetTexts } from "../src/preferences/identity-preset.ts";
 import { updateProfileToolName } from "../src/profile/update-profile-tool.ts";
 import { ChangeUndos } from "../src/receipt/change-undos.ts";
 import { changeRoutineToolName } from "../src/routine/routine-tool-names.ts";
@@ -391,7 +390,7 @@ const cases: readonly ActionCase[] = [
     tool: settingsToolName,
     seed: [],
     input: () => ({ op: "identity_preset", preset: "professional" }),
-    line: `Sound Professional from now on, for example "${identityPresetTexts.professional.sample}"`,
+    line: "Sound Professional from now on",
     undoable: true,
     data: preference("identity_preset"),
     changedTo: [['"professional"']],

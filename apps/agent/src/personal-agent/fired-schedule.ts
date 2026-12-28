@@ -3,10 +3,6 @@ import { DateTime, Effect, Option } from "effect";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { runNightReview } from "../night-review/night-review.ts";
 import { ProfileQuestions } from "../night-review/profile-questions.ts";
-import {
-  briefFollowUpTopicFor,
-  recordBriefFollowUpAsked,
-} from "../onboarding/onboarding-follow-up.ts";
 import { holdFiredSchedule } from "../own-work/hold-fired-run.ts";
 import type { OwnerId } from "../owner-id.ts";
 import { decideProactiveMessage } from "../proactive/proactive-gate.ts";
@@ -21,7 +17,6 @@ import { runStoredScriptOfSchedule } from "../stored-script/stored-script-start.
 import { recordWake } from "../wake-reason/record-wake.ts";
 import type { WakeReason } from "../wake-reason/wake-reason-values.ts";
 import { workLogSubjectOfSchedule } from "../work-log/work-log-subject.ts";
-import { agentToolServices } from "./agent-tool-services.ts";
 import { recordBriefShown } from "./brief-shown.ts";
 import { inPrimaryChannel } from "./channel-of-event.ts";
 import { deliveryStateOf, failureNoticeText } from "./delivery.ts";
@@ -114,19 +109,6 @@ const recover = Effect.fnUntraced(function* recover({
     yield* recordProactiveMessageSent(ownerId, event.eventId, 0);
   }
   if (schedule.value.setBy === "agent" && state._tag === "Sent") {
-    const { journal, preferences } = yield* agentToolServices;
-    yield* recordBriefFollowUpAsked(journal, {
-      eventId: event.eventId,
-      topic: yield* briefFollowUpTopicFor(
-        {
-          journal,
-          preferences,
-          schedules,
-          defaultQuietHours: behavior.quietHours,
-        },
-        event.scheduleId
-      ),
-    });
     const questions = yield* ProfileQuestions;
     yield* questions.recordAsked(event.eventId);
     yield* recordBriefShown(event.eventId);

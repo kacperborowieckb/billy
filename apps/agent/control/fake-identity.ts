@@ -1,7 +1,6 @@
 import { Option, Schema } from "effect";
 
 import { offerVoicesToolName } from "../src/onboarding/offer-voices-tool-name.ts";
-import { identityNotPickedLine } from "../src/personal-agent/context-labels.ts";
 import { settingsToolName } from "../src/settings/settings-names.ts";
 
 export const fakeVoicePrefix = "voice: ";
@@ -36,12 +35,7 @@ const toolCall = (name: string, input: Record<string, unknown>) => ({
 const say = (content: string) => ({ role: "assistant", content });
 
 const identityOf = (instructionsAndContext: string) =>
-  [
-    presetLine.exec(instructionsAndContext)?.[0] ?? "No Identity Preset.",
-    instructionsAndContext.includes(`\n${identityNotPickedLine}\n`)
-      ? identityNotPickedLine
-      : "An Identity offer is not due.",
-  ].join(" ");
+  presetLine.exec(instructionsAndContext)?.[0] ?? "No Identity Preset.";
 
 export const fakeIdentityMessage = (
   ownerText: string,

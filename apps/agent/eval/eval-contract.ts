@@ -18,7 +18,6 @@ import {
 } from "../src/night-review/follow-up-habit-values.ts";
 import { nightReviewSteps } from "../src/night-review/night-review-values.ts";
 import { StepOutcomeSchema } from "../src/night-review/step-outcome.ts";
-import { onboardingTopics } from "../src/onboarding/onboarding-topics.ts";
 import {
   mcpCallStatuses,
   openLoopClosedReasons,
@@ -52,6 +51,7 @@ export const evalRoutes = {
   backgroundRun: "/eval/background-run",
   forgetJobs: "/eval/forget-jobs",
   connect: "/eval/connect",
+  start: "/eval/start",
 } as const;
 
 export const NonEmptyString = Schema.String.pipe(
@@ -203,6 +203,25 @@ export const ConnectRequestSchema = Schema.Struct({
 
 export type ConnectRequest = typeof ConnectRequestSchema.Type;
 
+export const FirstChatStartSchema = Schema.Struct({
+  timeZone: Schema.optionalKey(NonEmptyString),
+});
+
+export const StartRequestSchema = Schema.Struct({
+  ownerId: NonEmptyString,
+  conversationId: NonEmptyString,
+  channelMessageId: NonEmptyString,
+  ...FirstChatStartSchema.fields,
+});
+
+export type StartRequest = typeof StartRequestSchema.Type;
+
+export const StartResponseSchema = Schema.Struct({
+  started: Schema.Literal(true),
+});
+
+export type StartResponse = typeof StartResponseSchema.Type;
+
 export const ConnectResponseSchema = Schema.Struct({
   catalogId: Schema.String,
 });
@@ -313,7 +332,6 @@ export const SeedRequestSchema = Schema.Struct({
   identityPreset: Schema.optionalKey(IdentityPresetSchema),
   detailLevel: Schema.optionalKey(DetailLevelSchema),
   quietHoursAwayFromNow: Schema.optionalKey(Schema.Boolean),
-  onboardingDone: Schema.optionalKey(Schema.Boolean),
   notes: Schema.Array(SeedNoteSchema),
   profile: Schema.Array(SeedProfileEntrySchema),
   schedules: Schema.Array(SeedScheduleSchema),
@@ -615,10 +633,12 @@ export const ObservedPageSchema = Schema.Struct({
 
 export type ObservedPage = typeof ObservedPageSchema.Type;
 
+export const onboardingStages = ["not_started", "open", "ended"] as const;
+
 export const ObservedOwnerSetupSchema = Schema.Struct({
   timeZone: Schema.NullOr(Schema.String),
   identityPreset: Schema.NullOr(IdentityPresetSchema),
-  openOnboardingTopics: Schema.Array(Schema.Literals(onboardingTopics)),
+  onboarding: Schema.Literals(onboardingStages),
 });
 
 export type ObservedOwnerSetup = typeof ObservedOwnerSetupSchema.Type;

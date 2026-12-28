@@ -75,7 +75,7 @@ const localTable: Readonly<Record<string, readonly Row[]>> = {
   search_web: [row("Read", { query: "a" })],
   read_page: [row("Read", { url: "https://a.example/menu" })],
   withdraw_proposal: [row("Read", { proposalId: "a" })],
-  end_onboarding_topic: [row("Read")],
+  end_onboarding: [row("Read")],
   forget_preview: [row("AlwaysAsk")],
   make_proposal: [row("AlwaysAsk")],
   offer_voices: [row("AlwaysAsk")],

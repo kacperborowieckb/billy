@@ -1,6 +1,8 @@
 import { Data, Effect, Schema } from "effect";
 
-export type OwnerLinkKind = "invite" | "claim";
+export const ownerLinkKinds = ["invite", "claim"] as const;
+
+export type OwnerLinkKind = (typeof ownerLinkKinds)[number];
 
 export interface OwnerLink {
   readonly kind: OwnerLinkKind;

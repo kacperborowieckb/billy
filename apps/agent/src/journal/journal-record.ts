@@ -360,6 +360,8 @@ export const JournalRecordSchema = Schema.TaggedUnion({
     eventId: IdText,
     topic: OnboardingTopicSchema,
   },
+  OnboardingQuestionAsked: { eventId: IdText },
+  OnboardingEnded: { eventId: IdText },
   ProfileQuestionAsked: { eventId: IdText, entryId: IdText },
   ReminderSkipped: {
     eventId: IdText,

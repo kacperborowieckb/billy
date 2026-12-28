@@ -41,9 +41,6 @@ export const evalSeedOf = (
     ...(caseSeed?.quietHoursAwayFromNow === undefined
       ? {}
       : { quietHoursAwayFromNow: caseSeed.quietHoursAwayFromNow }),
-    ...(caseSeed?.onboardingDone === undefined
-      ? {}
-      : { onboardingDone: caseSeed.onboardingDone }),
     ...recordsOf(caseSeed),
     ...pagesOf(caseSeed),
     ...(caseSeed?.chat === undefined ? {} : { chat: caseSeed.chat }),

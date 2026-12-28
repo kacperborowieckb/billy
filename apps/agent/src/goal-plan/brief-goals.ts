@@ -39,24 +39,24 @@ export const hasGoalNews = ({
 }: BriefGoals) => newPlanCount > 0 || asksIfReached || helpCount > 0;
 
 interface GoalNewsRequest {
-  readonly hasAnotherQuestion?: boolean;
   readonly exceptGoalPlanIds?: readonly string[];
 }
 
 export const planGoalNews = Effect.fnUntraced(function* planGoalNews(
   messageEventId: string,
-  { hasAnotherQuestion = false, exceptGoalPlanIds = [] }: GoalNewsRequest
+  { exceptGoalPlanIds = [] }: GoalNewsRequest = {}
 ) {
   const plans = yield* GoalPlans;
   const newPlanCount = yield* plans.planForBrief(
     messageEventId,
     exceptGoalPlanIds
   );
-  const asksIfReached =
-    !hasAnotherQuestion &&
-    (yield* plans.questions.planForBrief(messageEventId, exceptGoalPlanIds));
+  const asksIfReached = yield* plans.questions.planForBrief(
+    messageEventId,
+    exceptGoalPlanIds
+  );
   const told = yield* (yield* GoalHelps).planForBrief(messageEventId, {
-    mayAsk: !hasAnotherQuestion && !asksIfReached,
+    mayAsk: !asksIfReached,
     exceptGoalPlanIds,
   });
   return {

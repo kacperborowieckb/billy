@@ -9,7 +9,6 @@ import type { CarriedStartReason } from "../approval/start-trust.ts";
 import { briefJobChangesTextForModel } from "../background-job/untold-job-changes.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { briefGoalsTextForModel } from "../goal-plan/brief-goals.ts";
-import { Journal } from "../journal/journal.ts";
 import { McpConnections } from "../mcp/mcp-connections.ts";
 import type { AgentTools } from "../model-gateway/agent-tool.ts";
 import { FollowUpHabits } from "../night-review/follow-up-habits.ts";
@@ -19,16 +18,9 @@ import {
   trustLevelOfParts,
 } from "../notes/note.ts";
 import type { TrustLevel } from "../notes/note.ts";
-import { onboardingConversationSection } from "../onboarding/onboarding-sections.ts";
-import {
-  pendingConversationTopicsOf,
-  readOnboardingFacts,
-} from "../onboarding/onboarding-state.ts";
-import { OwnerPreferences } from "../preferences/owner-preferences.ts";
 import { Profile } from "../profile/profile.ts";
 import { briefSkippedRemindersTextForModel } from "../reminder-check/brief-skipped-reminders.ts";
 import { Routines } from "../routine/routines.ts";
-import { Schedules } from "../schedule/schedules.ts";
 import {
   ownerCurrentTimeText,
   ownerTimeZone,
@@ -36,10 +28,7 @@ import {
 import { Conversation } from "./conversation.ts";
 import type { StoredConversationRow } from "./conversation.ts";
 import { historyWithoutReasoning } from "./history-without-reasoning.ts";
-import {
-  identityWithOfferWhenDue,
-  identityWithoutOffer,
-} from "./owner-identity.ts";
+import { ownerIdentity } from "./owner-identity.ts";
 import { receiptRowOf } from "./receipt-row.ts";
 import { conversationTools, sideSessionTools } from "./session-tools.ts";
 import { keptRunBlockOr, newRunBlock } from "./side-session-run-block.ts";
@@ -97,21 +86,9 @@ const sessionRequestOf = (parts: SessionRequestParts): SessionRequest => ({
   ],
 });
 
-const onboardingSectionOf = Effect.fnUntraced(function* onboardingSectionOf(
-  behavior: BehaviorConfig
-) {
-  const facts = yield* readOnboardingFacts({
-    journal: yield* Journal,
-    preferences: yield* OwnerPreferences,
-    schedules: yield* Schedules,
-    defaultQuietHours: behavior.quietHours,
-  });
-  return onboardingConversationSection(pendingConversationTopicsOf(facts));
-});
-
 type OwnerContextOfTurnKind = Pick<
   OwnerContextParts,
-  "identity" | "onboarding" | "outsideRoutineText"
+  "identity" | "outsideRoutineText"
 >;
 
 export const ownerContextOf = Effect.fnUntraced(function* ownerContextOf(
@@ -161,8 +138,7 @@ const conversationRequest = Effect.fnUntraced(function* conversationRequest({
   const conversation = yield* Conversation;
   const rows = yield* conversation.uncompactedRows;
   const ownerContext = yield* ownerContextOf(behavior, {
-    identity: yield* identityWithOfferWhenDue,
-    onboarding: yield* onboardingSectionOf(behavior),
+    identity: yield* ownerIdentity,
   });
   const turnContext = turnContextBlock(
     yield* ownerCurrentTimeText(behavior),
@@ -201,8 +177,7 @@ const sideSessionRequestWith = (
     trustLevel,
   }: SessionRequestInput) {
     const ownerContext = yield* ownerContextOf(behavior, {
-      identity: yield* identityWithoutOffer,
-      onboarding: [],
+      identity: yield* ownerIdentity,
       outsideRoutineText:
         quotedChat === "every_message" ? "marked" : "left_out",
     });

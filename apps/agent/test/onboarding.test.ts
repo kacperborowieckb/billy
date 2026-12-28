@@ -1,285 +1,543 @@
-import { env, runInDurableObject } from "cloudflare:test";
-import { DateTime, Effect } from "effect";
+import { env } from "cloudflare:test";
+import { Effect } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { Journal } from "../src/journal/journal.ts";
-import { endOnboardingTopicToolName } from "../src/onboarding/end-onboarding-topic-tool.ts";
-import { OwnerIdSchema } from "../src/owner-id.ts";
-import { storeDueScheduleEvents } from "../src/personal-agent/due-schedule-events.ts";
-import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
-import { updateProfileToolName } from "../src/profile/update-profile-tool.ts";
-import { settingsToolName } from "../src/settings/settings-names.ts";
-import { useFakeClock } from "./fake-clock.ts";
+import { telegramIdentity } from "../src/channels/telegram/telegram-identity.ts";
+import type { AddInviteResponse } from "../src/edge/operator-contract.ts";
 import {
+  firstLookFailureText,
+  firstLookPromise,
+} from "../src/first-look/first-look-text.ts";
+import { goalPlanToolName } from "../src/goal-plan/goal-plan-tool-name.ts";
+import { Journal } from "../src/journal/journal.ts";
+import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
+import { callMcpToolToolName } from "../src/mcp/mcp-tool-names.ts";
+import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
+import { endOnboardingToolName } from "../src/onboarding/end-onboarding-tool.ts";
+import { onboardingQuestion } from "../src/onboarding/onboarding-question.ts";
+import { voiceCard } from "../src/onboarding/voice-card.ts";
+import { changeRoutineToolName } from "../src/routine/routine-tool-names.ts";
+import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
+import { settingsToolName } from "../src/settings/settings-names.ts";
+import { advanceUntil, passTime, useFakeClock } from "./fake-clock.ts";
+import {
+  failModel,
+  fakeMcpServer,
   fakeModel,
+  fakeOperatorClients,
   fakeTelegram,
   instructionsAndContextOf,
-  ownerContextBlockOf,
   resetFakes,
   scriptModel,
 } from "./fakes.ts";
-import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
+import type { ScriptedModelStep } from "./fakes.ts";
+import {
+  connect,
+  endedLooksOf,
+  inAgent,
+  makeTheLookDue,
+  rowsOf,
+} from "./first-look-steps.ts";
+import { agentOf, journalOf, newTelegramUserId } from "./mcp-oauth-flow.ts";
+import { brief } from "./nights-and-briefs.ts";
+import {
+  addOwner,
+  pressUpdate,
+  sendToEdge,
+  telegramWebhook,
+  textUpdate,
+} from "./telegram-requests.ts";
 
-const agentOf = (ownerId: string) =>
-  personalAgentFor(env.PERSONAL_AGENT, OwnerIdSchema.make(ownerId));
+const manyTurns = { timeout: 60_000 };
 
-const journalOf = async (ownerId: string) =>
-  runInDurableObject(await agentOf(ownerId), (instance) =>
-    instance.runtime.runPromise(
-      Journal.pipe(
-        Effect.flatMap((journal) => journal.read),
-        Effect.map((entries) => entries.map(({ record }) => record))
+const dayDump =
+  "i want to run a marathon, gym 3x a week, and call mum about her visit";
+
+const startGoal = {
+  tool: goalPlanToolName,
+  input: {
+    op: "start",
+    goal: "run a marathon",
+    why: "It is good for you.",
+    doneWhen: "You ran one.",
+    nextStep: "Pick a race.",
+    billyCan: "Remind you.",
+  },
+};
+
+const setUpTimedThings = [
+  {
+    tool: changeRoutineToolName,
+    input: {
+      op: "set_up",
+      values: {
+        name: "Gym",
+        checkInTime: "18:00",
+        rhythm: { weekdays: ["Monday", "Wednesday", "Friday"] },
+      },
+    },
+  },
+  {
+    tool: setScheduleToolName,
+    input: {
+      action: { _tag: "SendText", text: "Call mum" },
+      localDueTime: "2099-01-02T09:00",
+    },
+  },
+];
+
+const endCall = { callTool: endOnboardingToolName, input: {} };
+
+const setUpReply =
+  'marathon saved, gym mon wed fri at 18:00, i remind you to "Call mum" on 2099-01-02 at 09:00. it\'s 11:00 for you, i stay quiet 22 to 8, summary at 8. tell me if any of it is off';
+
+const answered: readonly ScriptedModelStep[] = [
+  { callTools: [startGoal, ...setUpTimedThings] },
+  endCall,
+  { say: setUpReply },
+];
+
+const connectTextOf = (name: string) => `Connect ${name}\n${firstLookPromise}`;
+
+const googleClient = {
+  issuer: "https://accounts.google.com",
+  client_id: "operator-client-77aa",
+};
+
+const sentTexts = () => fakeTelegram.sent.map(({ body }) => body.text);
+
+const cardCount = () =>
+  sentTexts().filter((text) => text === voiceCard.cardText).length;
+
+const lastInstructions = () =>
+  instructionsAndContextOf(fakeModel.doGenerateCalls.at(-1)?.prompt ?? []);
+
+const settled = async (ownerId: string) => {
+  await advanceUntil(async () =>
+    expect(
+      await rowsOf(
+        ownerId,
+        "SELECT event_id FROM inbox_events WHERE state = 'pending'"
       )
-    )
-  );
-
-const say = async (userId: number, text: string) => {
-  const sentBefore = fakeTelegram.sent.length;
-  await telegramWebhook(textUpdate({ fromUserId: userId, text }));
-  await vi.waitFor(() =>
-    expect(fakeTelegram.sent).toHaveLength(sentBefore + 1)
+    ).toEqual([])
   );
 };
 
-const lastOwnerContext = () =>
-  ownerContextBlockOf(fakeModel.doGenerateCalls.at(-1)?.prompt ?? []);
+interface NewOwner {
+  readonly userId: number;
+  readonly ownerId: string;
+}
 
-const endTopic = (topic: string, outcome: string) => ({
-  callTool: endOnboardingTopicToolName,
-  input: { topic, outcome },
+const tapLetsGo = async (timeZone?: string): Promise<NewOwner> => {
+  const userId = newTelegramUserId();
+  const response = await sendToEdge(
+    new Request("https://agent.test/operator/invites", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${env.OPERATOR_TOKEN}` },
+      body: JSON.stringify({ friendLabel: "Robin", inviterName: "Alex" }),
+    })
+  );
+  const { link } = await response.json<AddInviteResponse>();
+  const code = new URL(link).searchParams.get("start") ?? "";
+  await telegramWebhook(
+    pressUpdate({ fromUserId: userId, data: `join:${code}`, messageId: 9001 })
+  );
+  await advanceUntil(() => expect(fakeTelegram.sent).toHaveLength(1));
+  const owner = await env.DIRECTORY.prepare(
+    "SELECT owner_id FROM channel_identities WHERE channel_identity = ?"
+  )
+    .bind(telegramIdentity(userId))
+    .first<{ owner_id: string }>();
+  const ownerId = owner?.owner_id ?? "";
+  if (timeZone !== undefined) {
+    const agent = await agentOf(ownerId);
+    using timeZones = await agent.timeZones();
+    await timeZones.guess(timeZone);
+  }
+  await settled(ownerId);
+  return { userId, ownerId };
+};
+
+const ownerSays = async (
+  { userId, ownerId }: NewOwner,
+  text: string,
+  steps: readonly ScriptedModelStep[]
+) => {
+  const sent = fakeTelegram.sent.length;
+  scriptModel(steps);
+  await telegramWebhook(
+    textUpdate({ fromUserId: userId, text, messageId: 7000 + sent })
+  );
+  await advanceUntil(() =>
+    expect(fakeTelegram.sent.length).toBeGreaterThan(sent)
+  );
+  await settled(ownerId);
+  await passTime(2000);
+};
+
+const setUpOwner = async () => {
+  const owner = await tapLetsGo("Europe/Warsaw");
+  await ownerSays(owner, dayDump, answered);
+  return owner;
+};
+
+const setUpRowsOf = async (ownerId: string) => ({
+  goals: await rowsOf(ownerId, "SELECT goal, state FROM goal_plans"),
+  routines: await rowsOf(ownerId, "SELECT name, state FROM routines"),
+  reminders: await rowsOf(
+    ownerId,
+    "SELECT text, state FROM schedules WHERE action = 'send_text'"
+  ),
+  approvals: await rowsOf(ownerId, "SELECT state FROM pending_approvals"),
 });
 
-const ownerSetsTimeZone = async (userId: number) => {
-  scriptModel([
-    {
-      callTool: settingsToolName,
-      input: { op: "time_zone", timeZone: "Europe/Warsaw" },
-    },
-    { say: "Done" },
-  ]);
-  await say(userId, "I live in Warsaw");
+const kindsOf = async (ownerId: string, kinds: readonly string[]) => {
+  const records = await journalOf(ownerId);
+  return records.map(({ _tag }) => _tag).filter((tag) => kinds.includes(tag));
 };
 
-let briefFiresSoFar = 0;
+const onboardingRecordsOf = (ownerId: string) =>
+  kindsOf(ownerId, ["OnboardingQuestionAsked", "OnboardingEnded"]);
 
-const makeBriefDue = async (ownerId: string) =>
-  runInDurableObject(await agentOf(ownerId), (instance, state) => {
-    briefFiresSoFar += 1;
-    state.storage.sql.exec(
-      "UPDATE schedules SET next_due_at = ? WHERE set_by = 'agent'",
-      DateTime.formatIso(
-        DateTime.subtract(DateTime.nowUnsafe(), {
-          seconds: 5 + briefFiresSoFar * 60,
-        })
-      )
-    );
-    return instance.fireDueSchedules();
-  });
+const lookEnded = (ownerId: string) =>
+  advanceUntil(async () => expect(await endedLooksOf(ownerId)).toHaveLength(1));
 
-const briefContext = async (ownerId: string) => {
-  const sentBefore = fakeTelegram.sent.length;
-  scriptModel([{ say: "Good morning." }]);
-  await makeBriefDue(ownerId);
-  await vi.waitFor(() =>
-    expect(fakeTelegram.sent).toHaveLength(sentBefore + 1)
-  );
-  return instructionsAndContextOf(
-    fakeModel.doGenerateCalls.at(-1)?.prompt ?? []
-  );
+const search = {
+  callTool: callMcpToolToolName,
+  input: {
+    connection: testMcpCatalogId,
+    tool: "search",
+    arguments: { query: "pages" },
+  },
 };
 
-const ownerWhoSkippedRhythm = async (userId: number) => {
-  const ownerId = await addOwner(userId);
-  await ownerSetsTimeZone(userId);
-  scriptModel([endTopic("rhythm", "skipped"), { say: "ok" }]);
-  await say(userId, "skip that");
-  return ownerId;
-};
+const report = "Your Trip plan says Lisbon in May.";
 
 useFakeClock();
 
-const warsawMorningToday = () =>
-  DateTime.setPartsUtc(DateTime.nowUnsafe(), {
-    hour: 10,
-    minute: 0,
-    second: 0,
-    millisecond: 0,
-  });
-
-beforeEach(() => {
-  vi.setSystemTime(DateTime.toEpochMillis(warsawMorningToday()));
-});
-
 beforeEach(() => {
   resetFakes();
-  briefFiresSoFar = 0;
-});
-
-describe("onboarding in the conversation", () => {
-  it("tells the first Turn of a new Owner to ask about the daily rhythm", async () => {
-    await addOwner(100_901);
-
-    scriptModel([{ say: "hi" }]);
-    await say(100_901, "hi");
-
-    expect(lastOwnerContext()).toContain("Onboarding:");
-    expect(lastOwnerContext()).toContain("rhythm");
-  });
-
-  it("ends a skipped topic for good and writes one Journal Entry", async () => {
-    const ownerId = await addOwner(100_902);
-    scriptModel([endTopic("rhythm", "skipped"), { say: "ok" }]);
-    await say(100_902, "skip the setup");
-
-    scriptModel([{ say: "hi" }]);
-    await say(100_902, "what is open?");
-
-    expect(lastOwnerContext()).not.toContain("rhythm is the daily rhythm");
-    const records = await journalOf(ownerId);
-    const ended = records.filter(
-      (record) => record._tag === "OnboardingTopicEnded"
-    );
-    expect(ended).toMatchObject([{ topic: "rhythm", outcome: "skipped" }]);
-  });
-});
-
-describe("onboarding after a reset that follows the send of a Brief", () => {
-  it("records the topic that the sent Brief carried, so the next Brief asks the next topic", async () => {
-    const ownerId = await ownerWhoSkippedRhythm(100_909);
-    const agent = await agentOf(ownerId);
-    const briefId = await runInDurableObject(
-      agent,
-      (_, state) =>
-        state.storage.sql
-          .exec<{ schedule_id: string }>(
-            "SELECT schedule_id FROM schedules WHERE set_by = 'agent'"
-          )
-          .one().schedule_id
-    );
-    await runInDurableObject(agent, (_, state) => {
-      state.storage.sql.exec(
-        "UPDATE schedules SET next_due_at = ? WHERE set_by = 'agent'",
-        DateTime.formatIso(
-          DateTime.subtract(DateTime.nowUnsafe(), { hours: 3 })
+  vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
+    const request = new Request(input, init);
+    return request.url.endsWith("/getMe")
+      ? Promise.resolve(
+          Response.json({ ok: true, result: { username: "billy_test_bot" } })
         )
-      );
-    });
-    await runInDurableObject(agent, (instance) =>
-      instance.runtime.runPromise(storeDueScheduleEvents)
-    );
-    const entries = await journalOf(ownerId);
-    const fired = entries.find(
-      (record) =>
-        record._tag === "ScheduleFired" && record.scheduleId === briefId
-    );
-    const eventId = fired?.eventId ?? "";
-    await runInDurableObject(agent, (instance) =>
-      instance.runtime.runPromise(
-        Journal.pipe(
-          Effect.flatMap((journal) =>
-            Effect.gen(function* confirmedSend() {
-              yield* journal.append({
-                _tag: "ReplyPlanned",
-                eventId,
-                text: "Good morning.",
-              });
-              yield* journal.append({ _tag: "SendStarted", eventId });
-              yield* journal.append({
-                _tag: "ReplySent",
-                eventId,
-                channelMessageId: "99",
-              });
-            })
-          )
-        )
-      )
-    );
-
-    await runInDurableObject(agent, (instance) => instance.fireDueSchedules());
-
-    await vi.waitFor(async () => {
-      const records = await journalOf(ownerId);
-      expect(
-        records.filter((record) => record._tag === "OnboardingTopicAsked")
-      ).toMatchObject([{ eventId, topic: "goals_habits" }]);
-    });
-    const next = await briefContext(ownerId);
-    expect(next).toContain("about the services to connect");
+      : fakeTelegram.fetch(request);
   });
 });
 
-describe("onboarding answers", () => {
-  it("saves each answer in the store that fits it, through the real tools", async () => {
-    const ownerId = await addOwner(100_907);
-    scriptModel([
+describe("the tap on Let's go", manyTurns, () => {
+  it("gives only the open question, with no model call", async () => {
+    const { ownerId } = await tapLetsGo("Europe/Warsaw");
+    await passTime(3000);
+
+    expect(sentTexts()).toEqual([onboardingQuestion]);
+    expect(fakeModel.doGenerateCalls).toEqual([]);
+    expect(await onboardingRecordsOf(ownerId)).toEqual([
+      "OnboardingQuestionAsked",
+    ]);
+  });
+});
+
+describe("the answer to the open question", manyTurns, () => {
+  it("sets up a goal, a Routine, and a Reminder with no tap, then sends the reply and the Connect buttons", async () => {
+    fakeOperatorClients.secret = JSON.stringify({
+      google_calendar: googleClient,
+      gmail: googleClient,
+    });
+    const owner = await tapLetsGo("Europe/Warsaw");
+
+    await ownerSays(owner, dayDump, answered);
+
+    expect(await setUpRowsOf(owner.ownerId)).toEqual({
+      goals: [{ goal: "run a marathon", state: "active" }],
+      routines: [{ name: "Gym", state: "active" }],
+      reminders: [{ text: "Call mum", state: "active" }],
+      approvals: [],
+    });
+    expect(sentTexts()).toEqual([
+      onboardingQuestion,
+      setUpReply,
+      connectTextOf("Google Calendar"),
+      expect.stringMatching(/^Before you connect Gmail: /u),
+      connectTextOf("Gmail"),
+      connectTextOf("Notion"),
+    ]);
+    expect(fakeMcpServer.calls).toEqual([]);
+    expect(await onboardingRecordsOf(owner.ownerId)).toEqual([
+      "OnboardingQuestionAsked",
+      "OnboardingEnded",
+    ]);
+  });
+
+  it("tells the model the local time, the Quiet Hours, and the Brief time that code assumed", async () => {
+    await setUpOwner();
+
+    expect(lastInstructions()).toMatch(
+      /it is 1[12]:\d{2} for them now, you stay quiet from 22:00 to 08:00, and a short morning summary comes at \d{2}:\d{2}/u
+    );
+  });
+
+  it("gives no button for a service that the Instance has not set up", async () => {
+    await setUpOwner();
+
+    expect(sentTexts().slice(2)).toEqual([connectTextOf("Notion")]);
+  });
+
+  it("asks for the city when no zone is known, and still ends with the next message", async () => {
+    const owner = await tapLetsGo();
+    await ownerSays(owner, dayDump, [
+      { callTools: [startGoal] },
+      { say: "saved the marathon, which city are you in?" },
+    ]);
+    expect(lastInstructions()).toContain("one short question for their city");
+
+    await ownerSays(owner, "Warsaw", [
       {
         callTool: settingsToolName,
         input: { op: "time_zone", timeZone: "Europe/Warsaw" },
       },
-      {
-        callTool: settingsToolName,
-        input: { op: "quiet_hours", start: "23:00", end: "07:00" },
-      },
-      {
-        callTool: updateProfileToolName,
-        input: { action: "add", kind: "fact", text: "Goal: run twice a week" },
-      },
-      {
-        callTool: updateProfileToolName,
-        input: {
-          action: "add",
-          kind: "fact",
-          text: "Habit to stop: late snacks",
-        },
-      },
-      {
-        callTool: updateProfileToolName,
-        input: { action: "add", kind: "fact", text: "Wants Billy strict" },
-      },
-      { callTool: settingsToolName, input: { op: "message_budget", sends: 5 } },
-      {
-        callTool: settingsToolName,
-        input: { op: "identity_preset", preset: "professional" },
-      },
-      endTopic("rhythm", "answered"),
-      { say: "Saved" },
+      { callTools: setUpTimedThings },
+      endCall,
+      { say: `Europe/Warsaw it is. ${setUpReply}` },
     ]);
-    await say(
-      100_907,
-      "Warsaw, quiet 23 to 7. Goal: run twice a week. Habit to stop: late snacks. Wants Billy strict"
-    );
 
-    const rows = await runInDurableObject(
-      await agentOf(ownerId),
-      (_, state) => ({
-        preferences: state.storage.sql
-          .exec<{ key: string }>("SELECT key FROM owner_preferences")
-          .toArray()
-          .map((row) => row.key)
-          .toSorted(),
-        briefs: state.storage.sql
-          .exec<{ state: string }>(
-            "SELECT state FROM schedules WHERE set_by = 'agent'"
-          )
-          .toArray()
-          .map((row) => row.state),
-        profile: state.storage.sql
-          .exec<{ text: string }>("SELECT text FROM profile_entries")
-          .toArray()
-          .map((row) => row.text),
+    expect(await setUpRowsOf(owner.ownerId)).toMatchObject({
+      goals: [{ goal: "run a marathon", state: "active" }],
+      approvals: [],
+    });
+    expect(sentTexts()).toEqual([
+      onboardingQuestion,
+      "saved the marathon, which city are you in?",
+      `Europe/Warsaw it is. ${setUpReply}`,
+      connectTextOf("Notion"),
+    ]);
+  });
+});
+
+describe("a first message that is a task", manyTurns, () => {
+  const keepIt = {
+    callTool: captureNoteToolName,
+    input: { text: "The gate code is 4711" },
+  };
+
+  it("is done first, and the question is asked one more time and then never again", async () => {
+    const owner = await tapLetsGo("Europe/Warsaw");
+    await ownerSays(owner, "keep this: the gate code is 4711", [
+      keepIt,
+      { say: "kept. and what else should i take off your plate?" },
+    ]);
+    expect(lastInstructions()).toContain(
+      "end the same reply with the opening question one more time"
+    );
+    expect(sentTexts()).toHaveLength(2);
+
+    await ownerSays(owner, "what is the gate code?", [{ say: "4711" }]);
+    expect(lastInstructions()).toContain("never ask it again");
+    expect(sentTexts().slice(2)).toEqual(["4711", connectTextOf("Notion")]);
+
+    await ownerSays(owner, "thanks", [{ say: "any time" }]);
+    expect(lastInstructions()).not.toContain("Onboarding: this is");
+    expect(await onboardingRecordsOf(owner.ownerId)).toEqual([
+      "OnboardingQuestionAsked",
+      "OnboardingQuestionAsked",
+      "OnboardingEnded",
+    ]);
+  });
+
+  it("is not needed for a skip, which ends the questions and still gives the buttons and the voice card", async () => {
+    const owner = await tapLetsGo("Europe/Warsaw");
+    await ownerSays(owner, "skip", [endCall, { say: "sure, defaults it is" }]);
+    await ownerSays(owner, "hi", [{ say: "hey" }]);
+
+    expect(lastInstructions()).not.toContain("Onboarding: this is");
+    expect(sentTexts()).toEqual([
+      onboardingQuestion,
+      "sure, defaults it is",
+      connectTextOf("Notion"),
+      "hey",
+      voiceCard.cardText,
+    ]);
+  });
+});
+
+describe("the voice card", manyTurns, () => {
+  it("comes one time, after the reply to the next message, when nothing is connected", async () => {
+    const owner = await setUpOwner();
+    expect(cardCount()).toBe(0);
+
+    await ownerSays(owner, "nice", [{ say: "right?" }]);
+    expect(sentTexts().slice(-2)).toEqual(["right?", voiceCard.cardText]);
+
+    await ownerSays(owner, "bye", [{ say: "later" }]);
+    expect(cardCount()).toBe(1);
+  });
+
+  it("waits for the first look when a service was connected", async () => {
+    const owner = await setUpOwner();
+    await connect(owner.ownerId, testMcpCatalogId);
+    await ownerSays(owner, "connected it", [{ say: "looking" }]);
+    expect(cardCount()).toBe(0);
+    scriptModel([search, { say: report }]);
+
+    await makeTheLookDue(owner.ownerId);
+    await lookEnded(owner.ownerId);
+    await settled(owner.ownerId);
+
+    expect(sentTexts().slice(-2)).toEqual([report, voiceCard.cardText]);
+    await ownerSays(owner, "ok", [{ say: "good" }]);
+    expect(cardCount()).toBe(1);
+  });
+
+  it("sets the voice with a tap", async () => {
+    const owner = await setUpOwner();
+    await ownerSays(owner, "nice", [{ say: "right?" }]);
+    const witty = fakeTelegram.sent
+      .at(-1)
+      ?.body.reply_markup?.inline_keyboard.flat()
+      .find(({ text }) => text === "Witty");
+    scriptModel([{ say: "ok" }]);
+
+    await telegramWebhook(
+      pressUpdate({
+        fromUserId: owner.userId,
+        data: witty?.callback_data ?? "",
+        messageId: 9000 + fakeTelegram.sent.length,
       })
     );
-    expect(rows.briefs).toEqual(["active"]);
-    expect(rows.preferences).toEqual([
-      "identity_preset",
-      "proactive_message_budget",
-      "quiet_hours",
-      "time_zone",
+
+    await advanceUntil(async () =>
+      expect(
+        await rowsOf(
+          owner.ownerId,
+          "SELECT value FROM owner_preferences WHERE key = 'identity_preset'"
+        )
+      ).toEqual([{ value: '"witty"' }])
+    );
+  });
+
+  it.each([
+    {
+      outcome: "failed",
+      arrange: () => Promise.resolve(failModel(3)),
+      lastTexts: [firstLookFailureText(["Test server"]), voiceCard.cardText],
+    },
+    {
+      outcome: "cost_limit",
+      arrange: async (ownerId: string) => {
+        const agent = await agentOf(ownerId);
+        await agent.setCostLimit("daily", 0);
+      },
+      lastTexts: [
+        expect.stringContaining("I did not take a first look"),
+        voiceCard.cardText,
+      ],
+    },
+    {
+      outcome: "no_service_left",
+      arrange: async (ownerId: string) => {
+        const agent = await agentOf(ownerId);
+        await agent.receiveMcpConnectionState(
+          testMcpCatalogId,
+          "needs_sign_in"
+        );
+      },
+      lastTexts: [voiceCard.cardText],
+    },
+  ])(
+    "comes one time after a first look that ended with $outcome",
+    async ({ outcome, arrange, lastTexts }) => {
+      const { ownerId } = await setUpOwner();
+      await connect(ownerId, testMcpCatalogId);
+      await arrange(ownerId);
+
+      await makeTheLookDue(ownerId);
+      await lookEnded(ownerId);
+      await settled(ownerId);
+
+      expect(await endedLooksOf(ownerId)).toMatchObject([{ outcome }]);
+      expect(sentTexts().slice(-lastTexts.length)).toEqual(lastTexts);
+      expect(cardCount()).toBe(1);
+    }
+  );
+
+  it("comes with the next reply when Telegram refused the first look and the card", async () => {
+    const owner = await setUpOwner();
+    await connect(owner.ownerId, testMcpCatalogId);
+    scriptModel([search, { say: report }]);
+    fakeTelegram.answerWith("refuse");
+    await makeTheLookDue(owner.ownerId);
+    await lookEnded(owner.ownerId);
+    await settled(owner.ownerId);
+    fakeTelegram.answerWith("confirm");
+    expect(await endedLooksOf(owner.ownerId)).toMatchObject([
+      { outcome: "not_delivered" },
     ]);
-    expect(rows.profile).toEqual([
-      "Goal: run twice a week",
-      "Habit to stop: late snacks",
-      "Wants Billy strict",
+
+    await ownerSays(owner, "hello?", [{ say: "here" }]);
+
+    expect(sentTexts().slice(-2)).toEqual(["here", voiceCard.cardText]);
+  });
+});
+
+const existingOwner = async () => {
+  const userId = newTelegramUserId();
+  const owner = { userId, ownerId: await addOwner(userId) };
+  await ownerSays(owner, "I live in Warsaw", [
+    {
+      callTool: settingsToolName,
+      input: { op: "time_zone", timeZone: "Europe/Warsaw" },
+    },
+    { say: "Europe/Warsaw it is" },
+  ]);
+  return owner;
+};
+
+describe("an Owner from before the new first chat", manyTurns, () => {
+  it("gets no question, no button, and no voice card, also after a first look", async () => {
+    const owner = await existingOwner();
+    await inAgent(
+      owner.ownerId,
+      Journal.pipe(
+        Effect.flatMap((journal) =>
+          journal.append({
+            _tag: "OnboardingTopicEnded",
+            eventId: "event-old",
+            topic: "rhythm",
+            outcome: "answered",
+          })
+        )
+      )
+    );
+    await ownerSays(owner, "hi", [{ say: "hey" }]);
+    expect(lastInstructions()).not.toContain("Onboarding: this is");
+    await connect(owner.ownerId, testMcpCatalogId);
+    scriptModel([search, { say: report }]);
+    await makeTheLookDue(owner.ownerId);
+    await lookEnded(owner.ownerId);
+    await settled(owner.ownerId);
+    await ownerSays(owner, "thanks", [{ say: "sure" }]);
+
+    expect(sentTexts()).toEqual([
+      "Europe/Warsaw it is",
+      "hey",
+      "Connected Test server",
+      report,
+      "sure",
     ]);
+    expect(await onboardingRecordsOf(owner.ownerId)).toEqual([]);
+  });
+});
+
+describe("the Brief of a new Owner", manyTurns, () => {
+  it("has no setup question while the onboarding is open", async () => {
+    const { ownerId } = await tapLetsGo("Europe/Warsaw");
+
+    const prompt = await brief(ownerId);
+
+    expect(prompt).not.toContain("Onboarding: this is");
+    expect(prompt).not.toContain(endOnboardingToolName);
+    expect(sentTexts()).toEqual([onboardingQuestion, "Good morning."]);
   });
 });

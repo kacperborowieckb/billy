@@ -18,12 +18,6 @@ import {
 import type { BriefGoals } from "../goal-plan/brief-goals.ts";
 import { profileQuestionSection } from "../night-review/profile-question-section.ts";
 import { ProfileQuestions } from "../night-review/profile-questions.ts";
-import {
-  briefFollowUpTopicFor,
-  recordBriefFollowUpAsked,
-} from "../onboarding/onboarding-follow-up.ts";
-import { onboardingBriefSection } from "../onboarding/onboarding-sections.ts";
-import type { OnboardingTopic } from "../onboarding/onboarding-topics.ts";
 import type { OwnerId } from "../owner-id.ts";
 import { ProactiveMessages } from "../proactive/proactive-messages.ts";
 import { settleGoalHelps } from "../quiet-look/settle-goal-helps.ts";
@@ -75,7 +69,6 @@ interface ProactivePreparationInput {
   readonly behavior: BehaviorConfig;
   readonly event: ScheduleFiredEvent;
   readonly merged: readonly MergedSchedule[];
-  readonly followUpTopic: OnboardingTopic | undefined;
   readonly isBrief: boolean;
   readonly hasJobChanges: boolean;
   readonly goals: BriefGoals;
@@ -99,13 +92,9 @@ const briefCoaching = Effect.fnUntraced(function* briefCoaching(
 });
 
 const briefQuestionSection = Effect.fnUntraced(function* briefQuestionSection(
-  followUpTopic: OnboardingTopic | undefined,
   goals: BriefGoals,
   eventId: string
 ) {
-  if (followUpTopic !== undefined) {
-    return onboardingBriefSection(followUpTopic);
-  }
   if (asksOwnerAboutGoal(goals)) {
     return [];
   }
@@ -117,7 +106,6 @@ const proactivePreparation = Effect.fnUntraced(function* proactivePreparation({
   behavior,
   event,
   merged,
-  followUpTopic,
   isBrief,
   hasJobChanges,
   goals,
@@ -157,9 +145,7 @@ const proactivePreparation = Effect.fnUntraced(function* proactivePreparation({
   const recentOutcomes = yield* proactiveMessages.recentOutcomesOf(plannedIds);
   return {
     situation: [
-      ...(isBrief
-        ? yield* briefQuestionSection(followUpTopic, goals, event.eventId)
-        : []),
+      ...(isBrief ? yield* briefQuestionSection(goals, event.eventId) : []),
       ...briefJobChangesSection(hasJobChanges),
       ...briefSkippedRemindersSection(skippedReminderCount),
       ...briefGoalsSection(goals),
@@ -204,7 +190,6 @@ interface SentProactiveMessage {
   readonly behavior: BehaviorConfig;
   readonly event: ScheduleFiredEvent;
   readonly startedAt: number;
-  readonly followUpTopic: OnboardingTopic | undefined;
 }
 
 export const recordProactiveMessageSent = Effect.fnUntraced(
@@ -230,16 +215,10 @@ const finishSentProactiveMessage = Effect.fnUntraced(
     behavior,
     event,
     startedAt,
-    followUpTopic,
   }: SentProactiveMessage) {
     const schedules = yield* Schedules;
-    const { journal } = yield* agentToolServices;
     const questions = yield* ProfileQuestions;
 
-    yield* recordBriefFollowUpAsked(journal, {
-      eventId: event.eventId,
-      topic: followUpTopic,
-    });
     yield* questions.recordAsked(event.eventId);
     yield* recordDeliveredProactiveMessage({
       eventId: event.eventId,
@@ -298,15 +277,6 @@ export const runProactiveMessage = Effect.fnUntraced(
     const inbox = yield* Inbox;
     const startedAt = yield* Clock.currentTimeMillis;
     const merged = yield* mergedSchedulesFor(behavior, event, schedule);
-    const followUpTopic = yield* briefFollowUpTopicFor(
-      {
-        journal: toolServices.journal,
-        preferences: toolServices.preferences,
-        schedules: yield* Schedules,
-        defaultQuietHours: behavior.quietHours,
-      },
-      schedule.scheduleId
-    );
     const briefIds = yield* everyBriefScheduleIdOf({
       journal: toolServices.journal,
     });
@@ -316,11 +286,7 @@ export const runProactiveMessage = Effect.fnUntraced(
     if (isBrief) {
       yield* settleGoalHelps(behavior, event.eventId);
     }
-    const goals = isBrief
-      ? yield* planGoalNews(event.eventId, {
-          hasAnotherQuestion: followUpTopic !== undefined,
-        })
-      : noBriefGoals;
+    const goals = isBrief ? yield* planGoalNews(event.eventId) : noBriefGoals;
     const skippedReminderCount = isBrief
       ? yield* planSkippedRemindersForBrief(event.eventId)
       : 0;
@@ -353,7 +319,6 @@ export const runProactiveMessage = Effect.fnUntraced(
           behavior,
           event,
           merged,
-          followUpTopic,
           isBrief,
           hasJobChanges,
           goals,
@@ -376,7 +341,6 @@ export const runProactiveMessage = Effect.fnUntraced(
           behavior,
           event,
           startedAt,
-          followUpTopic,
         });
         yield* inbox.markDone([event]);
         break;
