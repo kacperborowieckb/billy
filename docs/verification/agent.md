@@ -2106,6 +2106,18 @@ Decision [0036](../decisions/archive/0036-mcp-connections.md), ticket #249.
 - That needs the real bot and the manual `/setdomain` step.
 - The repository owner ran it on 2026-11-27 for the deployed `workers.dev` Edge domain, and BotFather accepted it.
 
+### MCP Connections: the first look
+
+- Decision [0169](../decisions/0169-the-first-look-is-a-read-only-run-that-answers-the-connect-tap.md), issue [#1290](https://github.com/kacperborowieckb/billy/issues/1290). `test/first-look.test.ts` uses the scripted model and the fake MCP server, and checks:
+  - the first connect gives one report with no Owner message, and a repeated completion, a repeated fire, a restart after the send, and a new connect after a disconnect give no second one
+  - two services that connect close together give one report, also when the second one connects while the look runs
+  - a failed read is told by code, and a failed model gives one notice
+  - the look makes no write call, the next Turn starts `owner`, its request holds no text of the service, and it can read the report File
+  - Quiet Hours do not hold the look, and the Owner Cost Limit gives one line and no model call
+- `pnpm control mcp-flow` shows the promise at the Connect button and the report after each first connect, with a scripted model.
+- The Eval Case `onboarding-first-look` seeds a calendar and a mailbox and checks that each thing in the report is in the data. The Eval runner sets `firstLookGatherMillis` to 0, so each service there gets its own look.
+- Known limit: the two-thing limit is an instruction to the model, so only the Eval Case checks it.
+
 ### MCP Connections: OAuth callback and sealed tokens
 
 Decision [0036](../decisions/archive/0036-mcp-connections.md), ticket #155. `test/mcp-oauth-callback.test.ts` uses the fake authorization server of `control/fake-oauth-server.ts` (metadata, a token endpoint, DCR) and the fake MCP server, which can require the token. The tests run through the Edge and the Durable Objects. They check:

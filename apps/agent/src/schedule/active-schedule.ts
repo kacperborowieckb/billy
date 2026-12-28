@@ -63,6 +63,14 @@ const plannedJobScheduleFailure = new ToolFailed({
   reasonForOwner: "This is a planned job for a goal",
 });
 
+export const firstLookScheduleMessage =
+  "This Schedule is the first look at a service that the Owner just connected, so the Schedule tools do not change or cancel it, and nothing changed. It runs once in a moment.";
+
+const firstLookScheduleFailure = new ToolFailed({
+  message: firstLookScheduleMessage,
+  reasonForOwner: "This is the first look at a service that you connected",
+});
+
 export const briefScheduleMessage = `This Schedule is the Brief, which is a fixed part of you, so the Schedule tools do not change or cancel it, and nothing changed. Use ${settingsWith("brief")}: it changes the time or the content, turns the Brief off or on, and sends one extra Brief.`;
 
 const briefScheduleFailure = new ToolFailed({
@@ -77,6 +85,7 @@ const codeScheduleFailures = {
   RunStoredScript: storedScriptScheduleFailure,
   QuietLook: quietLookScheduleFailure,
   PlannedJob: plannedJobScheduleFailure,
+  FirstLook: firstLookScheduleFailure,
 } as const;
 
 const isCodeSchedule = (

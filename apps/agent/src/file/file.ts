@@ -16,7 +16,7 @@ export const fileKindNames: Readonly<Record<FileKind, string>> = {
   text: "text",
 };
 
-const madeFileOrigins = ["background_job", "billy_page"] as const;
+const madeFileOrigins = ["background_job", "billy_page", "first_look"] as const;
 
 export type MadeFileOrigin = (typeof madeFileOrigins)[number];
 

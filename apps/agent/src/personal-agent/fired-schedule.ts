@@ -28,9 +28,13 @@ import { deliveryStateOf, failureNoticeText } from "./delivery.ts";
 import type { DeliveryState } from "./delivery.ts";
 import { runCheckIn } from "./fired-check-in.ts";
 import { runCoaching } from "./fired-coaching.ts";
+import {
+  handleFiredFirstLook,
+  isFirstLookSchedule,
+} from "./fired-first-look.ts";
 import { foldProactiveMessage } from "./fired-fold.ts";
 import { holdProactiveMessage } from "./fired-hold.ts";
-import { completeMergedSchedules, mergedScheduleIdsOf } from "./fired-merge.ts";
+import { completeMergedSchedules, scheduleSubjectsOf } from "./fired-merge.ts";
 import {
   handleFiredPlannedJob,
   isPlannedJobSchedule,
@@ -343,6 +347,7 @@ const handleFiredMessage = Effect.fnUntraced(function* handleFiredMessage(
         action
       );
     }
+    case "FirstLook":
     case "NightReview":
     case "PlannedJob":
     case "QuietLook": {
@@ -353,15 +358,6 @@ const handleFiredMessage = Effect.fnUntraced(function* handleFiredMessage(
     }
   }
 });
-
-const scheduleSubjectsOf = ({ eventId, scheduleId }: ScheduleFiredEvent) =>
-  mergedScheduleIdsOf(eventId).pipe(
-    Effect.map((mergedIds) =>
-      [scheduleId, ...mergedIds].map(
-        (id) => ({ kind: "schedule", id }) as const
-      )
-    )
-  );
 
 const handleOwnWork = Effect.fnUntraced(function* handleOwnWork(
   fired: FiredSchedule,
@@ -402,6 +398,10 @@ export const handleFiredSchedule = Effect.fnUntraced(
   ) {
     const schedule = yield* (yield* Schedules).byId(event.scheduleId);
     const fired = { ownerId, behavior, event };
+    if (Option.isSome(schedule) && isFirstLookSchedule(schedule.value)) {
+      yield* handleFiredFirstLook({ ...fired, schedule: schedule.value });
+      return;
+    }
     if (
       Option.isSome(schedule) &&
       factsOfSchedule(schedule.value).startedBy === "billy"

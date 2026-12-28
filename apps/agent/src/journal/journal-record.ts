@@ -4,6 +4,7 @@ import { callClasses } from "../approval/call-class.ts";
 import { ChannelNameSchema } from "../channels/channel-name.ts";
 import { contactDetailNames } from "../contact-details/contact-detail-names.ts";
 import { costLimitWindows } from "../cost-limit/cost-limit-setting.ts";
+import { firstLookEndedFields } from "../first-look/first-look-record.ts";
 import { goalPlanChanges } from "../goal-plan/goal-plan-values.ts";
 import {
   OnboardingOutcomeSchema,
@@ -329,6 +330,7 @@ export const JournalRecordSchema = Schema.TaggedUnion({
     eventId: IdText,
     catalogId: IdText,
   },
+  FirstLookEnded: firstLookEndedFields,
   McpConnectionRemoved: {
     eventId: IdText,
     catalogId: IdText,

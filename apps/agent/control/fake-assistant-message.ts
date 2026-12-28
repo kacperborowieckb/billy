@@ -114,6 +114,7 @@ import {
   fakeCalendarMessage,
   isFakeCalendarMessage,
 } from "./mcp-flow/fake-calendar-model.ts";
+import { fakeFirstLookMessage } from "./mcp-flow/fake-first-look.ts";
 import {
   fakeGmailMessage,
   isFakeGmailMessage,
@@ -176,11 +177,14 @@ const fakeProactiveTurnMessage = (
     ? fakeFollowUpRun(prompt, toolResult)
     : fakeBriefMessage(systemText, toolResult);
 
-const fakeStyleRuleOrEchoMessage = (
+const fakeInvoiceStyleRuleOrEchoMessage = (
   ownerText: string,
   toolResult: string | undefined,
   systemText: string
 ) => {
+  if (isFakeInvoiceFile(ownerText)) {
+    return fakeInvoiceFileMessage(ownerText, toolResult, systemText);
+  }
   const request = withoutBurstLabel(ownerText);
   return isFakeStyleRuleMessage(request)
     ? fakeStyleRuleMessage(request, toolResult, systemText)
@@ -324,15 +328,6 @@ const fakeTriggerOrScheduledTaskMessage = (
     ? fakeTriggerRunMessage(ownerText, systemText, toolResult)
     : fakeScheduledTaskTurnMessage(ownerText, toolResult, systemText);
 
-const fakeInvoiceStyleRuleOrEchoMessage = (
-  ownerText: string,
-  toolResult: string | undefined,
-  systemText: string
-) =>
-  isFakeInvoiceFile(ownerText)
-    ? fakeInvoiceFileMessage(ownerText, toolResult, systemText)
-    : fakeStyleRuleOrEchoMessage(ownerText, toolResult, systemText);
-
 const fakeConversationMessage = (
   ownerText: string,
   toolResult: string | undefined,
@@ -403,6 +398,10 @@ export const fakeAssistantMessage = (
   toolResult: string | undefined,
   systemText: string
 ) => {
+  const firstLook = fakeFirstLookMessage(ownerText, toolResult);
+  if (firstLook !== undefined) {
+    return firstLook;
+  }
   if (systemText.includes(proactiveMarker)) {
     return fakeProactiveTurnMessage(ownerText, toolResult, systemText);
   }

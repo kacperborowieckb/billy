@@ -7,6 +7,7 @@ import type { FakeMail } from "../control/mcp-flow/fake-gmail-inbox.ts";
 import { createFakeGmailMailbox } from "../control/mcp-flow/fake-gmail.ts";
 import { ListNewestTracesResponseSchema } from "../src/edge/operator-contract.ts";
 import { edgeRoutes } from "../src/edge/routes.ts";
+import { firstLookPromise } from "../src/first-look/first-look-text.ts";
 import { connectMcpServerToolName } from "../src/mcp/mcp-tool-names.ts";
 import { connectButtonFailedText } from "../src/personal-agent/connect-buttons.ts";
 import {
@@ -69,7 +70,7 @@ describe("a Gmail connection", () => {
       expect(sentTexts().slice(1)).toEqual([
         "Tap the button below.",
         dataNotice,
-        "Connect Gmail",
+        `Connect Gmail\n${firstLookPromise}`,
       ])
     );
   });

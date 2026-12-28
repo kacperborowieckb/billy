@@ -156,8 +156,9 @@ export const evalWorkerClient = ({
 
   const settled = (ownerId: string, ownerText: string) =>
     observedUntil(ownerId, ownerText, {
-      until: ({ pendingEventCount, watches }) =>
+      until: ({ pendingEventCount, schedules, watches }) =>
         pendingEventCount === 0 &&
+        schedules.every(({ action }) => action !== "FirstLook") &&
         watches.every(({ checkPending }) => !checkPending),
       timeoutMillis: turnTimeoutMillis,
     });

@@ -16,7 +16,6 @@ import {
   savedOutsideAndNotDone,
   receiptOf,
 } from "../receipt/receipt.ts";
-import { factsOfTurn } from "../run-tools/facts-of-run.ts";
 import type { TurnMetricResult } from "../tracing/operator-metrics.ts";
 import { Redactor } from "../tracing/redactor.ts";
 import { tracedRequestOf } from "../tracing/traced-request.ts";
@@ -33,6 +32,7 @@ import {
 import { keepFinishedSteps } from "./kept-steps.ts";
 import { sendMessagesAfterReply } from "./messages-after-reply.ts";
 import { recordModelSteps } from "./model-step-metrics.ts";
+import { starterOf, textOfKind } from "./model-turn-kind.ts";
 import type { ModelTurn } from "./model-turn-kind.ts";
 import {
   heldResult,
@@ -187,7 +187,7 @@ export const runModelTurn = <Failure, Requirements>({
       stubReplyRetries: behavior.maxStubReplyRetries,
       approvalAsking: approvalAskingOf(behavior, kind.approvals),
       textReplyNeeded: kind.needsTextReply === true,
-      hold: yield* runHoldOf(factsOfTurn[task].startedBy),
+      hold: yield* runHoldOf(starterOf(kind)),
       handOver: kind.handOver,
     }).pipe(Effect.catchTag("RunHeld", () => Effect.succeed("held" as const)));
     if (decided === "held") {
@@ -357,7 +357,11 @@ export const runModelTurn = <Failure, Requirements>({
     }
     const steps = kept.value;
     const text = preparation.lateText(
-      callReview.shownText(redactor.redact(outcome.reply.text))
+      textOfKind(
+        kind,
+        callReview.shownText(redactor.redact(outcome.reply.text)),
+        steps
+      )
     );
     const replyTo = kind.replyTo ?? event;
     const codeDrafts =

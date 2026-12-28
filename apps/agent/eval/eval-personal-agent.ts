@@ -31,9 +31,11 @@ import { observeOwnerState, seedOwnerState } from "./owner-state.ts";
 const evalBehaviorOf = (env: Env): BehaviorConfig => {
   const { EVAL_BURST_QUIET_MILLIS: burstQuietMillis } =
     Schema.decodeUnknownSync(EvalWorkerVarsSchema)(env);
-  return burstQuietMillis === undefined
-    ? defaultBehaviorConfig
-    : { ...defaultBehaviorConfig, burstQuietMillis };
+  return {
+    ...defaultBehaviorConfig,
+    firstLookGatherMillis: 0,
+    ...(burstQuietMillis === undefined ? {} : { burstQuietMillis }),
+  };
 };
 
 const withModelDown = (env: Env): Env =>

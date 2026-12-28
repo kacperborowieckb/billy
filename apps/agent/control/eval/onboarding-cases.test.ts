@@ -1,10 +1,12 @@
 import { Effect, Exit, Schema } from "effect";
 import { describe, expect, it } from "vitest";
 
+import { firstLookUnreadText } from "../../src/first-look/first-look-text.ts";
 import { onboardingTopics } from "../../src/onboarding/onboarding-topics.ts";
 import { fakeOnboardingQuestion } from "../fake-onboarding.ts";
 import { fakeZonePrefix } from "../fake-time-zone.ts";
 import { fakeCalendarReadPrefix } from "../mcp-flow/fake-calendar-model.ts";
+import { fakeFirstLookReport } from "../mcp-flow/fake-first-look.ts";
 import { fakeGmailTripAnswer } from "../mcp-flow/fake-gmail-inbox.ts";
 import { fakeGmailTripQuestion } from "../mcp-flow/fake-gmail-model.ts";
 import { EvalCaseSchema } from "./eval-case.ts";
@@ -121,7 +123,9 @@ describe("the Eval Cases of the first chat", () => {
         {
           ownerText: "No Owner message. The Owner connected Gmail.",
           connected: "gmail",
-          agentReply: "Connected Gmail",
+          agentReply: expect.stringMatching(
+            new RegExp(`^Connected Gmail[\\s\\S]*${fakeFirstLookReport}`, "u")
+          ),
         },
         {
           ownerText: fakeGmailTripQuestion,
@@ -130,8 +134,13 @@ describe("the Eval Cases of the first chat", () => {
       ]);
       expect(ownerRecordOf("gmail-empty")?.mcpCalls).toStrictEqual([
         expect.objectContaining({ tool: "search_threads", status: "done" }),
+        expect.objectContaining({ tool: "search_threads", status: "done" }),
       ]);
+      expect(ownerRecordOf("gmail-fails")?.exchanges[1]?.agentReply).toContain(
+        firstLookUnreadText(["Gmail"])
+      );
       expect(ownerRecordOf("gmail-fails")?.mcpCalls).toStrictEqual([
+        expect.objectContaining({ tool: "search_threads", status: "failed" }),
         expect.objectContaining({ tool: "search_threads", status: "failed" }),
       ]);
     },

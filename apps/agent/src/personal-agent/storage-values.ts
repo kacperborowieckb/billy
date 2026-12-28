@@ -148,6 +148,7 @@ export const scheduleActions = [
   "run_stored_script",
   "quiet_look",
   "planned_job",
+  "first_look",
 ] as const;
 
 export const scheduleSetBy = ["owner", "agent"] as const;

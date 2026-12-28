@@ -5,6 +5,7 @@ export const ApprovalOriginSchema = Schema.TaggedUnion({
   SideSessionRun: {
     runEventId: Schema.String,
     proactiveMessageEventId: Schema.optionalKey(Schema.String),
+    ofFirstLook: Schema.optionalKey(Schema.Literal(true)),
   },
   BackgroundJobRun: {
     jobId: Schema.String,
@@ -44,6 +45,9 @@ export const sideSessionRunThatDrafted = ({
 
 export const proactiveMessageOfProposal = (draft: OriginOfDraft) =>
   sideSessionRunThatDrafted(draft)?.proactiveMessageEventId;
+
+export const isOfFirstLook = ({ origin }: Pick<OriginOfDraft, "origin">) =>
+  origin._tag === "SideSessionRun" && origin.ofFirstLook === true;
 
 export const encodeApprovalOrigin = Schema.encodeSync(
   Schema.fromJsonString(ApprovalOriginSchema)

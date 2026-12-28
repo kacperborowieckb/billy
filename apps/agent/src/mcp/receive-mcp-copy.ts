@@ -1,6 +1,11 @@
 import { Cause, Effect, Schema } from "effect";
 
+import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { Channel } from "../channels/channel.ts";
+import {
+  isConnectedOrWasBefore,
+  planFirstLook,
+} from "../first-look/first-look-schedule.ts";
 import { Journal } from "../journal/journal.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { OwnerChannelConversation } from "../personal-agent/owner-channel-conversation.ts";
@@ -147,7 +152,11 @@ const completionFailureLog = (
   });
 
 export const receiveMcpConnected = Effect.fnUntraced(
-  function* receiveMcpConnected(catalog: McpCatalog, received: unknown) {
+  function* receiveMcpConnected(
+    catalog: McpCatalog,
+    behavior: Pick<BehaviorConfig, "firstLookGatherMillis">,
+    received: unknown
+  ) {
     const { catalogId, tools, accountLabel, completionId } =
       yield* Schema.decodeUnknownEffect(McpConnectedCopySchema)(received).pipe(
         Effect.tapCause((cause) => completionFailureLog(cause))
@@ -175,6 +184,7 @@ export const receiveMcpConnected = Effect.fnUntraced(
             yield* changeMcpConnectionState(catalogId, "ready");
             return false;
           }
+          const isReconnect = yield* isConnectedOrWasBefore(catalogId);
           yield* connections.replaceTools(catalogId, tools);
           yield* recordMcpDefinitionDrifts(drifts);
           yield* changeMcpConnectionState(catalogId, "ready");
@@ -184,6 +194,9 @@ export const receiveMcpConnected = Effect.fnUntraced(
             eventId,
             catalogId,
           });
+          if (!isReconnect) {
+            yield* planFirstLook(behavior, { catalogId, eventId });
+          }
           return true;
         })
       )

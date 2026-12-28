@@ -2,6 +2,7 @@ import { env, runInDurableObject } from "cloudflare:test";
 import { Effect } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { firstLookPromise } from "../src/first-look/first-look-text.ts";
 import { McpConnections } from "../src/mcp/mcp-connections.ts";
 import {
   clientTestMcpCatalogId,
@@ -78,7 +79,7 @@ describe("the Connect button", () => {
     );
     expect(button?.body).toEqual({
       chat_id: 100_097,
-      text: "Connect Test server",
+      text: `Connect Test server\n${firstLookPromise}`,
       reply_markup: {
         inline_keyboard: [
           [

@@ -17,7 +17,7 @@ The declared facts of each run say who started it, the Owner or Billy (`run-tool
 
 | Held | Not held |
 | --- | --- |
-| The Brief, follow-ups, coaching, Check-ins | Replies and the work of an Approval tap |
+| The Brief, follow-ups, coaching, Check-ins | Replies, the work of an Approval tap, and [the first look](mcp-connections.md#the-first-look) at a service that the Owner connects |
 | Scheduled Tasks and Stored Scripts | Reminders |
 | Watches: checks, fires, and their lines | Background Jobs that the Owner asked for in the chat |
 | The Night Review, Quiet Looks, the planning of jobs, [Planned Jobs](goals.md#planned-jobs), and the jobs of goals, Scheduled Tasks, and watches with their [Parts](background-jobs.md#parts) | The expiry of a card and its one reminder |

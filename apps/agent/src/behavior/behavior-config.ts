@@ -25,6 +25,7 @@ export interface BehaviorConfig {
   readonly maxStoredToolResultCharacters: number;
   readonly mcpConnectTimeoutMillis: number;
   readonly mcpCallTimeoutMillis: number;
+  readonly firstLookGatherMillis: number;
   readonly mcpApprovalReadTimeoutMillis: number;
   readonly mcpResultMaxCharacters: number;
   readonly webSearchDefaultLimit: number;
@@ -114,6 +115,7 @@ export const defaultBehaviorConfig: BehaviorConfig = {
   maxStoredToolResultCharacters: 4000,
   mcpConnectTimeoutMillis: 30_000,
   mcpCallTimeoutMillis: 30_000,
+  firstLookGatherMillis: 30_000,
   mcpApprovalReadTimeoutMillis: 15_000,
   mcpResultMaxCharacters: 8000,
   webSearchDefaultLimit: 5,

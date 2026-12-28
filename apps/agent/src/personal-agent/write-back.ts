@@ -54,7 +54,7 @@ export const writeBackKindOf = (
   if (action._tag === "Coach") {
     return "Coaching";
   }
-  if (action._tag === "NightReview") {
+  if (action._tag === "NightReview" || action._tag === "FirstLook") {
     return "Schedule";
   }
   if (action._tag === "QuietLook" || action._tag === "PlannedJob") {
@@ -162,7 +162,7 @@ const changeTextOf = (call: ToolCallPart, output: ToolOutput) => {
   }
 };
 
-interface SucceededCall {
+export interface SucceededCall {
   readonly call: ToolCallPart;
   readonly output: ToolOutput;
 }
@@ -177,7 +177,7 @@ const isRepeatedChangeOutput = Schema.is(RepeatedChangeOutput);
 const changedSomething = (output: ToolOutput) =>
   !(output.type === "json" && isRepeatedChangeOutput(output.value));
 
-const succeededCallsOf = (steps: readonly ModelMessage[]) => {
+export const succeededCallsOf = (steps: readonly ModelMessage[]) => {
   const outputs = toolOutputsOf(steps);
   return steps.flatMap((message) =>
     assistantPartsOf(message)
