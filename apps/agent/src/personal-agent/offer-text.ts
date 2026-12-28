@@ -4,8 +4,14 @@ import type { DraftApproval } from "../approval/pending-approvals.ts";
 import { makeProposalToolName } from "../approval/proposal-tool-names.ts";
 import type { ModelReply } from "../model-gateway/model-gateway.ts";
 import type { ModelStep } from "../model-gateway/model-step.ts";
+import { offerVoicesToolName } from "../onboarding/offer-voices-tool-name.ts";
 import { withoutCodeStatuses } from "./code-status-text.ts";
 import { holdsOnlyStubs } from "./stub-reply.ts";
+
+const offerToolNames: ReadonlySet<string> = new Set([
+  makeProposalToolName,
+  offerVoicesToolName,
+]);
 
 interface ReplyOfTurn {
   readonly reply: ModelReply;
@@ -29,7 +35,7 @@ const textOfStep = (step: ModelStep) =>
 const offersWithText = (step: ModelStep) => {
   const text = textOfStep(step);
   return (
-    step.toolCalls.some(({ name }) => name === makeProposalToolName) &&
+    step.toolCalls.some(({ name }) => offerToolNames.has(name)) &&
     text.length > 0 &&
     !holdsOnlyStubs(text)
   );

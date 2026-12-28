@@ -39,6 +39,8 @@ const preferencesWith = (timeZone: string | undefined) =>
       changeCoachingMutes: () => Effect.die("not used"),
       ownWork: Effect.die("not used"),
       setOwnWork: () => Effect.die("not used"),
+      detailLevel: Effect.die("not used"),
+      setDetailLevel: () => Effect.die("not used"),
     })
   );
 

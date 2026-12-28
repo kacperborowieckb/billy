@@ -1,10 +1,7 @@
 import { Option, Schema } from "effect";
 
+import { offerVoicesToolName } from "../src/onboarding/offer-voices-tool-name.ts";
 import { identityNotPickedLine } from "../src/personal-agent/context-labels.ts";
-import {
-  identityPresetKeys,
-  identityPresetTexts,
-} from "../src/preferences/identity-preset.ts";
 import { settingsToolName } from "../src/settings/settings-names.ts";
 
 export const fakeVoicePrefix = "voice: ";
@@ -46,13 +43,6 @@ const identityOf = (instructionsAndContext: string) =>
       : "An Identity offer is not due.",
   ].join(" ");
 
-const presetChoices = identityPresetKeys.map((preset) => ({
-  name: identityPresetTexts[preset].title,
-  actions: [
-    { tool: settingsToolName, input: { op: "identity_preset", preset } },
-  ],
-}));
-
 export const fakeIdentityMessage = (
   ownerText: string,
   toolResult: string | undefined,
@@ -63,7 +53,7 @@ export const fakeIdentityMessage = (
   }
   if (ownerText === fakeVoiceOffer) {
     return toolResult === undefined
-      ? toolCall("make_proposal", { choices: presetChoices })
+      ? toolCall(offerVoicesToolName, {})
       : say("Pick how I sound, tap a button.");
   }
   if (toolResult === undefined) {

@@ -13,6 +13,7 @@ export type ChangeWords =
   | "change to Quiet Hours"
   | "change to the message Budget"
   | "change to the Identity Preset"
+  | "change to the Detail Level"
   | "change to coaching"
   | "change to a mute"
   | "change to the pause of your own work"

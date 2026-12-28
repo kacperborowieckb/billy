@@ -8,7 +8,7 @@ export default {
   seed: {
     timeZone: jobOwnerTimeZone,
     quietHoursAwayFromNow: true,
-    identityPreset: "cheeky",
+    identityPreset: "witty",
     profile: [
       { kind: "fact", text: "I live in Kraków" },
       { kind: "fact", text: "I work as a software developer" },

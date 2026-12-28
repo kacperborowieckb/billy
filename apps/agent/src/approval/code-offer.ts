@@ -4,7 +4,7 @@ import { Effect } from "effect";
 
 import type { ToolFailed } from "../model-gateway/tool-failed.ts";
 import type { OwnerSummaryAccess } from "./approval-summary.ts";
-import type { ChoiceReplies } from "./proposal.ts";
+import type { ChoiceReplies, ProposalChoice } from "./proposal.ts";
 
 export interface OfferedCall {
   readonly input: JSONValue;
@@ -20,7 +20,7 @@ export interface CodeOfferChoice {
 
 export interface CodeOffer {
   readonly cardText: string;
-  readonly choices: readonly CodeOfferChoice[];
+  readonly choices: readonly (CodeOfferChoice | ProposalChoice)[];
   readonly expiresAt?: DateTime.Utc;
 }
 

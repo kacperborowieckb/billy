@@ -56,7 +56,7 @@ const toolsThatNeedAMessage: ReadonlySet<string> = new Set([
   showCurrentScreenToolName,
 ]);
 
-const systemTextCharacterLimit = 37_550;
+const systemTextCharacterLimit = 38_450;
 
 const loadRulePhrase = `Load each other tool first with ${loadToolsToolName}`;
 
@@ -322,9 +322,10 @@ describe("The Deferred tools of the main Conversation", () => {
     }
     for (const named of [
       "the IANA time zone name as timeZone",
+      "the next shorter or longer level as detailLevel (brief, normal, detailed)",
       "both start and end too, as HH:mm",
       "with that number as sends too",
-      "the preset that fits best as preset (chill, sharp, cheeky)",
+      "the preset that fits best as preset (friendly, professional, motivating, witty)",
       "settings with op mutes, action mute, scope kind, and the openLoopIds",
       "a goal goes in goalPlanIds",
       "and paused as ownWork, or on to start it again",
@@ -340,6 +341,7 @@ describe("The Deferred tools of the main Conversation", () => {
       "brief",
       "briefContent",
       "briefRepeat",
+      "detailLevel",
       "end",
       "extraBriefAt",
       "goalPlanIds",

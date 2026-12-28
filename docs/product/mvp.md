@@ -42,7 +42,7 @@ The MVP limits scope, not quality (vision principle 11). Each part in scope is b
 - `apps/agent`: one Cloudflare Worker with the Edge, the Directory, the Personal Agent Durable Object, the MCP Hub, and the Telegram Channel.
 - Multi-owner: Directory, Owner Id on all storage, Traces, Usage, and jobs. Registration by invite only.
 - A cost limit for each Owner that covers all Turns, daily and monthly, that only the Operator can change for one Owner, so that the Operator can pay for testers safely ([#561](https://github.com/kacperborowieckb/billy/issues/561), decision [0090](../decisions/0090-owner-cost-limit.md)).
-- Onboarding: goals and habits, daily rhythm, connected services, and the Identity Preset.
+- Onboarding: goals and habits, daily rhythm, connected services, and the voice card.
 - Capture of text and links only.
 - Memory: Notes in the Personal Agent's SQLite with keyword search, metadata on each Note, Open Loops, and a Profile in every Turn.
 - Journal: append-only, with Tombstones for Forget.
@@ -50,7 +50,7 @@ The MVP limits scope, not quality (vision principle 11). Each part in scope is b
 - Proactivity: Quiet Hours, a daily message Budget, a daily cost Budget in USD for Scheduled Tasks and one for all work that Billy starts, Merge, Outcome records, and Mutes.
 - Routines: repeated personal work such as a habit, a gym log, or a goal, as one Routine of Trackers, Check-ins, Metrics, and coaching, not one feature for each habit ([#187](https://github.com/kacperborowieckb/billy/issues/187), [0094](../decisions/0094-routines-trackers-and-coaching.md)).
 - Inbox behavior: Acknowledge within about 1 second, merged Bursts, Owner messages first, and dropped duplicate webhook retries.
-- Identity: the Core Identity, Identity Presets, and Learned Style Rules ([Identity and voice](../areas/identity-and-voice.md)).
+- Identity: the Core Identity, Identity Presets, the Detail Level, and Learned Style Rules ([Identity and voice](../areas/identity-and-voice.md)).
 - Behavior Config: typed defaults for each Instance, overridden by Owner Preferences.
 - Model Gateway: the providers behind one interface, through Cloudflare AI Gateway or the Anthropic API ([0153](../decisions/0153-a-second-model-path-with-an-anthropic-key.md), [0005](../decisions/0005-model-transport-and-billing.md), [0082](../decisions/0082-model-route-format.md)).
 - Usage metering for each Owner.

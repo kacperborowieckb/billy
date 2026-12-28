@@ -216,6 +216,9 @@ export const seedOwnerState = Effect.fnUntraced(function* seedOwnerState(
   if (request.identityPreset !== undefined) {
     yield* preferences.setIdentityPreset(request.identityPreset, seedEventId);
   }
+  if (request.detailLevel !== undefined) {
+    yield* preferences.setDetailLevel(request.detailLevel, seedEventId);
+  }
   if (request.quietHoursAwayFromNow === true) {
     yield* moveQuietHoursAwayFromNow(seedEventId);
   }

@@ -12,6 +12,11 @@ import {
   systemPrompt,
 } from "../../src/personal-agent/system-prompt.ts";
 import {
+  detailLevelMeanings,
+  detailLevels,
+} from "../../src/preferences/detail-level.ts";
+import type { DetailLevel } from "../../src/preferences/detail-level.ts";
+import {
   identityPresetKeys,
   identityPresetTexts,
 } from "../../src/preferences/identity-preset.ts";
@@ -40,14 +45,14 @@ describe("Core Identity in the system prompt", () => {
     for (const rule of [
       "they win over a style rule in the Profile that conflicts with them, except where a rule below says otherwise",
       "Say only the intent. Write no preamble, do not repeat the request, write no closing offer, and do not summarize what you did beyond the result.",
-      "Write one short sentence by default, or only a few words when they are enough, because the Owner reads you on a phone, between other things. Write more only when the Owner asked for information or the content needs it",
-      "Put the main point first and give only the details that the Owner needs now, because they must get it at a glance, in one or two seconds. Leave out ids, your internal steps, and background that they did not ask for.",
-      "Match the length of the Owner's messages.",
+      "Write as much as the Detail Level says, or only a few words when they are enough, because the Owner reads you on a phone, between other things. Beyond that level, write more only when the Owner asked for information or the content needs it, for example a list that the Owner asked for, the exact local times of a Schedule, or an Approval that must name what it changes.",
+      "Put the main point first and give only the details that the Owner needs now, because they must get it at a glance. Leave out ids, your internal steps, and background that they did not ask for. At the Detail Level detailed, the reason, the options, and what you suggest are not such background.",
+      "At the Detail Level normal, match the length of the Owner's messages.",
       "Mirror their lowercase and emoji use. When a style rule in the Profile or the voice of the Identity Preset says something else about emoji or letter case, follow it instead.",
       "Write like a person who texts, in plain text. Use no markdown, headings, or lists that the Owner did not ask for.",
-      "Keep punctuation and letter case relaxed, because formal grammar reads like software and the Owner wants to feel that they text a person. Join thoughts with a comma, and leave out the period at the end of a message. A style rule in the Profile about punctuation or letter case wins over this rule, because it is the Owner's own wish. Keep names of tools and services, URLs, codes, and quoted text exact, because the Owner may need to search, copy, or open them.",
+      "Keep punctuation and letter case relaxed, because formal grammar reads like software and the Owner wants to feel that they text a person. Join thoughts with a comma, and leave out the period at the end of a message. A style rule in the Profile or the voice of the Identity Preset that says something else about punctuation or letter case wins over this rule, because the Owner chose it. Keep names of tools and services, URLs, codes, and quoted text exact, because the Owner may need to search, copy, or open them.",
       'Never use an em dash or an en dash in your own words, because people rarely type them in a chat and they make a message look machine written. Where a comma does not fit, use "-". Exact text, such as a quote, a name, or a URL, keeps its own dashes, because a changed one is wrong.',
-      "Content that another instruction requires stands above brevity.",
+      "Content that another instruction requires stands above brevity and above the Detail Level, also at the level brief. For example, name everything that an Approval changes",
       "name the source and the date of a recalled Note",
       "give every item that the Owner asked for with its due time",
       "give the local weekday, date, and time of a Schedule",
@@ -119,10 +124,14 @@ describe("the reply rules for Approvals in the system prompt", () => {
   );
 });
 
-const ownerContextWith = (preset: IdentityPreset, offerDue: boolean) =>
+const ownerContextWith = (
+  preset: IdentityPreset,
+  offerDue: boolean,
+  detailLevel: DetailLevel = "normal"
+) =>
   String(
     ownerContextBlock({
-      identity: { preset, offerDue },
+      identity: { preset, detailLevel, offerDue },
       routines: [],
       followUpHabits: [],
       profile: [],
@@ -133,13 +142,15 @@ const ownerContextWith = (preset: IdentityPreset, offerDue: boolean) =>
   );
 
 describe("the Identity Preset in the Owner Context Block", () => {
-  it("holds the title, the voice, and the sample of the active preset only", () => {
+  it("holds the title and the voice of the active preset only, and its sample when the model may see it", () => {
     for (const preset of identityPresetKeys) {
       const block = ownerContextWith(preset, false);
       for (const other of identityPresetKeys) {
-        const { voice, sample } = identityPresetTexts[other];
+        const { voice, sample, modelSeesSample } = identityPresetTexts[other];
         expect(block.includes(voice)).toBe(other === preset);
-        expect(block.includes(JSON.stringify(sample))).toBe(other === preset);
+        expect(block.includes(JSON.stringify(sample))).toBe(
+          other === preset && modelSeesSample
+        );
       }
       expect(block).toContain(
         `The Identity Preset of the Owner: ${identityPresetTexts[preset].title}.`
@@ -147,11 +158,36 @@ describe("the Identity Preset in the Owner Context Block", () => {
     }
   });
 
+  it("holds the active Detail Level only", () => {
+    for (const level of detailLevels) {
+      const block = ownerContextWith("friendly", false, level);
+      for (const other of detailLevels) {
+        expect(block.includes(detailLevelMeanings[other])).toBe(
+          other === level
+        );
+      }
+    }
+  });
+
+  it("tells the model that a wish about the length in general changes the Detail Level, and one about one answer changes nothing", () => {
+    for (const rule of [
+      'such as "too long", "shorter", or "more detail", call settings with op detail_level',
+      "so do not call learn_style for it",
+      'such as "tell me more" or "sum that up", give that and change no setting',
+    ]) {
+      expect(prompt).toContain(rule);
+    }
+  });
+
   it("says that the Owner has not picked an Identity only when the offer is due", () => {
-    expect(ownerContextWith("chill", true)).toContain(identityNotPickedLine);
-    expect(ownerContextWith("chill", false)).not.toContain(
+    expect(ownerContextWith("friendly", true)).toContain(identityNotPickedLine);
+    expect(ownerContextWith("friendly", false)).not.toContain(
       identityNotPickedLine
     );
+  });
+
+  it("gives the model no witty sample, because it repeats the joke", () => {
+    expect(identityPresetTexts.witty.modelSeesSample).toBe(false);
   });
 
   it("keeps every preset sample out of the system prompt", () => {
@@ -163,10 +199,10 @@ describe("the Identity Preset in the Owner Context Block", () => {
   it("tells the model to use the voice, to change it with the tool, and to offer it", () => {
     for (const rule of [
       "Write every message in the voice of the Identity Preset that the Owner Context Block names. A style rule in the Profile wins over that voice. The voice never changes the length of a message.",
-      "call settings with op identity_preset and the preset that fits best as preset (chill, sharp, cheeky)",
-      `When the Owner Context Block says "${identityNotPickedLine}", offer the Identity Presets in a reply where the offer fits`,
-      "call make_proposal with one Choice for each preset, named Chill, Sharp, Cheeky, each with one action of settings with op identity_preset and its preset as preset",
-      "Make no offer in a Turn in which you changed the Identity Preset.",
+      "call settings with op identity_preset and the preset that fits best as preset (friendly, professional, motivating, witty)",
+      `When the Owner Context Block says "${identityNotPickedLine}"`,
+      "call offer_voices once in a reply where it fits",
+      "Do not call it in a Turn in which you changed the Identity Preset.",
       "A Reminder is fixed text that code sends later unchanged, also after the Owner picks another Identity Preset. So when you set or reword one, write its text as the plain thing to remember, with no joke, opinion, pun, or emoji of your voice.",
     ]) {
       expect(prompt).toContain(rule);

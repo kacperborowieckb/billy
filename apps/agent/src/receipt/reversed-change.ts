@@ -13,21 +13,23 @@ import { followUpHabitText } from "../night-review/follow-up-habit-words.ts";
 import { captureNoteToolName } from "../notes/capture-note-tool.ts";
 import { isSameOpenLoop } from "../notes/open-loop.ts";
 import { updateNoteToolName } from "../notes/update-note-tool.ts";
-import { OwnWorkModeSchema } from "../own-work/own-work-state.ts";
 import { plannedJobsToolName } from "../planned-job/planned-job-values.ts";
-import { IdentityPresetSchema } from "../preferences/identity-preset.ts";
-import { ProactiveMessageBudgetSchema } from "../preferences/proactive-message-budget.ts";
-import { ProactiveMutesSchema } from "../proactive/proactive-mutes.ts";
 import { entryChangeKindOf } from "../routine/entry-state.ts";
 import type { EntryChange } from "../routine/entry-state.ts";
 import { changeRoutineToolName } from "../routine/routine-tool-names.ts";
 import { changeScheduleToolName } from "../schedule/change-schedule-tool.ts";
 import { meteredSettingOf } from "../settings/settings-names.ts";
-import type { SettingOp } from "../settings/settings-names.ts";
 import { learnStyleToolName } from "../style-writer/learn-style-tool-name.ts";
-import { QuietHoursSchema, quietHoursText } from "../time/quiet-hours.ts";
 import { TimeZoneNameSchema } from "../time/time-zone.ts";
 import { workLogToolName } from "../work-log/work-log-values.ts";
+import {
+  earlierPreferenceText,
+  noEarlierValueText,
+  preferenceLabels,
+  preferenceValueText,
+  settingOpOfPreference,
+} from "./reversed-preference.ts";
+import type { PreferenceInverse } from "./reversed-preference.ts";
 import {
   cancelWordsOf,
   closeWordsOf,
@@ -36,53 +38,11 @@ import {
 import { serviceChangeText, spokenName } from "./service-change-text.ts";
 import type { UndoInverse } from "./undo-inverse.ts";
 
-type PreferenceInverse = Extract<UndoInverse, { _tag: "RestorePreference" }>;
-
-type PreferenceKey = PreferenceInverse["key"];
-
 export interface ReversedChangeWords {
   readonly tool: string;
   readonly change: string;
   readonly undo: string;
 }
-
-const settingOps = {
-  quiet_hours: "quiet_hours",
-  proactive_message_budget: "message_budget",
-  identity_preset: "identity_preset",
-  muted_proactive_messages: "mutes",
-  own_work: "own_work",
-} as const satisfies Record<PreferenceKey, SettingOp>;
-
-const preferenceLabels = {
-  quiet_hours: "Quiet Hours",
-  proactive_message_budget: "Budget",
-  identity_preset: "Identity Preset",
-  muted_proactive_messages: "Mute",
-  own_work: "Own work",
-} as const satisfies Record<PreferenceKey, string>;
-
-const noEarlierValueText = "the default";
-
-const decodeQuietHours = Schema.decodeUnknownOption(
-  Schema.fromJsonString(QuietHoursSchema)
-);
-
-const decodeMutes = Schema.decodeUnknownOption(
-  Schema.fromJsonString(ProactiveMutesSchema)
-);
-
-const decodeBudget = Schema.decodeUnknownOption(
-  Schema.fromJsonString(ProactiveMessageBudgetSchema)
-);
-
-const decodeIdentityPreset = Schema.decodeUnknownOption(
-  Schema.fromJsonString(IdentityPresetSchema)
-);
-
-const decodeOwnWork = Schema.decodeUnknownOption(
-  Schema.fromJsonString(OwnWorkModeSchema)
-);
 
 const coachingKeyWords = {
   coaching_level: "the Coaching Level",
@@ -91,42 +51,6 @@ const coachingKeyWords = {
 
 const countedText = (count: number, one: string, many: string) =>
   `${count} ${count === 1 ? one : many}`;
-
-const preferenceValueText = (key: PreferenceKey, stored: string) => {
-  switch (key) {
-    case "quiet_hours": {
-      return decodeQuietHours(stored).pipe(Option.map(quietHoursText));
-    }
-    case "muted_proactive_messages": {
-      return decodeMutes(stored).pipe(
-        Option.map(
-          ({ openLoopIds, kinds, goalPlanIds }) =>
-            `${countedText(openLoopIds.length, "muted Open Loop", "muted Open Loops")} and ${countedText(kinds.length, "muted kind", "muted kinds")}${goalPlanIds.length === 0 ? "" : ` and ${countedText(goalPlanIds.length, "muted goal", "muted goals")}`}`
-        )
-      );
-    }
-    case "proactive_message_budget": {
-      return decodeBudget(stored).pipe(Option.map(String));
-    }
-    case "identity_preset": {
-      return decodeIdentityPreset(stored);
-    }
-    case "own_work": {
-      return decodeOwnWork(stored);
-    }
-    default: {
-      return key satisfies never;
-    }
-  }
-};
-
-export const earlierPreferenceText = ({ key, earlier }: PreferenceInverse) =>
-  earlier === undefined
-    ? noEarlierValueText
-    : Option.getOrElse(
-        preferenceValueText(key, earlier.value),
-        () => "an earlier value"
-      );
 
 const decodeTimeZone = Schema.decodeUnknownOption(
   Schema.fromJsonString(TimeZoneNameSchema)
@@ -148,7 +72,7 @@ const preferenceWordsOf = (inverse: PreferenceInverse): ReversedChangeWords => {
   );
   const earlierText = earlierPreferenceText(inverse);
   return {
-    tool: meteredSettingOf(settingOps[key]),
+    tool: meteredSettingOf(settingOpOfPreference[key]),
     change: `${label} changed from ${earlierText} to ${afterText}`,
     undo: `${label} ${afterText} → ${earlierText}`,
   };

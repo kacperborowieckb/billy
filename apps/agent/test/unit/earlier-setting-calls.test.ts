@@ -30,8 +30,8 @@ const earlierCalls = [
   },
   {
     toolName: "set_identity_preset",
-    input: { preset: "sharp" },
-    current: { op: "identity_preset", preset: "sharp" },
+    input: { preset: "professional" },
+    current: { op: "identity_preset", preset: "professional" },
   },
   {
     toolName: "mute_proactive_message",

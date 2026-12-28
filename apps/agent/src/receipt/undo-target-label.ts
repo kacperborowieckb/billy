@@ -20,10 +20,8 @@ import { scheduleTargetText } from "../schedule/schedule-target-label.ts";
 import { namedTimeZone } from "../time/time-zone.ts";
 import { isPageInverse } from "./page-inverse.ts";
 import type { PageInverse } from "./page-inverse.ts";
-import {
-  earlierPreferenceText,
-  earlierTimeZoneText,
-} from "./reversed-change.ts";
+import { earlierTimeZoneText } from "./reversed-change.ts";
+import { earlierPreferenceText } from "./reversed-preference.ts";
 import { isSetInverse, recordCountOf, reversesSeveral } from "./set-inverse.ts";
 import type { SetInverse } from "./set-inverse.ts";
 import { targetTitle, targetTitles } from "./target-label.ts";

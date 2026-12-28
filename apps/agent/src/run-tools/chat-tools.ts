@@ -24,6 +24,8 @@ import {
   endOnboardingTopicTool,
   endOnboardingTopicToolName,
 } from "../onboarding/end-onboarding-topic-tool.ts";
+import { offerVoicesToolName } from "../onboarding/offer-voices-tool-name.ts";
+import { offerVoicesTool } from "../onboarding/offer-voices-tool.ts";
 import {
   ownerWordsOfTurn,
   trustLevelOfBurst,
@@ -199,6 +201,15 @@ export const conversationTools: readonly ToolDeclaration[] = [
     name: makeProposalToolName,
     facts: { reads: [], changes: ["Proposals"] },
     make: (_run, beside) => makeProposalTool(beside.offerable()),
+  },
+  {
+    name: offerVoicesToolName,
+    facts: {
+      reads: [],
+      changes: ["Proposals"],
+      needsOwner: "in the chat",
+    },
+    make: () => offerVoicesTool,
   },
   {
     name: staySilentToolName,

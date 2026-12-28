@@ -162,7 +162,7 @@ const undoableCalls: readonly UndoableCall[] = [
     inverse: "RestorePreference",
     call: () => ({
       tool: settingsToolName,
-      input: { op: "identity_preset", preset: "sharp" },
+      input: { op: "identity_preset", preset: "professional" },
     }),
   },
   {

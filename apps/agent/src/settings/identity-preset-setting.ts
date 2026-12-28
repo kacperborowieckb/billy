@@ -30,6 +30,11 @@ export const voiceList = identityPresetKeys
   .map((preset) => `${preset}: ${identityPresetTexts[preset].voice}`)
   .join(" ");
 
+export const presetChangeSummary = (preset: IdentityPreset) => {
+  const { title, sample } = identityPresetTexts[preset];
+  return `Sound ${title} from now on, for example ${quoted(sample)}`;
+};
+
 const changeIdentityPreset = Effect.fnUntraced(function* changeIdentityPreset(
   services: SettingServices,
   preset: IdentityPreset,
@@ -48,7 +53,7 @@ export const identityPresetSetting = (
   services: SettingServices,
   { preset }: { readonly preset: IdentityPreset }
 ): Setting => {
-  const { title, sample } = identityPresetTexts[preset];
+  const { title } = identityPresetTexts[preset];
   return {
     reads: false,
     undoable: true,
@@ -60,7 +65,7 @@ export const identityPresetSetting = (
         `change to the Identity Preset, ${title}`,
         spokenChange("change", `how I sound to ${title}`, [title])
       ),
-      approvalSummary: `Set the Identity Preset to ${title}, for example ${quoted(sample)}`,
+      approvalSummary: presetChangeSummary(preset),
       work: ({ toolCallId }) =>
         changeIdentityPreset(services, preset, toolCallId).pipe(
           failingWith(() => identityPresetNotChangedMessage)

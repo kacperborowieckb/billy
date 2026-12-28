@@ -23,6 +23,7 @@ import {
 import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
 import { closeOpenLoopToolName } from "../src/notes/close-open-loop-tool.ts";
 import { updateNoteToolName } from "../src/notes/update-note-tool.ts";
+import { offerVoicesToolName } from "../src/onboarding/offer-voices-tool-name.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { agentToolServices } from "../src/personal-agent/agent-tool-services.ts";
 import { outcomeWhileApprovalWaitsMessage } from "../src/personal-agent/outcome-refusal.ts";
@@ -276,7 +277,8 @@ const changeToolNamesOfOwnerMessageTurn = async (ownerId: string) =>
               (!tool.readsForEveryInput &&
                 name !== learnStyleToolName &&
                 name !== callMcpToolToolName &&
-                name !== makeProposalToolName) ||
+                name !== makeProposalToolName &&
+                name !== offerVoicesToolName) ||
               name === searchWebToolName
           )
           .map(([name]) => name);

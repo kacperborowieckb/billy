@@ -23,6 +23,7 @@ import {
   SeedScheduleSchema,
   SeedTrackerSchema,
 } from "../../eval/eval-contract.ts";
+import { DetailLevelSchema } from "../../src/preferences/detail-level.ts";
 import { IdentityPresetSchema } from "../../src/preferences/identity-preset.ts";
 import { EvalCheckSchema } from "./eval-checks.ts";
 import { OwnerLabelSchema } from "./owner-label.ts";
@@ -114,6 +115,7 @@ export const EvalCaseSchema = Schema.Struct({
     Schema.Struct({
       timeZone: Schema.optionalKey(NonEmptyString),
       identityPreset: Schema.optionalKey(IdentityPresetSchema),
+      detailLevel: Schema.optionalKey(DetailLevelSchema),
       quietHoursAwayFromNow: Schema.optionalKey(Schema.Boolean),
       onboardingDone: Schema.optionalKey(Schema.Boolean),
       notes: Schema.optionalKey(Schema.Array(SeedNoteSchema)),
