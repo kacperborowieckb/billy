@@ -29,6 +29,7 @@ import { expectWakeReasons } from "./wake-reason-rows.ts";
 
 const zone = DateTime.zoneMakeNamedUnsafe("Europe/Warsaw");
 const followUpPrefix = "Follow-up";
+const minutesBeforeAnyFollowUpIsDue = 1;
 
 interface ScheduleRow extends Record<string, SqlStorageValue> {
   schedule_id: string;
@@ -158,7 +159,7 @@ const addFollowUp = (
           action: { _tag: "RunPrompt", prompt: `${followUpPrefix} ${name}` },
           setBy: "agent",
           dueAt: DateTime.add(DateTime.nowUnsafe(), {
-            minutes: dueInMinutes,
+            minutes: minutesBeforeAnyFollowUpIsDue + dueInMinutes,
           }),
           sourceEventId: `source-${name}`,
           openLoopIds,
