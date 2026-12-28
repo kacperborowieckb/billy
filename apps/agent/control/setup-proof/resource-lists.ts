@@ -46,6 +46,8 @@ const SnapshotSchema = Schema.Struct({
 
 const snapshotsKind = "Machine snapshots";
 
+const applicationsKind = "Container applications";
+
 const readers: Readonly<
   Record<
     string,
@@ -78,7 +80,7 @@ const readers: Readonly<
           )
         )
       ),
-  "Container applications": (api) =>
+  [applicationsKind]: (api) =>
     listContainerApplications(api).pipe(
       Effect.map((applications) =>
         applications.map(({ name, id }) => `${name} (${id})`)
@@ -198,3 +200,37 @@ export const withoutSnapshots = (lists: ResourceLists): ResourceLists =>
   Object.fromEntries(
     Object.entries(lists).filter(([kind]) => kind !== snapshotsKind)
   );
+
+const applicationIdOf = (line: string) =>
+  /\((?<id>[^()]+)\)$/u.exec(line)?.groups?.["id"];
+
+export const orphanedSnapshots = (
+  before: ResourceLists,
+  after: ResourceLists
+): readonly string[] => {
+  const knownApplications = new Set(
+    (before[applicationsKind] ?? []).map(applicationIdOf)
+  );
+  return withoutAll(after[snapshotsKind] ?? [], before[snapshotsKind] ?? [])
+    .filter((line) => !knownApplications.has(applicationIdOf(line)))
+    .map((line) => `${snapshotsKind}: ${line}`);
+};
+
+export const snapshotChanges = (
+  before: ResourceLists,
+  after: ResourceLists
+): readonly string[] => {
+  const orphaned = orphanedSnapshots(before, after);
+  const appeared = withoutAll(
+    after[snapshotsKind] ?? [],
+    before[snapshotsKind] ?? []
+  ).map((line) => `${snapshotsKind}: ${line}`);
+  return [
+    ...appeared
+      .filter((line) => !orphaned.includes(line))
+      .map((line) => `new, of an application that existed before: ${line}`),
+    ...withoutAll(before[snapshotsKind] ?? [], after[snapshotsKind] ?? []).map(
+      (line) => `gone: ${snapshotsKind}: ${line}`
+    ),
+  ];
+};

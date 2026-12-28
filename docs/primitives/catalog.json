@@ -1420,7 +1420,7 @@
         "A second run of setup goes on from the state of the account and updates the Instance to the version of the clone; the settings and secrets of the Instance stay (control/setup, docs/areas/self-hosting.md).",
         "delete removes one Instance with all its resources from a Cloudflare account after the Operator types its name, and ./billy delete starts it from a fresh clone (docs/areas/self-hosting.md).",
         "setup-proof proves setup, a second setup, and delete on a real Cloudflare account with a stand-in Worker for Telegram and Anthropic (control/setup-proof), and it works only under a billy-test- name that has no resource or folder yet.",
-        "setup-proof records a failure when ./billy delete leaves a part, compares the lists of the resources before and after (with the images, without the machine snapshots of other applications), and removes what it made, also after a failure or Ctrl+C, and it exits with 1 when a step fails, a part stays, or the lists differ.",
+        "setup-proof records a failure when ./billy delete leaves a part, compares the lists of the resources before and after (with the images, and a new machine snapshot fails the run only when its application did not exist before), and removes what it made, also after a failure or Ctrl+C, and it exits with 1 when a step fails, a part stays, or the lists differ.",
         "The launcher ./billy (tools/launch-billy.mjs) checks Node.js and pnpm, says how to get a missing one, installs the packages of the agent, and runs one command of this CLI; its list of commands is in that file."
       ],
       "roots": ["apps/agent/control"],

@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import {
   differenceOf,
   linesNaming,
+  orphanedSnapshots,
+  snapshotChanges,
   renderDifference,
   withoutSnapshots,
 } from "./resource-lists.ts";
@@ -76,5 +78,34 @@ describe("withoutSnapshots", () => {
       "Machine snapshots": ["a (app)", "b (other)"],
     });
     expect(differenceOf(before, after)).toEqual([]);
+  });
+});
+
+describe("the snapshot rule", () => {
+  const before = {
+    "Container applications": ["prod-agent-ownercomputer (app-prod)"],
+    "Machine snapshots": ["s1 (app-prod)"],
+  };
+  const after = {
+    "Container applications": ["prod-agent-ownercomputer (app-prod)"],
+    "Machine snapshots": [
+      "s2 (app-prod)",
+      "s3 (app-throwaway)",
+      "s4 (app-gone)",
+    ],
+  };
+
+  it("fails for a new snapshot of an application that did not exist before", () => {
+    expect(orphanedSnapshots(before, after)).toEqual([
+      "Machine snapshots: s3 (app-throwaway)",
+      "Machine snapshots: s4 (app-gone)",
+    ]);
+  });
+
+  it("only informs about a new snapshot of an earlier application and about snapshots that went away", () => {
+    expect(snapshotChanges(before, after)).toEqual([
+      "new, of an application that existed before: Machine snapshots: s2 (app-prod)",
+      "gone: Machine snapshots: s1 (app-prod)",
+    ]);
   });
 });

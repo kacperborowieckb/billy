@@ -18,9 +18,9 @@ import type { CleanupReport } from "./cleanup-report.ts";
 import { pointCloneAtStandIn, putClone } from "./clone.ts";
 import { LeftBehind } from "./left-behind.ts";
 import {
-  findApplicationId,
   instanceResourceNamesOf,
   waitForNoLeftovers,
+  waitUntilBack,
 } from "./leftovers.ts";
 import { retryOnNetworkFailure } from "./network-retry.ts";
 import { NotOwned } from "./not-owned.ts";
@@ -29,12 +29,11 @@ import { createProofLog } from "./proof-log.ts";
 import type { ProofLog } from "./proof-log.ts";
 import type { ResourceLists } from "./resource-lists.ts";
 import {
-  differenceOf,
   linesNaming,
   readResourceLists,
   renderDifference,
   renderLists,
-  withoutSnapshots,
+  snapshotChanges,
 } from "./resource-lists.ts";
 import { standInClientOf } from "./stand-in-client.ts";
 import { putStandIn } from "./stand-in.ts";
@@ -103,11 +102,6 @@ const endsWell = Effect.fnUntraced(function* endsWell<E, R>(
   }
 });
 
-interface RunState {
-  applicationId: Option.Option<string>;
-  readonly deleteLeft: string[];
-}
-
 const reinspectionsOfLeftovers = 2;
 
 const lateListChecks = 6;
@@ -174,14 +168,14 @@ const runProof = ({
   log,
   report,
   accountFolderExisted,
-  state,
+  before,
 }: {
   readonly api: AccountApi;
   readonly instance: string;
   readonly log: ProofLog;
   readonly report: CleanupReport;
   readonly accountFolderExisted: boolean;
-  readonly state: RunState;
+  readonly before: ResourceLists;
 }) =>
   Effect.gen(function* runProofEffect() {
     const bot = String(botNumberBase + randomInt(botNumberRange));
@@ -230,7 +224,6 @@ const runProof = ({
     });
 
     yield* endsWell("The first setup", /Billy is alive/u, setup);
-    state.applicationId = yield* findApplicationId(api, instance);
     yield* endsWell(
       "The second setup",
       /Billy is (?:up to date|updated)/u,
@@ -256,29 +249,13 @@ const runProof = ({
         log,
       })
     );
-    const left = yield* waitForNoLeftovers(api, {
+    return yield* waitForNoLeftovers(api, {
+      before,
       names: instanceResourceNamesOf(instance),
-      applicationId: state.applicationId,
       folders: [instanceFolderOf(api.account.id, instance)],
       checks: lateListChecks,
     });
-    state.deleteLeft.push(...left);
   }).pipe(Effect.scoped);
-
-const readListsUntilTheyAreBack = (api: AccountApi, before: ResourceLists) =>
-  readResourceLists(api).pipe(
-    Effect.map((after) => ({
-      differences: differenceOf(
-        withoutSnapshots(before),
-        withoutSnapshots(after)
-      ),
-    })),
-    Effect.repeat({
-      schedule: Schedule.spaced("5 seconds"),
-      times: listChecksAfterTheRun,
-      until: ({ differences }) => differences.length === 0,
-    })
-  );
 
 const proof = Effect.fnUntraced(function* proof(
   requestedName: Option.Option<string>
@@ -306,36 +283,40 @@ const proof = Effect.fnUntraced(function* proof(
     folders: ownedFoldersOf(api, instance),
   });
   const report = createCleanupReport(log);
-  const state: RunState = { applicationId: Option.none(), deleteLeft: [] };
   const outcome = yield* Effect.exit(
-    runProof({ api, instance, log, report, accountFolderExisted, state })
+    runProof({ api, instance, log, report, accountFolderExisted, before })
   );
+  const deleteLeft = outcome._tag === "Success" ? outcome.value : [];
 
   const accountFolder = nodePath.dirname(
     instanceFolderOf(api.account.id, instance)
   );
-  const handList = yield* waitForNoLeftovers(api, {
+  const {
+    lists: after,
+    left,
+    differences,
+  } = yield* waitUntilBack(api, {
+    before,
     names: [...instanceResourceNamesOf(instance), standInNameOf(instance)],
-    applicationId: state.applicationId,
     folders: [
       ...ownedFoldersOf(api, instance),
       ...(accountFolderExisted ? [] : [accountFolder]),
     ],
     checks: listChecksAfterTheRun,
   });
-  const { differences } = yield* readListsUntilTheyAreBack(api, before);
+  for (const change of snapshotChanges(before, after)) {
+    log.note(`[proof] information, snapshot ${change}`);
+  }
   const complaints = [
     ...(outcome._tag === "Failure" ? [Cause.pretty(outcome.cause)] : []),
-    ...(state.deleteLeft.length > 0
-      ? [`./billy delete left: ${state.deleteLeft.join("; ")}`]
+    ...(deleteLeft.length > 0
+      ? [`./billy delete left: ${deleteLeft.join("; ")}`]
       : []),
     ...(report.problems.length > 0
       ? [`A cleanup step failed:\n${report.problems.join("\n")}`]
       : []),
-    ...(handList.length > 0
-      ? [
-          `Still there after the cleanup, remove by hand:\n${handList.join("\n")}`,
-        ]
+    ...(left.length > 0
+      ? [`Still there after the cleanup, remove by hand:\n${left.join("\n")}`]
       : []),
     ...(differences.length > 0
       ? [`The lists differ:\n${renderDifference(differences)}`]
