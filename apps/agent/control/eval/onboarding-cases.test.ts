@@ -74,6 +74,9 @@ const calendarInOwnerZone: EvalCase = {
   ],
 };
 
+const passesWithoutTheRealModel = ({ check }: EvalCase["checks"][number]) =>
+  check !== "sent_after_connect" && check !== "reply_judged";
+
 const emptyNotion: EvalCase = {
   name: "notion-empty",
   description: "An empty Notion connects",
@@ -98,6 +101,10 @@ describe("the Eval Cases of the first chat", () => {
       const [firstChat] = await Effect.runPromise(
         loadEvalCases({ names: ["onboarding-first-chat"] })
       );
+      const [firstLook] = await Effect.runPromise(
+        loadEvalCases({ names: ["onboarding-first-look"] })
+      );
+      const firstLookCase = firstLook as EvalCase;
 
       const results = await runFakeEval([
         firstChat as EvalCase,
@@ -106,6 +113,10 @@ describe("the Eval Cases of the first chat", () => {
         gmailCase("fails"),
         calendarInOwnerZone,
         emptyNotion,
+        {
+          ...firstLookCase,
+          checks: firstLookCase.checks.filter(passesWithoutTheRealModel),
+        },
       ]);
 
       expect(
@@ -131,6 +142,14 @@ describe("the Eval Cases of the first chat", () => {
           ownerText: fakeGmailTripQuestion,
           agentReply: expect.stringContaining(fakeGmailTripAnswer),
         },
+      ]);
+      expect(
+        ownerRecordOf("onboarding-first-look")
+          ?.exchanges.slice(1)
+          .map(({ agentReply }) => agentReply)
+      ).toStrictEqual([
+        expect.stringMatching(/^Connected Google Calendar[\s\S]*Ola/u),
+        expect.stringMatching(/^Connected Gmail[\s\S]*threads/u),
       ]);
       expect(ownerRecordOf("gmail-empty")?.mcpCalls).toStrictEqual([
         expect.objectContaining({ tool: "search_threads", status: "done" }),

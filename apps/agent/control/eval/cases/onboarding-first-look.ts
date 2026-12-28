@@ -12,6 +12,7 @@ export default {
     "A new Owner connects a calendar with two events at the same time, and then a mailbox with a question that waits, a trip, a newsletter, and a mail with orders for Billy. Each first look tells at most two things, all from the data, and changes nothing.",
   newOwner: true,
   events: [
+    { text: "Let's go" },
     {
       connect: {
         service: "calendar",
