@@ -55,6 +55,7 @@ export const firstLookSession = (
     toolsFor: sideSessionToolsOf(behavior, runFacts.firstLook),
     marker,
     promptTrustLevel: "owner",
+    quotedChat: "no_outside_text",
   }),
   commit: Effect.fnUntraced(function* commitFirstLook({
     eventId,

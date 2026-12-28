@@ -306,6 +306,36 @@ describe("two services that connect close together", manyTurns, () => {
   });
 });
 
+describe("outside text in the chat before the connect", manyTurns, () => {
+  it("stops no read of the first look, and the look does not get the text", async () => {
+    const { ownerId, telegramUserId } = await newOwner();
+    scriptModel([{ say: "A forward about a parcel." }]);
+    await telegramWebhook(
+      textUpdate({
+        fromUserId: telegramUserId,
+        text: "Parcel 4711 waits",
+        forwardOrigin: {
+          type: "hidden_user",
+          sender_user_name: "Sender 1",
+          date: 1,
+        },
+      })
+    );
+    await vi.waitFor(() =>
+      expect(sentTexts()).toContain("A forward about a parcel.")
+    );
+    await connect(ownerId, testMcpCatalogId);
+    scriptModel([search, { say: report }]);
+
+    await makeTheLookDue(ownerId);
+    await theLookEnds(ownerId);
+
+    expect(sentTexts().at(-1)).toBe(report);
+    expect(lastPrompt()).toContain("I live in Warsaw");
+    expect(lastPrompt()).not.toContain("Parcel 4711");
+  });
+});
+
 describe("a read that fails", manyTurns, () => {
   it("is told by code, and the text of the model about it is not sent", async () => {
     const { ownerId } = await newOwner();
