@@ -4,7 +4,7 @@ import {
   runInDurableObject,
 } from "cloudflare:test";
 import { DateTime, Effect } from "effect";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { Journal } from "../src/journal/journal.ts";
 import { closeOpenLoopToolName } from "../src/notes/close-open-loop-tool.ts";
@@ -52,6 +52,8 @@ interface StoredRow extends Record<string, SqlStorageValue> {
 const warsaw = DateTime.zoneMakeNamedUnsafe("Europe/Warsaw");
 
 const prompt = "List my open tasks";
+
+const pollLimitMillis = 10_000;
 
 const agentOf = (ownerId: string) =>
   personalAgentFor(env.PERSONAL_AGENT, OwnerIdSchema.make(ownerId));
@@ -104,7 +106,7 @@ const waitForNoPendingEvent = (ownerId: string) =>
           "SELECT event_id FROM inbox_events WHERE state = 'pending'"
         )
       ).toEqual([]),
-    { timeout: 10_000 }
+    { timeout: pollLimitMillis }
   );
 
 const ownerSays = async (
@@ -411,8 +413,13 @@ describe("The Write-back of a Side Session", { timeout: 30_000 }, () => {
     const release = holdModel(calls);
 
     const firing = fireTheAlarm(ownerId);
-    await vi.waitFor(() =>
-      expect(fakeModel.doGenerateCalls.length).toBeGreaterThan(calls)
+    onTestFinished(async () => {
+      await abortAllDurableObjects();
+      await Promise.allSettled([firing]);
+    });
+    await vi.waitFor(
+      () => expect(fakeModel.doGenerateCalls.length).toBeGreaterThan(calls),
+      { timeout: pollLimitMillis }
     );
     await inAgent(
       ownerId,
