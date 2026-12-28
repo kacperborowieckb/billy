@@ -1,5 +1,6 @@
 import { Effect } from "effect";
 
+import { isOfFirstLook } from "../approval/approval-origin.ts";
 import { openApprovals } from "../approval/open-approvals.ts";
 import {
   approvalLineOf,
@@ -44,7 +45,12 @@ const sourceOf = (approval: PendingApproval) => {
     : callName;
 };
 
+const firstLookProposalLine = "its text is only on the card";
+
 const openApprovalLine = (approval: PendingApproval) => {
+  if (isOfFirstLook(approval)) {
+    return `- ${approval.pendingApprovalId} (${proposalSourceLabel} after the first look at a service): ${firstLookProposalLine}`;
+  }
   if (isBatch(approval) && approval.trustLevel === "untrusted") {
     return `- ${approval.pendingApprovalId} (${sourceOf(approval)}): ${batchIdentitiesOf(approval.pendingApprovalId, approval.proposal)}`;
   }
@@ -68,13 +74,14 @@ const sectionOf = (
     listed.length === 0
       ? []
       : [[...rules, ...listed.map(openApprovalLine)].join("\n")];
+  const listedWithText = listed.filter((approval) => !isOfFirstLook(approval));
   return {
     situation,
     carriedSituation: listed.some(quotesOwnMarker) ? [] : situation,
-    listsFileTextPendingApproval: listed.some(
+    listsFileTextPendingApproval: listedWithText.some(
       ({ fromFileText }) => fromFileText
     ),
-    listsUntrustedPendingApproval: listed.some(
+    listsUntrustedPendingApproval: listedWithText.some(
       ({ trustLevel }) => trustLevel === "untrusted"
     ),
   };
@@ -91,9 +98,21 @@ export const openApprovalsSection = Effect.gen(
   }
 );
 
-export const openProposalsSection = Effect.gen(
-  function* openProposalsSectionEffect() {
-    const open = yield* openApprovals;
-    return sectionOf(open.filter(isProposal), [openProposalsRule]);
-  }
+const openProposals = openApprovals.pipe(
+  Effect.map((open) => open.filter(isProposal))
+);
+
+const holdsNoOutsideText = (approval: PendingApproval) =>
+  approval.trustLevel === "owner" &&
+  !approval.fromFileText &&
+  !quotesOwnMarker(approval);
+
+export const openProposalsSection = openProposals.pipe(
+  Effect.map((open) => sectionOf(open, [openProposalsRule]))
+);
+
+export const openProposalsWithoutOutsideTextSection = openProposals.pipe(
+  Effect.map((open) =>
+    sectionOf(open.filter(holdsNoOutsideText), [openProposalsRule])
+  )
 );

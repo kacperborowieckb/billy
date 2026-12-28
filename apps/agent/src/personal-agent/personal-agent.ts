@@ -285,7 +285,9 @@ export class PersonalAgent extends Agent<Env> {
 
   async receiveMcpConnected(copy: McpConnectedCopy): Promise<void> {
     await this.runWork(
-      receiveMcpConnected(this.mcpCatalog, copy).pipe(inPrimaryChannel)
+      receiveMcpConnected(this.mcpCatalog, this.behavior, copy).pipe(
+        inPrimaryChannel
+      )
     );
   }
 

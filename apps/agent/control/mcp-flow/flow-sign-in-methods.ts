@@ -3,6 +3,7 @@ import { Console, Effect } from "effect";
 import type { McpCatalogEntry } from "../../src/mcp/mcp-catalog.ts";
 import { apiKeyTestMcpCatalogId } from "../../src/mcp/mcp-test-catalog.ts";
 import { flowCheck } from "./flow-checks.ts";
+import { expectFirstLook } from "./flow-first-look.ts";
 import type { FlowOwner } from "./flow-owner.ts";
 import {
   flowApiKey,
@@ -62,6 +63,7 @@ const expectConnected = Effect.fnUntraced(function* expectConnected(
     message.text.includes(`Connected ${serverName}`),
     `the message does not contain "Connected ${serverName}": ${message.text}`
   );
+  yield* expectFirstLook(owner);
   return message;
 });
 

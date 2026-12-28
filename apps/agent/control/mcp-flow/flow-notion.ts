@@ -9,6 +9,7 @@ import { expectText, flowCheck } from "./flow-checks.ts";
 import { createRunsWithNoTap } from "./flow-create-undoable.ts";
 import { detailsShowTheCall } from "./flow-details.ts";
 import { disconnectFlow } from "./flow-disconnect.ts";
+import { expectFirstLook } from "./flow-first-look.ts";
 import { restoreShowsItsChanges } from "./flow-restore.ts";
 import { expectReviews } from "./flow-reviews.ts";
 import { callsOf } from "./flow-run.ts";
@@ -62,6 +63,7 @@ const connect = Effect.fnUntraced(function* connect(run: FlowRun) {
     connected,
     `Connected Notion (account ${fakeNotionWorkspaceName})`
   );
+  yield* expectFirstLook(owner);
   return buttonUrl;
 });
 

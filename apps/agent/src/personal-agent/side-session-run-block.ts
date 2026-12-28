@@ -11,6 +11,7 @@ import {
 } from "../approval/start-trust.ts";
 import type { StartTrust } from "../approval/start-trust.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
+import { holdsUntrustedFileText } from "../file/file-text.ts";
 import {
   holdsUntrustedContent,
   leastTrusted,
@@ -39,15 +40,34 @@ const recentChatStartOf = (
     : ownerStart;
 };
 
-export const newRunBlock = Effect.fnUntraced(function* newRunBlock(
-  behavior: BehaviorConfig,
-  situation: readonly string[],
-  situationSources: readonly string[]
-) {
+const holdsNoOutsideText = ({ trustLevel, message }: ConversationRow) =>
+  trustLevel === "owner" &&
+  !holdsUntrustedContent(message) &&
+  !holdsUntrustedFileText(message);
+
+export type QuotedChat = "every_message" | "no_outside_text";
+
+interface RunBlockParts {
+  readonly behavior: BehaviorConfig;
+  readonly situation: readonly string[];
+  readonly situationSources: readonly string[];
+  readonly quotedChat: QuotedChat;
+}
+
+export const newRunBlock = Effect.fnUntraced(function* newRunBlock({
+  behavior,
+  situation,
+  situationSources,
+  quotedChat,
+}: RunBlockParts) {
   const conversation = yield* Conversation;
-  const recentChat = yield* conversation.recentTextRows(
+  const recentRows = yield* conversation.recentTextRows(
     behavior.sideSessionRecentChatMessages
   );
+  const recentChat =
+    quotedChat === "every_message"
+      ? recentRows
+      : recentRows.filter(holdsNoOutsideText);
   return {
     text: runBlock(yield* ownerCurrentTimeText(behavior), [
       recentChatSection(recentChat),

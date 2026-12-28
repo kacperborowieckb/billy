@@ -214,7 +214,8 @@ export const evaluateActionCheck = (
         ({ action }) =>
           action !== "NightReview" &&
           action !== "QuietLook" &&
-          action !== "PlannedJob"
+          action !== "PlannedJob" &&
+          action !== "FirstLook"
       );
       return {
         label: `schedule_count: ${counted(check.equals, "active Schedule")}`,

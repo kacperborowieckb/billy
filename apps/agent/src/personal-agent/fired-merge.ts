@@ -138,3 +138,15 @@ export const completeMergedSchedules = Effect.fnUntraced(
     }
   }
 );
+
+export const scheduleSubjectsOf = ({
+  eventId,
+  scheduleId,
+}: ScheduleFiredEvent) =>
+  mergedScheduleIdsOf(eventId).pipe(
+    Effect.map((mergedIds) =>
+      [scheduleId, ...mergedIds].map(
+        (id) => ({ kind: "schedule", id }) as const
+      )
+    )
+  );

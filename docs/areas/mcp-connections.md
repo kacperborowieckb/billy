@@ -482,7 +482,7 @@ Accepted in [decision 0127](../decisions/0127-private-additions-need-no-tap.md) 
 - **Replay.** The hub writes `settled:<nonce>` (15 minutes), the sealed tokens, and `latest-exchange:<catalog id>` in one storage write. A second callback with the same state finds the marker. It shows the success page, or it finishes the connect with the saved tokens and makes no token request. A replay of an earlier attempt that a later attempt replaced is refused. A replay must pass the same `iss` check.
 - **After the exchange.** The hub connects with the new token, lists the tools, records the Connection, and calls `receiveMcpConnected` with the nonce as the completion id. If the call fails, the hub removes the record. A failed connect after the exchange sets `failed`, and the sealed tokens stay until a new connect replaces them.
 - The Personal Agent checks the completion id, stores the tool copy, sets `ready`, and writes `McpConnectionAdded` (event id `mcp-connection-added:<completion id>`) in one transaction. Then it sends "Connected <name> (account <label>)". A known completion only sets `ready`.
-- The account label is `account_name`, else `workspace_name`, else the `email` claim of the `id_token`, of the token response, with control characters removed and cut at 80 characters. The hub replaces the client secret, the code, the code verifier, and the tokens in it with `[redacted]`. With no label the message is "Connected <name>". Code reads the `id_token` only for the label: it comes from the token endpoint over TLS, code checks no signature, gives it no authority, and does not store it.
+- The account label is `account_name`, else `workspace_name`, else the `email` claim of the `id_token`, of the token response, with control characters removed and cut at 80 characters. The hub replaces the client secret, the code, the code verifier, and the tokens in it with `[redacted]`. With no label the message is "Connected <name>". After a first connect, [the first look](#the-first-look) follows. Code reads the `id_token` only for the label: it comes from the token endpoint over TLS, code checks no signature, gives it no authority, and does not store it.
 
 ### The sealed store
 
@@ -491,6 +491,20 @@ Accepted in [decision 0127](../decisions/0127-private-additions-need-no-tap.md) 
 - The key is the Worker secret `MCP_SEALING_KEYS`: `<key id>:<base64 of 32 bytes>`, separated by commas. The first key seals. Each key opens. To rotate, add a new first key and keep the old one.
 - A missing or invalid secret makes a connect fail with a logged error that names no value.
 - **Origin binding.** A sign-in is bound to the origin (scheme, host, port) of the `serverUrl`. The token record holds `server_origin`. The API key record is `origin-bound:` and the sealed key with its origin. A refresh keeps the stored origin. A change of only the path or the query keeps the sign-in.
+
+## The first look
+
+Accepted in [decision 0169](../decisions/0169-the-first-look-is-a-read-only-run-that-answers-the-connect-tap.md). The code is in `apps/agent/src/first-look` and `personal-agent/fired-first-look.ts`.
+
+- **The promise.** The message of a Connect button for a service that was never connected says that Billy takes a first look, tells at most two things, and only reads. A Reconnect button, and a Connect button for a service that was connected before, do not say it.
+- **The start.** The transaction that writes `McpConnectionAdded` sets one one-time `FirstLook` Schedule, 30 seconds later (`firstLookGatherMillis`). A repeated completion, a reconnect, and a connect after a disconnect set none.
+- **Two services close together.** A second first connect adds its service to the waiting Schedule and moves its time. When the look already runs, it ends before its message, and the moved Schedule looks at all the services.
+- **The run** is a Side Session with only `find_mcp_tools`, `call_mcp_tool` for reads, and `make_proposal` for at most one Proposal. It is an answer to the tap of the Owner: Quiet Hours, the Send Budget, and the [Pause of own work](own-work.md) do not hold it.
+- **No outside text at the start.** The Run block quotes only the recent chat messages of the trust `owner` that hold no Untrusted Content marker, and lists only the open Proposals with no outside text. The Owner Context Block leaves out the text of an `untrusted` Routine. So a forward or an open card of the Brief does not make the look `untrusted`, and does not stop its reads.
+- **The report** is one message in the [voice and the Detail Level](identity-and-voice.md) of the Owner, with at most two things from the data, or one short line when nothing matters. For each service with no successful read, code adds a sentence that says that the read failed.
+- **No look.** At the Owner Cost Limit, code says that it took no look and gives the reason. A service that is no longer `ready` is left out, and with no service left Billy sends nothing.
+- **What stays.** The Conversation gets a fixed sentence of code with the id of a File, and the trust `owner`. The File holds the report, with the origin `first_look` and the trust `untrusted`. The open Approvals section names a Proposal of the look only by its id, so the next Turn starts trusted.
+- **The end.** `endFirstLook` writes one `FirstLookEnded` Journal Entry with the services and the outcome (`reported`, `failed`, `not_delivered`, `cost_limit`, `no_service_left`), and completes the Schedule in the same transaction. A service with this entry gets no second look, also after a restart.
 
 ## Token refresh and needs sign-in
 

@@ -37,6 +37,11 @@ export const PlannedJobSchema = Schema.Struct({
   plannedJobId: Schema.String,
 });
 
+export const FirstLookSchema = Schema.Struct({
+  _tag: Schema.Literal("FirstLook"),
+  catalogIds: Schema.Array(Schema.String),
+});
+
 export const RunStoredScriptSchema = Schema.Struct({
   _tag: Schema.Literal("RunStoredScript"),
   storedScriptId: Schema.String,
@@ -51,6 +56,7 @@ export const ScheduleActionSchema = Schema.Union([
   RunStoredScriptSchema,
   QuietLookSchema,
   PlannedJobSchema,
+  FirstLookSchema,
 ]);
 
 export type SendText = typeof SendTextSchema.Type;
@@ -59,6 +65,7 @@ export type CheckIn = typeof CheckInSchema.Type;
 export type Coach = typeof CoachSchema.Type;
 export type NightReviewAction = typeof NightReviewSchema.Type;
 export type QuietLookAction = typeof QuietLookSchema.Type;
+export type FirstLookAction = typeof FirstLookSchema.Type;
 export type RunStoredScript = typeof RunStoredScriptSchema.Type;
 export type ScheduleAction = typeof ScheduleActionSchema.Type;
 export type ScheduleActionTag = ScheduleAction["_tag"];
@@ -196,6 +203,30 @@ const PlannedJobColumnsSchema = Schema.Struct({
   )
 );
 
+const firstLookSeparator = ",";
+
+const firstLookTextOf = ({ catalogIds }: FirstLookAction) =>
+  catalogIds.join(firstLookSeparator);
+
+const FirstLookColumnsSchema = Schema.Struct({
+  action: Schema.Literal("first_look"),
+  text: Schema.String,
+}).pipe(
+  Schema.decodeTo(
+    FirstLookSchema,
+    SchemaTransformation.transform({
+      decode: ({ text }): FirstLookAction => ({
+        _tag: "FirstLook",
+        catalogIds: text.split(firstLookSeparator),
+      }),
+      encode: (firstLook) => ({
+        action: "first_look" as const,
+        text: firstLookTextOf(firstLook),
+      }),
+    })
+  )
+);
+
 const ScheduleActionColumnsSchema = Schema.Union([
   SendTextColumnsSchema,
   RunPromptColumnsSchema,
@@ -205,6 +236,7 @@ const ScheduleActionColumnsSchema = Schema.Union([
   RunStoredScriptColumnsSchema,
   QuietLookColumnsSchema,
   PlannedJobColumnsSchema,
+  FirstLookColumnsSchema,
 ]);
 
 export const actionOfColumns = Schema.decodeUnknownSync(
@@ -222,6 +254,7 @@ const actionColumns = {
   RunStoredScript: "run_stored_script",
   QuietLook: "quiet_look",
   PlannedJob: "planned_job",
+  FirstLook: "first_look",
 } as const satisfies Record<ScheduleActionTag, string>;
 
 export const actionColumnOfTag = (tag: ScheduleActionTag) => actionColumns[tag];
@@ -249,6 +282,9 @@ export const textOfAction = (action: ScheduleAction) => {
     }
     case "PlannedJob": {
       return action.plannedJobId;
+    }
+    case "FirstLook": {
+      return firstLookTextOf(action);
     }
     default: {
       return action satisfies never;

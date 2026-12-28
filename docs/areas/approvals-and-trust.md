@@ -49,8 +49,8 @@ A Turn starts `owner`, except in these cases. It starts `untrusted` when:
 
 - its Burst holds a forwarded message;
 - its inputs or its Turn Context Block hold the Untrusted Content marker, for example the quoted text of a connected Proactive Message;
-- its Turn Context Block lists an open Pending Approval with the Trust Level `untrusted`;
-- its Owner Context Block lists an `untrusted` Routine, whose label holds the marker ([routines.md](routines.md#owner-words)); an Owner message Turn keeps its Owner words; the block of a Job Turn leaves the text of such a Routine out, so it holds no marker;
+- its Turn Context Block lists an open Pending Approval with the Trust Level `untrusted`, except a Proposal of [the first look](mcp-connections.md#the-first-look), whose line holds only its id;
+- its Owner Context Block lists an `untrusted` Routine, whose label holds the marker ([routines.md](routines.md#owner-words)); an Owner message Turn keeps its Owner words; the block of a Job Turn and of the first look leaves the text of such a Routine out, so it holds no marker;
 - its request sends an `untrusted` Conversation row, the Summary included ([conversation-and-turns.md](conversation-and-turns.md));
 - it is a reply Turn after an Approval, and the answered Pending Approval is `untrusted`;
 - it got untrusted File text (see "Untrusted File text");
@@ -112,7 +112,7 @@ The Trace of each run records the start reason of that run in `startReason`. Thi
 ### Pending Approvals keep their trust
 
 - Each Pending Approval stores the Trust Level of its drafting Turn at the draft in the column `trust_level`. The column default is `untrusted`. Code reads this column, never marker text in the summary.
-- The open Pending Approvals section of the Turn Context Block lists each `pending`, unexpired Pending Approval. It wraps the summary of an `untrusted` one in the marker. The exception is an `untrusted` Batch: its line names for each call only its id (`<Batch id>.<index>`) and its tool, with no summary.
+- The open Pending Approvals section of the Turn Context Block lists each `pending`, unexpired Pending Approval. It wraps the summary of an `untrusted` one in the marker. The exception is an `untrusted` Batch: its line names for each call only its id (`<Batch id>.<index>`) and its tool, with no summary. The line of a Proposal of [the first look](mcp-connections.md#the-first-look) names only its id.
 - The listing is status. It gives no authority to run a call. A typed yes or no answers nothing.
 - The Conversation line of a Pending Approval is in [conversation-and-turns.md](conversation-and-turns.md).
 

@@ -51,6 +51,11 @@ export interface JobTextFile {
   readonly trustLevel: TrustLevel;
 }
 
+export type FirstLookText = Pick<
+  JobTextFile,
+  "sourceEventId" | "name" | "text"
+>;
+
 export interface JobPicture {
   readonly jobId: string;
   readonly sourceEventId: string;
@@ -99,6 +104,11 @@ type MadeFile = Pick<
   | "trustLevel"
   | "extract"
 >;
+
+type MadeText = Pick<
+  MadeFile,
+  "origin" | "jobId" | "sourceEventId" | "name" | "trustLevel"
+> & { readonly text: string };
 
 const isForOwner = sql`(${files.origin} <> 'billy_page' OR ${files.fileId} IN (SELECT ${billyPageFiles.fileId} FROM ${billyPageFiles} WHERE ${eq(billyPageFiles.purpose, "copy")}))`;
 
@@ -186,14 +196,24 @@ const makeFiles = (ownerId: OwnerId) =>
       );
     });
 
-    const keepJobText = ({ text, ...file }: JobTextFile) =>
+    const madeTextRow = ({ text, ...file }: MadeText) =>
       madeFileRow({
         ...file,
-        origin: "background_job",
         kind: "text",
         mediaType: jobTextMediaType,
         byteSize: new TextEncoder().encode(text).byteLength,
         extract: text,
+      });
+
+    const keepJobText = (file: JobTextFile) =>
+      madeTextRow({ ...file, origin: "background_job" });
+
+    const keepFirstLookText = (file: FirstLookText) =>
+      madeTextRow({
+        ...file,
+        jobId: null,
+        origin: "first_look",
+        trustLevel: "untrusted",
       });
 
     const keepPicture = Effect.fnUntraced(function* keepPicture(
@@ -377,6 +397,7 @@ const makeFiles = (ownerId: OwnerId) =>
     return {
       keep,
       keepJobText,
+      keepFirstLookText,
       keepJobPicture,
       insertPageFile,
       writeBytes,

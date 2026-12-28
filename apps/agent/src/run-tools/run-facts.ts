@@ -213,6 +213,12 @@ export const runFacts = {
     ...lookWithoutWeb,
     reads: [...lookWithoutWeb.reads, "web pages"],
   },
+  firstLook: {
+    ...alone,
+    startedBy: "owner",
+    reads: ["connected services"],
+    changes: ["Proposals"],
+  },
   quietLookWithoutWeb: lookWithoutWeb,
   job,
   ownJob,

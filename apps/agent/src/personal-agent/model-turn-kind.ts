@@ -6,6 +6,8 @@ import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import type { AgentTools } from "../model-gateway/agent-tool.ts";
 import type { TrustLevel } from "../notes/note.ts";
 import type { OwnerId } from "../owner-id.ts";
+import { factsOfTurn } from "../run-tools/facts-of-run.ts";
+import type { RunStarter } from "../run-tools/run-facts.ts";
 import type { ModelTurnTrace } from "../tracing/turn-trace.ts";
 import type { WorkLogRun } from "../work-log/work-log-entries.ts";
 import type { InboxEvent } from "./inbox.ts";
@@ -27,8 +29,13 @@ export interface ModelTurnKind<Failure, Requirements> {
   readonly trustLevel: TrustLevel;
   readonly ownerWords?: string | undefined;
   readonly approvals?: TurnApprovals;
+  readonly startedBy?: RunStarter;
   readonly runWithoutOwnerWords?: true;
   readonly needsTextReply?: boolean;
+  readonly textAfterSteps?: (
+    text: string,
+    steps: readonly ModelMessage[]
+  ) => string;
   readonly handOver?: HandOver;
   readonly traceOf: (model: ModelTraceInput) => ModelTurnTrace;
   readonly restartSection?: string;
@@ -51,3 +58,15 @@ export interface ModelTurn<Failure, Requirements> {
   readonly session: TurnSession;
   readonly kind: ModelTurnKind<Failure, Requirements>;
 }
+
+export const starterOf = <Failure, Requirements>({
+  startedBy,
+  task,
+}: ModelTurnKind<Failure, Requirements>) =>
+  startedBy ?? factsOfTurn[task].startedBy;
+
+export const textOfKind = <Failure, Requirements>(
+  { textAfterSteps }: ModelTurnKind<Failure, Requirements>,
+  text: string,
+  steps: readonly ModelMessage[]
+) => textAfterSteps?.(text, steps) ?? text;

@@ -43,6 +43,7 @@ import {
 import { receiptRowOf } from "./receipt-row.ts";
 import { conversationTools, sideSessionTools } from "./session-tools.ts";
 import { keptRunBlockOr, newRunBlock } from "./side-session-run-block.ts";
+import type { QuotedChat } from "./side-session-run-block.ts";
 import type { SideSessionTools } from "./side-session-tools.ts";
 import {
   recordedOwnTrustLevelOf,
@@ -185,8 +186,10 @@ const conversationRequest = Effect.fnUntraced(function* conversationRequest({
   });
 });
 
-const sideSessionRequest: typeof conversationRequest = Effect.fnUntraced(
-  function* sideSessionRequest({
+const sideSessionRequestWith = (
+  quotedChat: QuotedChat
+): typeof conversationRequest =>
+  Effect.fnUntraced(function* sideSessionRequest({
     eventId,
     behavior,
     tools,
@@ -200,11 +203,13 @@ const sideSessionRequest: typeof conversationRequest = Effect.fnUntraced(
     const ownerContext = yield* ownerContextOf(behavior, {
       identity: yield* identityWithoutOffer,
       onboarding: [],
+      outsideRoutineText:
+        quotedChat === "every_message" ? "marked" : "left_out",
     });
     const block = yield* keptRunBlockOr(
       eventId,
       trustLevel,
-      newRunBlock(behavior, situation, situationSources)
+      newRunBlock({ behavior, situation, situationSources, quotedChat })
     );
     return sessionRequestOf({
       system: systemPrompt({ behavior, tools, instructions }),
@@ -217,8 +222,7 @@ const sideSessionRequest: typeof conversationRequest = Effect.fnUntraced(
       requestSourceConnections: block.sourceConnections,
       tail: [...withTurnContext(block.text, inputs), ...earlier],
     });
-  }
-);
+  });
 
 interface SentRun {
   readonly run: SideSessionRun;
@@ -242,6 +246,7 @@ interface SideSessionRun {
   readonly toolsFor: SideSessionTools;
   readonly marker: WriteBackMarker;
   readonly promptTrustLevel: TrustLevel;
+  readonly quotedChat?: QuotedChat;
 }
 
 const appendWriteBack = Effect.fnUntraced(function* appendWriteBack({
@@ -383,7 +388,7 @@ export const sideSession = (run: SideSessionRun): SideSession => ({
   toolsFor: run.toolsFor,
   kind: "SideSession",
   offeredTools: sideSessionTools,
-  request: sideSessionRequest,
+  request: sideSessionRequestWith(run.quotedChat ?? "every_message"),
   commit: (turn) => writeBackOf(run, turn),
   rememberFailureNotice: (eventId, text) =>
     failureNoticeWriteBackOf(run, eventId, text),

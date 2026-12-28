@@ -2325,6 +2325,26 @@
       ],
       "roots": ["apps/launch-video"],
       "docs": []
+    },
+    {
+      "id": "first-look",
+      "purpose": [
+        "The first look (decision 0169): one read-only run after the first connect of a service, with at most two things and at most one Proposal.",
+        "planFirstLook sets the one-time FirstLook Schedule in the transaction of McpConnectionAdded, and a second first connect joins it.",
+        "handleFiredFirstLook runs it as a Side Session, and withUnreadServicesTold adds the code sentence about a service with no successful read.",
+        "firstLookSession keeps the report as an untrusted File and writes only a code sentence in the Conversation, so the next Turn starts trusted.",
+        "endFirstLook is the one end of each look, also a failed or empty one: it writes FirstLookEnded with the services and the outcome."
+      ],
+      "roots": [
+        "apps/agent/src/first-look",
+        "apps/agent/src/personal-agent/fired-first-look.ts",
+        "apps/agent/control/mcp-flow/fake-first-look.ts",
+        "apps/agent/control/mcp-flow/flow-first-look.ts"
+      ],
+      "docs": [
+        "docs/decisions/0169-the-first-look-is-a-read-only-run-that-answers-the-connect-tap.md",
+        "docs/areas/mcp-connections.md"
+      ]
     }
   ]
 }

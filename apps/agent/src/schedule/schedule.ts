@@ -141,6 +141,9 @@ const requestKeyActionOf = (action: ScheduleAction) => {
     case "PlannedJob": {
       return { plannedJob: action.plannedJobId };
     }
+    case "FirstLook": {
+      return { firstLook: action.catalogIds };
+    }
     default: {
       return action satisfies never;
     }

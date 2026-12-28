@@ -3,6 +3,8 @@ import { Effect } from "effect";
 
 import { defaultBehaviorConfig } from "../behavior/behavior-config.ts";
 import { Channel } from "../channels/channel.ts";
+import { isConnectedOrWasBefore } from "../first-look/first-look-schedule.ts";
+import { firstLookPromise } from "../first-look/first-look-text.ts";
 import { mcpEntryOf } from "../mcp/mcp-catalog.ts";
 import type { McpCatalogEntry } from "../mcp/mcp-catalog.ts";
 import { connectDataNoticeOf } from "../mcp/mcp-connect-notice.ts";
@@ -94,7 +96,9 @@ export const sendConnectButtons = Effect.fnUntraced(
       }
       const sent = yield* channel.sendOwnerProofLink({
         conversationId: destination.conversationId,
-        text: `${verb} ${name}`,
+        text: (yield* isConnectedOrWasBefore(catalogId))
+          ? `${verb} ${name}`
+          : `${verb} ${name}\n${firstLookPromise}`,
         label: `${verb} ${name}`,
         edgePath: connectEdgePath(catalogId, hub.routingId),
       });
