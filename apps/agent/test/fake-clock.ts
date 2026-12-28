@@ -70,7 +70,7 @@ const ringWhenDue = async (ownerId: string) => {
 };
 
 const ringDueAlarms = async () => {
-  const owners = await directoryOwnerIds();
+  const owners = (await unlessReset(directoryOwnerIds())) ?? [];
   await Promise.all(
     owners
       .filter(
