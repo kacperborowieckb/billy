@@ -79,6 +79,7 @@ Each preset is fixed text in code: a title, a voice, and a one-line sample.
 - Code writes the voice card (`voiceCard` in `onboarding/voice-card.ts`). Its text has the question "how should i sound?", one line for each voice with its title and sample, and the last line: say "shorter" or "more detail" any time. It has one button for each voice, with only the title, and no internal words.
 - The card is a Proposal with a card text ([proposals.md](proposals.md)). Each button has one action of `settings` with op `identity_preset`. The card is a value apart from the tool that sends it, so other code can send it too.
 - The tool `offer_voices` takes no input and sends the card under the reply. Only a main Conversation Turn has it. Its call class is `AlwaysAsk`, and nothing changes before a tap.
+- When the model writes its answer in the step of `offer_voices` and its last step has no text, code sends that answer, as for `make_proposal` ([proposals.md](proposals.md)).
 
 ### Onboarding offer
 

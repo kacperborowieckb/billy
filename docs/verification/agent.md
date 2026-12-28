@@ -1356,7 +1356,7 @@ What the tests prove now:
 - Identity Preset (`test/identity-preset.test.ts`, `test/unit/system-prompt.test.ts`, `test/proposal-actions.test.ts`, `test/approval-requests.test.ts`, decision [0167](../decisions/0167-four-voices-and-a-separate-detail-level.md)):
   - the unit tests check that the Owner Context Block holds the title, voice, and sample of the active preset only, that it says that no Identity is picked only when the offer is due, and that the system prompt holds the voice, change, and offer rules.
   - With a scripted model, a first Turn gets the not-picked line and the `friendly` voice.
-  - `offer_voices` sends the voice card with its exact text and the buttons `Friendly`, `Professional`, `Motivating`, and `Witty` only. A tap on each button stores that voice, and no message holds an internal word. The next Turn has no line, also after the offer is expired, rejected, or withdrawn.
+  - `offer_voices` sends the voice card with its exact text and the buttons `Friendly`, `Professional`, `Motivating`, and `Witty` only. A tap on each button stores that voice, and no message holds an internal word. The text that the model writes beside the card reaches the Owner when the last step is empty. The next Turn has no line, also after the offer is expired, rejected, or withdrawn.
   - A Proposal with another action keeps the line.
   - A tap and a direct call of `settings` with op `identity_preset` store the preset, and the next Owner Context Block holds its voice.
   - A stored `friendly` stops the line.
