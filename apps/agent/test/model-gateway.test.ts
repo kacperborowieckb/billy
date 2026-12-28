@@ -107,7 +107,7 @@ describe("Model Gateway transport", () => {
     const provider = aiGatewayModelProvider(
       {
         url: "https://api.cloudflare.com/client/v4/accounts/account-1/ai/v1",
-        gatewayId: "assistant",
+        gatewayId: "default",
         routes: {
           primary: {
             format: "openai",
@@ -177,7 +177,7 @@ describe("Model Gateway transport", () => {
       "https://api.cloudflare.com/client/v4/accounts/account-1/ai/v1/chat/completions"
     );
     expect(request?.headers.get("Authorization")).toBe("Bearer gateway-token");
-    expect(request?.headers.get("cf-aig-gateway-id")).toBe("assistant");
+    expect(request?.headers.get("cf-aig-gateway-id")).toBe("default");
     expect(request?.headers.get("cf-aig-metadata")).toBe(
       JSON.stringify({ ownerId: "owner-7" })
     );
@@ -218,7 +218,7 @@ describe("Model Gateway transport", () => {
           aiGatewayModelProvider(
             {
               url: "https://gateway.example/compat",
-              gatewayId: "assistant",
+              gatewayId: "default",
               routes: openAiRoutes,
               fetch: recordingFetch,
             },
@@ -268,7 +268,7 @@ describe("Model Gateway transport", () => {
     const provider = aiGatewayModelProvider(
       {
         url: "https://api.cloudflare.com/client/v4/accounts/account-1/ai/v1",
-        gatewayId: "assistant",
+        gatewayId: "default",
         routes: {
           ...env.MODEL_ROUTES,
           primary: claude,
@@ -302,7 +302,7 @@ describe("Model Gateway transport", () => {
     );
     expect(request?.headers.get("Authorization")).toBe("Bearer gateway-token");
     expect(request?.headers.has("x-api-key")).toBe(false);
-    expect(request?.headers.get("cf-aig-gateway-id")).toBe("assistant");
+    expect(request?.headers.get("cf-aig-gateway-id")).toBe("default");
     expect(request?.headers.get("cf-aig-no-wholesale")).toBe("true");
     expect(request?.headers.get("cf-aig-skip-cache")).toBe("true");
     expect(request?.headers.has("x-session-affinity")).toBe(true);
@@ -336,7 +336,7 @@ describe("Model Gateway transport", () => {
     const provider = aiGatewayModelProvider(
       {
         url: "https://api.cloudflare.com/client/v4/accounts/account-1/ai/v1",
-        gatewayId: "assistant",
+        gatewayId: "default",
         routes: env.MODEL_ROUTES,
         fetch: recordingFetch,
       },
@@ -376,7 +376,7 @@ describe("Model Gateway transport", () => {
     const provider = aiGatewayModelProvider(
       {
         url: "https://api.cloudflare.com/client/v4/accounts/account-1/ai/v1",
-        gatewayId: "assistant",
+        gatewayId: "default",
         routes: { ...env.MODEL_ROUTES, primary },
         fetch: (input: RequestInfo | URL, init?: RequestInit) => {
           requests.push(new Request(input, init));
@@ -527,7 +527,7 @@ describe("Model Gateway transport", () => {
     const provider = aiGatewayModelProvider(
       {
         url: "https://api.cloudflare.com/client/v4/accounts/account-1/ai/v1",
-        gatewayId: "assistant",
+        gatewayId: "default",
         routes: {
           ...env.MODEL_ROUTES,
           primary: {
@@ -653,7 +653,7 @@ describe("Model Gateway transport", () => {
 
   it("blocks the Unified Billing fallback when the billing mode is BYOK", () => {
     const headers = aiGatewayHeaders(
-      "assistant",
+      "default",
       { token: "gateway-token", billing: "byok" },
       {
         ownerId: OwnerIdSchema.make("owner-7"),
@@ -693,7 +693,7 @@ describe("Model Gateway transport", () => {
               aiGatewayModelProvider(
                 {
                   url: "https://gateway.example/compat",
-                  gatewayId: "assistant",
+                  gatewayId: "default",
                   routes: openAiRoutes,
                   fetch: (input, init) => {
                     requests.push(new Request(input, init));

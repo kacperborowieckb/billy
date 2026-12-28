@@ -45,4 +45,4 @@ The repository owner's production Instance exists and is in use. Deploys stay th
 
 A merge does not deploy, so the only check after a merge is `Verify` on `main`.
 
-When the repository owner asks for a deploy, follow [Deploy an Instance](../verification/agent.md#deploy-an-instance). It is the one deploy procedure. The deploy is done only when its last step, `pnpm control running-version`, prints the deployed commit. When it prints another commit or `unknown`, tell the repository owner and do not report the deploy as done.
+When the repository owner asks for a deploy, follow [Deploy an Instance](../verification/agent.md#deploy-an-instance). It is the one deploy procedure, and it uses `./billy setup`. Never run a plain `wrangler deploy` for an Instance: it replaces the settings of the Operator. The deploy is done only when setup says "Billy is updated" or "Billy is up to date". When it stops with a different text, tell the repository owner and do not report the deploy as done.

@@ -10,7 +10,7 @@ import { agentRoot } from "./workspace.ts";
 
 const durableObjectState = nodePath.join(
   agentRoot,
-  ".wrangler/state/v3/do/assistant-agent-PersonalAgent"
+  ".wrangler/state/v3/do/billy-agent-PersonalAgent"
 );
 
 export class LocalOwnerNotFound extends Data.TaggedError("LocalOwnerNotFound")<{
