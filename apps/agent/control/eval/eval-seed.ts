@@ -20,12 +20,12 @@ const pagesOf = (caseSeed: EvalCase["seed"]) => ({
 });
 
 export const evalSeedOf = (
-  { seed, identityNotPicked }: EvalCase,
+  { seed, newOwner }: EvalCase,
   label: OwnerLabel
 ): Omit<SeedRequest, "ownerId" | "conversationId"> => {
   const caseSeed = label === "A" ? seed : undefined;
   return {
-    ...(identityNotPicked === true
+    ...(newOwner === true
       ? {}
       : {
           identityPreset: caseSeed?.identityPreset ?? defaultIdentityPreset,

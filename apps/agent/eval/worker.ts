@@ -10,6 +10,8 @@ import { OwnerIdSchema } from "../src/owner-id.ts";
 import { eventsOfThisWeek } from "./eval-calendar.ts";
 import {
   BackgroundRunRequestSchema,
+  connectableServices,
+  ConnectRequestSchema,
   evalRoutes,
   ForgetJobsRequestSchema,
   JudgeRequestSchema,
@@ -17,7 +19,15 @@ import {
   ReviewEvalRequestSchema,
   SeedRequestSchema,
 } from "./eval-contract.ts";
-import type { SeedRequest } from "./eval-contract.ts";
+import type {
+  ConnectableService,
+  ConnectRequest,
+  ConnectResponse,
+  SeedCalendarEvent,
+  SeedGmailThreads,
+  SeedNotionPage,
+  SeedRequest,
+} from "./eval-contract.ts";
 import { jobInstancesLeft } from "./eval-job-instances.ts";
 import { judgeExchanges } from "./eval-judge.ts";
 import type { EvalMcpHub } from "./eval-mcp-hub.ts";
@@ -67,34 +77,89 @@ const addEvalConnection = (env: Env, ownerId: string, catalogId: string) =>
     )
   );
 
-const connectSeededServices = Effect.fnUntraced(function* connectSeededServices(
+const catalogIdOf: Readonly<Record<ConnectableService, string>> = {
+  notion: notionCatalogEntry.catalogId,
+  gmail: gmailCatalogEntry.catalogId,
+  calendar: calendarCatalogEntry.catalogId,
+};
+
+interface ServiceContents {
+  readonly timeZone: string | undefined;
+  readonly notionPages?: readonly SeedNotionPage[] | undefined;
+  readonly gmailThreads?: SeedGmailThreads | undefined;
+  readonly calendarEvents?: readonly SeedCalendarEvent[] | undefined;
+}
+
+const fillServices = Effect.fnUntraced(function* fillServices(
   env: Env,
-  { ownerId, timeZone, notionPages, gmailThreads, calendarEvents }: SeedRequest
+  ownerId: string,
+  { timeZone, notionPages, gmailThreads, calendarEvents }: ServiceContents
 ) {
   const hub = evalMcpHubFor(env, ownerId);
-  if (notionPages !== undefined) {
-    yield* Effect.tryPromise(async () => {
+  const now = yield* DateTime.now;
+  yield* Effect.tryPromise(async () => {
+    if (notionPages !== undefined) {
       await hub.useNotionPages(notionPages);
-    });
-    yield* addEvalConnection(env, ownerId, notionCatalogEntry.catalogId);
-  }
-  if (gmailThreads !== undefined) {
-    yield* Effect.tryPromise(async () => {
+    }
+    if (gmailThreads !== undefined) {
       await hub.useGmailThreads(gmailThreads);
-    });
-    yield* addEvalConnection(env, ownerId, gmailCatalogEntry.catalogId);
-  }
-  if (calendarEvents !== undefined) {
-    const events = eventsOfThisWeek(
-      calendarEvents,
-      timeZone,
-      yield* DateTime.now
+    }
+    if (calendarEvents !== undefined) {
+      await hub.useCalendarEvents(
+        eventsOfThisWeek(calendarEvents, timeZone, now)
+      );
+    }
+  });
+});
+
+const connectSeededServices = Effect.fnUntraced(function* connectSeededServices(
+  env: Env,
+  seed: SeedRequest
+) {
+  yield* fillServices(env, seed.ownerId, { ...seed, timeZone: seed.timeZone });
+  const seeded = {
+    notion: seed.notionPages,
+    gmail: seed.gmailThreads,
+    calendar: seed.calendarEvents,
+  };
+  yield* Effect.forEach(
+    connectableServices.filter((service) => seeded[service] !== undefined),
+    (service) => addEvalConnection(env, seed.ownerId, catalogIdOf[service]),
+    { discard: true }
+  );
+});
+
+const emptyContentsOf = {
+  notion: { notionPages: [] },
+  gmail: { gmailThreads: [] },
+  calendar: { calendarEvents: [] },
+} satisfies Record<ConnectableService, Partial<ServiceContents>>;
+
+const connectDuringCase = Effect.fnUntraced(function* connectDuringCase(
+  env: Env,
+  { ownerId, connect }: ConnectRequest
+) {
+  const agent = yield* Effect.tryPromise(() =>
+    evalPersonalAgentFor(env, OwnerIdSchema.make(ownerId))
+  );
+  const { ownerSetup } = yield* Effect.tryPromise(() => agent.observe());
+  yield* fillServices(env, ownerId, {
+    ...("read" in connect ? emptyContentsOf[connect.service] : connect),
+    timeZone: ownerSetup.timeZone ?? undefined,
+  });
+  const hub = evalMcpHubFor(env, ownerId);
+  const catalogId = catalogIdOf[connect.service];
+  const outcome = yield* Effect.tryPromise(async () => {
+    await hub.setReadsFail(
+      catalogId,
+      "read" in connect && connect.read === "fails"
     );
-    yield* Effect.tryPromise(async () => {
-      await hub.useCalendarEvents(events);
-    });
-    yield* addEvalConnection(env, ownerId, calendarCatalogEntry.catalogId);
+    return await hub.connectAfterOwnerConsent(catalogId);
+  });
+  if (outcome !== "connected") {
+    return yield* new EvalConnectionNotAdded({ catalogId, outcome });
   }
+  return { catalogId } satisfies ConnectResponse;
 });
 
 const evalHandlers: Record<
@@ -131,6 +196,10 @@ const evalHandlers: Record<
           };
         })
       )
+    ),
+  [evalRoutes.connect]: (request, env) =>
+    readBody(request, ConnectRequestSchema).pipe(
+      Effect.flatMap((connection) => connectDuringCase(env, connection))
     ),
   [evalRoutes.forgetJobs]: (request, env) =>
     readBody(request, ForgetJobsRequestSchema).pipe(

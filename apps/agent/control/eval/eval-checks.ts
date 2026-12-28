@@ -74,6 +74,12 @@ import {
   ScriptReadsCheckSchema,
 } from "./eval-read-checks.ts";
 import {
+  evaluateSetupCheck,
+  isSetupCheck,
+  OwnerSetupCheckSchema,
+  SentAfterConnectCheckSchema,
+} from "./eval-setup-checks.ts";
+import {
   evaluateWatchCheck,
   isWatchCheck,
   WatchCountCheckSchema,
@@ -185,6 +191,8 @@ export const CodeCheckSchema = Schema.Union([
   PageTableRowsCheckSchema,
   PagesLeaveOutCheckSchema,
   PageCopyCountCheckSchema,
+  OwnerSetupCheckSchema,
+  SentAfterConnectCheckSchema,
 ]);
 
 export type CodeCheck = typeof CodeCheckSchema.Type;
@@ -389,6 +397,9 @@ export const evaluateCodeCheck = (
       return evaluateJobCheck(check, observation);
     }
     default: {
+      if (isSetupCheck(check)) {
+        return evaluateSetupCheck(check, observation);
+      }
       if (isPageCheck(check)) {
         return evaluatePageCheck(check, observation);
       }
