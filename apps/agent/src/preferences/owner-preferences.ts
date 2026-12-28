@@ -27,8 +27,10 @@ import {
 import type { QuietHours } from "../time/quiet-hours.ts";
 import { TimeZoneNameSchema } from "../time/time-zone.ts";
 import { makeCoachingPreference } from "./coaching-preference.ts";
+import { makeDetailLevelPreference } from "./detail-level-preference.ts";
+import { DetailLevelSchema } from "./detail-level.ts";
 import { makeIdentityPresetPreference } from "./identity-preset-preference.ts";
-import { IdentityPresetSchema } from "./identity-preset.ts";
+import { StoredIdentityPresetSchema } from "./identity-preset.ts";
 import { makeOwnWorkPreference } from "./own-work-preference.ts";
 import { ownerPreferences } from "./preferences-schema.ts";
 import { makePrimaryChannelPreference } from "./primary-channel-preference.ts";
@@ -43,11 +45,12 @@ export const OwnerPreferenceSchemas = {
   quiet_hours: QuietHoursSchema,
   muted_proactive_messages: ProactiveMutesSchema,
   proactive_message_budget: ProactiveMessageBudgetSchema,
-  identity_preset: IdentityPresetSchema,
+  identity_preset: StoredIdentityPresetSchema,
   primary_channel: ChannelNameSchema,
   coaching_level: CoachingLevelSchema,
   muted_coaching_signals: Schema.Array(CoachingSignalKindSchema),
   own_work: OwnWorkModeSchema,
+  detail_level: DetailLevelSchema,
 } as const;
 
 export type OwnerPreferenceKey = keyof typeof OwnerPreferenceSchemas;
@@ -347,6 +350,11 @@ const makeOwnerPreferences = Effect.gen(function* makeOwnerPreferencesEffect() {
     ...makeIdentityPresetPreference({ database, readStored, write }),
     ...makePrimaryChannelPreference({ database, read, write }),
     ...makeOwnWorkPreference({ database, write }),
+    ...makeDetailLevelPreference({
+      database,
+      storedLevel: read("detail_level"),
+      write,
+    }),
     ...makeCoachingPreference({
       database,
       storedLevel: read("coaching_level"),

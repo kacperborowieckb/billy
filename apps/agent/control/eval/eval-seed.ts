@@ -19,17 +19,22 @@ const pagesOf = (caseSeed: EvalCase["seed"]) => ({
   pages: caseSeed?.pages ?? [],
 });
 
+const identityOf = (caseSeed: EvalCase["seed"], newOwner: boolean) => ({
+  ...(newOwner
+    ? {}
+    : { identityPreset: caseSeed?.identityPreset ?? defaultIdentityPreset }),
+  ...(caseSeed?.detailLevel === undefined
+    ? {}
+    : { detailLevel: caseSeed.detailLevel }),
+});
+
 export const evalSeedOf = (
   { seed, newOwner }: EvalCase,
   label: OwnerLabel
 ): Omit<SeedRequest, "ownerId" | "conversationId"> => {
   const caseSeed = label === "A" ? seed : undefined;
   return {
-    ...(newOwner === true
-      ? {}
-      : {
-          identityPreset: caseSeed?.identityPreset ?? defaultIdentityPreset,
-        }),
+    ...identityOf(caseSeed, newOwner === true),
     ...(caseSeed?.timeZone === undefined
       ? {}
       : { timeZone: caseSeed.timeZone }),

@@ -31,6 +31,7 @@ export const undoPutBackWords = [
   "Identity Preset put back",
   "Mute put back",
   "Own work put back",
+  "Detail Level put back",
   "Style rules put back",
   "Routine removed",
   "Routine put back",
@@ -53,6 +54,7 @@ const putBackWordsOfPreference = {
   identity_preset: "Identity Preset put back",
   muted_proactive_messages: "Mute put back",
   own_work: "Own work put back",
+  detail_level: "Detail Level put back",
 } as const;
 
 const putBackWordsOfEntryChange = {

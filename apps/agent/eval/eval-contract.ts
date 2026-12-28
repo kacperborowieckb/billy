@@ -32,6 +32,7 @@ import {
   profileEntrySources,
   reviewJobs,
 } from "../src/personal-agent/storage-values.ts";
+import { DetailLevelSchema } from "../src/preferences/detail-level.ts";
 import { IdentityPresetSchema } from "../src/preferences/identity-preset.ts";
 import { quietLookResults } from "../src/quiet-look/quiet-look-values.ts";
 import { reminderCheckResults } from "../src/reminder-check/reminder-check-values.ts";
@@ -310,6 +311,7 @@ export const SeedRequestSchema = Schema.Struct({
   conversationId: NonEmptyString,
   timeZone: Schema.optionalKey(NonEmptyString),
   identityPreset: Schema.optionalKey(IdentityPresetSchema),
+  detailLevel: Schema.optionalKey(DetailLevelSchema),
   quietHoursAwayFromNow: Schema.optionalKey(Schema.Boolean),
   onboardingDone: Schema.optionalKey(Schema.Boolean),
   notes: Schema.Array(SeedNoteSchema),

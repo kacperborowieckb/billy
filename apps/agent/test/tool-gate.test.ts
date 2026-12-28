@@ -622,7 +622,7 @@ describe("The gate by the kind of a write", () => {
         end: "07:00",
       }),
       budget: classOf("settings", { op: "message_budget", sends: 2 }),
-      preset: classOf("settings", { op: "identity_preset", preset: "cheeky" }),
+      preset: classOf("settings", { op: "identity_preset", preset: "witty" }),
       prompt: classOf("set_schedule", { action: runPrompt, ...due }),
       newPrompt: classOf("change_schedule", {
         scheduleId: "a",
@@ -737,7 +737,11 @@ const localChanges: Readonly<Record<string, readonly LocalChange[]>> = {
       reversal: "RestorePreference",
     },
     {
-      input: { op: "identity_preset", preset: "cheeky" },
+      input: { op: "identity_preset", preset: "witty" },
+      reversal: "RestorePreference",
+    },
+    {
+      input: { op: "detail_level", detailLevel: "brief" },
       reversal: "RestorePreference",
     },
     { input: { op: "mutes", action: "mute" }, reversal: "RestorePreference" },
@@ -865,7 +869,7 @@ const readTools = [
 ];
 
 const toolsWithNoLocalChange = new Set(
-  [...readTools, "make_proposal"].filter(
+  [...readTools, "make_proposal", "offer_voices"].filter(
     (toolName) => !Object.hasOwn(localChanges, toolName)
   )
 );

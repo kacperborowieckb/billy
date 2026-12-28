@@ -44,6 +44,8 @@ const budgetIsSpentAt = (isoInstant: string, spent: readonly SpentCost[]) => {
         changeCoachingMutes: () => Effect.die("not used"),
         ownWork: Effect.die("not used"),
         setOwnWork: () => Effect.die("not used"),
+        detailLevel: Effect.die("not used"),
+        setDetailLevel: () => Effect.die("not used"),
       })
     ),
     Layer.succeed(UsageLedger, {

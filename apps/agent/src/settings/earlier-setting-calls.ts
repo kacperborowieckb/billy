@@ -1,6 +1,10 @@
 import type { ModelMessage } from "ai";
-import { Predicate } from "effect";
+import { Option, Predicate, Schema } from "effect";
 
+import {
+  EarlierIdentityPresetSchema,
+  presetOfEarlierPreset,
+} from "../preferences/identity-preset.ts";
 import { settingsToolName } from "./settings-names.ts";
 import type { SettingOp } from "./settings-names.ts";
 
@@ -15,25 +19,44 @@ const opOfEarlierTool: ReadonlyMap<string, SettingOp> = new Map([
 export const currentToolNameOf = (toolName: string) =>
   opOfEarlierTool.has(toolName) ? settingsToolName : toolName;
 
+const decodeEarlierPresetInput = Schema.decodeUnknownOption(
+  Schema.Struct({
+    op: Schema.Literal("identity_preset" satisfies SettingOp),
+    preset: EarlierIdentityPresetSchema,
+  })
+);
+
+const withCurrentPreset = (input: unknown) =>
+  decodeEarlierPresetInput(input).pipe(
+    Option.map(({ op, preset }): unknown => ({
+      op,
+      preset: presetOfEarlierPreset[preset],
+    })),
+    Option.getOrElse(() => input)
+  );
+
 export const currentInputOf = (toolName: string, input: unknown) => {
+  if (toolName === settingsToolName) {
+    return withCurrentPreset(input);
+  }
   const op = opOfEarlierTool.get(toolName);
   return op === undefined
     ? input
-    : { op, ...(Predicate.isObject(input) ? input : {}) };
+    : withCurrentPreset({
+        op,
+        ...(Predicate.isObject(input) ? input : {}),
+      });
 };
 
 export const withCurrentCall = <
   Stored extends { readonly toolName: string; readonly frozenInput: unknown },
 >(
   stored: Stored
-): Stored =>
-  opOfEarlierTool.has(stored.toolName)
-    ? {
-        ...stored,
-        toolName: currentToolNameOf(stored.toolName),
-        frozenInput: currentInputOf(stored.toolName, stored.frozenInput),
-      }
-    : stored;
+): Stored => ({
+  ...stored,
+  toolName: currentToolNameOf(stored.toolName),
+  frozenInput: currentInputOf(stored.toolName, stored.frozenInput),
+});
 
 type AssistantPart = Exclude<
   Extract<ModelMessage, { readonly role: "assistant" }>["content"],

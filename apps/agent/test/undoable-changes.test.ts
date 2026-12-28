@@ -213,7 +213,7 @@ describe(
             },
             {
               tool: settingsToolName,
-              input: { op: "identity_preset", preset: "cheeky" },
+              input: { op: "identity_preset", preset: "witty" },
             },
             {
               tool: setScheduleToolName,
@@ -244,7 +244,7 @@ describe(
           'I marked "Task 1" as done.',
           "I set your quiet hours to 00:00-23:59.",
           "I set my limit to 0 messages a day.",
-          "I could not change how I sound to Cheeky.",
+          "I could not change how I sound to Witty.",
           "I could not set the planned task for Thu 09:00.",
           "I could not change what I know about you."
         ),

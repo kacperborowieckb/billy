@@ -1,6 +1,7 @@
 import { Schema } from "effect";
 
 import { briefFields } from "./brief-setting.ts";
+import { detailLevelFields } from "./detail-level-setting.ts";
 import { identityPresetFields } from "./identity-preset-setting.ts";
 import { messageBudgetFields } from "./message-budget-setting.ts";
 import { mutesFields } from "./mutes-setting.ts";
@@ -14,6 +15,7 @@ const valueFields = {
   ...quietHoursFields,
   ...messageBudgetFields,
   ...identityPresetFields,
+  ...detailLevelFields,
   ...mutesFields,
   ...ownWorkFields,
   ...briefFields,
@@ -27,6 +29,7 @@ const everyFieldRefused = {
   end: refused,
   sends: refused,
   preset: refused,
+  detailLevel: refused,
   action: refused,
   scope: refused,
   openLoopIds: refused,
@@ -61,6 +64,11 @@ export const SettingsInputSchema = Schema.Union([
     ...identityPresetFields,
   }),
   Schema.Struct({
+    op: Schema.Literal("detail_level"),
+    ...everyFieldRefused,
+    ...detailLevelFields,
+  }),
+  Schema.Struct({
     op: Schema.Literal("mutes"),
     ...everyFieldRefused,
     ...mutesFields,
@@ -84,5 +92,6 @@ export const ShownSettingsInputSchema = Schema.Struct({
   ...valueFields,
   timeZone: Schema.optionalKey(timeZoneFields.timeZone),
   preset: Schema.optionalKey(identityPresetFields.preset),
+  detailLevel: Schema.optionalKey(detailLevelFields.detailLevel),
   action: Schema.optionalKey(mutesFields.action),
 });

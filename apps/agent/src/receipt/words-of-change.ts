@@ -20,6 +20,7 @@ export const spokenChangeOfWords: Readonly<Record<ChangeWords, SpokenChange>> =
       "how many messages I send you a day"
     ),
     "change to the Identity Preset": spokenChange("change", "how I sound"),
+    "change to the Detail Level": spokenChange("change", "how much I say"),
     "change to coaching": spokenChange("change", "how I coach you"),
     "change to a mute": spokenChange("change", "what I write to you about"),
     "change to the pause of your own work": spokenChange(

@@ -239,7 +239,7 @@ describe("onboarding answers", () => {
       { callTool: settingsToolName, input: { op: "message_budget", sends: 5 } },
       {
         callTool: settingsToolName,
-        input: { op: "identity_preset", preset: "sharp" },
+        input: { op: "identity_preset", preset: "professional" },
       },
       endTopic("rhythm", "answered"),
       { say: "Saved" },

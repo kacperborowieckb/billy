@@ -107,6 +107,7 @@ export const ownerPreferenceKeys = [
   "coaching_level",
   "muted_coaching_signals",
   "own_work",
+  "detail_level",
 ] as const;
 
 export const ownerPreferenceSources = ["owner", "guess", "connection"] as const;

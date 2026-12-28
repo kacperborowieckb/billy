@@ -7,6 +7,7 @@ export const settingOps = [
   "quiet_hours",
   "message_budget",
   "identity_preset",
+  "detail_level",
   "mutes",
   "own_work",
   "brief",
