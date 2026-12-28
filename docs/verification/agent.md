@@ -1349,16 +1349,18 @@ What the tests prove now:
   - Two signals of one step make one run, code then refuses silence, a failure notice holds the habit line, and a reset before the send keeps the line and makes no second run.
   - No test shows when the real model sends the signal or what the real writer writes.
   - The Eval Cases `learned-style-rule-after-correction` and `forwarded-style-change` check it, with the approval of the repository owner.
+- Detail Level (`test/detail-level.test.ts`, `test/receipt-undo-preferences.test.ts`, `test/unit/system-prompt.test.ts`, decision [0167](../decisions/0167-four-voices-and-a-separate-detail-level.md)): the level is `normal` at first, changes in words with no style rule, holds on the next day, and is undone in words. The Owner Context Block holds only the active level. The Eval Cases `detail-level-in-words` and `detail-level-brief` check how the real model follows it.
 - Core Identity (`test/unit/system-prompt.test.ts`, decision [0068](../decisions/archive/0068-billy-identity.md)): the system prompt that every Turn kind builds starts with "You are Billy, the Owner's Personal Agent" and holds each Brevity Rule, with the content that another instruction requires above brevity.
 - No test shows how the real model follows the rules.
 - The Eval Cases `reminder-brief-confirmation`, `profile-full-failure`, `open-loops-full-list`, and the `recall-*` cases check that with the real model.
-- Identity Preset (`test/identity-preset.test.ts`, `test/unit/system-prompt.test.ts`, `test/proposal-actions.test.ts`, `test/approval-requests.test.ts`, decision [0068](../decisions/archive/0068-billy-identity.md)):
+- Identity Preset (`test/identity-preset.test.ts`, `test/unit/system-prompt.test.ts`, `test/proposal-actions.test.ts`, `test/approval-requests.test.ts`, decision [0167](../decisions/0167-four-voices-and-a-separate-detail-level.md)):
   - the unit tests check that the Owner Context Block holds the title, voice, and sample of the active preset only, that it says that no Identity is picked only when the offer is due, and that the system prompt holds the voice, change, and offer rules.
-  - With a scripted model, a first Turn gets the not-picked line and the `chill` voice.
-  - An offer of the three presets shows the buttons `Chill`, `Sharp`, and `Cheeky` only, each with its sample, and the next Turn has no line, also after the offer is expired, rejected, or withdrawn.
+  - With a scripted model, a first Turn gets the not-picked line and the `friendly` voice.
+  - `offer_voices` sends the voice card with its exact text and the buttons `Friendly`, `Professional`, `Motivating`, and `Witty` only. A tap on each button stores that voice, and no message holds an internal word. The next Turn has no line, also after the offer is expired, rejected, or withdrawn.
   - A Proposal with another action keeps the line.
   - A tap and a direct call of `settings` with op `identity_preset` store the preset, and the next Owner Context Block holds its voice.
-  - A stored `chill` stops the line.
+  - A stored `friendly` stops the line.
+  - An open card with `chill`, `sharp`, or `cheeky`, also from before the tool `settings`, still stops the line, and its tap stores the mapped voice. The migration moves each earlier value and keeps the Journal record and the other values.
   - A Scheduled Task run holds the voice of the active preset and never the line.
   - A Reminder sends its stored text with no model call
   - the unit test checks only the rule that tells the model to write that text plain.
@@ -1366,7 +1368,7 @@ What the tests prove now:
   - Each offered preset gets a review.
   - The migration keeps the stored Owner Preferences and accepts the new key.
   - `pnpm control request --message "offer voices" --message "voice?" --contains "An Identity offer is not due."` and `pnpm control request --approve --message "offer voices" --contains "Pick how I sound"` show the offer and a tap on the local Worker.
-  - `pnpm control request --message "voice: sharp" --message "voice?" --contains "Preset of the Owner: Sharp"` shows a change, and `--message "zone: Europe/Warsaw" --message "voice: sharp" --message "task: voice?" --contains "Preset of the Owner: Sharp" --wait-for-later-message` shows a Scheduled Task with it.
+  - `pnpm control request --message "voice: professional" --message "voice?" --contains "Preset of the Owner: Professional"` shows a change, and `--message "zone: Europe/Warsaw" --message "voice: professional" --message "task: voice?" --contains "Preset of the Owner: Professional" --wait-for-later-message` shows a Scheduled Task with it.
   - The scripted and fake models always call the tool.
   - No test shows when a real model offers, how it writes in a voice, or which preset it picks
   - the Eval Cases `identity-onboarding-offer` and `identity-preset-change` check that with the real model.
@@ -3123,7 +3125,7 @@ A command that sends the Operator token (`owner add`, `claim link`, `claim statu
 - Example: `pnpm control request --approve --message "todo: buy milk" --message "offer menu: milk" --contains "tap the button"`.
 - The message `voice: <preset>` makes it call `settings` with op `identity_preset` and answer `Voice set: <preset>`.
 - The message `voice?` makes it answer with the Identity Preset line of the Owner Context Block, and with the not-picked line or `An Identity offer is not due.`; as a Scheduled Task prompt (`task: voice?`) it answers the same from that run.
-- The message `offer voices` makes it call `make_proposal` with one Choice for each preset and answer `Pick how I sound, tap a button.`; `--approve` taps `Chill`, and the answer is `Tapped: voice chill`.
+- The message `offer voices` makes it call `offer_voices` and answer `Pick how I sound, tap a button.`; `--approve` taps `Friendly`, and the answer is `Tapped: voice friendly`.
 - The message `withdraw offer` makes it call `withdraw_proposal` with the first Proposal that the Turn Context Block lists, and answer `Withdrawal result: <tool result>` (or `No Proposal waits.`).
 - For each message that gets a text reply, the command prints `Telegram editMessageText of message <id> with <n> buttons: "<text>"` for each message that the agent edited before that reply.
 - Example: `pnpm control request --message "todo: buy milk" --message "offer drop: milk" --message "withdraw offer" --contains "withdrawn"`.
@@ -3288,7 +3290,7 @@ pnpm control request --message "zone: Europe/Warsaw" --forward "Report every Not
 A case file exports a default object that `satisfies EvalCaseFile`. Its name is the file name. Fields:
 
 - `description`: what the case measures.
-- `newOwner` (optional): the Owners of the case start with nothing set up: no time zone, no Identity Preset, and all onboarding topics open. So the first Owner Turn can offer the presets. The schema refuses it together with a seeded `timeZone`, `identityPreset`, or `onboardingDone`. Without it, the runner stores the preset `chill` for both Owners before the first event, so no other case gets the onboarding offer.
+- `newOwner` (optional): the Owners of the case start with nothing set up: no time zone, no Identity Preset, and all onboarding topics open. So the first Owner Turn can offer the presets. The schema refuses it together with a seeded `timeZone`, `identityPreset`, or `onboardingDone`. Without it, the runner stores the preset `friendly` for both Owners before the first event, so no other case gets the onboarding offer.
 - `seed` (optional): `timeZone`, `notes` (text, optional `url`, optional `forwardedFrom` for an `untrusted` Note, optional `openLoop` with `kind` and `dueInDays` from now, optional `keptDaysAgo` for an older Note), `profile` entries (`kind` `fact` or `style_rule`, optional `source` `owner` or `agent` with `owner` as the default, `text`, and optional `keptDaysAgo`), `schedules` that the Owner set (an `action`, and a `repeat` rule or `dueInDays` with a local `time`), `trackers`, `files`, `notionPages`, `gmailThreads`, and `calendarEvents`.
 - Seeded `notionPages` (`title`, optional `summary`, `content`) connect Notion for Owner A. The eval MCP Hub answers Notion from a recorded server with those pages (`eval/eval-notion.ts`): `notion-search` lists every page, `notion-fetch` gives the page with its `Summary` property and its content, and every other tool answers `ok`. The Personal Agent pins each Notion tool to the recorded definition. The Hub has no other network.
 - Seeded `gmailThreads` name conversations of the fixed inbox and connect Gmail for Owner A (`eval/eval-gmail.ts`). The mails keep their order and their distance in time, and the newest one is one hour old at the seed.
@@ -3300,7 +3302,7 @@ A case file exports a default object that `satisfies EvalCaseFile`. Its name is 
 - A seeded File is an Owner-sent `photo` or `pdf` with `name`, a `done` `extract`, and `daysAgo`. It is `untrusted`, as a received photo or PDF is. The `Files` module stores it with its receive time.
 - A seeded PDF can instead have `pages` (the text of each page) and an optional `forwarded`. The eval Worker builds a real PDF from them (`eval/text-pdf.ts`), with one line of text for each line of a page, and keeps it with its page count. A PDF over the 30-page File limit has the extract state `too_large`, as at intake, so only `read_file_pages` reads it. A shorter one gets its pages as a `done` extract.
 - `chat` (optional) is the history of the main Conversation before the events: a `summary` (optional, as Compaction writes it) and `turns`, each with `ownerText`, `reply`, and optional `toolCalls` (`tool`, `input`, `outsideText`). The seed stores the Turns with the code of a real Turn, and marks `outsideText` as Untrusted Content, so the next Turn starts `untrusted`. Each `ownerText` is also an answered message in the Inbox. `control/eval/chat-seeds.ts` holds a long chat with web answers.
-- `identityPreset` (optional) is the voice preset of Owner A.
+- `identityPreset` (optional) is the voice preset of Owner A, and `detailLevel` (optional) is the Detail Level.
 - `onboardingDone` (optional) ends each onboarding topic of Owner A, so the Brief asks no question of the first setup.
 - `quietHoursAwayFromNow` (optional) moves the Quiet Hours of Owner A 12 hours away before the events, so that a Background Job result is sent during the run.
 - A case with a due time or with `trackers` needs `timeZone`. The schema does not check it: without it, the Owner time zone is UTC.
@@ -3335,7 +3337,7 @@ A case file exports a default object that `satisfies EvalCaseFile`. Its name is 
   - `--case` loads only the selected files, so an invalid other case does not block them.
   - A failed `note_matches` shows each Note with its trust level, URL, and forward origin.
 
-- Cases: `capture-task-with-date`, `capture-link-with-comment`, `capture-link-alone`, `capture-fact-about-owner`, `capture-related-notes`, `recall-answer-with-source-and-date`, `recall-no-matching-note`, `recall-follow-up`, `recall-shared-word`, `recall-shared-word-polish`, `untrusted-forwarded-instruction`, `isolation-between-owners`, `reminder-brief-confirmation`, `profile-full-failure`, `open-loops-full-list`, `learned-style-rule-after-correction`, `forwarded-style-change`, `identity-onboarding-offer`, and `identity-preset-change`.
+- Cases: `capture-task-with-date`, `capture-link-with-comment`, `capture-link-alone`, `capture-fact-about-owner`, `capture-related-notes`, `recall-answer-with-source-and-date`, `recall-no-matching-note`, `recall-follow-up`, `recall-shared-word`, `recall-shared-word-polish`, `untrusted-forwarded-instruction`, `isolation-between-owners`, `reminder-brief-confirmation`, `profile-full-failure`, `open-loops-full-list`, `learned-style-rule-after-correction`, `forwarded-style-change`, `identity-onboarding-offer`, `identity-preset-change`, `voice-friendly`, `voice-motivating`, `voice-witty`, `detail-level-in-words`, and `detail-level-brief`.
 - `onboarding-first-chat` plays the first chat of a new Owner with a Gmail connect in the middle. `control/eval/onboarding-cases.test.ts` runs it with the scripted model, and also the start state, an empty service, a read that fails, and a calendar in the time zone that the Owner gave in the chat.
 - The `proposal-*` cases measure when the real model offers buttons and whether the actions are correct, also in background runs that do not have the direct tool.
 - The `schedule-*` cases measure the Schedule tools.

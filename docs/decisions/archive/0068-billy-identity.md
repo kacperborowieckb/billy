@@ -4,7 +4,7 @@ Status: superseded by the [Identity and voice area doc](../../areas/identity-and
 
 Date: 2026-12-01
 
-Partly superseded: [0070](0070-human-texting-voice.md) changes the "Voices" of the Identity Presets and adds Brevity Rules about punctuation. [0076](0076-style-writer.md) changes who writes the Learned Style Rules and when code lets Billy add one.
+Partly superseded: [0070](0070-human-texting-voice.md) changes the "Voices" of the Identity Presets and adds Brevity Rules about punctuation. [0076](0076-style-writer.md) changes who writes the Learned Style Rules and when code lets Billy add one. [0167](../0167-four-voices-and-a-separate-detail-level.md) changes the Identity Presets, lets code write the offer of the voices, and lets the Owner choose how much Billy says, so brevity is no longer the same for every Owner.
 
 Spec [#438](https://github.com/kacperborowieckb/billy/issues/438). Issue [#439](https://github.com/kacperborowieckb/billy/issues/439) builds the Core Identity and the Brevity Rules. [#440](https://github.com/kacperborowieckb/billy/issues/440) builds the Identity Preset. [#441](https://github.com/kacperborowieckb/billy/issues/441) builds the Learned Style Rules. It supersedes these rules. All other rules of the named records stay in force.
 

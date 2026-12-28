@@ -73,9 +73,9 @@ A Proactive Turn of a Schedule with `setBy: agent` has a fixed tool set that inc
 - A tool can give a second code line for an action when its Approval line does not show each value. `update_note` names the Notes that it links and unlinks. `set_schedule` names its Note and Open Loops and says when it sets a follow-up. A mute with no kind takes the kind of the Open Loops at the tap, and its line says so. The code line of `settings` with op `identity_preset` holds the sample of the preset ([0068](../decisions/archive/0068-billy-identity.md)).
 - A Choice with no action gets the code line "Nothing runs".
 - Code orders the actions of each Choice so that the calls to one Connection stand together, in the order of the first call to each Connection, before it stores them. The lines of two or more calls to one Connection stand under one header with the display name of the Connection, and with the date once when every timed line has the same local date ([0086](../decisions/0086-short-lines.md)).
-- **Undoable calls:** keep a Note, log Routine entries, edit a Note, close an Open Loop, set, change, or cancel a Schedule, add or remove a Profile fact, set the time zone, mute or unmute proactive messages, change the Quiet Hours or the Budget, and set the Identity Preset. The gate reads the same declaration ([0075](../decisions/archive/0075-write-classes.md)).
+- **Undoable calls:** keep a Note, log Routine entries, edit a Note, close an Open Loop, set, change, or cancel a Schedule, add or remove a Profile fact, set the time zone, mute or unmute proactive messages, change the Quiet Hours or the Budget, set the Identity Preset, and set the Detail Level. The gate reads the same declaration ([0075](../decisions/archive/0075-write-classes.md)).
 - An action is **quick** when its call is undoable and sends nothing outside. A service action is never quick.
-- When every action of every Choice is quick, the Proposal shows only its Choice buttons. Example: the offer of the three Identity Presets. Otherwise code adds Details, and a Proposal with a single Choice also gets Reject.
+- When every action of every Choice is quick, the Proposal shows only its Choice buttons. Example: a mute of a whole kind of Open Loops. Otherwise code adds Details, and a Proposal with a single Choice also gets Reject.
 - Button data holds only the Pending Approval id and the index of the Choice.
 - Expiry: the default expiry, or the shortest expiry of a tool of an action when that is shorter. Expiry and buttons come from the Choices that stay.
 
@@ -171,7 +171,7 @@ A Proposal gets no Auto-review, at any Trust Level and in any Turn kind: the tap
 - To cover a whole kind of Proactive Message, the agent offers it with a button and saves the default in the same Turn ([0019](../decisions/archive/0019-proactivity.md)).
 - The reason after `ask` in an `untrusted` Side Session tells the model to offer the change when the fix is clear. The reason after `refuse` tells the model to make no offer.
 - The shared system text names the buttons, both forms, a tap, the limit of one message, and `withdraw_proposal` with its input. How to fill a Choice, and that the related changes of one decision go in one Choice, is only in the description of `make_proposal`.
-- Identity onboarding: the model offers the three Identity Presets with `make_proposal` until a Proposal with a preset action exists ([0068](../decisions/archive/0068-billy-identity.md)).
+- The voice card: the model calls `offer_voices` until a Proposal with a preset action exists, and code writes the card. It is a code offer whose Choices name actions of another tool, `settings` ([Identity and voice](identity-and-voice.md#the-voice-card)).
 
 ## Known limits
 
