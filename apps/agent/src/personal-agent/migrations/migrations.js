@@ -163,6 +163,7 @@ import m0161 from "./20261227154938_known_overlord/migration.sql";
 import m0162 from "./20261227191330_form_codes/migration.sql";
 import m0163 from "./20261228173510_slippery_spot/migration.sql";
 import m0164 from "./20261228173514_identity_voices/migration.sql";
+import m0165 from "./20261228182109_first_look/migration.sql";
 
 export default {
   migrations: {
@@ -331,5 +332,6 @@ export default {
     "20261227191330_form_codes": m0162,
     "20261228173510_slippery_spot": m0163,
     "20261228173514_identity_voices": m0164,
+    "20261228182109_first_look": m0165,
   },
 };

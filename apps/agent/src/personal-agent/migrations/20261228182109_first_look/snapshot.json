@@ -2,7 +2,7 @@
   "version": "7",
   "dialect": "sqlite",
   "id": "0b0a6694-a40d-4c5b-a22e-2a7ac51c07a5",
-  "prevIds": ["d79e0ddc-9284-4fe6-8c02-76f17c36c2ac"],
+  "prevIds": ["7f8dd5ad-bab0-4213-92c1-faded6ffe548"],
   "ddl": [
     {
       "name": "inbox_events",
@@ -9895,7 +9895,7 @@
     {
       "table": "owner_preferences",
       "name": "owner_preferences_key_check",
-      "value": "\"key\" IN ('time_zone', 'quiet_hours', 'muted_proactive_messages', 'proactive_message_budget', 'identity_preset', 'primary_channel', 'coaching_level', 'muted_coaching_signals', 'own_work')",
+      "value": "\"key\" IN ('time_zone', 'quiet_hours', 'muted_proactive_messages', 'proactive_message_budget', 'identity_preset', 'primary_channel', 'coaching_level', 'muted_coaching_signals', 'own_work', 'detail_level')",
       "entityType": "checks"
     },
     {

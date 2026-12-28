@@ -214,6 +214,7 @@ describe("the first connect of a service", manyTurns, () => {
 
     await makeTheLookDue(ownerId);
     await theLookEnds(ownerId);
+    expect(lastPrompt()).toContain("The Detail Level of the Owner: ");
     await connect(ownerId, testMcpCatalogId, "completion-1");
     await makeTheLookDue(ownerId);
 
