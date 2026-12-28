@@ -38,6 +38,9 @@ Issue [#1291](https://github.com/kacperborowieckb/billy/issues/1291), part of th
 - With no known zone, Billy asks for the city in the first reply. It is the only question of that reply. The next reply ends the onboarding.
 - A goal of the first message that the model sets up only in a later Turn needs a tap, because the words of the Owner are not in that Turn. So the instructions tell the model to set up goals at once, also with no zone.
 - A reaction with no text to the first message counts as the reply with the second question.
+- After a stop of the Agent between the reply and the messages after it, the Connect buttons are not sent, or they come after the next reply. The Owner can ask to connect a service.
+- Only a guess moves one-time Reminders. When the zone of a Connect tap is wrong too, for example through a VPN, they stay at their instant when the Owner corrects the city.
+- A Reminder whose local time already passed in the new zone comes at once.
 - After an uncertain send, or a stop between the send and its record, the voice card is not sent again. The Owner can ask which voices Billy has.
 - A Reminder from before this change, a Planned Job, and an extra Brief keep their instant when a guess is replaced.
 - Only runs with the real model show that one Turn sets up each thing and that the reply is short.

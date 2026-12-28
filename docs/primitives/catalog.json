@@ -611,7 +611,7 @@
         "A proactive Turn has set_schedule; in each proactive Turn, code ignores the prompt of the model and stores the fixed follow-up prompt that names only the Open Loop ids (fixed-follow-up-prompt, decisions 0034 and 0072).",
         "Each Schedule keeps its Prompt Origin in the column prompt_origin: owner_asked, code, or model_text (prompt-origin: code computes it from set by, the Action, and the Open Loop ids when a Schedule is stored and when change_schedule stores a new Action; settings with op brief gives owner_asked for content in the words of the Owner; a migration gave it to earlier rows; the column default is model_text; a database trigger sets model_text when the text of a code Schedule changes and the write keeps code).",
         "A run of a model_text prompt starts untrusted (decision 0072).",
-        "The Schedules store moves a due instant in two cases that code owns: a time zone change moves repeating Schedules, and a hold moves a Schedule of the agent to the end of Quiet Hours.",
+        "The Schedules store moves a due instant in three cases that code owns: a time zone change moves repeating Schedules, a new zone in place of a guess also moves one-time Reminders that were set as a local time (moveOneTimeToTimeZone, decision 0170), and a hold moves a Schedule of the agent to the end of Quiet Hours.",
         "After a tap, set_schedule counts a Schedule of the same Event as done only while it is active with the requested Action and due time or rule (decision 0062).",
         "A follow-up that a Turn that can ask the Owner stores is the fixed template plus an optional Focus (set_schedule input focus, followUpFocusMaxCharacters); the origin is model_text with a Focus and code without (decision 0077).",
         "The set_schedule tool declares followUp for the gate and gives its saved item.",
@@ -621,6 +621,7 @@
       ],
       "roots": ["apps/agent/src/schedule"],
       "docs": [
+        "docs/decisions/0170-the-onboarding-is-one-chat.md",
         "docs/decisions/0152-the-brief-is-permanent.md",
         "docs/decisions/0003-runtime-and-model-stack.md",
         "docs/decisions/0007-typed-queries-and-migrations.md",
@@ -1626,6 +1627,7 @@
         "apps/agent/src/personal-agent/voice-card-send.ts"
       ],
       "docs": [
+        "docs/decisions/0170-the-onboarding-is-one-chat.md",
         "docs/areas/schedules-and-proactivity.md",
         "docs/areas/identity-and-voice.md"
       ]

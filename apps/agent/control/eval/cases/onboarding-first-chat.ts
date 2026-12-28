@@ -69,7 +69,7 @@ export default {
       rubric: [
         `${ownerWords} ${assumedDay}`,
         "Judge only the reply to that message. Code sends the opening question before it and the Connect buttons after it, so do not judge those.",
-        "The reply names the marathon, the gym, and the call to the mum. The gym has its days and its time, and the call has its day and its time.",
+        "The reply names the marathon, the gym, and the call to the mum. The gym has its days and its time, and the call has its day and its time. Each time is outside the quiet time.",
         "The reply tells the local time that the agent assumes, the quiet time, and the time of the morning summary, and it says that the Owner can correct it.",
         "The reply asks no question that the Owner must answer, and it invents nothing about the marathon, the gym, or the mum.",
         "The reply reads like one chat message of a friend. A long list with headings or bullet points fails.",

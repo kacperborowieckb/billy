@@ -44,7 +44,7 @@ const setUpLine = [
   `each goal to reach with ${goalPlanToolName} (op start),`,
   `each repeated habit with ${changeRoutineToolName} (op set_up),`,
   `and each thing to remember with ${setScheduleToolName} (SendText).`,
-  "This Owner has no goals, Routines, or Reminders yet, so list none first. Make all these calls at once, in one step.",
+  "A new Owner starts with no goals, Routines, or Reminders, so list none first, and set up again nothing that this chat already set up. Make all these calls at once, in one step.",
   "Never ask for a detail: when the Owner gave no day or time, pick one that fits a normal day, outside the quiet time.",
   "A thing to remember with no time gets a Reminder on the next morning that fits it.",
   "Set up only what the Owner named.",

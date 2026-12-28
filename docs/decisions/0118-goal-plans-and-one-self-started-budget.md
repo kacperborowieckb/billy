@@ -29,7 +29,7 @@ The current rules are in [Goals](../areas/goals.md) and in [Schedules and proact
 
 - The next Brief has one code line for each new plan, from the chat or from the night, with a Stop button. The line stays due until a Brief is sent.
 - When a goal looks reached, the Brief asks one time, with the buttons Done and Keep going. Code keeps the id of the evidence, so the same evidence does not ask twice, unless the goal or the meaning of "done" changed.
-- A Brief has one question. The order is: the onboarding topic, the goal, the Profile fact (chosen in this record).
+- A Brief has one question. The order is: the goal, the Profile fact (chosen in this record; [decision 0170](0170-the-onboarding-is-one-chat.md) removed the onboarding topic, which came first).
 
 ### 3. One Budget for the work that Billy starts
 
