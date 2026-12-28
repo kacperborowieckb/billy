@@ -165,6 +165,27 @@ const searchInSecond = callOf(
   secondTestMcpCatalogId
 );
 
+const offerThePackingPage = {
+  callTool: makeProposalToolName,
+  input: {
+    choices: [
+      {
+        name: "Make the packing page",
+        actions: [
+          {
+            tool: callMcpToolToolName,
+            input: {
+              connection: testMcpCatalogId,
+              tool: "create_page",
+              arguments: { title: "Packing for Lisbon" },
+            },
+          },
+        ],
+      },
+    ],
+  },
+};
+
 const report = "Your Trip plan says Lisbon in May.";
 
 const lastPrompt = () =>
@@ -336,6 +357,32 @@ describe("outside text in the chat before the connect", manyTurns, () => {
   });
 });
 
+describe("an open Proposal with outside text", manyTurns, () => {
+  it("stops no read of the first look, and the look does not get the text", async () => {
+    const { ownerId } = await newOwner();
+    await connect(ownerId, testMcpCatalogId);
+    scriptModel([search, offerThePackingPage, { say: report }]);
+    await makeTheLookDue(ownerId);
+    await theLookEnds(ownerId);
+    await runInDurableObject(await agentOf(ownerId), (_, state) =>
+      state.storage.sql.exec(
+        "UPDATE pending_approvals SET origin = json_remove(origin, '$.ofFirstLook')"
+      )
+    );
+    expect(
+      await rowsOf(ownerId, "SELECT state, trust_level FROM pending_approvals")
+    ).toEqual([{ state: "pending", trust_level: "untrusted" }]);
+    await connect(ownerId, secondTestMcpCatalogId);
+    scriptModel([searchInSecond, { say: "The second one has a Lisbon plan." }]);
+
+    await makeTheLookDue(ownerId);
+    await theLookEnds(ownerId, 2);
+
+    expect(sentTexts().at(-1)).toBe("The second one has a Lisbon plan.");
+    expect(lastPrompt()).not.toContain("Packing for Lisbon");
+  });
+});
+
 describe("a read that fails", manyTurns, () => {
   it("is told by code, and the text of the model about it is not sent", async () => {
     const { ownerId } = await newOwner();
@@ -382,26 +429,7 @@ describe("what a first look leaves behind", manyTurns, () => {
     scriptModel([
       search,
       callOf("create_page", { title: "Made by the look" }),
-      {
-        callTool: makeProposalToolName,
-        input: {
-          choices: [
-            {
-              name: "Make the packing page",
-              actions: [
-                {
-                  tool: callMcpToolToolName,
-                  input: {
-                    connection: testMcpCatalogId,
-                    tool: "create_page",
-                    arguments: { title: "Packing for Lisbon" },
-                  },
-                },
-              ],
-            },
-          ],
-        },
-      },
+      offerThePackingPage,
       { say: report },
     ]);
     await makeTheLookDue(ownerId);

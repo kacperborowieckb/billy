@@ -98,9 +98,21 @@ export const openApprovalsSection = Effect.gen(
   }
 );
 
-export const openProposalsSection = Effect.gen(
-  function* openProposalsSectionEffect() {
-    const open = yield* openApprovals;
-    return sectionOf(open.filter(isProposal), [openProposalsRule]);
-  }
+const openProposals = openApprovals.pipe(
+  Effect.map((open) => open.filter(isProposal))
+);
+
+const holdsNoOutsideText = (approval: PendingApproval) =>
+  approval.trustLevel === "owner" &&
+  !approval.fromFileText &&
+  !quotesOwnMarker(approval);
+
+export const openProposalsSection = openProposals.pipe(
+  Effect.map((open) => sectionOf(open, [openProposalsRule]))
+);
+
+export const openProposalsWithoutOutsideTextSection = openProposals.pipe(
+  Effect.map((open) =>
+    sectionOf(open.filter(holdsNoOutsideText), [openProposalsRule])
+  )
 );

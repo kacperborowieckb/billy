@@ -2111,6 +2111,7 @@ Decision [0036](../decisions/archive/0036-mcp-connections.md), ticket #249.
 - Decision [0169](../decisions/0169-the-first-look-is-a-read-only-run-that-answers-the-connect-tap.md), issue [#1290](https://github.com/kacperborowieckb/billy/issues/1290). `test/first-look.test.ts` uses the scripted model and the fake MCP server, and checks:
   - the first connect gives one report with no Owner message, and a repeated completion, a repeated fire, a restart after the send, and a new connect after a disconnect give no second one
   - two services that connect close together give one report, also when the second one connects while the look runs
+  - a forward and an open `untrusted` Proposal from before the connect stop no read of the look, and their text is not in its request
   - a failed read is told by code, and a failed model gives one notice
   - the look makes no write call, the next Turn starts `owner`, its request holds no text of the service, and it can read the report File
   - Quiet Hours do not hold the look, and the Owner Cost Limit gives one line and no model call

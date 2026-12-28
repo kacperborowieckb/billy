@@ -1,16 +1,23 @@
 import { Effect } from "effect";
 
+import type { SideSessionRunOrigin } from "../approval/approval-origin.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { withWorkLog } from "../work-log/work-log-run.ts";
 import type { ModelTurnKind } from "./model-turn-kind.ts";
-import { openProposalsSection } from "./open-approvals-section.ts";
+import {
+  openProposalsSection,
+  openProposalsWithoutOutsideTextSection,
+} from "./open-approvals-section.ts";
 import { unpreparedTurn } from "./turn-preparation.ts";
 import type { TurnPreparation } from "./turn-preparation.ts";
 
 const withOpenProposals = Effect.fnUntraced(function* withOpenProposals(
-  preparation: TurnPreparation
+  preparation: TurnPreparation,
+  { ofFirstLook }: SideSessionRunOrigin
 ) {
-  const openProposals = yield* openProposalsSection;
+  const openProposals = yield* ofFirstLook === true
+    ? openProposalsWithoutOutsideTextSection
+    : openProposalsSection;
   return {
     ...preparation,
     situation: [...preparation.situation, ...openProposals.situation],
@@ -40,6 +47,6 @@ export const preparationOf = Effect.fnUntraced(function* preparationOf<
       ? prepared
       : yield* withWorkLog(prepared, workLogRun, behavior);
   return approvals?._tag === "Propose"
-    ? yield* withOpenProposals(preparation)
+    ? yield* withOpenProposals(preparation, approvals.origin)
     : preparation;
 });

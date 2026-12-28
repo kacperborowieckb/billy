@@ -50,7 +50,7 @@ A Turn starts `owner`, except in these cases. It starts `untrusted` when:
 - its Burst holds a forwarded message;
 - its inputs or its Turn Context Block hold the Untrusted Content marker, for example the quoted text of a connected Proactive Message;
 - its Turn Context Block lists an open Pending Approval with the Trust Level `untrusted`, except a Proposal of [the first look](mcp-connections.md#the-first-look), whose line holds only its id;
-- its Owner Context Block lists an `untrusted` Routine, whose label holds the marker ([routines.md](routines.md#owner-words)); an Owner message Turn keeps its Owner words; the block of a Job Turn leaves the text of such a Routine out, so it holds no marker;
+- its Owner Context Block lists an `untrusted` Routine, whose label holds the marker ([routines.md](routines.md#owner-words)); an Owner message Turn keeps its Owner words; the block of a Job Turn and of the first look leaves the text of such a Routine out, so it holds no marker;
 - its request sends an `untrusted` Conversation row, the Summary included ([conversation-and-turns.md](conversation-and-turns.md));
 - it is a reply Turn after an Approval, and the answered Pending Approval is `untrusted`;
 - it got untrusted File text (see "Untrusted File text");

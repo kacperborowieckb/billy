@@ -13,7 +13,7 @@ Issue [#1290](https://github.com/kacperborowieckb/billy/issues/1290), part of th
 3. **The run is a Side Session with the model task `scheduled_task`**, so no Instance needs a new model route. Its declared facts give it reads of connected services and one Proposal, and no other tool.
 4. **Code tells a failed read.** When no read of a service succeeded, code adds the sentence that names the service. The model gets the instruction to say nothing about it.
 5. **No text of the service enters the main Conversation.** The Write-back is a fixed sentence of code with the trust `owner`. The report is a File with the origin `first_look` and the trust `untrusted`. A later Turn that reads it with `read_file` becomes `untrusted` by the usual rule. The open Approvals section names a Proposal of the look only by its id.
-6. **The look starts with no outside text.** Its Run block quotes only recent chat messages of the trust `owner`, and an `untrusted` Routine is left out. Else a forward before the connect would stop each read with a free-text argument.
+6. **The look starts with no outside text.** Its Run block quotes only recent chat messages with no outside text and lists only open Proposals with none, and an `untrusted` Routine is left out. Else a forward, or an open Proposal of the Brief, would stop each read with a free-text argument.
 7. **`FirstLookEnded` is the one end of a look.** This Journal Entry holds the services and the outcome: `reported`, `failed`, `not_delivered`, `cost_limit`, or `no_service_left`. A service with this entry gets no second look.
 
 ## Reasons
@@ -31,7 +31,9 @@ Issue [#1290](https://github.com/kacperborowieckb/billy/issues/1290), part of th
 
 ## Known limits
 
-- After a stop between the send and the end of a look, `FirstLookEnded` can say `reported` for the line about the cost limit.
+- `reported` also covers a report that says that each read failed.
+- After a stop between the send and the end of a look, `FirstLookEnded` can say `reported` for the line about the cost limit, and can name a service that connected in between.
+- The look can offer a change that an open Proposal with outside text already holds, because it does not see that Proposal.
 - A service that needs a new sign-in within the 30 seconds gets no look and no message about it.
 - When some reads of a service succeed and a later one fails, code adds no sentence about it.
 - The two-thing limit is an instruction to the model. The limit of one Proposal is in code.
