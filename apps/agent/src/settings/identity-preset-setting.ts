@@ -1,6 +1,5 @@
 import { Effect, Schema } from "effect";
 
-import { quoted } from "../approval/approval-summary.ts";
 import { valueArgument } from "../approval/deciding-values.ts";
 import {
   identityPresetKeys,
@@ -30,10 +29,8 @@ export const voiceList = identityPresetKeys
   .map((preset) => `${preset}: ${identityPresetTexts[preset].voice}`)
   .join(" ");
 
-export const presetChangeSummary = (preset: IdentityPreset) => {
-  const { title, sample } = identityPresetTexts[preset];
-  return `Sound ${title} from now on, for example ${quoted(sample)}`;
-};
+export const presetChangeSummary = (preset: IdentityPreset) =>
+  `Sound ${identityPresetTexts[preset].title} from now on`;
 
 const changeIdentityPreset = Effect.fnUntraced(function* changeIdentityPreset(
   services: SettingServices,

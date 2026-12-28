@@ -122,6 +122,7 @@ const resolveSet = (
   Effect.fnUntraced(function* resolveSetEffect({
     action,
     localDueTime,
+    fromNow,
     repeat,
     noteId,
     openLoopIds = [],
@@ -149,7 +150,7 @@ const resolveSet = (
       return yield* new ToolFailed({ message: noTimeZoneForScheduleMessage });
     }
     const due = yield* resolveScheduleDue(
-      { localDueTime, repeat },
+      { localDueTime, fromNow, repeat },
       timeZone.value,
       {
         bothGiven: dueAndRepeatGivenMessage,
@@ -365,8 +366,7 @@ export const setScheduleTool = (
           setBy,
           noteId,
           openLoopIds,
-          dueAt: due.dueAt,
-          repeat: due.repeat,
+          ...due,
           sourceEventId: eventId,
           activeScheduledTaskLimit: maxActiveScheduledTasks,
           activeAgentScheduleLimit: maxActiveAgentSchedules,

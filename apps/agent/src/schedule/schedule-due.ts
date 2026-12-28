@@ -10,6 +10,7 @@ export const dueTimeHasPassedReasonForOwner = "The due time has already passed";
 
 export interface ScheduleDueRequest {
   readonly localDueTime?: string | undefined;
+  readonly fromNow?: boolean | undefined;
   readonly repeat?: RecurrenceRule | undefined;
 }
 
@@ -21,12 +22,13 @@ export interface ScheduleDueMessages {
 
 export interface ScheduleDue {
   readonly dueAt: DateTime.Utc;
+  readonly localTimeZone: DateTime.TimeZone.Named | undefined;
   readonly repeat: Repeat | undefined;
 }
 
 export const resolveScheduleDue = Effect.fnUntraced(
   function* resolveScheduleDue(
-    { localDueTime, repeat }: ScheduleDueRequest,
+    { localDueTime, fromNow, repeat }: ScheduleDueRequest,
     timeZone: DateTime.TimeZone.Named,
     messages: ScheduleDueMessages
   ) {
@@ -37,6 +39,7 @@ export const resolveScheduleDue = Effect.fnUntraced(
     if (repeat !== undefined) {
       return Option.some<ScheduleDue>({
         dueAt: nextOccurrence(repeat, now, timeZone),
+        localTimeZone: undefined,
         repeat: { rule: repeat, timeZone },
       });
     }
@@ -55,6 +58,7 @@ export const resolveScheduleDue = Effect.fnUntraced(
     }
     return Option.some<ScheduleDue>({
       dueAt: dueAt.value,
+      localTimeZone: fromNow === true ? undefined : timeZone,
       repeat: undefined,
     });
   }

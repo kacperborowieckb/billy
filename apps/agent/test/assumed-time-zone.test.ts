@@ -14,7 +14,9 @@ import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
 import { dailyBriefOf } from "../src/schedule/brief.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
+import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
 import { settingsToolName } from "../src/settings/settings-names.ts";
+import { instantOfLocalDueTime } from "../src/time/local-due-time.ts";
 import { localClockOf } from "../src/time/local-time.ts";
 import { advanceUntil, passTime, useFakeClock } from "./fake-clock.ts";
 import {
@@ -139,6 +141,25 @@ const briefOf = async (ownerId: string) =>
                 },
         });
       })
+    )
+  );
+
+const remindersOf = async (ownerId: string) =>
+  runInDurableObject(await agentOf(ownerId), (_agent, state) =>
+    Object.fromEntries(
+      state.storage.sql
+        .exec<{ text: string; next_due_at: string }>(
+          "SELECT text, next_due_at FROM schedules WHERE action = 'send_text'"
+        )
+        .toArray()
+        .map((row) => [row.text, row.next_due_at])
+    )
+  );
+
+const dueInstantIn = (local: string, zone: string) =>
+  DateTime.formatIso(
+    Option.getOrThrow(
+      instantOfLocalDueTime(local, DateTime.zoneMakeNamedUnsafe(zone))
     )
   );
 
@@ -359,6 +380,64 @@ describe("The time zone of the connection that opens the Connect page", () => {
     });
     expect(sentTexts()).toEqual([]);
   });
+
+  it.each([
+    [
+      "a Connect page",
+      (telegramUserId: number, ownerId: string) =>
+        openConnectPage(telegramUserId, ownerId, "America/New_York"),
+    ],
+    [
+      "the words of the Owner",
+      (telegramUserId: number) =>
+        ownerSaysZone(telegramUserId, "America/New_York"),
+    ],
+  ])(
+    "keeps the local time of a one-time Reminder when %s replaces a guess, and the instant of one that was set from now",
+    async (_case, correctZone) => {
+      const ownerId = await chattingOwner(203_016);
+      await guess(ownerId, "Europe/Warsaw");
+      const now = DateTime.setZoneNamedUnsafe(
+        DateTime.nowUnsafe(),
+        "Europe/Warsaw"
+      );
+      const inTwoDays = DateTime.formatIsoDate(DateTime.add(now, { days: 2 }));
+      const inTwoHours = DateTime.formatIsoZoned(
+        DateTime.add(now, { hours: 2 })
+      ).slice(0, 16);
+      scriptModel([
+        {
+          callTool: setScheduleToolName,
+          input: {
+            action: { _tag: "SendText", text: "Call mum" },
+            localDueTime: `${inTwoDays}T18:00`,
+          },
+        },
+        {
+          callTool: setScheduleToolName,
+          input: {
+            action: { _tag: "SendText", text: "Take the cake out" },
+            localDueTime: inTwoHours,
+            fromNow: true,
+          },
+        },
+        { say: "Both set" },
+      ]);
+      await say(203_016, "call mum in two days at 18, cake in 2 hours");
+
+      await correctZone(203_016, ownerId);
+      await advanceUntil(async () =>
+        expect(await storedZoneOf(ownerId)).toMatchObject({
+          zone: "America/New_York",
+        })
+      );
+
+      expect(await remindersOf(ownerId)).toEqual({
+        "Call mum": dueInstantIn(`${inTwoDays}T18:00`, "America/New_York"),
+        "Take the cake out": dueInstantIn(inTwoHours, "Europe/Warsaw"),
+      });
+    }
+  );
 
   it("is not stored when the Owner has no zone", async () => {
     const ownerId = await chattingOwner(203_015);

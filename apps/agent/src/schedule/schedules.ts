@@ -26,7 +26,7 @@ import { makeScheduleMoves } from "./schedule-moves.ts";
 import { makeScheduleQueries } from "./schedule-queries.ts";
 import type { ScheduleRow } from "./schedule-queries.ts";
 import { makeWriteSchedule } from "./schedule-writer.ts";
-import { recurrenceValuesOf, requestKeyOf, toSchedule } from "./schedule.ts";
+import { dueValuesOf, requestKeyOf, toSchedule } from "./schedule.ts";
 import type {
   Schedule,
   ScheduleCancelRequest,
@@ -180,10 +180,7 @@ const makeSchedules = Effect.fnUntraced(function* makeSchedules(
       ...(yield* actionValuesOf(request)),
       ...(request.dueAt === undefined
         ? {}
-        : {
-            nextDueAt: DateTime.formatIso(request.dueAt),
-            ...recurrenceValuesOf(request.repeat),
-          }),
+        : dueValuesOf({ ...request, dueAt: request.dueAt })),
     });
     if (Option.isSome(changed)) {
       yield* journal.append({
@@ -305,8 +302,7 @@ const makeSchedules = Effect.fnUntraced(function* makeSchedules(
   }: ScheduleStartAgainRequest) {
     const started = yield* queries.updateInactive(scheduleId, {
       state: "active",
-      nextDueAt: DateTime.formatIso(dueAt),
-      ...recurrenceValuesOf(repeat),
+      ...dueValuesOf({ dueAt, repeat }),
       changedAt: DateTime.formatIso(yield* DateTime.now),
     });
     if (Option.isSome(started)) {
@@ -359,8 +355,12 @@ const makeSchedules = Effect.fnUntraced(function* makeSchedules(
   const complete = (scheduleId: string, dueAt: string, eventId: string) =>
     rearmedTransaction(completeDue(scheduleId, dueAt, eventId));
 
-  const { hold, moveRepeatingToTimeZone, moveBackToTimeZones } =
-    makeScheduleMoves(queries, journal, rearmedTransaction);
+  const {
+    hold,
+    moveRepeatingToTimeZone,
+    moveOneTimeToTimeZone,
+    moveBackToTimeZones,
+  } = makeScheduleMoves(queries, journal, rearmedTransaction);
 
   const fireDue = <E, R>(
     handOff: (due: readonly Schedule[]) => Effect.Effect<void, E, R>
@@ -393,6 +393,7 @@ const makeSchedules = Effect.fnUntraced(function* makeSchedules(
     complete,
     hold,
     moveRepeatingToTimeZone,
+    moveOneTimeToTimeZone,
     moveBackToTimeZones,
     ...makeScheduleEdits(queries, journal, rearmedTransaction),
     fireDue,

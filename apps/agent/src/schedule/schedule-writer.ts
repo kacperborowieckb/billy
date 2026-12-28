@@ -6,7 +6,7 @@ import type { OwnerId } from "../owner-id.ts";
 import { promptOriginOf } from "./prompt-origin.ts";
 import { columnsOfAction } from "./schedule-action.ts";
 import type { makeScheduleQueries } from "./schedule-queries.ts";
-import { recurrenceValuesOf, requestKeyOf, toSchedule } from "./schedule.ts";
+import { dueValuesOf, requestKeyOf, toSchedule } from "./schedule.ts";
 import type { ScheduleSet, SetScheduleRequest } from "./schedule.ts";
 
 type ScheduleQueries = Effect.Success<ReturnType<typeof makeScheduleQueries>>;
@@ -63,8 +63,7 @@ export const makeWriteSchedule = Effect.fnUntraced(function* makeWriteSchedule(
       setBy: request.setBy,
       promptOrigin: promptOriginOf({ ...request, openLoopIds }),
       noteId: request.noteId ?? null,
-      nextDueAt: DateTime.formatIso(request.dueAt),
-      ...recurrenceValuesOf(request.repeat),
+      ...dueValuesOf(request),
       state: "active",
       sourceEventId: request.sourceEventId,
       requestKey,

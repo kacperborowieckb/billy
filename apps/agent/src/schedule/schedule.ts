@@ -37,6 +37,7 @@ export interface SetScheduleRequest {
   readonly noteId?: string | undefined;
   readonly openLoopIds?: readonly string[] | undefined;
   readonly dueAt: DateTime.Utc;
+  readonly localTimeZone?: DateTime.TimeZone.Named | undefined;
   readonly repeat?: Repeat | undefined;
   readonly sourceEventId: string;
   readonly activeScheduledTaskLimit?: number | undefined;
@@ -53,6 +54,7 @@ export interface ScheduleChangeRequest {
   readonly action?: ScheduleAction | undefined;
   readonly promptOrigin?: Schedule["promptOrigin"] | undefined;
   readonly dueAt?: DateTime.Utc | undefined;
+  readonly localTimeZone?: DateTime.TimeZone.Named | undefined;
   readonly repeat?: Repeat | undefined;
   readonly eventId: string;
   readonly activeScheduledTaskLimit?: number | undefined;
@@ -111,6 +113,17 @@ export const recurrenceValuesOf = (repeat: Repeat | undefined) => ({
   recurrence: repeat === undefined ? null : encodeRule(repeat.rule),
   recurrenceTimeZone:
     repeat === undefined ? null : DateTime.zoneToString(repeat.timeZone),
+});
+
+export const dueValuesOf = ({
+  dueAt,
+  localTimeZone,
+  repeat,
+}: Pick<SetScheduleRequest, "dueAt" | "localTimeZone" | "repeat">) => ({
+  nextDueAt: DateTime.formatIso(dueAt),
+  ...recurrenceValuesOf(repeat),
+  localTimeZone:
+    localTimeZone === undefined ? null : DateTime.zoneToString(localTimeZone),
 });
 
 const requestKeyActionOf = (action: ScheduleAction) => {

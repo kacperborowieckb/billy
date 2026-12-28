@@ -1,0 +1,1 @@
+ALTER TABLE `schedules` ADD `local_time_zone` text;

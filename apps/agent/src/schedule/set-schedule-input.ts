@@ -14,6 +14,9 @@ import { ScheduleActionInputSchema } from "./schedule-action-input.ts";
 
 export const maxOpenLoopIdsPerSchedule = 20;
 
+export const fromNowDescription =
+  'Set true with localDueTime only when the Owner gave a span from now, such as "in 20 minutes" or "in 2 hours". Leave it out for a clock time or a day.';
+
 export const SetScheduleInput = Schema.Struct({
   action: ScheduleActionInputSchema,
   localDueTime: Schema.optionalKey(
@@ -22,6 +25,9 @@ export const SetScheduleInput = Schema.Struct({
         description: `For a one-time Schedule: the local date and time of the Owner when it is due, as ${localDueTimeFormat} with no time zone or offset, for example 2026-11-19T09:00. Work it out from the current local time that you were given. Leave it out when you give repeat.`,
       })
     )
+  ),
+  fromNow: Schema.optionalKey(
+    Schema.Boolean.pipe(Schema.annotate({ description: fromNowDescription }))
   ),
   repeat: Schema.optionalKey(
     RecurrenceRuleSchema.pipe(
@@ -81,11 +87,12 @@ export const isFollowUpCall = ({
   ownerAskedForSchedule !== true;
 
 const followUpStoring = (
-  { localDueTime, repeat, openLoopIds = [] }: SetScheduleCall,
+  { localDueTime, fromNow, repeat, openLoopIds = [] }: SetScheduleCall,
   prompt: string
 ): SetScheduleCall => ({
   action: { _tag: "RunPrompt", prompt },
   ...(localDueTime === undefined ? {} : { localDueTime }),
+  ...(fromNow === undefined ? {} : { fromNow }),
   ...(repeat === undefined ? {} : { repeat }),
   openLoopIds,
 });

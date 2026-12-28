@@ -226,6 +226,7 @@ export const schedules = sqliteTable(
     nextDueAt: text("next_due_at").notNull(),
     recurrence: text("recurrence"),
     recurrenceTimeZone: text("recurrence_time_zone"),
+    localTimeZone: text("local_time_zone"),
     state: text("state", { enum: scheduleStates }).notNull(),
     sourceEventId: text("source_event_id").notNull(),
     requestKey: text("request_key").notNull(),
