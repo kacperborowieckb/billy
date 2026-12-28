@@ -27,7 +27,7 @@ class WorkerNotReady extends Data.TaggedError("WorkerNotReady")<{
 const everyTwoSeconds = (times: number) =>
   Schedule.spaced("2 seconds").pipe(Schedule.upTo({ times }));
 
-const untilNewAddressAnswers = everyTwoSeconds(90);
+export const untilNewAddressAnswers = everyTwoSeconds(90);
 
 export const untilRequestSucceeds = everyTwoSeconds(30);
 

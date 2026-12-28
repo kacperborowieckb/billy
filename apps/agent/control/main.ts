@@ -50,6 +50,7 @@ import { owner } from "./owner-command.ts";
 import { queryMisses } from "./query-misses-command.ts";
 import { request } from "./request-command.ts";
 import { runningVersion } from "./running-version-command.ts";
+import { setupProofCommand } from "./setup-proof/setup-proof-command.ts";
 import { setupCommand } from "./setup/setup-command.ts";
 import { checkTraceSelection } from "./trace-selection.ts";
 import {
@@ -329,6 +330,7 @@ const control = Command.make("control").pipe(
     wakeReasons,
     runningVersion,
     setupCommand,
+    setupProofCommand,
     deleteCommand,
     costLimit,
     trace,
