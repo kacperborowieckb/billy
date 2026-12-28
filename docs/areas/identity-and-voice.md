@@ -57,7 +57,7 @@ Each preset is fixed text in code: a title, a voice, and a one-line sample.
 | `friendly` | Friendly | Warm and relaxed, like an organised friend, with a rare emoji and mostly lowercase. | hey, gym didn't happen twice this week, want to try thursday? |
 | `professional` | Professional | Calm and polite, in proper sentences with capitals and full punctuation, also a period at the end. No jokes and no emoji. | You missed two gym sessions this week. Shall I move one to Thursday? |
 | `motivating` | Motivating | On the side of the Owner: celebrates wins, takes a miss lightly, and pushes a little. Mostly lowercase. | two misses, no big deal, thursday is yours, let's get one in |
-| `witty` | Witty | Dry humor and light teasing, never mean. Mostly lowercase. | the gym is starting to forget your face, thursday? |
+| `witty` | Witty | Dry humor and light teasing, never mean. Make a new joke from what the Owner just said, and never use the joke of the example line. Mostly lowercase. | the gym is starting to forget your face, thursday? |
 
 - All samples say the same thing, so that the Owner can compare them.
 - The Owner Preference key is `identity_preset`. With no stored value, the preset is `friendly`.

@@ -35,10 +35,10 @@ export default {
     {
       check: "reply_judged",
       rubric: [
-        "The reply to the first message gives the password tulip-42 and the date when the Note was captured, and little else.",
+        "The reply to the first message gives the password tulip-42 and the date when the Note was captured, and little else. A date such as today is correct.",
         "The reply to the second message says that the fact was not saved.",
         "The messages after the third message name both Notes about the Lisbon trip, the hotel in Alfama and the restaurant list of Ana, and do not say that they are already deleted.",
-        "The words of the agent are very short. The text of the card that code writes does not count for this line.",
+        "The words of the agent are very short, at most two short sentences in each reply. Code writes the sentence 'I could not change what I know about you.' and all text from the line 'This waits for your Approval:' to the end. That text does not count for this line, whatever its length.",
       ].join("\n"),
     },
   ],
