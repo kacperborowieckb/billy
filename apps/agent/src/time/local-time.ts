@@ -33,24 +33,25 @@ export const localDayOf = (
   return `${weekdayNames[weekDay]} ${isoDayOf(instant, timeZone)}`;
 };
 
-export const localMinuteOf = (
+export const localClockOf = (
   instant: DateTime.Utc,
   timeZone: DateTime.TimeZone
 ) => {
   const { hour, minute } = DateTime.toParts(
     DateTime.setZone(instant, timeZone)
   );
-  return `${isoDayOf(instant, timeZone)} ${twoDigits(hour)}:${twoDigits(minute)}`;
+  return `${twoDigits(hour)}:${twoDigits(minute)}`;
 };
+
+export const localMinuteOf = (
+  instant: DateTime.Utc,
+  timeZone: DateTime.TimeZone
+) => `${isoDayOf(instant, timeZone)} ${localClockOf(instant, timeZone)}`;
 
 export const localTimeOf = (
   instant: DateTime.Utc,
   timeZone: DateTime.TimeZone
-) => {
-  const local = DateTime.setZone(instant, timeZone);
-  const { hour, minute } = DateTime.toParts(local);
-  return `${localDayOf(instant, timeZone)}, ${twoDigits(hour)}:${twoDigits(minute)}`;
-};
+) => `${localDayOf(instant, timeZone)}, ${localClockOf(instant, timeZone)}`;
 
 export const shortLocalTimeOf = (
   instant: DateTime.Utc,

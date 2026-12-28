@@ -1,14 +1,12 @@
 import { Cause, DateTime, Effect, Option, Schema } from "effect";
 
 import { textArgument } from "../approval/deciding-values.ts";
-import type { Journal } from "../journal/journal.ts";
 import { ToolFailed } from "../model-gateway/tool-failed.ts";
 import { InvalidTimeZone } from "../preferences/invalid-time-zone.ts";
 import { spokenChange } from "../receipt/spoken-change.ts";
 import { sameTarget } from "../receipt/target-label.ts";
-import { ensureBrief } from "../schedule/brief.ts";
-import type { Schedules } from "../schedule/schedules.ts";
-import type { QuietHours } from "../time/quiet-hours.ts";
+import { moveOwnerDayToTimeZone } from "../schedule/move-owner-day.ts";
+import type { OwnerDayServices } from "../schedule/move-owner-day.ts";
 import { namedTimeZone } from "../time/time-zone.ts";
 import { failingWith } from "./setting.ts";
 import type { Setting, SettingServices, SettingTarget } from "./setting.ts";
@@ -16,11 +14,8 @@ import type { Setting, SettingServices, SettingTarget } from "./setting.ts";
 export const timeZoneNotChangedMessage =
   "The time zone was not changed. Tell the Owner that you could not change it.";
 
-export interface BriefMovingServices extends SettingServices {
-  readonly schedules: Schedules["Service"];
-  readonly journal: Journal["Service"];
-  readonly defaultQuietHours: QuietHours;
-}
+export interface BriefMovingServices
+  extends SettingServices, Omit<OwnerDayServices, "preferences"> {}
 
 export const timeZoneFields = {
   timeZone: Schema.String.pipe(
@@ -54,31 +49,17 @@ const requestedTimeZone = (
   );
 
 const changeTimeZone = Effect.fnUntraced(function* changeTimeZone(
-  {
-    preferences,
-    schedules,
-    journal,
-    defaultQuietHours,
-    undos,
-    eventId,
-  }: BriefMovingServices,
+  services: BriefMovingServices,
   zone: DateTime.TimeZone.Named,
   toolCallId: string
 ) {
+  const { preferences, undos, eventId } = services;
   const earlier = yield* preferences.readRaw("time_zone");
   const result = yield* preferences.setTimeZone(
     DateTime.zoneToString(zone),
     eventId
   );
-  const movedSchedules = yield* schedules.moveRepeatingToTimeZone(
-    zone,
-    eventId
-  );
-  const { quietHours } = yield* preferences.quietHours(defaultQuietHours);
-  yield* ensureBrief(
-    { schedules, journal },
-    { timeZone: zone, localTime: quietHours.end, eventId }
-  );
+  const movedSchedules = yield* moveOwnerDayToTimeZone(services, zone, eventId);
   const after = yield* preferences.readRaw("time_zone");
   const changed = result.changed || movedSchedules.length > 0;
   if (changed && Option.isSome(after)) {

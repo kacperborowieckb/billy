@@ -1,0 +1,1 @@
+ALTER TABLE `first_owner_claim` ADD `setup_time_zone` text;

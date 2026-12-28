@@ -144,6 +144,7 @@ export const firstOwnerClaim = sqliteTable(
     ownerId: text("owner_id")
       .$type<OwnerId>()
       .references(() => owners.ownerId),
+    setupTimeZone: text("setup_time_zone"),
   },
   (table) => [
     check("first_owner_claim_singleton_check", sql`${table.singleton} = 1`),

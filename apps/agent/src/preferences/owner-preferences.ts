@@ -25,11 +25,10 @@ import {
   sameQuietHours,
 } from "../time/quiet-hours.ts";
 import type { QuietHours } from "../time/quiet-hours.ts";
-import { namedTimeZone, TimeZoneNameSchema } from "../time/time-zone.ts";
+import { TimeZoneNameSchema } from "../time/time-zone.ts";
 import { makeCoachingPreference } from "./coaching-preference.ts";
 import { makeIdentityPresetPreference } from "./identity-preset-preference.ts";
 import { IdentityPresetSchema } from "./identity-preset.ts";
-import { InvalidTimeZone } from "./invalid-time-zone.ts";
 import { makeOwnWorkPreference } from "./own-work-preference.ts";
 import { ownerPreferences } from "./preferences-schema.ts";
 import { makePrimaryChannelPreference } from "./primary-channel-preference.ts";
@@ -37,6 +36,7 @@ import {
   makeProactiveMessageBudgetPreference,
   ProactiveMessageBudgetSchema,
 } from "./proactive-message-budget.ts";
+import { makeTimeZonePreference } from "./time-zone-preference.ts";
 
 export const OwnerPreferenceSchemas = {
   time_zone: TimeZoneNameSchema,
@@ -62,11 +62,6 @@ export type OwnerPreferenceSource = typeof OwnerPreferenceSourceSchema.Type;
 export interface StoredOwnerPreference<Key extends OwnerPreferenceKey> {
   readonly value: OwnerPreferenceValue<Key>;
   readonly source: OwnerPreferenceSource;
-}
-
-export interface TimeZoneChange {
-  readonly timeZone: string;
-  readonly changed: boolean;
 }
 
 export interface EffectiveQuietHours {
@@ -245,34 +240,6 @@ const makeOwnerPreferences = Effect.gen(function* makeOwnerPreferencesEffect() {
   const restoreAllIfUnchanged = (requests: readonly PreferenceRestore[]) =>
     database.transaction(() => writeAllRestores(requests));
 
-  const timeZone = read("time_zone");
-
-  const writeTimeZone = Effect.fnUntraced(function* writeTimeZone(
-    name: string,
-    eventId: string
-  ) {
-    const zone = namedTimeZone(name);
-    if (Option.isNone(zone)) {
-      return yield* new InvalidTimeZone({ name });
-    }
-    const normalized = DateTime.zoneToString(zone.value);
-    const current = yield* timeZone;
-    if (Option.contains(current, normalized)) {
-      return { timeZone: normalized, changed: false } satisfies TimeZoneChange;
-    }
-    yield* write({
-      key: "time_zone",
-      value: normalized,
-      journalValue: normalized,
-      eventId,
-      source: "owner",
-    });
-    return { timeZone: normalized, changed: true } satisfies TimeZoneChange;
-  });
-
-  const setTimeZone = (name: string, eventId: string) =>
-    database.transaction(() => writeTimeZone(name, eventId));
-
   const quietHours = (defaults: QuietHours) =>
     readStored("quiet_hours").pipe(
       Effect.map(
@@ -367,8 +334,6 @@ const makeOwnerPreferences = Effect.gen(function* makeOwnerPreferencesEffect() {
     database.transaction(() => writeProactiveMutes(change, eventId));
 
   return {
-    timeZone,
-    setTimeZone,
     quietHours,
     setQuietHours,
     proactiveMutes,
@@ -377,6 +342,7 @@ const makeOwnerPreferences = Effect.gen(function* makeOwnerPreferencesEffect() {
     isUnchangedSince,
     restoreAllIfUnchanged,
     restoreIfUnchanged,
+    ...makeTimeZonePreference({ database, readStored, write }),
     ...makeProactiveMessageBudgetPreference({ database, readStored, write }),
     ...makeIdentityPresetPreference({ database, readStored, write }),
     ...makePrimaryChannelPreference({ database, read, write }),

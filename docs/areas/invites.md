@@ -23,6 +23,12 @@ Built: make, open, join, list, and cancel ([#1000](https://github.com/kacperboro
 - **The first message** is `waiting`, `sent`, or `failed`. `waiting` is also the answer when the Personal Agent cannot be read, so the claim itself is never hidden. `sent` means that Billy sent this Owner a text that is not a failure notice. A reaction does not count. `failed` gives the failed Turn as `failures` shows it. After the Operator fixes the cause, the Owner writes to Billy, and the answer changes the state to `sent`.
 - **For setup code.** `control/claim.ts` has `makeClaimLink`, `readClaim`, `waitForClaim`, and `waitForFirstMessage`. A wait goes on while the Worker does not answer, and each failure is a `ClaimFailed` with a closed `reason`. `claim wait` runs both waits.
 
+## The start time zone
+
+- **The first Owner.** `claim link` and `./billy setup` send the time zone of their computer, and the Directory keeps it with the claim. A missing or unknown zone is not kept, and the link still works.
+- **A friend.** The Edge reads the stored time zone of the inviter at the tap. The inviter is the oldest Owner who did not join with an invite.
+- **Before the first Turn.** Code stores the zone as a `guess` before it sends `Let's go` to the Personal Agent, so Billy asks for no city ([the source of the time zone](schedules-and-proactivity.md#time-and-time-zone)). With no zone, or when the read fails, the start goes on and Billy asks one time.
+
 ## The Operator
 
 - **Only the control CLI.** `pnpm control invite add`, `invite list`, `invite cancel`, `invite remove`, and `invite undo-removal` call the Operator routes with the Operator token. Billy's chat has no tool for invites or removals.
@@ -57,4 +63,4 @@ Built: make, open, join, list, and cancel ([#1000](https://github.com/kacperboro
 
 ## Deploy
 
-The Directory migration `20261226122217_first_owner_claim` adds the table `first_owner_claim`. The Directory migration `20261216100521_invites` adds the table `invites`. Apply the Directory migrations with `wrangler d1 migrations apply` before a deploy of these changes. The migration `20261216105428_owner_removals` adds the table `owner_removals`, and it must also be applied first: `invite list` and the cron trigger read it. The deploy adds the cron trigger of `wrangler.jsonc`.
+The Directory migration `20261226122217_first_owner_claim` adds the table `first_owner_claim`, and `20261228173328_claim_setup_time_zone` adds its column `setup_time_zone`. The Directory migration `20261216100521_invites` adds the table `invites`. Apply the Directory migrations with `wrangler d1 migrations apply` before a deploy of these changes. The migration `20261216105428_owner_removals` adds the table `owner_removals`, and it must also be applied first: `invite list` and the cron trigger read it. The deploy adds the cron trigger of `wrangler.jsonc`.

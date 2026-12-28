@@ -18,6 +18,7 @@ const preferencesWith = (timeZone: string | undefined) =>
     OwnerPreferences.of({
       timeZone: Effect.succeed(Option.fromNullishOr(timeZone)),
       setTimeZone: () => Effect.die("not used"),
+      assumeTimeZone: () => Effect.die("not used"),
       quietHours: () => Effect.die("not used"),
       setQuietHours: () => Effect.die("not used"),
       proactiveMutes: Effect.die("not used"),

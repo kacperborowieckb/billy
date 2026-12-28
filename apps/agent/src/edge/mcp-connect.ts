@@ -6,6 +6,7 @@ import type {
   McpApiKeyOutcome,
   McpConsentOutcome,
 } from "../mcp/mcp-hub-contract.ts";
+import { followConnectionTimeZone } from "./connection-time-zone.ts";
 import { ownerProofOf } from "./owner-proof.ts";
 import type { OwnerProof } from "./owner-proof.ts";
 import {
@@ -186,6 +187,7 @@ export const handleMcpConnect = Effect.fnUntraced(function* handleMcpConnect(
     proofId: proof.value.proofId,
   };
   if (request.method === "GET") {
+    yield* followConnectionTimeZone(request, env, proof.value.ownerId);
     const consent = yield* askHub(
       async () => await hub.describeConsent(oauthRequest)
     );

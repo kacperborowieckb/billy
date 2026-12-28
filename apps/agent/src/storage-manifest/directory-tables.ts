@@ -73,7 +73,7 @@ export const directoryTables: readonly StorageEntry[] = [
   tableEntry("directory", "first_owner_claim", {
     scope: ownerColumn("owner_id"),
     content: noOwnerContent(
-      "The hash of the code of the claim link, its times, and the id of the Owner who claimed the Instance"
+      "The hash of the code of the claim link, its times, the id of the Owner who claimed the Instance, and the time zone of the computer that made the link"
     ),
     forget: keepBecause(
       "The Operator's record that the Instance is claimed. A Forget of picked items has no id in this row, and the removal of a friend cannot remove the first Owner"
