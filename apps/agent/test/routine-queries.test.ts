@@ -34,7 +34,7 @@ const logEntries = (
   userId: number,
   text: string,
   entries: readonly Record<string, unknown>[]
-) => callRoutineTool(userId, text, { op: "log", values: { entries } });
+) => callRoutineTool(userId, text, { op: "log", entries });
 
 const queryMissesOf = (ownerId: string) =>
   sqlIn<{ kind: string; tracker_id: string | null }>(

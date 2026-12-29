@@ -12,12 +12,14 @@ import {
 import { connectionsTool } from "./connections-tool.ts";
 import { devicesTool } from "./devices-tool.ts";
 import { filesTool } from "./files-tool.ts";
+import { goalsTool } from "./goals-tool.ts";
 import { grantsTool } from "./grants-tool.ts";
 import { jobControlTools, longWorkTools, stepTools } from "./job-tools.ts";
 import { notesTool } from "./notes-tool.ts";
 import { serviceTools, webTools } from "./outside-tools.ts";
 import { pageTools } from "./page-tools.ts";
-import { routineTools, scriptTools } from "./record-tools.ts";
+import { scriptTools } from "./record-tools.ts";
+import { routinesTool } from "./routines-tool.ts";
 import { runFacts } from "./run-facts.ts";
 import type { RunFacts } from "./run-facts.ts";
 import { schedulesTool } from "./schedules-tool.ts";
@@ -37,7 +39,7 @@ export const everyTool: readonly DeclaredTool[] = [
   filesTool,
   ...ownerTools,
   schedulesTool,
-  ...routineTools,
+  routinesTool,
   changesTool,
   ...serviceTools,
   connectionsTool,
@@ -48,6 +50,7 @@ export const everyTool: readonly DeclaredTool[] = [
   ...scriptTools,
   ...pageTools,
   ...watchTools,
+  goalsTool,
   grantsTool,
   workLogTool,
   ...jobControlTools,

@@ -14,5 +14,3 @@ export type PlannedJobState = (typeof plannedJobStates)[number];
 export type PlannedJobEnd = Exclude<PlannedJobState, "open">;
 
 export const maxPlannedTextCharacters = maxEntryTextCharacters;
-
-export const plannedJobsToolName = "planned_jobs";

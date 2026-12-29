@@ -1,42 +1,53 @@
+import type { JSONValue } from "ai";
 import { Effect, Option, Result, Schema } from "effect";
 
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
+import type { AgentTool } from "../model-gateway/agent-tool.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
+import type { RecordedToolDefinition } from "../personal-agent/recorded-tool.ts";
 import { metricGrammar, MetricSchema } from "./metric.ts";
 import { askedMissKinds, cannotComputeYet } from "./query-miss-kinds.ts";
 import { PeriodSchema } from "./routine-period.ts";
 import { entryOutputOf, listedRoutineOf } from "./routine-presentation.ts";
 import { routineProgressOf } from "./routine-progress-now.ts";
 import { routineTodayOf } from "./routine-today.ts";
-import { routinesToolName } from "./routine-tool-names.ts";
+import { routinesToolName, routinesWith } from "./routine-tool-names.ts";
+import type { RoutineReadOp } from "./routine-tool-names.ts";
 import type { RoutineToolServices } from "./routine-tool-services.ts";
 import { trackerOfRoutine } from "./routine-tracker.ts";
 import type { StoredRoutine } from "./routines.ts";
 
-export { routinesToolName };
-
 export const routinesNotReadMessage =
   "The Routines could not be read. Tell the Owner that you could not look at them.";
 
-export const unknownRoutineMessage = `No Routine has this id. Call ${routinesToolName} with op list and use an id that it returns.`;
+export const unknownRoutineMessage = `No Routine has this id. Call ${routinesWith("list")} and use an id that it returns.`;
 
-const RoutinesInput = Schema.Struct({
-  op: Schema.Literals([
-    "list",
-    "describe",
-    "entries",
-    "query",
-    "cannot_compute",
-  ]),
-  routineId: Schema.optionalKey(Schema.String),
+const ListInput = Schema.Struct({ op: Schema.Literal("list") });
+
+const DescribeInput = Schema.Struct({
+  op: Schema.Literal("describe"),
+  routineId: Schema.String,
+});
+
+const EntriesInput = Schema.Struct({
+  op: Schema.Literal("entries"),
+  routineId: Schema.String,
   from: Schema.optionalKey(PeriodSchema),
   to: Schema.optionalKey(PeriodSchema),
   drafts: Schema.optionalKey(Schema.Boolean),
-  query: Schema.optionalKey(Schema.Json),
-  kind: Schema.optionalKey(Schema.String),
 });
 
-type RoutinesCall = typeof RoutinesInput.Type;
+const QueryInput = Schema.Struct({
+  op: Schema.Literal("query"),
+  routineId: Schema.String,
+  query: Schema.optionalKey(Schema.Json),
+});
+
+const CannotComputeInput = Schema.Struct({
+  op: Schema.Literal("cannot_compute"),
+  routineId: Schema.optionalKey(Schema.String),
+  kind: Schema.optionalKey(Schema.String),
+});
 
 const todayOf = ({ ownerTimeZone }: RoutineToolServices) =>
   routineTodayOf(ownerTimeZone);
@@ -64,11 +75,8 @@ const metricOf = (query: unknown) =>
 
 const runQuery = Effect.fnUntraced(function* runQuery(
   services: RoutineToolServices,
-  { routineId, query }: RoutinesCall
+  { routineId, query }: typeof QueryInput.Type
 ) {
-  if (routineId === undefined) {
-    return yield* new ToolFailed({ message: unknownRoutineMessage });
-  }
   const metric = metricOf(query);
   if (Result.isFailure(metric)) {
     if (Option.isNone(metric.failure)) {
@@ -126,7 +134,7 @@ const isAskedMissKind = Schema.is(Schema.Literals(askedMissKinds));
 
 const recordCannotCompute = Effect.fnUntraced(function* recordCannotCompute(
   services: RoutineToolServices,
-  { routineId, kind = "other" }: RoutinesCall
+  { routineId, kind = "other" }: typeof CannotComputeInput.Type
 ) {
   if (!isAskedMissKind(kind)) {
     return yield* new ToolFailed({
@@ -144,12 +152,9 @@ const recordCannotCompute = Effect.fnUntraced(function* recordCannotCompute(
 
 const listEntries = Effect.fnUntraced(function* listEntries(
   { routines }: RoutineToolServices,
-  { routineId, from, to, drafts = false }: RoutinesCall
+  { routineId, from, to, drafts = false }: typeof EntriesInput.Type
 ) {
-  const entries =
-    routineId === undefined
-      ? Option.none()
-      : yield* routines.entriesOf({ routineId, from, to, drafts });
+  const entries = yield* routines.entriesOf({ routineId, from, to, drafts });
   if (Option.isNone(entries)) {
     return yield* new ToolFailed({ message: unknownRoutineMessage });
   }
@@ -161,9 +166,9 @@ const listEntries = Effect.fnUntraced(function* listEntries(
 
 const describeRoutine = Effect.fnUntraced(function* describeRoutine(
   services: RoutineToolServices,
-  { routineId }: RoutinesCall
+  { routineId }: typeof DescribeInput.Type
 ) {
-  const routine = yield* routineNamed(services, routineId);
+  const routine = yield* services.routines.byId(routineId);
   if (Option.isNone(routine)) {
     return yield* new ToolFailed({ message: unknownRoutineMessage });
   }
@@ -174,43 +179,62 @@ const describeRoutine = Effect.fnUntraced(function* describeRoutine(
   };
 });
 
-export const routinesTool = (services: RoutineToolServices, eventId: string) =>
+const readTool = <Input extends JSONValue, Output extends JSONValue>(
+  { progress, redactor }: RoutineToolServices,
+  eventId: string,
+  read: Pick<
+    RecordedToolDefinition<Input, Output, unknown>,
+    "description" | "inputSchema" | "work"
+  >
+) =>
   recordedTool(
-    { eventId, progress: services.progress, redactor: services.redactor },
+    { eventId, progress, redactor },
     {
+      ...read,
       name: routinesToolName,
       callClass: "Read",
-      ability: {
-        group: "Routines",
-        hint: "Read the Routines, their entries, and their numbers, such as a streak, a sum, or an average.",
-      },
-      description:
-        "Exact numbers from code about the Routines of the Owner. op list: id, version, state, check-in time, fields of each Routine. describe {routineId}: streak, done days this week, query grammar. entries {routineId, from?, to?, drafts?}: logged values, newest first, confirmed only unless drafts. query {routineId, query}: one query of the grammar. cannot_compute {routineId?, kind}: a question outside the grammar. Never compute numbers yourself.",
-      inputSchema: RoutinesInput,
       failureMessage: routinesNotReadMessage,
-      work: Effect.fnUntraced(function* routinesEffect(call) {
-        switch (call.op) {
-          case "list": {
-            const current = yield* services.routines.list;
-            return { routines: current.map(listedRoutineOf) };
-          }
-          case "describe": {
-            return yield* describeRoutine(services, call);
-          }
-          case "entries": {
-            return yield* listEntries(services, call);
-          }
-          case "query": {
-            return yield* runQuery(services, call);
-          }
-          case "cannot_compute": {
-            return yield* recordCannotCompute(services, call);
-          }
-
-          default: {
-            return call.op satisfies never;
-          }
-        }
-      }),
     }
   );
+
+export const routineReadTools = {
+  list: (services, eventId) =>
+    readTool(services, eventId, {
+      description:
+        "{}: the id, version, state, check-in time, and fields of each Routine.",
+      inputSchema: ListInput,
+      work: () =>
+        services.routines.list.pipe(
+          Effect.map((current) => ({ routines: current.map(listedRoutineOf) }))
+        ),
+    }),
+  describe: (services, eventId) =>
+    readTool(services, eventId, {
+      description:
+        "{routineId}: the streak, the done days of this week, and the query grammar.",
+      inputSchema: DescribeInput,
+      work: (call) => describeRoutine(services, call),
+    }),
+  entries: (services, eventId) =>
+    readTool(services, eventId, {
+      description:
+        "{routineId, from?, to?, drafts?}: the logged values, newest first, only confirmed ones unless drafts is true.",
+      inputSchema: EntriesInput,
+      work: (call) => listEntries(services, call),
+    }),
+  query: (services, eventId) =>
+    readTool(services, eventId, {
+      description: "{routineId, query}: one query of the grammar.",
+      inputSchema: QueryInput,
+      work: (call) => runQuery(services, call),
+    }),
+  cannot_compute: (services, eventId) =>
+    readTool(services, eventId, {
+      description: "{routineId?, kind}: a question outside the grammar.",
+      inputSchema: CannotComputeInput,
+      work: (call) => recordCannotCompute(services, call),
+    }),
+} as const satisfies Record<
+  RoutineReadOp,
+  (services: RoutineToolServices, eventId: string) => AgentTool
+>;

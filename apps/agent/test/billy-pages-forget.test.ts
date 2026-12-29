@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { billyPagesToolName } from "../src/billy-page/billy-page-values.ts";
 import { noValueKeptProblem } from "../src/billy-page/page-drawing-of.ts";
-import { changeRoutineToolName } from "../src/routine/routine-tool-names.ts";
+import { routinesToolName } from "../src/routine/routine-tool-names.ts";
 import {
   cardsShown,
   distanceSource,
@@ -195,12 +195,15 @@ describe("Forget and pages", multiTurnTimeout, () => {
     );
     scriptModel([
       {
-        callTool: changeRoutineToolName,
+        callTool: routinesToolName,
         input: {
           op: "log",
-          values: {
-            entries: [{ routineId: runId, values: { distance: "7.77 km" } }],
-          },
+          entries: [
+            {
+              routineId: runId,
+              values: { distance: "7.77 km" },
+            },
+          ],
         },
       },
       {

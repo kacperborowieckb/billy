@@ -72,16 +72,21 @@ const ownerWithCoffeeAndSleep = async (
   const ownerId = await ownerInWarsaw(userId);
   await callRoutineTool(userId, "track my Coffee", {
     op: "set_up",
-    values: { name: "Coffee", checkInTime: "20:00" },
+    name: "Coffee",
+    checkInTime: "20:00",
   });
   await callRoutineTool(userId, "track my Sleep hours each morning", {
     op: "set_up",
-    values: {
-      name: "Sleep",
-      checkInTime: "08:00",
-      fields: [{ key: "hours", type: "number", unit: "h" }],
-      dayMeaning: sleepDayMeaning,
-    },
+    name: "Sleep",
+    checkInTime: "08:00",
+    fields: [
+      {
+        key: "hours",
+        type: "number",
+        unit: "h",
+      },
+    ],
+    dayMeaning: sleepDayMeaning,
   });
   const coffeeRoutine = await routineIdNamed(ownerId, "Coffee");
   const sleepRoutine = await routineIdNamed(ownerId, "Sleep");

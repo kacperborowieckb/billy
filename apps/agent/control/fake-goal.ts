@@ -1,6 +1,6 @@
 import { Option, Schema } from "effect";
 
-import { goalPlanToolName } from "../src/goal-plan/goal-plan-tool-name.ts";
+import { goalsToolName } from "../src/goal-plan/goals-tool-names.ts";
 
 export const fakeGoalPrefix = "goal: ";
 
@@ -69,7 +69,7 @@ export const isFakeGoalMessage = (ownerText: string) =>
 
 const fakeStartMessage = (goal: string, toolResult: string | undefined) => {
   if (toolResult === undefined) {
-    return toolCall(goalPlanToolName, {
+    return toolCall(goalsToolName, {
       op: "start",
       goal,
       ...fakeGoalNotesOf(goal),
@@ -91,7 +91,7 @@ const callForPlan = (ownerText: string, goalPlanId: string) => {
     });
   }
   const [op = "", , json] = ownerText.slice(fakeGoalOpPrefix.length).split("|");
-  return toolCall(goalPlanToolName, {
+  return toolCall(goalsToolName, {
     op,
     goalPlanId,
     ownerSaid: ownerText,
@@ -116,7 +116,7 @@ export const fakeGoalMessage = (
     return fakeStartMessage(ownerText.slice(fakeGoalPrefix.length), toolResult);
   }
   if (toolResult === undefined) {
-    return toolCall(goalPlanToolName, { op: "list" });
+    return toolCall(goalsToolName, { op: "list" });
   }
   const listed = decodeListed(toolResult);
   if (Option.isNone(listed)) {

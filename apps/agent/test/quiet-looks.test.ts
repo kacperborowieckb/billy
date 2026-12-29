@@ -7,7 +7,7 @@ import { calendarCatalogEntry } from "../control/mcp-flow/calendar-profile-entry
 import { fakeCalendarTools } from "../control/mcp-flow/fake-calendar-tools.ts";
 import { answerCalendarTool } from "../control/mcp-flow/fake-calendar.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
-import { goalPlanToolName } from "../src/goal-plan/goal-plan-tool-name.ts";
+import { goalsToolName } from "../src/goal-plan/goals-tool-names.ts";
 import { callMcpToolToolName } from "../src/mcp/mcp-tool-names.ts";
 import { closedHelpPressNotice } from "../src/personal-agent/goal-help-press.ts";
 import { earlierHelpNotShown } from "../src/quiet-look/look-request.ts";
@@ -468,7 +468,7 @@ describe("a goal whose messages get no answer", { timeout: 90_000 }, () => {
 
     const planCall = (op: "continue" | "pause", ownerSaid: string) => [
       {
-        callTool: goalPlanToolName,
+        callTool: goalsToolName,
         input: { op, goalPlanId: plan?.goal_plan_id, ownerSaid },
       },
       { say: "Ok." },

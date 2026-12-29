@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { filesToolName } from "../src/file/file-tool-names.ts";
 import { Files } from "../src/file/files.ts";
-import { goalPlanToolName } from "../src/goal-plan/goal-plan-tool-name.ts";
+import { goalsToolName } from "../src/goal-plan/goals-tool-names.ts";
 import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { workLogToolName } from "../src/work-log/work-log-tool-names.ts";
 import type { WorkLogSubject } from "../src/work-log/work-log-values.ts";
@@ -89,7 +89,7 @@ const keepsGoal = async (
 ): Promise<KeptRecord> => {
   scriptModel([
     {
-      callTool: goalPlanToolName,
+      callTool: goalsToolName,
       input: {
         op: "start",
         goal: secret,

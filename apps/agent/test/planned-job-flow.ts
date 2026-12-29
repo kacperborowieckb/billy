@@ -1,6 +1,6 @@
 import { DateTime } from "effect";
 
-import { plannedJobsToolName } from "../src/planned-job/planned-job-values.ts";
+import { goalsToolName } from "../src/goal-plan/goals-tool-names.ts";
 import { localDueTimeFormat } from "../src/time/local-due-time.ts";
 import type { ScriptedPlanning } from "./fake-look-model.ts";
 import { rowsOf } from "./forget-test-agent.ts";
@@ -78,4 +78,4 @@ export const goalReasonsOf = async (ownerId: string) => {
 export const asksForPlannedJob = (
   op: string,
   input: Record<string, unknown> = {}
-) => ({ callTool: plannedJobsToolName, input: { op, ...input } });
+) => ({ callTool: goalsToolName, input: { op, ...input } });

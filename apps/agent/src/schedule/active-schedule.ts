@@ -1,7 +1,8 @@
 import { Effect, Option } from "effect";
 
+import { goalsToolName } from "../goal-plan/goals-tool-names.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
-import { plannedJobsToolName } from "../planned-job/planned-job-values.ts";
+import { routinesWith } from "../routine/routine-tool-names.ts";
 import { settingsWith } from "../settings/settings-names.ts";
 import {
   noActiveScheduleMessage,
@@ -24,8 +25,7 @@ const checkInScheduleFailure = new ToolFailed({
   reasonForOwner: "This is the check-in of a Routine",
 });
 
-export const coachScheduleMessage =
-  "This Schedule is the daily coaching scan of the Routines, so the Schedule tools do not change or cancel it, and nothing changed. To change coaching, use change_routine with op coaching.";
+export const coachScheduleMessage = `This Schedule is the daily coaching scan of the Routines, so the Schedule tools do not change or cancel it, and nothing changed. To change coaching, use ${routinesWith("coaching")}.`;
 
 const coachScheduleFailure = new ToolFailed({
   message: coachScheduleMessage,
@@ -56,7 +56,7 @@ const quietLookScheduleFailure = new ToolFailed({
   reasonForOwner: "This is a Quiet Look at your goals",
 });
 
-export const plannedJobScheduleMessage = `This Schedule is a Planned Job of a goal, so the Schedule tools do not change or cancel it, and nothing changed. Use ${plannedJobsToolName} with op change or stop.`;
+export const plannedJobScheduleMessage = `This Schedule is a Planned Job of a goal, so the Schedule tools do not change or cancel it, and nothing changed. Use ${goalsToolName} with op change_job or stop_job.`;
 
 const plannedJobScheduleFailure = new ToolFailed({
   message: plannedJobScheduleMessage,

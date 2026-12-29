@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { goalPlanToolName } from "../src/goal-plan/goal-plan-tool-name.ts";
+import { goalsToolName } from "../src/goal-plan/goals-tool-names.ts";
 import { untrustedContentOpening } from "../src/notes/note.ts";
 import type { OutcomeLabel } from "../src/personal-agent/storage-values.ts";
 import { advanceUntil, useFakeClock } from "./fake-clock.ts";
@@ -132,7 +132,7 @@ const changesHelp = async (
   const plan = await planRow(ownerId);
   await says(userId, words, [
     {
-      callTool: goalPlanToolName,
+      callTool: goalsToolName,
       input: {
         op: "change",
         goalPlanId: plan?.goal_plan_id ?? "",
@@ -147,7 +147,7 @@ const changesHelp = async (
 
 const listedLessons = async (userId: number) => {
   await says(userId, "What did you learn about my goals?", [
-    { callTool: goalPlanToolName, input: { op: "list" } },
+    { callTool: goalsToolName, input: { op: "list" } },
     { say: "This." },
   ]);
   return JSON.stringify(fakeModel.doGenerateCalls.at(-1)?.prompt ?? []);

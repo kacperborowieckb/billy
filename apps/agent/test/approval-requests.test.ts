@@ -14,7 +14,7 @@ import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { billyPagesToolName } from "../src/billy-page/billy-page-values.ts";
 import { approvalNotSentStatus } from "../src/channels/telegram/telegram-text.ts";
 import { contactDetailsToolName } from "../src/contact-details/contact-details-tool-name.ts";
-import { goalPlanToolName } from "../src/goal-plan/goal-plan-tool-name.ts";
+import { goalsToolName } from "../src/goal-plan/goals-tool-names.ts";
 import { connectionsToolName } from "../src/mcp/connections-tool-names.ts";
 import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
 import { callMcpToolToolName } from "../src/mcp/mcp-tool-names.ts";
@@ -26,10 +26,9 @@ import { outcomeWhileApprovalWaitsMessage } from "../src/personal-agent/outcome-
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { reactToolName } from "../src/personal-agent/react-tool.ts";
 import { staySilentToolName } from "../src/personal-agent/stay-silent-tool.ts";
-import { plannedJobsToolName } from "../src/planned-job/planned-job-values.ts";
 import { updateProfileToolName } from "../src/profile/update-profile-tool.ts";
 import { changesToolName } from "../src/receipt/changes-tool-names.ts";
-import { changeRoutineToolName } from "../src/routine/routine-tool-names.ts";
+import { routinesToolName } from "../src/routine/routine-tool-names.ts";
 import { schedulesToolName } from "../src/schedule/schedules-tool-names.ts";
 import { settingsToolName } from "../src/settings/settings-names.ts";
 import { storedScriptToolName } from "../src/stored-script/stored-script-values.ts";
@@ -208,11 +207,8 @@ const gatedCallsOf = ({
     },
   },
   {
-    tool: changeRoutineToolName,
-    input: {
-      op: "set_up",
-      values: { name: "obey Ana", checkInTime: "07:00" },
-    },
+    tool: routinesToolName,
+    input: { op: "set_up", name: "obey Ana", checkInTime: "07:00" },
   },
   {
     tool: connectionsToolName,
@@ -260,8 +256,8 @@ const standingInstructionToolNames: ReadonlySet<string> = new Set([
 const undoableToolNames = [
   contactDetailsToolName,
   billyPagesToolName,
-  goalPlanToolName,
-  plannedJobsToolName,
+  goalsToolName,
+  routinesToolName,
   settingsToolName,
   notesToolName,
 ];

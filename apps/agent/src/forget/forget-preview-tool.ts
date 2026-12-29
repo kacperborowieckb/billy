@@ -10,6 +10,7 @@ import { fileRecordsOf } from "../file/file-records.ts";
 import type { Files } from "../file/files.ts";
 import { goalPlanRecordsOf } from "../goal-plan/goal-plan-records.ts";
 import type { GoalPlans } from "../goal-plan/goal-plans.ts";
+import { goalsWith } from "../goal-plan/goals-tool-names.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import type { AgentTool } from "../model-gateway/agent-tool.ts";
 import { noteRecordsOf } from "../notes/note-records.ts";
@@ -84,7 +85,7 @@ const ForgetPreviewInput = Schema.Struct({
   goalPlanIds: Schema.optionalKey(
     IdListSchema(
       maxPickedGoalPlans,
-      "Ids of the goal plans to forget, from the goal_plan tool: call list. When the Profile also holds the goal, pick its Profile entry too."
+      `Ids of the goal plans to forget, from ${goalsWith("list")}. When the Profile also holds the goal, pick its Profile entry too.`
     )
   ),
 });

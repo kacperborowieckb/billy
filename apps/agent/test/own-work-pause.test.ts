@@ -2,7 +2,7 @@ import { runInDurableObject } from "cloudflare:test";
 import { DateTime, Effect } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { goalPlanToolName } from "../src/goal-plan/goal-plan-tool-name.ts";
+import { goalsToolName } from "../src/goal-plan/goals-tool-names.ts";
 import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import {
   ownWorkLineOf,
@@ -439,7 +439,7 @@ describe("what the pause does not hold", slow, () => {
     await says(userId, "hello", [{ say: "Hi." }]);
     expect(lastText()).toBe("Hi.");
     await says(userId, "which goals do i have?", [
-      { callTool: goalPlanToolName, input: { op: "list" } },
+      { callTool: goalsToolName, input: { op: "list" } },
       { say: "One." },
     ]);
     expect(lastText()).toBe("One.");

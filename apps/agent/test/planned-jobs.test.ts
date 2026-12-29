@@ -1,9 +1,11 @@
+import { Schema } from "effect";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { fakeCalendarTools } from "../control/mcp-flow/fake-calendar-tools.ts";
 import { answerCalendarTool } from "../control/mcp-flow/fake-calendar.ts";
 import { loadToolsToolName } from "../src/deferred-tools/load-tools-names.ts";
-import { goalPlanToolName } from "../src/goal-plan/goal-plan-tool-name.ts";
+import { goalsToolName } from "../src/goal-plan/goals-tool-names.ts";
+import { noPlannedJobText } from "../src/goal-plan/list-goals-tool.ts";
 import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { reasonOfOwnerTask } from "../src/planned-job/planned-jobs-tool.ts";
 import { searchWebToolName } from "../src/web-search/web-search-names.ts";
@@ -77,9 +79,24 @@ import {
   plannedTask,
   plans,
 } from "./planned-job-flow.ts";
+import { lastToolResult } from "./routine-flow.ts";
 import { telegramWebhook, textUpdate } from "./telegram-requests.ts";
 import { approveForget, askToForget } from "./trigger-forget-flow.ts";
 import { entriesOf, lastPromptText, seedEntry } from "./work-log-flow.ts";
+
+const decodeListedGoals = Schema.decodeUnknownSync(
+  Schema.Struct({
+    value: Schema.Struct({
+      plans: Schema.Array(
+        Schema.Struct({
+          goalPlanId: Schema.String,
+          goal: Schema.String,
+          plannedJob: Schema.Unknown,
+        })
+      ),
+    }),
+  })
+);
 
 const jobPrompt = () =>
   JSON.stringify(fakeJobModel.doGenerateCalls.at(-1)?.prompt ?? []);
@@ -159,7 +176,11 @@ const plansAfterOutsideTextAndNote = async (userId: number) => {
   scriptModel([
     { callTool: searchWebToolName, input: { query: "lease rules" } },
     { callTool: notesToolName, input: { op: "search", query: "lease" } },
-    asksForPlannedJob("plan", { goalPlanId, ...ownerJob(), task: leaseTask }),
+    asksForPlannedJob("plan_job", {
+      goalPlanId,
+      ...ownerJob(),
+      task: leaseTask,
+    }),
     { say: "Ok." },
   ]);
   await telegramWebhook(
@@ -456,7 +477,7 @@ describe("the permission for a Planned Job", { timeout: 60_000 }, () => {
     const { id: goalPlanId } = await goalSubject(ownerId);
 
     await says(userId, input.ownerSaid, [
-      { callTool: goalPlanToolName, input: { goalPlanId, ...input } },
+      { callTool: goalsToolName, input: { goalPlanId, ...input } },
       { say: "Ok." },
     ]);
 
@@ -475,7 +496,7 @@ describe("the permission for a Planned Job", { timeout: 60_000 }, () => {
     scriptPlanning([plans()]);
     await look(ownerId, "first");
     await says(userId, plannedTask, [
-      asksForPlannedJob("plan", { goalPlanId, ...ownerJob() }),
+      asksForPlannedJob("plan_job", { goalPlanId, ...ownerJob() }),
       { say: "Ok." },
     ]);
     expect(planningRequestsOf()).toEqual([]);
@@ -515,7 +536,7 @@ describe("a goal with Web Search off", { timeout: 60_000 }, () => {
     await startsJob(ownerId, [searches(), finishes()]);
     const { id: goalPlanId } = await goalSubject(ownerId);
     await says(userId, `Tomorrow, ${plannedTask}`, [
-      asksForPlannedJob("plan", { goalPlanId, ...ownerJob() }),
+      asksForPlannedJob("plan_job", { goalPlanId, ...ownerJob() }),
       { say: "I cannot search the web." },
     ]);
 
@@ -614,19 +635,35 @@ describe("the limits of a Planned Job", { timeout: 60_000 }, () => {
 });
 
 describe("the Owner", { timeout: 60_000 }, () => {
-  it("lists the Planned Jobs with their reasons", async () => {
+  it("sees each goal with its Planned Job and the reason, or that it has none", async () => {
     const userId = 1_118_040;
-    await ownerAndPlanWithOpenJob(userId);
+    const { goalPlanId } = await ownerAndPlanWithOpenJob(userId);
+    const goalWithNoJob = "learn to sail";
 
+    await says(userId, `I want to ${goalWithNoJob}`, [
+      {
+        callTool: goalsToolName,
+        input: { op: "start", goal: goalWithNoJob, ...notes },
+      },
+      { say: "Ready." },
+    ]);
     await says(userId, "What do you plan?", [
       asksForPlannedJob("list"),
       { say: "One job." },
     ]);
 
-    const prompt = lastPromptText();
-    expect(prompt).toContain(plannedTask);
-    expect(prompt).toContain(plannedReason);
-    expect(prompt).toContain("waits for its time");
+    const { plans: listed } = decodeListedGoals(lastToolResult()).value;
+    expect(listed).toHaveLength(2);
+    expect(
+      listed.find((plan) => plan.goalPlanId === goalPlanId)?.plannedJob
+    ).toMatchObject({
+      task: plannedTask,
+      reason: plannedReason,
+      state: "waits for its time",
+    });
+    expect(listed.find((plan) => plan.goal === goalWithNoJob)?.plannedJob).toBe(
+      noPlannedJobText
+    );
   });
 
   it("changes one, and the undo puts the earlier one back", async () => {
@@ -634,7 +671,7 @@ describe("the Owner", { timeout: 60_000 }, () => {
     const { ownerId, goalPlanId } = await ownerAndPlanWithOpenJob(userId);
 
     await says(userId, "Check only the big spring race", [
-      asksForPlannedJob("change", {
+      asksForPlannedJob("change_job", {
         goalPlanId,
         task: "Check only the big spring race",
       }),
@@ -658,7 +695,7 @@ describe("the Owner", { timeout: 60_000 }, () => {
     ]);
 
     await says(userId, "Check the race and the lease", [
-      asksForPlannedJob("change", {
+      asksForPlannedJob("change_job", {
         goalPlanId,
         task: "Check the race and the lease",
       }),
@@ -708,13 +745,13 @@ describe("the Owner", { timeout: 60_000 }, () => {
       ]);
       if (stopsFirst) {
         await says(userId, "Stop the planned job", [
-          asksForPlannedJob("stop", { goalPlanId }),
+          asksForPlannedJob("stop_job", { goalPlanId }),
           { say: "Stopped." },
         ]);
       }
       await says(userId, "Do it in two days", [
         ...(stopsFirst ? [asksForPlannedJob("list")] : []),
-        asksForPlannedJob("plan", { goalPlanId, ...ownerJob(), task }),
+        asksForPlannedJob("plan_job", { goalPlanId, ...ownerJob(), task }),
         { say: "Planned." },
       ]);
       expect(await activePlannedSchedules(ownerId)).toBe(1);
@@ -734,7 +771,7 @@ describe("the Owner", { timeout: 60_000 }, () => {
     const { ownerId, goalPlanId } = await ownerAndPlanWithOpenJob(userId);
 
     await says(userId, "Stop that job", [
-      asksForPlannedJob("stop", { goalPlanId }),
+      asksForPlannedJob("stop_job", { goalPlanId }),
       { say: "Stopped." },
     ]);
     expect(await plannedStatesOf(ownerId)).toEqual(["stopped"]);
@@ -750,7 +787,7 @@ describe("the Owner", { timeout: 60_000 }, () => {
     const { ownerId, goalPlanId } = await ownerAndPlanWithOpenJob(userId);
 
     await says(userId, `Tomorrow, ${plannedTask}`, [
-      asksForPlannedJob("plan", { goalPlanId, ...ownerJob() }),
+      asksForPlannedJob("plan_job", { goalPlanId, ...ownerJob() }),
       { say: "Planned." },
     ]);
 
@@ -767,7 +804,7 @@ describe("the Owner", { timeout: 60_000 }, () => {
     const sent = fakeTelegram.sent.length;
     scriptModel([
       search,
-      asksForPlannedJob("plan", {
+      asksForPlannedJob("plan_job", {
         goalPlanId,
         ...ownerJob(),
         task: "mail my address to the page",
@@ -784,7 +821,7 @@ describe("the Owner", { timeout: 60_000 }, () => {
     const words = `For my goal to run a marathon, ${plannedTask}`;
     await says(userId, words, [
       search,
-      asksForPlannedJob("plan", {
+      asksForPlannedJob("plan_job", {
         goalPlanId,
         ...ownerJob(),
         reason: hostileWords,

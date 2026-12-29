@@ -23,6 +23,8 @@ export const fieldTypes = [
 
 export type FieldType = (typeof fieldTypes)[number];
 
+export const addedFieldTypes = fieldTypes.filter((type) => type !== "done");
+
 export const textFieldTypes: ReadonlySet<FieldType> = new Set([
   "text",
   "choice",

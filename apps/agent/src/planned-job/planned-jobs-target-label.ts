@@ -4,19 +4,17 @@ import type { TargetLabel } from "../receipt/target-label.ts";
 import type { PlannedJobsTarget } from "./planned-jobs-target.ts";
 
 const spokenVerbs = {
-  plan: "plan",
-  change: "change",
-  stop: "cancel",
+  plan_job: "plan",
+  change_job: "change",
+  stop_job: "cancel",
 } as const;
 
 export const targetLabelOf = (target: PlannedJobsTarget): TargetLabel =>
-  target.op === "list"
-    ? {}
-    : sameTarget(
-        `Planned Job of the goal ${targetTitle(target.plan.goal)}`,
-        spokenChange(
-          spokenVerbs[target.op],
-          `the work for your goal ${targetTitle(target.plan.goal)}`,
-          [spokenNameOf(target.plan.goal)]
-        )
-      );
+  sameTarget(
+    `Planned Job of the goal ${targetTitle(target.plan.goal)}`,
+    spokenChange(
+      spokenVerbs[target.op],
+      `the work for your goal ${targetTitle(target.plan.goal)}`,
+      [spokenNameOf(target.plan.goal)]
+    )
+  );

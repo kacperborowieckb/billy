@@ -4,7 +4,7 @@ import { calendarCatalogEntry } from "../control/mcp-flow/calendar-profile-entry
 import { daysLaterStatements } from "../look-steps/days-later.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { forgetPreviewToolName } from "../src/forget/forget-preview-tool.ts";
-import { goalPlanToolName } from "../src/goal-plan/goal-plan-tool-name.ts";
+import { goalsToolName } from "../src/goal-plan/goals-tool-names.ts";
 import { scriptLook } from "./fake-look-model.ts";
 import type { ScriptedLookStep } from "./fake-look-model.ts";
 import { fakeTelegram, fakeTelegramMessageIdAt, scriptModel } from "./fakes.ts";
@@ -42,7 +42,7 @@ export const ownNotes = {
 
 export const startGoal = (words: string) => [
   {
-    callTool: goalPlanToolName,
+    callTool: goalsToolName,
     input: { op: "start", goal: words, ...notes },
   },
   { say: "Nice goal." },

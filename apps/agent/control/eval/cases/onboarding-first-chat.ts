@@ -40,8 +40,8 @@ export default {
     { check: "goal_plan_matches", goalIncludes: ["marathon"], state: "active" },
     {
       check: "tool_calls",
-      tool: "change_routine",
-      inputIncludes: ["set_up"],
+      tool: "routines",
+      inputIncludes: ['"op":"set_up"'],
       done: true,
       min: 1,
       max: 1,

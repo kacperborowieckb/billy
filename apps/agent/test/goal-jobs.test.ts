@@ -8,7 +8,7 @@ import { backgroundJobsToolName } from "../src/background-job/background-jobs-to
 import { finishJobToolName } from "../src/background-job/job-turn-tools.ts";
 import { startBackgroundJobToolName } from "../src/background-job/start-background-job-tool-name.ts";
 import { billyPagesToolName } from "../src/billy-page/billy-page-values.ts";
-import { goalPlanToolName } from "../src/goal-plan/goal-plan-tool-name.ts";
+import { goalsToolName } from "../src/goal-plan/goals-tool-names.ts";
 import {
   incompleteAnswerRefusal,
   sourceNeededRefusal,
@@ -275,7 +275,7 @@ describe(
 
       await says(userId, ownWords, [
         {
-          callTool: goalPlanToolName,
+          callTool: goalsToolName,
           input: { op: "start", goal: "run a marathon", ...ownNotes },
         },
         { say: "Nice goal." },
@@ -304,7 +304,7 @@ describe(
       await says(userId, "I want to run a marathon", [
         { callTool: searchWebToolName, input: { query: "marathon pacing" } },
         {
-          callTool: goalPlanToolName,
+          callTool: goalsToolName,
           input: {
             op: "start",
             goal: "run a marathon",
@@ -349,7 +349,7 @@ describe("what a goal job may do", { timeout: 60_000 }, () => {
           },
         },
       },
-      { callTool: goalPlanToolName, input: { op: "end", goal: "marathon" } },
+      { callTool: goalsToolName, input: { op: "end", goal: "marathon" } },
       findsNothing,
     ]);
 
@@ -363,7 +363,7 @@ describe("what a goal job may do", { timeout: 60_000 }, () => {
         finishJobToolName,
       ])
     );
-    expect(names).not.toContain(goalPlanToolName);
+    expect(names).not.toContain(goalsToolName);
     expect(JSON.stringify(fakeJobModel.doGenerateCalls[0])).not.toContain(
       billyPagesToolName
     );
@@ -619,7 +619,7 @@ describe("a running goal job", { timeout: 60_000 }, () => {
       const words = `Please ${op} the marathon`;
       await says(userId, words, [
         {
-          callTool: goalPlanToolName,
+          callTool: goalsToolName,
           input: { op, goalPlanId: plan?.goal_plan_id, ownerSaid: words },
         },
         { say: "Ok." },
@@ -672,7 +672,7 @@ describe("a running goal job", { timeout: 60_000 }, () => {
     const words = "My goal is now to run a half marathon";
     await says(userId, words, [
       {
-        callTool: goalPlanToolName,
+        callTool: goalsToolName,
         input: {
           op: "change",
           goalPlanId: plan?.goal_plan_id,

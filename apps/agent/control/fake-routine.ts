@@ -1,3 +1,5 @@
+import { routinesToolName } from "../src/routine/routine-tool-names.ts";
+
 export const fakeRoutinePrefix = "routine: ";
 export const fakeForgetRoutinePrefix = "forget routine: ";
 export const fakeRoutineOpPrefix = "routine op: ";
@@ -93,21 +95,18 @@ const routineOpCallOf = (
   const routineId = listed["id"] ?? "";
   const version = Number(listed["version"]);
   if (routinesReadOps.has(op)) {
-    return toolCall("routines", { op, routineId, ...values });
+    return toolCall(routinesToolName, { op, routineId, ...values });
   }
   if (op === "query") {
-    return toolCall("routines", { op, routineId, query: values });
+    return toolCall(routinesToolName, { op, routineId, query: values });
   }
   if (op === "log") {
-    return toolCall("change_routine", {
+    return toolCall(routinesToolName, {
       op,
-      values: { entries: [{ routineId, values }] },
+      entries: [{ routineId, values }],
     });
   }
-  return toolCall("change_routine", {
-    op,
-    values: { routineId, version, ...values },
-  });
+  return toolCall(routinesToolName, { op, routineId, version, ...values });
 };
 
 const scriptOp = "script";
@@ -171,13 +170,11 @@ const fakeSetUpMessage = (
 ) => {
   const [name = "", json] = command.split("|");
   if (toolResult === undefined) {
-    return toolCall("change_routine", {
+    return toolCall(routinesToolName, {
       op: "set_up",
-      values: {
-        name,
-        checkInTime: nextMinuteOf(systemText),
-        ...decodedJsonObject(json),
-      },
+      name,
+      checkInTime: nextMinuteOf(systemText),
+      ...decodedJsonObject(json),
     });
   }
   return {

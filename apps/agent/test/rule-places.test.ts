@@ -121,18 +121,18 @@ const rulePlaces: readonly RulePlaces[] = [
     group: "Routines",
     inSystemText: [
       "with no message of yours",
-      "use change_routine for both",
+      "use routines with op coaching for both",
       "A weekly target is the target {perWeek, field?} of a change",
       "Raise a target at most 10% a step",
       "Give no advice about calories, medicine, or pain",
       "For technique tips and plans, use web search",
     ],
     inDescriptions: {
-      change_routine: [
-        "set the dayMeaning of the Tracker",
-        "coaching {level?, mute?, unmute?} sets the Coaching Level",
+      routines: [
+        "Never compute numbers yourself",
+        "dayMeaning says which day an entry counts for",
+        "{level?, mute?, unmute?}: set the Coaching Level",
       ],
-      routines: ["Never compute numbers yourself"],
     },
   },
   {

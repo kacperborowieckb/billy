@@ -245,11 +245,14 @@ const ownerWithEveryHarmlessState = async (telegramUserId: number) => {
   await seedUntrustedHistory(ownerId);
   await callRoutineTool(telegramUserId, "help me track gym", {
     op: "set_up",
-    values: {
-      name: "Gym",
-      checkInTime: "21:00",
-      fields: [{ key: untrustedRoutineField, type: "count" }],
-    },
+    name: "Gym",
+    checkInTime: "21:00",
+    fields: [
+      {
+        key: untrustedRoutineField,
+        type: "count",
+      },
+    ],
   });
   await sendForwardedPdf(telegramUserId, "Rent contract: 3 months");
   await seedUntrustedWaitingCard(ownerId);

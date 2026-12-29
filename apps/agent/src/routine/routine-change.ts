@@ -16,10 +16,10 @@ import {
 } from "./routine-manifest.ts";
 import type { CheckInSettings, NewCheckIn } from "./routine-manifest.ts";
 import {
+  addedFieldTypes,
   fieldDescriptionOf,
   FieldKeySchema,
   fieldLabelOf,
-  fieldTypes,
   fieldUnitOf,
   maxChoiceOptions,
   maxFieldLabelCharacters,
@@ -40,8 +40,6 @@ const FieldLabelSchema = Schema.Trim.pipe(
     Schema.isMaxLength(maxFieldLabelCharacters)
   )
 );
-
-const addedFieldTypes = fieldTypes.filter((type) => type !== "done");
 
 export const NewFieldSchema = Schema.Struct({
   key: FieldKeySchema,

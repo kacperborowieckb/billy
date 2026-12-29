@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { runBrowserTaskToolName } from "../src/browser-task/browser-task-names.ts";
 import { runScriptToolName } from "../src/code-mode/script-api.ts";
-import { goalPlanToolName } from "../src/goal-plan/goal-plan-tool-name.ts";
+import { goalsToolName } from "../src/goal-plan/goals-tool-names.ts";
 import { privateQueryRefusal } from "../src/goal-work/private-query-words.ts";
 import { startPartToolName } from "../src/job-part/part-values.ts";
 import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
@@ -260,7 +260,7 @@ describe("a waiting job of a goal", slow, () => {
       const words = `Please ${op} the marathon`;
       await says(userId, words, [
         {
-          callTool: goalPlanToolName,
+          callTool: goalsToolName,
           input: { op, goalPlanId: plan?.goal_plan_id, ownerSaid: words },
         },
         { say: "Ok." },

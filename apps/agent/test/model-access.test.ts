@@ -55,7 +55,7 @@ const requestOf = async (values: Env) => {
             instructions: "You are Billy.",
             tools: {
               react: tool({ inputSchema: jsonSchema({ type: "object" }) }),
-              change_routine: tool({
+              routines: tool({
                 inputSchema: jsonSchema({ type: "object" }),
                 providerOptions: { anthropic: { deferLoading: true } },
               }),

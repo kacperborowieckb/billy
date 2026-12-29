@@ -1,45 +1,6 @@
 import { runScriptToolName } from "../code-mode/script-api.ts";
-import { ownerWordsOfTurn } from "../personal-agent/burst.ts";
 import { runScriptToolOf } from "../personal-agent/run-script-tool-of.ts";
-import {
-  changeRoutineTool,
-  logDraftEntriesTool,
-} from "../routine/change-routine-tool.ts";
-import {
-  changeRoutineToolName,
-  routinesToolName,
-} from "../routine/routine-tool-names.ts";
-import { routinesTool } from "../routine/routines-tool.ts";
-import { routineServicesOf } from "./run-services.ts";
 import type { ToolDeclaration } from "./tool-declaration.ts";
-
-export const routineTools: readonly ToolDeclaration[] = [
-  {
-    name: routinesToolName,
-    facts: { reads: ["Routines"], changes: [] },
-    offerable: true,
-    make: (run) => routinesTool(routineServicesOf(run), run.eventId),
-  },
-  {
-    name: changeRoutineToolName,
-    facts: {
-      reads: ["Routines"],
-      changes: ["Routines", "draft Tracker entries"],
-      needsOwner: "in the chat",
-    },
-    offerable: true,
-    make: (run) =>
-      changeRoutineTool(routineServicesOf(run), run.eventId, {
-        ownerWords: ownerWordsOfTurn(run.burst),
-        logsOnlyDrafts: run.jobId !== undefined,
-      }),
-  },
-  {
-    name: changeRoutineToolName,
-    facts: { reads: [], changes: ["draft Tracker entries"] },
-    make: (run) => logDraftEntriesTool(routineServicesOf(run), run.eventId),
-  },
-];
 
 export const scriptTools: readonly ToolDeclaration[] = [
   {

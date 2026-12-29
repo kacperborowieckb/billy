@@ -2,7 +2,7 @@ import { env, introspectWorkflow, runInDurableObject } from "cloudflare:test";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { notesToolName } from "../src/notes/notes-tool-names.ts";
-import { changeRoutineToolName } from "../src/routine/routine-tool-names.ts";
+import { routinesToolName } from "../src/routine/routine-tool-names.ts";
 import {
   fakeJobModel,
   resetJobModel,
@@ -37,17 +37,15 @@ const notesOf = (ownerId: string) =>
   rowsOf<{ text: string }>(ownerId, "SELECT text FROM notes");
 
 const logsEntryOf = async (ownerId: string): Promise<ScriptedJobStep> => ({
-  callTool: changeRoutineToolName,
+  callTool: routinesToolName,
   input: {
     op: "log",
-    values: {
-      entries: [
-        {
-          routineId: await routineIdNamed(ownerId, routineName),
-          values: { done: true },
-        },
-      ],
-    },
+    entries: [
+      {
+        routineId: await routineIdNamed(ownerId, routineName),
+        values: { done: true },
+      },
+    ],
   },
 });
 

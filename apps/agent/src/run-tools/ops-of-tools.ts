@@ -4,6 +4,7 @@ import {
   backgroundJobsToolName,
 } from "../background-job/background-jobs-tool-names.ts";
 import { fileOps, filesToolName } from "../file/file-tool-names.ts";
+import { goalOps, goalsToolName } from "../goal-plan/goals-tool-names.ts";
 import {
   connectionOps,
   connectionsToolName,
@@ -11,6 +12,7 @@ import {
 import { noteOps, notesToolName } from "../notes/notes-tool-names.ts";
 import { deviceOps, devicesToolName } from "../pairing/devices-tool-names.ts";
 import { changeOps, changesToolName } from "../receipt/changes-tool-names.ts";
+import { routineOps, routinesToolName } from "../routine/routine-tool-names.ts";
 import {
   scheduleOps,
   schedulesToolName,
@@ -30,6 +32,8 @@ export const opsOfTools: ReadonlyMap<string, readonly string[]> = new Map<
   [schedulesToolName, scheduleOps],
   [filesToolName, fileOps],
   [workLogToolName, workLogOps],
+  [routinesToolName, routineOps],
+  [goalsToolName, goalOps],
   [backgroundJobsToolName, backgroundJobOps],
   [changesToolName, changeOps],
   [grantsToolName, grantOps],

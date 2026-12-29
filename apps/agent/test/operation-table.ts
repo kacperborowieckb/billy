@@ -42,6 +42,7 @@ export interface OperationCall {
   readonly callClass: CallClass;
   readonly ownerTap?: OwnerTap;
   readonly reversal?: UndoInverse["_tag"];
+  readonly storesInverseWithoutDeclaringIt?: boolean;
   readonly gate: GateCells;
 }
 
@@ -55,3 +56,10 @@ export interface OperationTable {
 export const takesCall = (tool: AgentTool, input: unknown) =>
   tool.joined === undefined ||
   operationOfInput(tool.joined, input) !== undefined;
+
+export const checksOwnerWords = cellsOf((_turn, mode, words) => {
+  if (words === "with owner words") {
+    return "CheckOwnerWords";
+  }
+  return mode === "Unavailable" ? "Deny" : "AskOwner";
+});

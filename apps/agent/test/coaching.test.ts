@@ -7,7 +7,10 @@ import {
   markUntrustedContent,
   untrustedContentOpening,
 } from "../src/notes/note.ts";
-import { routinesToolName } from "../src/routine/routine-tool-names.ts";
+import {
+  routinesToolName,
+  routinesWith,
+} from "../src/routine/routine-tool-names.ts";
 import { useFakeClock } from "./fake-clock.ts";
 import { fakeModel, fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
 import { agentOf } from "./mcp-approval-flow.ts";
@@ -245,7 +248,7 @@ describe("a coaching suggestion", () => {
       ownerId,
       "SELECT message FROM conversation_messages WHERE kind = 'write_back' ORDER BY sequence DESC LIMIT 1"
     );
-    expect(writeBack?.message).toContain(`(read: ${routinesToolName};`);
+    expect(writeBack?.message).toContain(`(read: ${routinesWith("list")};`);
     expect(writeBack?.message).not.toContain("done in this run");
   });
 
@@ -287,7 +290,7 @@ describe("the Coaching Level and Mutes in words", () => {
 
     await callRoutineTool(userId, "less of this", {
       op: "coaching",
-      values: { mute: "last" },
+      mute: "last",
     });
     expect(await preference(ownerId, "muted_coaching_signals")).toEqual([
       "target_lower",
@@ -326,7 +329,7 @@ describe("coaching in the Brief", () => {
     const ownerId = await ownerWithLowTarget(userId);
     await callRoutineTool(userId, "less tips", {
       op: "coaching",
-      values: { level: "light" },
+      level: "light",
     });
     scriptModel([{ say: "Morning. Your reading target looks high." }]);
 
@@ -368,7 +371,7 @@ describe("the Sunday review", () => {
     );
     await callRoutineTool(userId, "less of these", {
       op: "coaching",
-      values: { mute: ["log_time"] },
+      mute: ["log_time"],
     });
     const sentBefore = fakeTelegram.sent.length;
     scriptModel([{ say: "Your week." }]);
@@ -413,7 +416,7 @@ describe("the code line after an entry", () => {
     const ownerId = await ownerWithRoutine(userId);
     await callRoutineTool(userId, "less tips", {
       op: "coaching",
-      values: { level: "light" },
+      level: "light",
     });
     await seedDone(ownerId, sixDaysBefore);
     await fireCheckIn(ownerId);
@@ -435,7 +438,9 @@ describe("a weekly target in words", () => {
 
     await callRoutineTool(userId, "aim for 4 days a week", {
       op: "change",
-      values: { routineId, version: 1, target: { perWeek: 4 } },
+      routineId,
+      version: 1,
+      target: { perWeek: 4 },
     });
     const set = await currentManifest(ownerId);
     expect(set.version).toBe(2);
@@ -446,7 +451,9 @@ describe("a weekly target in words", () => {
 
     await callRoutineTool(userId, "make it 8", {
       op: "change",
-      values: { routineId, version: 2, target: { perWeek: 8 } },
+      routineId,
+      version: 2,
+      target: { perWeek: 8 },
     });
     const refused = await currentManifest(ownerId);
     expect(refused.version).toBe(2);

@@ -3,6 +3,7 @@ import { DateTime, Effect, Option } from "effect";
 import type { GoalJobKind } from "../goal-lesson/goal-lesson-values.ts";
 import type { GoalPlan } from "../goal-plan/goal-plan.ts";
 import type { GoalPlans } from "../goal-plan/goal-plans.ts";
+import { goalsWith } from "../goal-plan/goals-tool-names.ts";
 import { openJobKindsOf } from "../goal-work/choose-goal-job.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import type { NoteToolServices } from "../notes/note-tool-services.ts";
@@ -17,11 +18,9 @@ import { planningBarOf } from "./planning-gate.ts";
 import type { PlanningBar } from "./planning-gate.ts";
 import { isFinding } from "./planning-request.ts";
 
-export const unknownGoalMessage =
-  "No Goal Plan has this id. Call goal_plan with op list for the ids. Nothing changed.";
+export const unknownGoalMessage = `No Goal Plan has this id. Call ${goalsWith("list")} for the ids. Nothing changed.`;
 
-export const noPlannedJobMessage =
-  "This goal has no open Planned Job. Call planned_jobs with op list. Nothing changed.";
+export const noPlannedJobMessage = `This goal has no open Planned Job. Call ${goalsWith("list")}. Nothing changed.`;
 
 export const notALaterTimeMessage =
   "The due time must be a real local time later than now. Nothing changed.";
@@ -45,8 +44,7 @@ const barMessages = {
     "Billy started this Goal Plan in the night, and no morning message has shown it yet. It gets a Planned Job only after that. Nothing changed.",
   notes_not_trusted:
     "The notes of this Goal Plan came from outside text, so it gets no Planned Job. The Owner can give the plan in their own words first. Nothing changed.",
-  no_web_search:
-    "The Owner has not allowed a web search for this goal, so Billy starts no work for it alone. When the Owner allows it, call goal_plan with op change and webSearch allowed. Nothing changed.",
+  no_web_search: `The Owner has not allowed a web search for this goal, so Billy starts no work for it alone. When the Owner allows it, call ${goalsWith("change")} and webSearch allowed. Nothing changed.`,
   help_stopped: kindStoppedMessage,
 } as const satisfies Record<PlanningBar, string>;
 
@@ -69,16 +67,15 @@ export interface WorkToPlan {
 }
 
 export type PlannedJobsTarget =
-  | { readonly op: "list" }
   | {
-      readonly op: "plan" | "change";
+      readonly op: "plan_job" | "change_job";
       readonly plan: GoalPlan;
       readonly earlier: PlannedJob | undefined;
       readonly work: WorkToPlan;
       readonly timeZone: DateTime.TimeZone;
     }
   | {
-      readonly op: "stop";
+      readonly op: "stop_job";
       readonly plan: GoalPlan;
       readonly open: PlannedJob;
     };
@@ -138,7 +135,7 @@ const ensurePermitted = Effect.fnUntraced(function* ensurePermitted(
 });
 
 const workOfCall = Effect.fnUntraced(function* workOfCall(
-  call: Extract<PlannedJobsCall, { readonly op: "change" | "plan" }>,
+  call: Extract<PlannedJobsCall, { readonly op: "change_job" | "plan_job" }>,
   earlier: PlannedJob | undefined,
   timeZone: DateTime.TimeZone
 ) {
@@ -176,19 +173,16 @@ export const targetOfCall = Effect.fnUntraced(function* targetOfCall(
   services: PlannedJobsTargetServices,
   call: PlannedJobsCall
 ): Effect.fn.Return<PlannedJobsTarget, unknown> {
-  if (call.op === "list") {
-    return { op: "list" };
-  }
   const { goalPlanId, op } = call;
   const plan = yield* orFail(
     yield* services.goalPlans.byId(goalPlanId),
     unknownGoalMessage
   );
   const open = yield* services.plannedJobs.openOf(goalPlanId);
-  if (op === "stop") {
+  if (op === "stop_job") {
     return { op, plan, open: yield* orFail(open, noPlannedJobMessage) };
   }
-  if (op === "change") {
+  if (op === "change_job") {
     yield* orFail(open, noPlannedJobMessage);
   }
   const timeZone = yield* orFail(
@@ -198,7 +192,7 @@ export const targetOfCall = Effect.fnUntraced(function* targetOfCall(
   const earlier = Option.getOrUndefined(open);
   const work = yield* workOfCall(
     call,
-    op === "change" ? earlier : undefined,
+    op === "change_job" ? earlier : undefined,
     timeZone
   );
   yield* ensurePermitted(services, plan, work.kind);

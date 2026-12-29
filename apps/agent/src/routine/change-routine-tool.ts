@@ -1,17 +1,18 @@
 import type { JSONValue } from "ai";
 import { DateTime, Effect, Option } from "effect";
-import type { Schema } from "effect";
 
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type { WorkCall } from "../personal-agent/recorded-tool.ts";
 import {
-  ChangeRoutineInput,
-  LogEntriesInput,
   noTimeZoneForRoutineMessage,
   resolveRoutineCall,
   routineNotChangedMessage,
 } from "./change-routine-input.ts";
-import type { ChangeRoutineCall, RoutineOp } from "./change-routine-input.ts";
+import {
+  changeRoutineInputOf,
+  shownRoutineInputOf,
+} from "./change-routine-values.ts";
+import type { ChangeRoutineCall } from "./change-routine-values.ts";
 import { setCoaching } from "./coaching-call.ts";
 import { withCoachingUndo } from "./coaching-undo.ts";
 import { confirmOnlyFromTapMessage, entryCallsOf } from "./entry-calls.ts";
@@ -48,21 +49,17 @@ import { routineBeforeChangeOf } from "./routine-restore.ts";
 import { routineTargetLabelOf } from "./routine-target-label.ts";
 import { routineTargetState } from "./routine-target-state.ts";
 import type { RoutineTarget } from "./routine-target.ts";
-import { changeRoutineToolName } from "./routine-tool-names.ts";
+import { routinesToolName } from "./routine-tool-names.ts";
+import type { RoutineChangeOp } from "./routine-tool-names.ts";
 import type { RoutineToolServices } from "./routine-tool-services.ts";
 import type { StoredRoutine } from "./routines.ts";
+import { addedFieldTypes } from "./tracker-fields.ts";
 
 export {
-  changeRoutineToolName,
   confirmOnlyFromTapMessage,
   noTimeZoneForRoutineMessage,
   routineNotChangedMessage,
 };
-
-const opsThatWaitForATap: ReadonlySet<RoutineOp> = new Set([
-  "delete_entry",
-  "confirm",
-]);
 
 const workOf = (
   services: RoutineToolServices,
@@ -248,22 +245,35 @@ const workOf = (
   };
 };
 
-interface RoutineToolShape {
+const opsThatWaitForATap: ReadonlySet<RoutineChangeOp> = new Set([
+  "delete_entry",
+  "confirm",
+]);
+
+const undoableOps: ReadonlySet<RoutineChangeOp> = new Set(["set_up", "log"]);
+
+const descriptions = {
+  set_up: `{name, checkInTime, rhythm?, preset?, unit?, fields?, onlyIfNotLogged?, nudge?, dayMeaning?}: set up a habit from the Owner's own words, such as "help me read 20 minutes a day". checkInTime is HH:mm: with none in the words, pick one, usually 21:00, name it in your reply, and ask nothing more. rhythm is daily, weekdays, {weekdays: [Monday]}, or {everyDays: n}. preset workout_set has exercise, weight, reps, and sets. fields, only for values the Owner wants to track, is [{key, type, unit?, options?}] with type ${addedFieldTypes.join(", ")}. dayMeaning says which day an entry counts for when that is not its local day, such as "the night that ends on the morning of this day".`,
+  log: "{entries}: log each entry that the words name, [{routineId, values, period?}]. values has one value for each field key: bench 80x5x3 is {exercise, weight 80, reps 5, sets 3}. With no period (YYYY-MM-DD), code takes today, or yesterday before 04:00. When a Routine or a required value is not clear, ask one question with Choices of log calls.",
+  correct: "{entryId, values}: correct an entry.",
+  delete_entry: "{entryId}: delete an entry.",
+  confirm: "{entryIds}: log drafts. Only from a tap, so offer it as a Choice.",
+  change:
+    "{routineId, version, name?, checkInTime?, rhythm?, onlyIfNotLogged?, nudge?, addFields?, renameFields?, units?, target?, coachingLevel?, dayMeaning?, pin?, unpin?}: change a Routine. addFields is like fields, renameFields [{key, label}], units [{key, unit}], target {perWeek, field?}. pin [{name, query: {aggregate, field?, where?, derived?}}] and unpin [name] choose the numbers in the app; op describe gives the grammar. null resets target, coachingLevel, or dayMeaning.",
+  pause: "{routineId, version}: stop the check-ins until a resume.",
+  hold: "{routineId, version, until}: stop the check-ins up to a date, YYYY-MM-DD.",
+  resume: "{routineId, version}: start the check-ins again.",
+  coaching:
+    '{level?, mute?, unmute?}: set the Coaching Level: "coach me harder" is strong, "less tips" is light, "stop coaching" is off, else active. "Less of this" about a suggestion is mute "last"; both also take a list of signal kinds. For one Routine, change its coachingLevel.',
+} as const satisfies Record<RoutineChangeOp, string>;
+
+const draftLogDescription =
+  "{entries}: log entries as drafts, [{routineId, values, period?}], from what this job found or did for the Owner. values has one value for each field key. Take the ids and the fields from the Owner Context Block. period is YYYY-MM-DD; with none, code takes today. No query counts a draft, and the Owner confirms it in the chat.";
+
+interface RoutineOperation {
+  readonly op: RoutineChangeOp;
   readonly description: string;
-  readonly inputSchema: Schema.Codec<ChangeRoutineCall, unknown>;
 }
-
-const everyOp: RoutineToolShape = {
-  description:
-    'Set up, log, and change the Owner\'s Routines from the Owner\'s own words. set_up for a habit, such as "help me read 20 minutes a day": guess a check-in time when none is given, usually 21:00, name that time in your reply, add fields only for values the Owner wants to track, and ask nothing more. log writes each entry that the words name, such as "ran 5k, read 30 min", with code numbers in the result. With no period, code takes today, or yesterday before 04:00. Use log only when exactly one Routine fits each entry and each required value is in the words; otherwise ask one question with Choices of log calls. correct and delete_entry take an entry id from the log result or routines. change makes a new version. When an entry counts for a day that is not its local day, set the dayMeaning of the Tracker in set_up or change (null resets it), for example "the night that ends on the morning of this day" for sleep logged in the morning. coaching {level?, mute?, unmute?} sets the Coaching Level: "coach me harder" is strong, "less tips" is light, "stop coaching" is off, and active is the default; for one Routine, change its coachingLevel. "Less of this" about a suggestion is coaching mute "last"; mute and unmute also take a list of signal kinds. pin and unpin in change choose the numbers that the app shows for a Routine; the grammar of query is in routines describe.',
-  inputSchema: ChangeRoutineInput,
-};
-
-const logOnly: RoutineToolShape = {
-  description:
-    "Log entries of the Owner's Routines as drafts, from what this job found or did for the Owner. Take the Routine ids and fields from the Owner Context Block. Period is YYYY-MM-DD; with no period, code takes today. No query counts a draft, and the Owner confirms it in the chat.",
-  inputSchema: LogEntriesInput,
-};
 
 interface RoutineRun {
   readonly eventId: string;
@@ -273,7 +283,7 @@ interface RoutineRun {
 const routineToolOf = (
   services: RoutineToolServices,
   { eventId, words }: RoutineRun,
-  { description, inputSchema }: RoutineToolShape
+  { op, description }: RoutineOperation
 ) => {
   const { ownerWords } = words;
   const { progress, redactor } = services;
@@ -288,7 +298,7 @@ const routineToolOf = (
   return recordedTool(
     { eventId, progress, redactor },
     {
-      name: changeRoutineToolName,
+      name: routinesToolName,
       callClass: "Undoable",
       change: changeOfCall,
       resolve,
@@ -306,19 +316,17 @@ const routineToolOf = (
           : shownOf(routineCardOf)(input),
       shortLineOf: shownOf((target) => Option.some(ownerCallLineOf(target))),
       codeCardOf: shownOf(routineCodeCardOf),
-      undoable: ({ op }) => op === "set_up" || op === "log",
-      ownerTapOfInput: ({ op }) =>
-        opsThatWaitForATap.has(op) ? "BeforeEveryRun" : undefined,
+      undoable: () => undoableOps.has(op),
+      ...(opsThatWaitForATap.has(op)
+        ? { ownerTap: "BeforeEveryRun" as const }
+        : {}),
       ownerValuesNeededOf: routineValuesNeededOf(services, resolve),
       createsNew: true,
       savedItemsOf,
       changeResultOf,
-      ability: {
-        group: "Routines",
-        hint: "Run Routines for a habit that the Owner asks help with: set up, log, correct, pause, hold, resume, and change them in the Owner's words, and set the Coaching Level.",
-      },
       description,
-      inputSchema,
+      inputSchema: changeRoutineInputOf(op),
+      shownInputSchema: shownRoutineInputOf(op),
       failureMessage: routineNotChangedMessage,
       work: workOf(services, eventId, words),
     }
@@ -327,9 +335,9 @@ const routineToolOf = (
 
 export const changeRoutineTool = (
   services: RoutineToolServices,
-  eventId: string,
-  words: EntryWords
-) => routineToolOf(services, { eventId, words }, everyOp);
+  run: RoutineRun,
+  op: RoutineChangeOp
+) => routineToolOf(services, run, { op, description: descriptions[op] });
 
 export const logDraftEntriesTool = (
   services: RoutineToolServices,
@@ -338,5 +346,5 @@ export const logDraftEntriesTool = (
   routineToolOf(
     services,
     { eventId, words: { ownerWords: undefined, logsOnlyDrafts: true } },
-    logOnly
+    { op: "log", description: draftLogDescription }
   );

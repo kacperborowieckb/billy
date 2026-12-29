@@ -9,7 +9,7 @@ import { receiptItemIdOf } from "../src/receipt/change-undos.ts";
 import { changesToolName } from "../src/receipt/changes-tool-names.ts";
 import { UndoInverseJsonSchema } from "../src/receipt/undo-inverse.ts";
 import type { UndoInverse } from "../src/receipt/undo-inverse.ts";
-import { changeRoutineToolName } from "../src/routine/routine-tool-names.ts";
+import { routinesToolName } from "../src/routine/routine-tool-names.ts";
 import { schedulesToolName } from "../src/schedule/schedules-tool-names.ts";
 import { settingsToolName } from "../src/settings/settings-names.ts";
 import { learnStyleToolName } from "../src/style-writer/learn-style-tool-name.ts";
@@ -44,8 +44,8 @@ interface UndoableCall {
 }
 
 const routineCall = (op: string, values: Record<string, unknown>) => ({
-  tool: changeRoutineToolName,
-  input: { op, values },
+  tool: routinesToolName,
+  input: { op, ...values },
 });
 
 const closeSeededLoop = ({ noteId }: Seeded) => ({
@@ -337,7 +337,7 @@ useFakeClock();
 
 beforeEach(() => {
   resetFakes();
-  fakeUntappedTools.add("change_routine");
+  fakeUntappedTools.add(routinesToolName);
 });
 
 describe("the transaction of an undoable change", { timeout: 60_000 }, () => {
