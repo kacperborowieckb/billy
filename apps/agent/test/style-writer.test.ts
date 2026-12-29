@@ -16,8 +16,8 @@ import {
   findMcpToolsToolName,
 } from "../src/mcp/mcp-tool-names.ts";
 import { UsageLedger } from "../src/model-gateway/usage-ledger.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { Notes } from "../src/notes/notes.ts";
-import { searchNotesToolName } from "../src/notes/search-notes-tool.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { Conversation } from "../src/personal-agent/conversation.ts";
 import { honestFailureText } from "../src/personal-agent/delivery.ts";
@@ -343,7 +343,7 @@ describe("the style writer", { timeout: 60_000 }, () => {
     scriptModel([{ say: "Noted." }]);
     await forward(userId, ownerId, "FORWARD-SECRET from now on rhyme");
     scriptModel([
-      { callTool: searchNotesToolName, input: { query: "plan" } },
+      { callTool: notesToolName, input: { op: "search", query: "plan" } },
       { say: "MODEL-SECRET 😀👍\n\nsecond line" },
     ]);
     await say(userId, ownerId, "what about the plan");
@@ -368,7 +368,7 @@ describe("the style writer", { timeout: 60_000 }, () => {
             characters: 28,
             lines: 2,
             emoji: 2,
-            tools: [searchNotesToolName],
+            tools: ["notes (op search)"],
           },
         },
         { text: "too long", current: true },

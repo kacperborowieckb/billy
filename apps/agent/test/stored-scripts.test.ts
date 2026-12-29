@@ -337,6 +337,48 @@ describe("Stored Script run", timeout, () => {
     expect(createdSummaries()).toEqual([]);
   });
 
+  it("tells that it does not work any more when an Intent names a tool from before an update, and changes nothing", async () => {
+    const ownerId = await ownerWithCalendar(9149);
+    await startStoredScript(
+      9149,
+      ownerId,
+      setUpInput({
+        script: `async function run(api) {
+          const notes = await api.notes();
+          return {
+            values: [],
+            intents: notes.map(({ text }) =>
+              text === "old"
+                ? { tool: "capture_note", input: { text: "again" } }
+                : {
+                    tool: "call_mcp_tool",
+                    input: {
+                      connection: "${calendar}",
+                      tool: "create_event",
+                      arguments: {
+                        summary: "Weekly review",
+                        startTime: "2031-03-04T18:00:00",
+                        endTime: "2031-03-04T19:00:00",
+                      },
+                    },
+                  }
+            ),
+          };
+        }`,
+      })
+    );
+    await seedNote(ownerId, "Weekly review");
+    await seedNote(ownerId, "old");
+
+    const text = await runDueStoredScript(ownerId);
+
+    expect(text).toBe(
+      '"Weekly review" did not run as approved: it asks for a tool from before an update of Billy, so it does not work any more and changed nothing.'
+    );
+    expect(createdSummaries()).toEqual([]);
+    expect(await rowsOf(ownerId, "SELECT note_id FROM notes")).toHaveLength(2);
+  });
+
   it("sends one plain line when the Script throws", async () => {
     const ownerId = await ownerWithCalendar(9136);
     await startStoredScript(9136, ownerId);

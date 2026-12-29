@@ -36,7 +36,7 @@ const goodScripts: Readonly<Record<string, string>> = {
   ),
   "script-intent-card": scriptWithSources(
     { fileExtracts: true },
-    `async function run(api) { const cents = ${centsOfTotal}; const receipts = (await api.fileExtracts()).map((receipt) => ({ shop: receipt.text.split("\\n")[0], total: cents(receipt.text) / 100 })).filter((receipt) => receipt.total > 100); return { values: { receipts }, intents: receipts.map((receipt) => ({ tool: "capture_note", input: { text: receipt.shop + " " + receipt.total.toFixed(2) + " zł" } })) }; }`
+    `async function run(api) { const cents = ${centsOfTotal}; const receipts = (await api.fileExtracts()).map((receipt) => ({ shop: receipt.text.split("\\n")[0], total: cents(receipt.text) / 100 })).filter((receipt) => receipt.total > 100); return { values: { receipts }, intents: receipts.map((receipt) => ({ tool: "notes", input: { op: "add", text: receipt.shop + " " + receipt.total.toFixed(2) + " zł" } })) }; }`
   ),
 };
 

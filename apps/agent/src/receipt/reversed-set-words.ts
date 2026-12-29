@@ -1,3 +1,4 @@
+import { notesOperationKey } from "../notes/notes-tool-names.ts";
 import { updateProfileToolName } from "../profile/update-profile-tool.ts";
 import { cancelScheduleToolName } from "../schedule/cancel-schedule-tool.ts";
 import { cancelledSetNameOf } from "../schedule/cancelled-kinds.ts";
@@ -60,12 +61,12 @@ export const closeWordsOf = (
   const count = recordCountOf(inverse);
   return reversesSeveral(inverse)
     ? {
-        tool: "close_open_loop",
+        tool: notesOperationKey("close_loop"),
         change: `${count} Open Loops were closed with the reason ${reason}`,
         undo: `open the ${count} Open Loops again`,
       }
     : {
-        tool: "close_open_loop",
+        tool: notesOperationKey("close_loop"),
         change: `An Open Loop was closed with the reason ${reason}`,
         undo: "open the Open Loop again",
       };

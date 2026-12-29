@@ -1,6 +1,5 @@
 export const abilityGroups = [
   "Notes",
-  "Open Loops",
   "Files",
   "Schedules",
   "Routines",

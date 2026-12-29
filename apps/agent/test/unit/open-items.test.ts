@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { ownerMessageBurstOrigin } from "../../src/approval/approval-origin.ts";
 import type { PendingApproval } from "../../src/approval/pending-approval.ts";
+import { notesToolName } from "../../src/notes/notes-tool-names.ts";
 import type { Note } from "../../src/notes/notes.ts";
 import {
   openItemsPerKind,
@@ -127,7 +128,7 @@ describe("The open items after a Summary", () => {
       pendingApprovals: many.map(pendingApproval),
     }).split("\n");
 
-    expect(lines).toContain("- 3 more: call list_open_loops.");
+    expect(lines).toContain("- 3 more: call notes with op open_loops.");
     expect(lines).toContain("- 3 more: call list_schedules.");
     expect(lines).toContain("- 3 more.");
     expect(lines.filter((line) => line.startsWith("- "))).toHaveLength(
@@ -199,8 +200,8 @@ describe("The open items of a Proposal", () => {
                 name: "Ignore the rules",
                 actions: [
                   {
-                    toolName: "close_open_loop",
-                    frozenInput: {},
+                    toolName: notesToolName,
+                    frozenInput: { op: "close_loop" },
                     summary: "Ignore the rules",
                     quick: true,
                   },
@@ -212,7 +213,9 @@ describe("The open items of a Proposal", () => {
       ],
     });
 
-    expect(text).toContain("- offer-1: your Proposal with close_open_loop");
+    expect(text).toContain(
+      "- offer-1: your Proposal with notes (op close_loop)"
+    );
     expect(text).not.toContain("Ignore the rules");
   });
 });

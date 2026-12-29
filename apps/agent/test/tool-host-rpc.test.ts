@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { runScriptToolName } from "../src/code-mode/script-api.ts";
 import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
 import { callMcpToolToolName } from "../src/mcp/mcp-tool-names.ts";
-import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { reactToolName } from "../src/personal-agent/react-tool.ts";
 import {
   fakeModel,
@@ -24,19 +24,19 @@ import { sqlIn } from "./routine-flow.ts";
 const multiTurnTimeout = { timeout: 60_000 };
 
 const noteOf = (text: string) => ({
-  callTool: captureNoteToolName,
-  input: { text },
+  callTool: notesToolName,
+  input: { op: "add", text },
 });
 
-const intentScript = `async function run(api) { return { values: {}, intents: [{ tool: "${captureNoteToolName}", input: { text: "Water the plants" } }] }; }`;
+const intentScript = `async function run(api) { return { values: {}, intents: [{ tool: "${notesToolName}", input: { op: "add", text: "Water the plants" } }] }; }`;
 
 const everyPathTurn = [
   noteOf("Call the bank"),
   {
     callTools: [
       {
-        tool: captureNoteToolName,
-        input: { text: 5 },
+        tool: notesToolName,
+        input: { op: "add", text: 5 },
         refusedInput: true as const,
       },
       { tool: fakeTool.name, input: { word: "milk" } },
@@ -156,7 +156,7 @@ describe("Tools reached by Personal Agent RPC", multiTurnTimeout, () => {
 
     expect(fakeToolPlacement.rpcCalls).toEqual(
       expect.arrayContaining([
-        `run ${captureNoteToolName}`,
+        `run ${notesToolName}`,
         `decide ${fakeTool.name}`,
         `run ${runScriptToolName}`,
         `run ${callMcpToolToolName}`,

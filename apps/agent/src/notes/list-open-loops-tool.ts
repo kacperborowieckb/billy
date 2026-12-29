@@ -2,10 +2,10 @@ import { Effect, Schema } from "effect";
 
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type { NoteToolServices } from "./note-tool-services.ts";
+import { noteOpField, offsetField } from "./notes-input-fields.ts";
+import { notesToolName } from "./notes-tool-names.ts";
 import type { OpenLoopPage } from "./open-loop-store.ts";
 import { recalledNote } from "./recalled-note.ts";
-
-export const listOpenLoopsToolName = "list_open_loops";
 
 export const openLoopsNotListedMessage =
   "The Open Loops could not be listed. Tell the Owner that you could not look in your Notes.";
@@ -18,14 +18,8 @@ const nextOffsetOf = (offset: number, page: OpenLoopPage) => {
 };
 
 const ListOpenLoopsInput = Schema.Struct({
-  offset: Schema.optionalKey(
-    Schema.Int.pipe(
-      Schema.check(Schema.isGreaterThanOrEqualTo(0)),
-      Schema.annotate({
-        description: `How many Open Loops to skip. The default is 0. Use the number of Open Loops that you already have to get the next page of ${openLoopsPerPage}.`,
-      })
-    )
-  ),
+  op: noteOpField("open_loops"),
+  offset: Schema.optionalKey(offsetField),
 });
 
 export const listOpenLoopsTool = (
@@ -35,13 +29,9 @@ export const listOpenLoopsTool = (
   recordedTool(
     { eventId, progress, redactor },
     {
-      name: listOpenLoopsToolName,
-      ability: {
-        group: "Open Loops",
-        hint: "List what is open, left to do, or due, with the due ones first.",
-        core: true,
-      },
-      description: `List the Notes with an open Open Loop: the earliest due first, then the ones with no due date, oldest first. Returns ${openLoopsPerPage} at a time, with the total count and nextOffset: call it again with that offset for the next page, or stop when it is null. Closed Open Loops are not listed. An empty list means that nothing is open. When the Owner asks what is open, what is left to do, or what is due, answer with the due ones first, with their local due time.`,
+      name: notesToolName,
+      description:
+        "{offset?}: what is open, left to do, or due, with the earliest due first.",
       inputSchema: ListOpenLoopsInput,
       callClass: "Read",
       failureMessage: openLoopsNotListedMessage,

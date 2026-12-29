@@ -27,10 +27,8 @@ import {
   findMcpToolsToolName,
 } from "../../src/mcp/mcp-tool-names.ts";
 import { noReadUrl } from "../../src/model-gateway/agent-tool.ts";
-import { listLinkedNotesToolName } from "../../src/notes/list-linked-notes-tool.ts";
-import { listOpenLoopsToolName } from "../../src/notes/list-open-loops-tool.ts";
 import { markUntrustedContent } from "../../src/notes/note.ts";
-import { searchNotesToolName } from "../../src/notes/search-notes-tool.ts";
+import { notesToolName } from "../../src/notes/notes-tool-names.ts";
 import { readPageToolName } from "../../src/page-read/page-read-names.ts";
 import type { OwnerMessageEvent } from "../../src/personal-agent/inbox.ts";
 import { searchWebToolName } from "../../src/web-search/web-search-names.ts";
@@ -190,13 +188,16 @@ const privateReads = {
     { unpinnedTools: outsideText },
     { connection: testMcpCatalogId }
   ),
-  "a Note with outside text": resultOf(searchNotesToolName, {
+  "a Note with outside text": resultOf(notesToolName, {
+    op: "search",
     notes: [outsideText],
   }),
-  "a linked Note with outside text": resultOf(listLinkedNotesToolName, {
+  "a linked Note with outside text": resultOf(notesToolName, {
+    op: "linked",
     notes: [outsideText],
   }),
-  "an Open Loop with outside text": resultOf(listOpenLoopsToolName, {
+  "an Open Loop with outside text": resultOf(notesToolName, {
+    op: "open_loops",
     openLoops: [outsideText],
   }),
   "a File that a job made": resultOf(readFileToolName, {

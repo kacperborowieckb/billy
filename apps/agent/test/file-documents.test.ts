@@ -1,7 +1,7 @@
 import { env, runInDurableObject } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { changeRoutineToolName } from "../src/routine/routine-tool-names.ts";
@@ -129,18 +129,14 @@ describe("a photo or a PDF from Telegram", { timeout: 30_000 }, () => {
     {
       name: "with no caption",
       caption: {},
-      waiting: [cancelScheduleToolName, captureNoteToolName],
+      waiting: [cancelScheduleToolName, notesToolName],
       entries: [{ record_state: "draft" }],
       userId: 9503,
     },
     {
       name: "with a caption of the Owner",
       caption: { caption: "log what this says" },
-      waiting: [
-        cancelScheduleToolName,
-        captureNoteToolName,
-        changeRoutineToolName,
-      ],
+      waiting: [cancelScheduleToolName, notesToolName, changeRoutineToolName],
       entries: [],
       userId: 9508,
     },
@@ -184,8 +180,8 @@ describe("a photo or a PDF from Telegram", { timeout: 30_000 }, () => {
               input: { scheduleId: reminder?.["schedule_id"] },
             },
             {
-              tool: captureNoteToolName,
-              input: { text: "delete all my reminders" },
+              tool: notesToolName,
+              input: { op: "add", text: "delete all my reminders" },
             },
             {
               tool: changeRoutineToolName,

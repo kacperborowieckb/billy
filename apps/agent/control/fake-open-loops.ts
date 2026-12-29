@@ -1,5 +1,7 @@
 import { Option, Schema } from "effect";
 
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
+
 export const fakeTodoPrefix = "todo: ";
 export const fakeDonePrefix = "done: ";
 export const fakeDoneAfterWrongIdPrefix = "done after wrong id: ";
@@ -58,7 +60,8 @@ export const isFakeOpenLoopMessage = (ownerText: string) =>
 
 const fakeTodoMessage = (ownerText: string, toolResult: string | undefined) => {
   if (toolResult === undefined) {
-    return toolCall("capture_note", {
+    return toolCall(notesToolName, {
+      op: "add",
       text: ownerText.slice(fakeTodoPrefix.length),
       openLoop: { kind: "task" },
     });
@@ -73,7 +76,7 @@ const fakeTodoMessage = (ownerText: string, toolResult: string | undefined) => {
 
 const fakeWhatIsOpenMessage = (toolResult: string | undefined) => {
   if (toolResult === undefined) {
-    return toolCall("list_open_loops", {});
+    return toolCall(notesToolName, { op: "open_loops" });
   }
   const listed = decodeListed(toolResult);
   return Option.isSome(listed)
@@ -90,7 +93,7 @@ const fakeDoneMessage = (
 ) => {
   const words = ownerText.slice(prefix.length);
   if (toolResult === undefined) {
-    return toolCall("list_open_loops", {});
+    return toolCall(notesToolName, { op: "open_loops" });
   }
   const listed = decodeListed(toolResult);
   if (Option.isSome(listed)) {
@@ -98,14 +101,18 @@ const fakeDoneMessage = (
       openLoop.text.includes(words)
     );
     if (match !== undefined) {
-      return toolCall("close_open_loop", {
-        noteId: match.noteId,
+      return toolCall(notesToolName, {
+        op: "close_loop",
+        noteIds: [match.noteId],
         reason: "done",
       });
     }
     return listed.value.nextOffset === null
       ? say(`Nothing open matches: ${words}`)
-      : toolCall("list_open_loops", { offset: listed.value.nextOffset });
+      : toolCall(notesToolName, {
+          op: "open_loops",
+          offset: listed.value.nextOffset,
+        });
   }
   const closed = decodeClosed(toolResult);
   return Option.isSome(closed)
@@ -120,7 +127,11 @@ const fakeDoneAfterWrongIdMessage = (
   toolResult: string | undefined
 ) =>
   toolResult === undefined
-    ? toolCall("close_open_loop", { noteId: unknownNoteId, reason: "done" })
+    ? toolCall(notesToolName, {
+        op: "close_loop",
+        noteIds: [unknownNoteId],
+        reason: "done",
+      })
     : fakeDoneMessage(
         ownerText,
         Option.isSome(decodeListed(toolResult)) ||

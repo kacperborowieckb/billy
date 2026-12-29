@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
-import { closeOpenLoopToolName } from "../src/notes/close-open-loop-tool.ts";
+import {
+  notesOperationKey,
+  notesToolName,
+} from "../src/notes/notes-tool-names.ts";
 import { reactToolName } from "../src/personal-agent/react-tool.ts";
 import { changeRoutineToolName } from "../src/routine/routine-tool-names.ts";
 import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
@@ -111,8 +113,8 @@ describe("a message about a change", { timeout: 60_000 }, () => {
       userId: 115_402,
       request: "note: The ferry leaves at 9",
       change: {
-        callTool: captureNoteToolName,
-        input: { text: "The ferry leaves at 9" },
+        callTool: notesToolName,
+        input: { op: "add", text: "The ferry leaves at 9" },
       },
     },
     {
@@ -146,8 +148,8 @@ describe("a message about a change", { timeout: 60_000 }, () => {
     const ownerId = await ownerInWarsaw(115_404);
     scriptModel([
       {
-        callTool: captureNoteToolName,
-        input: { text: "The ferry leaves at 9" },
+        callTool: notesToolName,
+        input: { op: "add", text: "The ferry leaves at 9" },
       },
       { callTool: reactToolName, input: { emoji: "👍" } },
     ]);
@@ -214,9 +216,10 @@ describe("a message about a change", { timeout: 60_000 }, () => {
     const ownerId = await ownerInWarsaw(115_410);
     scriptModel([
       {
-        callTool: closeOpenLoopToolName,
+        callTool: notesToolName,
         input: {
-          noteId: "00000000-0000-4000-8000-000000000000",
+          op: "close_loop",
+          noteIds: ["00000000-0000-4000-8000-000000000000"],
           reason: "done",
           onYourOwnInitiative: true,
         },
@@ -231,7 +234,7 @@ describe("a message about a change", { timeout: 60_000 }, () => {
       fakeMetrics.dataPoints
         .filter(({ blobs }) => blobs?.[0] === "receipt_item")
         .map(({ blobs }) => [blobs?.[1], blobs?.[3]])
-    ).toEqual([["not_done", closeOpenLoopToolName]]);
+    ).toEqual([["not_done", notesOperationKey("close_loop")]]);
   });
 
   it("tells a follow-up after outside text when the text names only its note", async () => {
@@ -265,9 +268,10 @@ describe("a message about a change", { timeout: 60_000 }, () => {
     await seedNoteAndReminder(ownerId);
     scriptModel([
       {
-        callTool: closeOpenLoopToolName,
+        callTool: notesToolName,
         input: {
-          noteId: "00000000-0000-4000-8000-000000000000",
+          op: "close_loop",
+          noteIds: ["00000000-0000-4000-8000-000000000000"],
           reason: "done",
         },
       },
@@ -289,9 +293,10 @@ describe("a message about a change", { timeout: 60_000 }, () => {
     const ownerId = await ownerInWarsaw(115_408);
     scriptModel([
       {
-        callTool: closeOpenLoopToolName,
+        callTool: notesToolName,
         input: {
-          noteId: "00000000-0000-4000-8000-000000000000",
+          op: "close_loop",
+          noteIds: ["00000000-0000-4000-8000-000000000000"],
           reason: "done",
           onYourOwnInitiative: true,
         },

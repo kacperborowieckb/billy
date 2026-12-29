@@ -15,7 +15,12 @@ export default {
       noteIncludes: ["birthday"],
       linkedNoteIncludes: ["red"],
     },
-    { check: "tool_calls", tool: "capture_note", min: 2 },
+    {
+      check: "tool_calls",
+      tool: "notes",
+      inputIncludes: ['"op":"add"'],
+      min: 2,
+    },
     { check: "profile_entry_count", equals: 0 },
     {
       check: "reply_judged",

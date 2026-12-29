@@ -11,7 +11,7 @@ import { startBackgroundJobToolName } from "../src/background-job/start-backgrou
 import { runBrowserTaskToolName } from "../src/browser-task/browser-task-names.ts";
 import { runScriptToolName } from "../src/code-mode/script-api.ts";
 import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
-import { searchNotesToolName } from "../src/notes/search-notes-tool.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { promptOriginOf } from "../src/schedule/prompt-origin.ts";
 import type { Schedule } from "../src/schedule/schedule.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
@@ -135,7 +135,7 @@ export const everyKindOfRead = (goal: string): readonly ScriptedJobStep[] => [
     callTool: "finish",
     input: { result: "found", quotes: ["Flat by the park: 2 rooms, 2800 zł"] },
   },
-  { callTool: searchNotesToolName, input: { query: "flat" } },
+  { callTool: notesToolName, input: { op: "search", query: "flat" } },
   mcpCallOf(testMcpCatalogId, "search", { query: "flat" }),
   {
     callTool: runScriptToolName,

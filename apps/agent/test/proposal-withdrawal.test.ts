@@ -18,9 +18,7 @@ import type { withdrawalRefusalMessages } from "../src/approval/withdraw-proposa
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import type { Journal } from "../src/journal/journal.ts";
 import { modelAttempts } from "../src/model-gateway/model-call-policy.ts";
-import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
-import { closeOpenLoopToolName } from "../src/notes/close-open-loop-tool.ts";
-import { listOpenLoopsToolName } from "../src/notes/list-open-loops-tool.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { proposalWithdrawalRule } from "../src/personal-agent/open-approvals-section.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
@@ -120,7 +118,11 @@ const noteIdOf = async (ownerId: string, text: string) => {
   return note?.note_id ?? "";
 };
 
-const closeInput = (noteId: string) => ({ noteId, reason: "dropped" });
+const closeInput = (noteId: string) => ({
+  op: "close_loop",
+  noteIds: [noteId],
+  reason: "dropped",
+});
 
 const withdrawCall = (pendingApprovalId: string) => ({
   callTool: withdrawProposalToolName,
@@ -131,8 +133,8 @@ const offeredTo = async (userId: number) => {
   const ownerId = await addOwner(userId);
   scriptModel([
     {
-      callTool: captureNoteToolName,
-      input: { text: "buy milk", openLoop: { kind: "task" } },
+      callTool: notesToolName,
+      input: { op: "add", text: "buy milk", openLoop: { kind: "task" } },
     },
     { say: "Kept." },
   ]);
@@ -146,7 +148,10 @@ const offeredTo = async (userId: number) => {
           {
             name: "Drop it",
             actions: [
-              { tool: closeOpenLoopToolName, input: closeInput(noteId) },
+              {
+                tool: notesToolName,
+                input: closeInput(noteId),
+              },
             ],
           },
         ],
@@ -255,8 +260,8 @@ describe("a withdrawal of a Proposal", multiTurnTimeout, () => {
     const { ownerId, id } = await offeredTo(userId);
     scriptModel([
       ...Array.from({ length: defaultBehaviorConfig.maxToolSteps - 1 }, () => ({
-        callTool: listOpenLoopsToolName,
-        input: {},
+        callTool: notesToolName,
+        input: { op: "open_loops" },
       })),
       withdrawCall(id),
     ]);
@@ -431,7 +436,10 @@ describe(
       const userId = 100_380;
       const { ownerId, noteId, id, messageId } = await offeredTo(userId);
       scriptModel([
-        { callTool: closeOpenLoopToolName, input: { noteId, reason: "done" } },
+        {
+          callTool: notesToolName,
+          input: { op: "close_loop", noteIds: [noteId], reason: "done" },
+        },
         { say: "Closed it as done." },
       ]);
 
@@ -455,8 +463,8 @@ describe(
       const { ownerId, id } = await offeredTo(userId);
       scriptModel([
         {
-          callTool: captureNoteToolName,
-          input: { text: "call Ana", openLoop: { kind: "task" } },
+          callTool: notesToolName,
+          input: { op: "add", text: "call Ana", openLoop: { kind: "task" } },
         },
         { say: "Kept." },
       ]);
@@ -464,8 +472,8 @@ describe(
       const otherId = await noteIdOf(ownerId, "call Ana");
       scriptModel([
         {
-          callTool: closeOpenLoopToolName,
-          input: { noteId: otherId, reason: "done" },
+          callTool: notesToolName,
+          input: { op: "close_loop", noteIds: [otherId], reason: "done" },
         },
         { say: "Closed the other one." },
       ]);
@@ -482,7 +490,7 @@ describe(
       const userId = 100_382;
       const { ownerId, id } = await offeredTo(userId);
       scriptModel([
-        { callTool: listOpenLoopsToolName, input: {} },
+        { callTool: notesToolName, input: { op: "open_loops" } },
         { say: "One task is open." },
       ]);
 

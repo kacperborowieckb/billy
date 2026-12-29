@@ -2,7 +2,7 @@ import type { ShownBatchLine } from "@repo/contracts/transcript";
 import { Schema } from "effect";
 
 import type { ProposalActionState } from "../personal-agent/storage-values.ts";
-import { storedCallNameOf } from "../settings/settings-names.ts";
+import { storedCallNameOf } from "../run-tools/call-names.ts";
 import { quoted, shownSummaryOf } from "./approval-summary.ts";
 import { callClasses } from "./call-class.ts";
 import { connectionGroupsOf, connectionIdOf } from "./connection-lines.ts";

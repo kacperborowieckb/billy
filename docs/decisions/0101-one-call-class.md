@@ -8,7 +8,7 @@ Partly superseded: [0109](0109-trigger.md): the pause and the stop of a Trigger 
 
 This record replaces the Risk Class parts of [0027](archive/0027-actions-and-approval.md) and [0046](archive/0046-annotation-risk-classes.md), and the write classes of [0075](archive/0075-write-classes.md) ([#666](https://github.com/kacperborowieckb/billy/issues/666)).
 
-- Each tool call has one call class: `Read`, `Undoable`, `Lasting`, `AlwaysAsk`, or `Blocked`. A tool declares it and can raise it from its decoded input. The gate reads only this for what a call does.
+- Each tool call has one call class: `Read`, `Undoable`, `Lasting`, `AlwaysAsk`, or `Blocked`. A tool declares it and can raise it from its decoded input. In a joined tool, each Operation declares its own ([0177](0177-one-tool-for-each-object-with-operations.md)). The gate reads only this for what a call does.
 - When a call waits for the Owner is a separate declaration, the Owner tap: before every run, before an `untrusted` run, or in the run itself. An `AlwaysAsk` call waits before every run unless its tool says otherwise.
 - What a call stores or where it sends data stays a declaration of its own: a Standing Instruction, a Routine change, and the outside destinations.
 - A Reviewed Profile and the annotations give a tool kind (`read`, `write`, `destructive`, `blocked`). Code turns the kind and the marks into the call class and the Owner tap. The gate never reads the kind.

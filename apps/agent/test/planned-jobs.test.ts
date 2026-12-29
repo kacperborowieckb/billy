@@ -4,7 +4,7 @@ import { fakeCalendarTools } from "../control/mcp-flow/fake-calendar-tools.ts";
 import { answerCalendarTool } from "../control/mcp-flow/fake-calendar.ts";
 import { loadToolsToolName } from "../src/deferred-tools/load-tools-names.ts";
 import { goalPlanToolName } from "../src/goal-plan/goal-plan-tool-name.ts";
-import { searchNotesToolName } from "../src/notes/search-notes-tool.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { reasonOfOwnerTask } from "../src/planned-job/planned-jobs-tool.ts";
 import { searchWebToolName } from "../src/web-search/web-search-names.ts";
 import { workLogToolName } from "../src/work-log/work-log-values.ts";
@@ -158,7 +158,7 @@ const plansAfterOutsideTextAndNote = async (userId: number) => {
   const sent = fakeTelegram.sent.length;
   scriptModel([
     { callTool: searchWebToolName, input: { query: "lease rules" } },
-    { callTool: searchNotesToolName, input: { query: "lease" } },
+    { callTool: notesToolName, input: { op: "search", query: "lease" } },
     asksForPlannedJob("plan", { goalPlanId, ...ownerJob(), task: leaseTask }),
     { say: "Ok." },
   ]);

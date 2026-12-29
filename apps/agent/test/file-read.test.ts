@@ -5,7 +5,7 @@ import {
   findFilesToolName,
   readFileToolName,
 } from "../src/file/file-tool-names.ts";
-import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import {
@@ -97,7 +97,7 @@ describe(
       const fileId = await fileIdOf(ownerId);
       scriptModel([
         { callTool: readFileToolName, input: { fileId } },
-        { callTool: captureNoteToolName, input: { text: "3 months" } },
+        { callTool: notesToolName, input: { op: "add", text: "3 months" } },
         { say: "Three months" },
       ]);
 

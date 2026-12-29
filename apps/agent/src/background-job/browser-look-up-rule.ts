@@ -1,3 +1,4 @@
+import { notesWith } from "../notes/notes-tool-names.ts";
 import { readPageToolName } from "../page-read/page-read-names.ts";
 import { searchWebToolName } from "../web-search/web-search-names.ts";
 import { startBackgroundJobToolName } from "./start-background-job-tool-name.ts";
@@ -9,5 +10,4 @@ export const browserLookUpFirstRule = `Call it first, before ${searchWebToolName
 export const lookUpScreenshotText =
   "A look-up can send pictures of the pages, with its result or while it runs, so when the Owner asks to see something on a website, start a job. The job reads the words of the Owner and picks the pictures.";
 
-export const jobLookUpOrderRule =
-  "Take what to look for from the words of the Owner, and call it first. Call search_notes for a look-up only when the Owner's words point to a Note: after a read of a Connection, of a Note or a Routine with outside text, or of a File that a job made, the browser does not run in this job. A forwarded message and a File of the Owner do not close it.";
+export const jobLookUpOrderRule = `Take what to look for from the words of the Owner, and call it first. Call ${notesWith("search")} for a look-up only when the Owner's words point to a Note: after a read of a Connection, of a Note or a Routine with outside text, or of a File that a job made, the browser does not run in this job. A forwarded message and a File of the Owner do not close it.`;

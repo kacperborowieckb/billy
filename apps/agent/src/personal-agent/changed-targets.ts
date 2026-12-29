@@ -12,8 +12,8 @@ import type {
 } from "../approval/pending-approval.ts";
 import { PendingApprovals } from "../approval/pending-approvals.ts";
 import { ProposalActionRuns } from "../approval/proposal-action-runs.ts";
-import { toolNamed } from "../model-gateway/agent-tool.ts";
 import type { AgentTool, AgentTools } from "../model-gateway/agent-tool.ts";
+import { toolOfCall } from "../model-gateway/tool-of-call.ts";
 import { Redactor } from "../tracing/redactor.ts";
 import { recordApprovedCallSteps } from "./approval-result-turn.ts";
 import { failedOutcomeOf, turnToolsOf } from "./approved-call.ts";
@@ -60,7 +60,10 @@ const changedTargetsIn = Effect.fnUntraced(function* changedTargetsIn(
 ) {
   const changed: ChangedTarget[] = [];
   for (const call of calls) {
-    const tool = toolNamed(tools, call.toolName);
+    const tool = toolOfCall(tools, {
+      toolName: call.toolName,
+      input: call.frozenInput,
+    });
     if (tool === undefined || call.targetFingerprint === undefined) {
       continue;
     }

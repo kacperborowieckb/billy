@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { runScriptToolName } from "../src/code-mode/script-api.ts";
 import { forgetPreviewToolName } from "../src/forget/forget-preview-tool.ts";
-import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { fakeModel, fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
 import { say, pressApprove } from "./mcp-approval-flow.ts";
 import { lastToolResult, ownerInWarsaw, sqlIn } from "./routine-flow.ts";
@@ -128,8 +128,11 @@ const noteIdOf = async (ownerId: string, text: string) => {
 
 const captureTwoNotes = (userId: number) =>
   ask(userId, "note these: dentist on Tuesday, and buy dental floss", [
-    { callTool: captureNoteToolName, input: { text: "Dentist on Tuesday" } },
-    { callTool: captureNoteToolName, input: { text: "Buy Dental floss" } },
+    {
+      callTool: notesToolName,
+      input: { op: "add", text: "Dentist on Tuesday" },
+    },
+    { callTool: notesToolName, input: { op: "add", text: "Buy Dental floss" } },
     { say: "Noted both." },
   ]);
 
@@ -145,7 +148,10 @@ describe("a Script over File extracts", multiTurnTimeout, () => {
 
     await ask(userId, "how much did I spend on groceries in November?", [
       runScriptCall({ fileExtracts: true }, novemberGroceriesScript),
-      { callTool: captureNoteToolName, input: { text: "Groceries 284,54" } },
+      {
+        callTool: notesToolName,
+        input: { op: "add", text: "Groceries 284,54" },
+      },
       { say: "284.54 PLN." },
     ]);
 
@@ -223,8 +229,8 @@ describe("a Script over Notes and the Journal", multiTurnTimeout, () => {
 }`
         ),
         {
-          callTool: captureNoteToolName,
-          input: { text: "Dentist note count" },
+          callTool: notesToolName,
+          input: { op: "add", text: "Dentist note count" },
         },
         { say: "One dentist note; you added 2 notes." },
       ]
@@ -318,13 +324,13 @@ describe("a Script over Notes and the Journal", multiTurnTimeout, () => {
     await ask(userId, "remind me of my shopping notes", [
       runScriptCall(
         { notes: true },
-        `async function run(api) { const notes = await api.notes({ search: "buy" }); return { values: notes.length, intents: notes.map((note) => ({ tool: "capture_note", input: { text: "Again: " + note.text } })) }; }`
+        `async function run(api) { const notes = await api.notes({ search: "buy" }); return { values: notes.length, intents: notes.map((note) => ({ tool: "notes", input: { op: "add", text: "Again: " + note.text } })) }; }`
       ),
       { say: "Kept." },
     ]);
     const intentRun = await storedTextOf(ownerId);
     expect(intentRun).toContain(
-      '"toolName":"capture_note","input":{"text":"Again: Buy Dental floss"}'
+      '"toolName":"notes","input":{"op":"add","text":"Again: Buy Dental floss"}'
     );
     expect(intentRun).toContain('"outcome":"ran"');
 

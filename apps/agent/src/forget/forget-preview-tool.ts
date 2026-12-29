@@ -13,6 +13,7 @@ import type { GoalPlans } from "../goal-plan/goal-plans.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import type { AgentTool } from "../model-gateway/agent-tool.ts";
 import { noteRecordsOf } from "../notes/note-records.ts";
+import { notesWith } from "../notes/notes-tool-names.ts";
 import type { Notes } from "../notes/notes.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type { RecordedToolServices } from "../personal-agent/recorded-tool.ts";
@@ -48,7 +49,7 @@ const IdListSchema = (maxLength: number, description: string) =>
 const ForgetPreviewInput = Schema.Struct({
   noteIds: IdListSchema(
     maxPlannedNotes,
-    "Ids of the Notes to forget, from search_notes."
+    `Ids of the Notes to forget, from ${notesWith("search")}.`
   ),
   profileEntryIds: IdListSchema(
     maxPickedProfileEntries,

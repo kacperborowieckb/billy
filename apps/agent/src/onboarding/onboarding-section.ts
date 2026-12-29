@@ -2,7 +2,7 @@ import { Option } from "effect";
 import type { DateTime } from "effect";
 
 import { goalPlanToolName } from "../goal-plan/goal-plan-tool-name.ts";
-import { captureNoteToolName } from "../notes/capture-note-tool.ts";
+import { notesWith } from "../notes/notes-tool-names.ts";
 import { changeRoutineToolName } from "../routine/routine-tool-names.ts";
 import { setScheduleToolName } from "../schedule/set-schedule-tool.ts";
 import { setTimeZoneCall } from "../settings/settings-names.ts";
@@ -26,7 +26,7 @@ interface OnboardingSectionParts extends AssumedDay {
 const dayLines = ({ timeZone, now, quietHours, briefTime }: AssumedDay) =>
   Option.match(timeZone, {
     onNone: () => [
-      `No time zone is known. Set up now what needs no time, and keep the rest with ${captureNoteToolName}. End the reply with one short question for their city, and do not call ${endOnboardingToolName} yet. When a message gives the city, call ${setTimeZoneCall} and set up the rest.`,
+      `No time zone is known. Set up now what needs no time, and keep the rest with ${notesWith("add")}. End the reply with one short question for their city, and do not call ${endOnboardingToolName} yet. When a message gives the city, call ${setTimeZoneCall} and set up the rest.`,
     ],
     onSome: (zone) => [
       `These defaults apply. The reply must tell every one of them in one short sentence, the clock time included, and say that the Owner can correct any of it: it is ${localClockOf(now, zone)} for them now, you stay quiet from ${quietHours.start} to ${quietHours.end}${Option.match(

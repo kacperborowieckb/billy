@@ -11,14 +11,14 @@ import {
 } from "../mcp/mcp-tool-names.ts";
 import { toolNamed } from "../model-gateway/agent-tool.ts";
 import type { AgentTools } from "../model-gateway/agent-tool.ts";
-import { closeOpenLoopToolName } from "../notes/close-open-loop-tool.ts";
 import { holdsUntrustedContent } from "../notes/note.ts";
+import { notesOperationKey } from "../notes/notes-tool-names.ts";
 import { receiptTextForModel } from "../receipt/receipt.ts";
 import type { Receipt } from "../receipt/receipt.ts";
+import { callKeyOf, callNameOf } from "../run-tools/call-names.ts";
 import { everyBriefScheduleIdOf } from "../schedule/brief.ts";
 import type { Schedule } from "../schedule/schedule.ts";
 import { setScheduleToolName } from "../schedule/set-schedule-tool.ts";
-import { callNameOf } from "../settings/settings-names.ts";
 import { localTimeOf } from "../time/local-time.ts";
 import { ownerTimeZone } from "../time/owner-current-time.ts";
 import type { ScheduleFiredEvent } from "./inbox.ts";
@@ -149,11 +149,11 @@ const closeOpenLoopChangeText = (output: ToolOutput) => {
 };
 
 const changeTextOf = (call: ToolCallPart, output: ToolOutput) => {
-  switch (call.toolName) {
+  switch (callKeyOf(call)) {
     case setScheduleToolName: {
       return setScheduleChangeText(output);
     }
-    case closeOpenLoopToolName: {
+    case notesOperationKey("close_loop"): {
       return closeOpenLoopChangeText(output);
     }
     default: {

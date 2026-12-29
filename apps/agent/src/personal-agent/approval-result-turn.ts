@@ -31,7 +31,7 @@ import { answerTextOf } from "../mcp/mcp-server-question.ts";
 import { markUntrustedContent } from "../notes/note.ts";
 import { ownWorkSection } from "../own-work/own-work-section.ts";
 import type { OwnerId } from "../owner-id.ts";
-import { storedCallNameOf } from "../settings/settings-names.ts";
+import { storedCallNameOf } from "../run-tools/call-names.ts";
 import { Redactor } from "../tracing/redactor.ts";
 import { whileAcknowledging } from "./acknowledge.ts";
 import { answerInCodeWords } from "./answer-in-code-words.ts";

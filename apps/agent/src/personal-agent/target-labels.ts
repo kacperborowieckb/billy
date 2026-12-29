@@ -4,8 +4,8 @@ import { Effect, Option } from "effect";
 import { Outbox } from "../approval/outbox.ts";
 import { McpConnections } from "../mcp/mcp-connections.ts";
 import { mcpQueuedEffectOf } from "../mcp/mcp-queued-effect.ts";
-import { toolNamed } from "../model-gateway/agent-tool.ts";
 import type { AgentTools } from "../model-gateway/agent-tool.ts";
+import { toolOfCall } from "../model-gateway/tool-of-call.ts";
 import type { SpokenChange } from "../receipt/spoken-change.ts";
 import type { TargetLabel } from "../receipt/target-label.ts";
 import { Redactor } from "../tracing/redactor.ts";
@@ -47,7 +47,7 @@ export const targetLabelsOfSteps = Effect.fnUntraced(
     );
     const granted = yield* progress.grantedCallsFor(eventId);
     for (const { toolCallId, toolName, input } of calls) {
-      const tool = toolNamed(tools, toolName);
+      const tool = toolOfCall(tools, { toolName, input });
       if (tool !== undefined && granted.has(toolCallId)) {
         const shortLine = yield* tool.shortLineOf(input);
         if (Option.isSome(shortLine)) {

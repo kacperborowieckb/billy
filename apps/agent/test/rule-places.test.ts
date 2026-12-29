@@ -33,13 +33,9 @@ const rulePlaces: readonly RulePlaces[] = [
       "shows more linked Notes than it returned",
     ],
     inDescriptions: {
-      capture_note: [
-        "localDueTime when it has a due date",
-        'A fact, such as "Tom likes Osteria", gets no Open Loop',
-      ],
-      list_open_loops: [
-        "the earliest due first, then the ones with no due date",
-        "answer with the due ones first, with their local due time",
+      notes: [
+        'A fact, such as "Tom likes Osteria", gets none',
+        "with the earliest due first",
       ],
     },
   },
@@ -107,7 +103,7 @@ const rulePlaces: readonly RulePlaces[] = [
   {
     group: "Schedules and follow-ups",
     inSystemText: [
-      "first keep what it is about with capture_note",
+      "first keep what it is about with notes with op add",
       "you must know the time zone of the Owner",
       "A cancel runs at once, also after text from outside",
       "Never guess an id.",

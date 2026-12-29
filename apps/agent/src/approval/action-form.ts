@@ -1,4 +1,5 @@
 import type { AgentTool } from "../model-gateway/agent-tool.ts";
+import { operationText } from "../run-tools/operation-names.ts";
 
 interface SchemaNode {
   readonly type?: unknown;
@@ -74,5 +75,16 @@ export const inputFormOf = async (tool: AgentTool) => {
   return schemaFormOf(schema);
 };
 
-export const actionFormOf = async ([toolName, tool]: [string, AgentTool]) =>
-  `${toolName}: ${firstSentenceOf(tool.description)}\ninput ${await inputFormOf(tool)}`;
+const formOfCall = async (callName: string, tool: AgentTool) =>
+  `${callName}: ${firstSentenceOf(tool.description)}\ninput ${await inputFormOf(tool)}`;
+
+export const actionFormOf = async ([toolName, tool]: [string, AgentTool]) => {
+  const forms = await Promise.all(
+    tool.joined === undefined
+      ? [formOfCall(toolName, tool)]
+      : Object.entries(tool.joined.operations).map(([op, operation]) =>
+          formOfCall(operationText(toolName, op), operation)
+        )
+  );
+  return forms.join("\n");
+};

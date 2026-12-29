@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { forgetPreviewToolName } from "../src/forget/forget-preview-tool.ts";
-import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { undoItemsRule } from "../src/personal-agent/undo-items-section.ts";
 import { listChangesToolName } from "../src/receipt/list-changes-tool-name.ts";
 import { changesPerPage } from "../src/receipt/list-changes-tool.ts";
@@ -267,7 +267,7 @@ describe("the list of memory changes", { timeout: 60_000 }, () => {
     const ownerId = await ownerInWarsaw(userId);
     const owner = { userId, ownerId };
     await says(owner, "keep: buy milk", [
-      { callTool: captureNoteToolName, input: { text: "Buy milk" } },
+      { callTool: notesToolName, input: { op: "add", text: "Buy milk" } },
       { say: "Kept." },
     ]);
     await night(ownerId, ["Ana lives in Porto"]);
@@ -353,7 +353,7 @@ describe("the undo of a memory change", { timeout: 60_000 }, () => {
     const ownerId = await ownerInWarsaw(userId);
     const owner = { userId, ownerId };
     await says(owner, "My dog is Rex", [
-      { callTool: captureNoteToolName, input: { text: "My dog is Rex" } },
+      { callTool: notesToolName, input: { op: "add", text: "My dog is Rex" } },
       { say: "Kept." },
     ]);
     const [item] = await rowsOf<{ sequence: number }>(

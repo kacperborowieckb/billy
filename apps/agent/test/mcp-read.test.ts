@@ -24,10 +24,9 @@ import {
   callMcpToolToolName,
   findMcpToolsToolName,
 } from "../src/mcp/mcp-tool-names.ts";
-import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
 import { untrustedContentOpening } from "../src/notes/note.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { Notes } from "../src/notes/notes.ts";
-import { updateNoteToolName } from "../src/notes/update-note-tool.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { Conversation } from "../src/personal-agent/conversation.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
@@ -406,17 +405,24 @@ describe("the results of an MCP call", () => {
     );
     scriptModel([
       callOf("poisoned_read"),
-      { callTool: captureNoteToolName, input: { text: "Kept from the page" } },
       {
-        callTool: updateNoteToolName,
-        input: { noteId: existing.note.noteId, text: fakeMcpInjection },
+        callTool: notesToolName,
+        input: { op: "add", text: "Kept from the page" },
+      },
+      {
+        callTool: notesToolName,
+        input: {
+          op: "change",
+          noteId: existing.note.noteId,
+          text: fakeMcpInjection,
+        },
       },
       { say: "Done reading" },
     ]);
 
     await say(100_181, "read the poisoned page", 0);
 
-    expect(JSON.stringify(toolOutputOf(updateNoteToolName))).toContain(
+    expect(JSON.stringify(toolOutputOf(notesToolName))).toContain(
       '"changed":true'
     );
     const found = await inAgent(

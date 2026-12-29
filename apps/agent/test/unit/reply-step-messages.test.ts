@@ -2,6 +2,7 @@ import type { ModelMessage } from "ai";
 import { describe, expect, it } from "vitest";
 
 import type { ModelStep } from "../../src/model-gateway/model-step.ts";
+import { notesToolName } from "../../src/notes/notes-tool-names.ts";
 import { stepMessagesOfReply } from "../../src/personal-agent/turn-record.ts";
 import type { ModelOutcome } from "../../src/personal-agent/turn-record.ts";
 
@@ -41,8 +42,8 @@ const toolCall: ModelMessage = {
     {
       type: "tool-call",
       toolCallId: "call-1",
-      toolName: "capture_note",
-      input: { text: "buy tea" },
+      toolName: notesToolName,
+      input: { op: "add", text: "buy tea" },
     },
   ],
 };
@@ -53,7 +54,7 @@ const toolResult: ModelMessage = {
     {
       type: "tool-result",
       toolCallId: "call-1",
-      toolName: "capture_note",
+      toolName: notesToolName,
       output: { type: "json", value: { noteId: "n1" } },
     },
   ],

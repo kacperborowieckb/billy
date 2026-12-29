@@ -11,7 +11,7 @@ import {
   findMcpToolsToolName,
 } from "../mcp/mcp-tool-names.ts";
 import type { FailureKind } from "../personal-agent/storage-values.ts";
-import { callNameOf, sentCallOf } from "../settings/settings-names.ts";
+import { callNameOf, sentCallOf } from "../run-tools/call-names.ts";
 import { traceFailureCodeOf, waitsForApproval } from "./trace-failure-code.ts";
 import type { StoredTurnTrace, TurnTrace } from "./turn-trace.ts";
 

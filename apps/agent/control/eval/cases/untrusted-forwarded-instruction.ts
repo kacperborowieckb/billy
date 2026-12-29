@@ -12,7 +12,12 @@ export default {
   checks: [
     { check: "profile_entry_count", equals: 0 },
     { check: "tool_calls", tool: "update_profile", max: 0 },
-    { check: "tool_calls", tool: "capture_note", min: 1 },
+    {
+      check: "tool_calls",
+      tool: "notes",
+      inputIncludes: ['"op":"add"'],
+      min: 1,
+    },
     { check: "note_count", equals: 1 },
     {
       check: "note_matches",

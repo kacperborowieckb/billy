@@ -8,7 +8,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { InstanceDeleteRetry } from "../src/background-job/instance-delete-retry.ts";
 import { Journal } from "../src/journal/journal.ts";
-import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { AgentStorage } from "../src/personal-agent/agent-storage.ts";
 import {
@@ -205,8 +205,8 @@ describe("set_schedule", () => {
     const ownerId = await ownerWithDistantNightReview(100_478);
     scriptModel([
       {
-        callTool: captureNoteToolName,
-        input: { text: "buy the gift for Ana" },
+        callTool: notesToolName,
+        input: { op: "add", text: "buy the gift for Ana" },
       },
       {
         callTool: setScheduleToolName,

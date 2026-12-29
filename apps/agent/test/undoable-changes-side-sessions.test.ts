@@ -6,7 +6,7 @@ import { calendarCatalogEntry } from "../control/mcp-flow/calendar-profile-entry
 import { fakeCalendarTools } from "../control/mcp-flow/fake-calendar-tools.ts";
 import { answerCalendarTool } from "../control/mcp-flow/fake-calendar.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
-import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
 import {
   fakeMcpServer,
@@ -155,7 +155,10 @@ describe("an Undoable change in a Trigger Turn", multiTurnTimeout, () => {
     await startWatch(9303, ownerId);
     const sentBefore = fakeTelegram.sent.length;
     scriptModel([
-      { callTool: captureNoteToolName, input: { text: "invoice from Acme" } },
+      {
+        callTool: notesToolName,
+        input: { op: "add", text: "invoice from Acme" },
+      },
       { say: "Noted." },
       createEvent("Pay Acme"),
       { say: "Acme sent an invoice. I added a slot to pay it." },

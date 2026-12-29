@@ -19,12 +19,12 @@ import {
   noteToolFailureMessage,
 } from "./note-tool-failure-message.ts";
 import type { NoteToolServices } from "./note-tool-services.ts";
+import { NoteIdSchema, noteOpField } from "./notes-input-fields.ts";
+import { notesToolName, notesWith } from "./notes-tool-names.ts";
 import type { Note } from "./notes.ts";
 import { OpenLoopClosedReasonSchema } from "./open-loop.ts";
 import { openLoopForModel, textForModel } from "./recalled-note.ts";
 import { reopenInverseOf } from "./reopen-inverse.ts";
-
-export const closeOpenLoopToolName = "close_open_loop";
 
 export const openLoopNotClosedMessage =
   "The Open Loop was not closed. Tell the Owner that you could not close it.";
@@ -35,36 +35,24 @@ const isNoOpenLoopMessage = (message: string) =>
   message.startsWith("The Note ") && message.includes(noOpenLoopEnd);
 
 export const noOpenLoopMessage = (...noteIds: readonly string[]) =>
-  `The Note ${noteIds.join(", ")}${noOpenLoopEnd} nothing was closed. Use a Note id whose Open Loop is open, from list_open_loops or search_notes.`;
+  `The Note ${noteIds.join(", ")}${noOpenLoopEnd} nothing was closed. Use a Note id whose Open Loop is open, from ${notesWith("open_loops")} or ${notesWith("search")}.`;
 
 export const closeNeedsNotesMessage =
-  "Nothing was closed. Give noteId for one Note, or noteIds with the id of each Note whose Open Loop to close.";
+  "Nothing was closed. Give noteIds with the id of each Note whose Open Loop to close.";
 
 export const closeOnOwnInitiativeMessage =
   "Nothing was closed. When you tidy up by yourself, close one Open Loop for each call, or offer the set to the Owner.";
 
-export const setClosedNext =
-  "openLoopsLeft is the number of Open Loops that stay open: when it is more than the Owner wants to keep, call list_open_loops and close the rest now. Say it in one short sentence, with the number of what you closed in digits and what stays. Do not list each one, and do not offer an undo.";
-
-const NoteId = Schema.String.pipe(Schema.check(Schema.isPattern(/\S/u)));
+export const setClosedNext = `openLoopsLeft is the number of Open Loops that stay open: when it is more than the Owner wants to keep, call ${notesWith("open_loops")} and close the rest now. Say it in one short sentence, with the number of what you closed in digits and what stays. Do not list each one, and do not offer an undo.`;
 
 const CloseOpenLoopInput = Schema.Struct({
-  noteId: Schema.optionalKey(
-    NoteId.pipe(
-      Schema.annotate({
-        description:
-          "The id of the Note whose Open Loop to close. Use an id that list_open_loops, search_notes, or capture_note returned. For more than one, use noteIds.",
-      })
-    )
-  ),
-  noteIds: Schema.optionalKey(
-    Schema.Array(NoteId).pipe(
-      Schema.check(Schema.isMinLength(1)),
-      Schema.annotate({
-        description:
-          "The id of each Note whose Open Loop to close with the same reason, all in one call, so that one undo opens all of them again. When the Owner wants to close all or most of them, read each page of list_open_loops first and give the id of each one that goes.",
-      })
-    )
+  op: noteOpField("close_loop"),
+  noteIds: Schema.Array(NoteIdSchema).pipe(
+    Schema.check(Schema.isMinLength(1)),
+    Schema.annotate({
+      description:
+        "The id of each Note whose Open Loop to close with the same reason.",
+    })
   ),
   reason: OpenLoopClosedReasonSchema.pipe(
     Schema.annotate({
@@ -84,11 +72,11 @@ const CloseOpenLoopInput = Schema.Struct({
 
 type CloseOpenLoopCall = typeof CloseOpenLoopInput.Type;
 
-const idsOfCall = ({ noteId, noteIds }: CloseOpenLoopCall) =>
-  distinctIdsOf(noteId, noteIds);
+const idsOfCall = ({ noteIds }: CloseOpenLoopCall) =>
+  distinctIdsOf(undefined, noteIds);
 
-const closesSeveral = ({ noteId, noteIds }: CloseOpenLoopCall) =>
-  namesSeveral(noteId, noteIds);
+const closesSeveral = ({ noteIds }: CloseOpenLoopCall) =>
+  namesSeveral(undefined, noteIds);
 
 const severalOpenLoops = "several";
 
@@ -152,7 +140,7 @@ export const closeOpenLoopTool = (
   recordedTool(
     { eventId, progress, redactor },
     {
-      name: closeOpenLoopToolName,
+      name: notesToolName,
       change: changing("change to an Open Loop"),
       callClass: "Undoable",
       undoable: () => true,
@@ -170,11 +158,7 @@ export const closeOpenLoopTool = (
       decidingValues: (call) =>
         noteRecordsOf(notes).pipe(
           Effect.map((records) => [
-            ...targetArguments(
-              call.noteIds === undefined ? "noteId" : "noteIds",
-              idsOfCall(call),
-              records
-            ),
+            ...targetArguments("noteIds", idsOfCall(call), records),
             ...valueArgument("reason", OpenLoopClosedReasonSchema, call.reason),
           ])
         ),
@@ -206,13 +190,8 @@ export const closeOpenLoopTool = (
               `Close ${closing.length} Open Loops as ${reason}:`,
               ...closing.map((note) => `- ${noteText(note)}`),
             ].join("\n"),
-      ability: {
-        group: "Open Loops",
-        hint: "Close Open Loops as done, dropped, or replaced.",
-        core: true,
-      },
       description:
-        "Close the open Open Loop of one Note as done, dropped, or replaced, or of several Notes in one call with noteIds. The Notes stay. Fails with a message, and closes nothing, when no Note has one of the ids or one of the Notes has no open Open Loop.",
+        "{noteIds, reason, onYourOwnInitiative?}: close the Open Loops of one or more Notes in one call. The Notes stay.",
       inputSchema: CloseOpenLoopInput,
       failureMessage: closeFailureMessage,
       work: Effect.fnUntraced(function* closeOpenLoopEffect(

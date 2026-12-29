@@ -9,8 +9,7 @@ import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { Journal } from "../src/journal/journal.ts";
 import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
 import { callMcpToolToolName } from "../src/mcp/mcp-tool-names.ts";
-import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
-import { closeOpenLoopToolName } from "../src/notes/close-open-loop-tool.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
 import { ProactiveMessages } from "../src/proactive/proactive-messages.ts";
 import { briefPrompt } from "../src/schedule/brief-prompt.ts";
@@ -572,8 +571,8 @@ const ownerWithStaleTask = async (userId: number) => {
   const ownerId = await ownerWithBrief(userId);
   scriptModel([
     {
-      callTool: captureNoteToolName,
-      input: { text: staleTask, openLoop: { kind: "task" } },
+      callTool: notesToolName,
+      input: { op: "add", text: staleTask, openLoop: { kind: "task" } },
     },
     { say: "Kept." },
   ]);
@@ -594,8 +593,8 @@ const openLoopStatesOf = async (ownerId: string) => {
 };
 
 const dropAction = (noteId: string) => ({
-  tool: closeOpenLoopToolName,
-  input: { noteId, reason: "dropped" },
+  tool: notesToolName,
+  input: { op: "close_loop", noteIds: [noteId], reason: "dropped" },
 });
 
 const dropOrKeep = (noteId: string) =>

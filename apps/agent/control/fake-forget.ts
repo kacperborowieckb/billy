@@ -1,5 +1,6 @@
 import { Option, Schema } from "effect";
 
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { fakeRecallMessage, fakeRecallPrefix } from "./fake-recall.ts";
 
 export const fakeForgetPrefix = "forget: ";
@@ -39,7 +40,8 @@ export const fakeForgetMessage = (
   toolResult: string | undefined
 ) => {
   if (toolResult === undefined) {
-    return toolCall("search_notes", {
+    return toolCall(notesToolName, {
+      op: "search",
       query: ownerText.slice(fakeForgetPrefix.length),
     });
   }

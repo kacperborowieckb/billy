@@ -1,7 +1,7 @@
 import { runInDurableObject } from "cloudflare:test";
 import { expect, vi } from "vitest";
 
-import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { triggerToolName } from "../src/trigger/trigger-values.ts";
 import { fakeTelegram, scriptModel } from "./fakes.ts";
 import {
@@ -46,7 +46,7 @@ export const capture = async (
 ) => {
   const sentBefore = fakeTelegram.sent.length;
   scriptModel([
-    { callTool: captureNoteToolName, input: { text } },
+    { callTool: notesToolName, input: { op: "add", text } },
     { say: "Noted." },
     ...after.map((reply) => ({ say: reply })),
   ]);

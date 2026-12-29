@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { forgetPreviewToolName } from "../src/forget/forget-preview-tool.ts";
 import { UsageLedger } from "../src/model-gateway/usage-ledger.ts";
-import { searchNotesToolName } from "../src/notes/search-notes-tool.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { nightReviewScheduleMessage } from "../src/schedule/active-schedule.ts";
 import { cancelScheduleToolName } from "../src/schedule/cancel-schedule-tool.ts";
 import { changeScheduleToolName } from "../src/schedule/change-schedule-tool.ts";
@@ -224,7 +224,7 @@ describe("a night", { timeout: 60_000 }, () => {
     ]);
     await says(userId, "first words", [{ say: "OWNERREPLY is here" }]);
     await says(userId, "where is the boat", [
-      { callTool: searchNotesToolName, input: { query: "boat" } },
+      { callTool: notesToolName, input: { op: "search", query: "boat" } },
       { say: "It is UNTRUSTEDREPLY" },
     ]);
     await says(userId, "yes, the boat, done", [{ say: "Ok." }]);

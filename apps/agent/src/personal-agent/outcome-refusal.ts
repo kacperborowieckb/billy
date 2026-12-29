@@ -12,9 +12,9 @@ import { pageMessageNeedsTextMessage } from "../billy-page/billy-pages-messages.
 import { pageMessageWaits } from "../billy-page/page-message-waits.ts";
 import { Journal } from "../journal/journal.ts";
 import type { JournalRecord } from "../journal/journal.ts";
-import { toolNamed } from "../model-gateway/agent-tool.ts";
 import type { AgentTools } from "../model-gateway/agent-tool.ts";
 import type { ModelStep } from "../model-gateway/model-step.ts";
+import { toolOfCall } from "../model-gateway/tool-of-call.ts";
 import { holdsUntrustedContent } from "../notes/note.ts";
 import { isShownWithButton } from "../receipt/message-with-changes.ts";
 import { savedOutsideAndNotDone, receiptItemsOf } from "../receipt/receipt.ts";
@@ -112,7 +112,7 @@ const isReadCall = (
   call: { readonly toolName: string; readonly input: unknown },
   callInput: CallInput
 ) => {
-  const tool = toolNamed(tools, call.toolName);
+  const tool = toolOfCall(tools, call);
   if (tool === undefined || call.toolName === undoReceiptItemToolName) {
     return false;
   }
@@ -124,7 +124,7 @@ const isReadCall = (
 const isHousekeepingCall = (
   tools: AgentTools,
   call: { readonly toolName: string; readonly input: unknown }
-) => toolNamed(tools, call.toolName)?.isHousekeeping(call.input) === true;
+) => toolOfCall(tools, call)?.isHousekeeping(call.input) === true;
 
 const aChangingCallFailed = (
   tools: AgentTools,
@@ -145,8 +145,7 @@ const changedOnlyHousekeeping = (
   messages: readonly ModelMessage[]
 ) => {
   const changes = toolCallsOf(messages).filter(
-    ({ toolName, input }) =>
-      toolNamed(tools, toolName)?.changeOf(input) !== undefined
+    (call) => toolOfCall(tools, call)?.changeOf(call.input) !== undefined
   );
   return (
     changes.length > 0 &&

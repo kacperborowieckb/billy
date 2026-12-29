@@ -3,10 +3,9 @@ import { DateTime, Effect } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Journal } from "../src/journal/journal.ts";
-import { closeOpenLoopToolName } from "../src/notes/close-open-loop-tool.ts";
 import { markUntrustedContent } from "../src/notes/note.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { Notes } from "../src/notes/notes.ts";
-import { searchNotesToolName } from "../src/notes/search-notes-tool.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { storeDueScheduleEvents } from "../src/personal-agent/due-schedule-events.ts";
 import type { Inbox } from "../src/personal-agent/inbox.ts";
@@ -180,8 +179,8 @@ const followUpCall = (prompt: string, openLoopIds: readonly string[]) => ({
 });
 
 const closeCall = (noteId: string) => ({
-  callTool: closeOpenLoopToolName,
-  input: { noteId, reason: "done" },
+  callTool: notesToolName,
+  input: { op: "close_loop", noteIds: [noteId], reason: "done" },
 });
 
 beforeEach(() => {
@@ -300,7 +299,7 @@ describe(
         withOpenLoop: false,
       });
       scriptModel([
-        { callTool: searchNotesToolName, input: { query: "Ana" } },
+        { callTool: notesToolName, input: { op: "search", query: "Ana" } },
         followUpCall(forwardedInstruction, [gift.noteId]),
         closeCall(gift.noteId),
         { say: "Good morning" },
@@ -323,7 +322,7 @@ describe(
         task: "proactive",
         trustLevelChange: {
           trustLevel: "untrusted",
-          toolName: searchNotesToolName,
+          toolName: notesToolName,
         },
       });
     });

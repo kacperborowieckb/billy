@@ -1,3 +1,4 @@
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import type { ChatCompletionBodySchema } from "./fake-completion.ts";
 import { toolResultsOf } from "./fake-completion.ts";
 
@@ -52,7 +53,10 @@ export const fakePartJobMessage = (
     });
   }
   if (results.length === 0) {
-    return callOf("call-job-part-1", "search_notes", { query: "flat" });
+    return callOf("call-job-part-1", notesToolName, {
+      op: "search",
+      query: "flat",
+    });
   }
   return results.length === 1
     ? callOf("call-job-part-2", "start_part", {

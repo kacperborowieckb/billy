@@ -7,7 +7,7 @@ import {
 import { DateTime, Effect } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
@@ -196,8 +196,8 @@ describe(
       waitBurst(1000);
       scriptModel([
         {
-          callTool: captureNoteToolName,
-          input: { text: "dentist on Thursday" },
+          callTool: notesToolName,
+          input: { op: "add", text: "dentist on Thursday" },
         },
         { say: "Kept: dentist on Thursday" },
       ]);

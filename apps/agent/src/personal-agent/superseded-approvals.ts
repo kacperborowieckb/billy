@@ -16,6 +16,7 @@ import {
 } from "../approval/proposal.ts";
 import { toolNamed } from "../model-gateway/agent-tool.ts";
 import type { AgentTool, AgentTools } from "../model-gateway/agent-tool.ts";
+import { toolOfCall } from "../model-gateway/tool-of-call.ts";
 import { assistantPartsOf, isToolCall, toolOutputsOf } from "./tool-steps.ts";
 
 const actionsOf = (approval: PendingApproval) => {
@@ -27,16 +28,22 @@ const actionsOf = (approval: PendingApproval) => {
     : [];
 };
 
-const toolOfAction = (tools: AgentTools, toolName: string) =>
-  toolNamed(tools, toolName) ??
-  toolNamed(
+const toolOfAction = (
+  tools: AgentTools,
+  call: { readonly toolName: string; readonly input: unknown }
+) =>
+  toolOfCall(tools, call) ??
+  toolOfCall(
     toolNamed(tools, makeProposalToolName)?.offeredActionTools ?? {},
-    toolName
+    call
   );
 
 const recordsOfApproval = (tools: AgentTools, approval: PendingApproval) =>
   actionsOf(approval).flatMap(({ toolName, frozenInput }) => {
-    const tool: AgentTool | undefined = toolOfAction(tools, toolName);
+    const tool: AgentTool | undefined = toolOfAction(tools, {
+      toolName,
+      input: frozenInput,
+    });
     return tool === undefined ? [] : tool.recordsOf(frozenInput);
   });
 
@@ -45,7 +52,7 @@ const directChangesOf = (tools: AgentTools, steps: readonly ModelMessage[]) => {
   return steps
     .flatMap((message) => assistantPartsOf(message).filter(isToolCall))
     .filter((call) => {
-      const tool = toolNamed(tools, call.toolName);
+      const tool = toolOfCall(tools, call);
       const output = outputs.get(call.toolCallId);
       return (
         tool !== undefined &&
@@ -70,9 +77,7 @@ const changedRecordsOf = Effect.fnUntraced(function* changedRecordsOf(
         .pipe(Effect.map(Option.isNone))
   );
   for (const call of notApprovedRun) {
-    for (const record of toolNamed(tools, call.toolName)?.recordsOf(
-      call.input
-    ) ?? []) {
+    for (const record of toolOfCall(tools, call)?.recordsOf(call.input) ?? []) {
       records.add(record);
     }
   }

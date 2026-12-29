@@ -5,8 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { makeProposalToolName } from "../src/approval/proposal-tool-names.ts";
 import type { Journal } from "../src/journal/journal.ts";
-import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
-import { closeOpenLoopToolName } from "../src/notes/close-open-loop-tool.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { runBlockLabel } from "../src/personal-agent/context-labels.ts";
 import { openProposalsRule } from "../src/personal-agent/open-proposals-rule.ts";
 import type { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
@@ -46,8 +45,8 @@ const proposalsOf = (ownerId: string) =>
 const offerClose = async (userId: number, ownerId: string) => {
   scriptModel([
     {
-      callTool: captureNoteToolName,
-      input: { text: noteText, openLoop: { kind: "task" } },
+      callTool: notesToolName,
+      input: { op: "add", text: noteText, openLoop: { kind: "task" } },
     },
     { say: "Kept." },
   ]);
@@ -56,8 +55,8 @@ const offerClose = async (userId: number, ownerId: string) => {
   scriptModel([
     offerOf(
       choice("Drop it", {
-        tool: closeOpenLoopToolName,
-        input: { noteId, reason: "dropped" },
+        tool: notesToolName,
+        input: { op: "close_loop", noteIds: [noteId], reason: "dropped" },
       })
     ),
     { say: "I can drop it, tap the button." },

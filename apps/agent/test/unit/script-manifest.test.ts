@@ -1,6 +1,7 @@
 import { DateTime, Option } from "effect";
 import { describe, expect, it } from "vitest";
 
+import { notesToolName } from "../../src/notes/notes-tool-names.ts";
 import {
   firstIntentOutside,
   manifestFrozenVersion,
@@ -82,7 +83,10 @@ describe("the frozen version of a Stored Script", () => {
       )
     ).toBeDefined();
     expect(
-      frozen.refusalOf({ toolName: "capture_note", input: { text: "x" } })
+      frozen.refusalOf({
+        toolName: notesToolName,
+        input: { op: "add", text: "x" },
+      })
     ).toBeDefined();
     expect(
       refusalOf({

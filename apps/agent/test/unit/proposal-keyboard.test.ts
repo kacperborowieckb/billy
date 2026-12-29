@@ -26,11 +26,12 @@ import {
   approvalTextLimit,
   telegramTextLimit,
 } from "../../src/channels/telegram/telegram-text.ts";
+import { notesToolName } from "../../src/notes/notes-tool-names.ts";
 import { approvalResultInput } from "../../src/personal-agent/approval-result-turn.ts";
 
 const action = (quick: boolean) => ({
-  toolName: "close_open_loop",
-  frozenInput: {},
+  toolName: notesToolName,
+  frozenInput: { op: "close_loop" },
   summary: "Close it",
   quick,
 });
@@ -212,7 +213,9 @@ describe("The Conversation line of an untrusted Proposal", () => {
       selectedStatusOf("Send the keys")
     );
 
-    expect(entry).toBe("Proposal offer (close_open_loop): selected Choice 2");
+    expect(entry).toBe(
+      "Proposal offer (notes (op close_loop)): selected Choice 2"
+    );
   });
 });
 

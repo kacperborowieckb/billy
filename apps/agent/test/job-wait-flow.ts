@@ -3,7 +3,7 @@ import { expect, vi } from "vitest";
 
 import type { JobWait } from "../src/background-job/job-wait.ts";
 import { waitUntilToolName } from "../src/background-job/wait-until-tool.ts";
-import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { advanceUntil, passTime } from "./fake-clock.ts";
 import { fakeJobModel, scriptJobModel } from "./fake-job-model.ts";
 import type { ScriptedJobStep } from "./fake-job-model.ts";
@@ -170,7 +170,7 @@ export const capturesInvoice = async (
 ) => {
   await passTime(1000);
   await tellsOwner(userId, `note: ${text}`, [
-    { callTool: captureNoteToolName, input: { text } },
+    { callTool: notesToolName, input: { op: "add", text } },
     { say: "Noted." },
     ...after,
   ]);

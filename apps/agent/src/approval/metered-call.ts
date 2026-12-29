@@ -2,7 +2,7 @@ import { Option, Schema } from "effect";
 
 import { loggedToolNameOf } from "../mcp/mcp-logged-name.ts";
 import { callMcpToolToolName } from "../mcp/mcp-tool-names.ts";
-import { meteredNameOf } from "../settings/settings-names.ts";
+import { callKeyOf } from "../run-tools/call-names.ts";
 import { callClasses } from "./call-class.ts";
 import type { CallClass } from "./call-class.ts";
 import {
@@ -43,7 +43,7 @@ export const meteredCallOf = ({
     toolName === callMcpToolToolName ? decodeMcpTarget(input) : Option.none();
   return Option.match(target, {
     onNone: () => ({
-      tool: loggedToolNameOf(meteredNameOf({ toolName, input })),
+      tool: loggedToolNameOf(callKeyOf({ toolName, input })),
       connection: "",
       callClass,
     }),

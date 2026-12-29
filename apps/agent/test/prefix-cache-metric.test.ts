@@ -1,7 +1,7 @@
 import { env, runInDurableObject } from "cloudflare:test";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { plannedMissOf } from "../src/personal-agent/prefix-cache.ts";
@@ -76,7 +76,7 @@ describe("Hit Rate metric of each model step", () => {
   it("records one data point for each model step, with no content of the Owner", async () => {
     const ownerId = await addOwner(100_308);
     scriptModel([
-      { callTool: captureNoteToolName, input: { text: "My secret plan" } },
+      { callTool: notesToolName, input: { op: "add", text: "My secret plan" } },
       { say: "Kept" },
     ]);
 

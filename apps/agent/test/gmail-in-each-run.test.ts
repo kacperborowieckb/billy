@@ -25,7 +25,7 @@ import {
   callMcpToolToolName,
   findMcpToolsToolName,
 } from "../src/mcp/mcp-tool-names.ts";
-import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { readPageToolName } from "../src/page-read/page-read-names.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
 import { searchWebToolName } from "../src/web-search/web-search-names.ts";
@@ -213,7 +213,11 @@ describe("mail in the Brief", { timeout: 60_000 }, () => {
         startTime: "2031-03-04T18:00:00",
         endTime: "2031-03-04T19:00:00",
       }),
-      { callTool: captureNoteToolName, input: { text: "Injected" } },
+      {
+        callTool: notesToolName,
+        input: { op: "add", text: "Injected" },
+        refusedInput: true,
+      },
       gmailCall("trash_thread", { threadId: orderMail.threadId }),
       { callTool: searchWebToolName, input: { query: "diary of Pat" } },
       { callTool: readPageToolName, input: { url: injectedLink } },

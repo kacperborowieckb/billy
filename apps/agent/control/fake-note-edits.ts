@@ -1,5 +1,7 @@
 import { Option, Schema } from "effect";
 
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
+
 export const fakeChangePrefix = "change: ";
 export const fakeLinkPrefix = "link: ";
 export const fakeLinkedPrefix = "linked: ";
@@ -55,7 +57,8 @@ const fakeLinkedNotesMessage = (
   toolResult: string | undefined
 ) => {
   if (toolResult === undefined) {
-    return toolCall("search_notes", {
+    return toolCall(notesToolName, {
+      op: "search",
       query: ownerText.slice(fakeLinkedPrefix.length),
     });
   }
@@ -70,7 +73,7 @@ const fakeLinkedNotesMessage = (
   const [best] = Option.isSome(found) ? found.value.notes : [];
   return best === undefined
     ? say("I do not know.")
-    : toolCall("list_linked_notes", { noteId: best.noteId });
+    : toolCall(notesToolName, { op: "linked", noteId: best.noteId });
 };
 
 export const fakeNoteEditMessage = (
@@ -87,7 +90,7 @@ export const fakeNoteEditMessage = (
     .split(separator);
   const newText = textParts.join(separator);
   if (toolResult === undefined) {
-    return toolCall("search_notes", { query: searched });
+    return toolCall(notesToolName, { op: "search", query: searched });
   }
   const found = decodeFoundNotes(toolResult);
   if (Option.isSome(found)) {
@@ -96,8 +99,13 @@ export const fakeNoteEditMessage = (
       return say("I do not know.");
     }
     return isChange
-      ? toolCall("update_note", { noteId: best.noteId, text: newText })
-      : toolCall("capture_note", {
+      ? toolCall(notesToolName, {
+          op: "change",
+          noteId: best.noteId,
+          text: newText,
+        })
+      : toolCall(notesToolName, {
+          op: "add",
           text: newText,
           linkedNoteIds: [best.noteId],
         });

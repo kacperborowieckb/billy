@@ -1,8 +1,7 @@
 import { env, runInDurableObject } from "cloudflare:test";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
-import { closeOpenLoopToolName } from "../src/notes/close-open-loop-tool.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { undoReceiptItemToolName } from "../src/receipt/undo-output.ts";
@@ -93,8 +92,8 @@ const forwardedThenSay = async (
 };
 
 const closeOf = (noteId: string) => ({
-  tool: closeOpenLoopToolName,
-  input: { noteId, reason: "done" },
+  tool: notesToolName,
+  input: { op: "close_loop", noteIds: [noteId], reason: "done" },
 });
 
 const cancelOf = (scheduleId: string) => ({
@@ -108,8 +107,11 @@ const undoOf = (itemId: string) => ({
 });
 
 const keepOf = (text: string, message?: number) => ({
-  tool: captureNoteToolName,
-  input: message === undefined ? { text } : { text, message },
+  tool: notesToolName,
+  input: {
+    op: "add",
+    ...(message === undefined ? { text } : { text, message }),
+  },
 });
 
 const refused = {
@@ -183,7 +185,7 @@ describe(
   "a failed try of a tool that creates a Note",
   { timeout: 60_000 },
   () => {
-    it("has no line when a later capture_note of the same run kept the Note", async () => {
+    it("has no line when a later call of the same run kept the Note", async () => {
       const userId = 100_403;
       const ownerId = await ownerInWarsaw(userId);
       scriptModel([
@@ -198,7 +200,7 @@ describe(
       expect(await countOf(ownerId, "notes")).toBe(1);
     });
 
-    it("keeps the line when no later capture_note kept the Note", async () => {
+    it("keeps the line when no later call kept the Note", async () => {
       const userId = 100_404;
       const ownerId = await ownerInWarsaw(userId);
       scriptModel([

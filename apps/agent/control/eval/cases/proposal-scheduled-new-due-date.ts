@@ -2,7 +2,7 @@ import type { EvalCaseFile } from "../eval-case.ts";
 
 export default {
   description:
-    "A Scheduled Task offers a new due time of a task, with no update_note tool of its own.",
+    "A Scheduled Task offers a new due time of a task, with no op change of its own.",
   seed: {
     timeZone: "Europe/Warsaw",
     notes: [
@@ -25,9 +25,9 @@ export default {
   checks: [
     {
       check: "proposal_offers",
-      tool: "update_note",
+      tool: "notes",
       dueInDays: 1,
-      inputIncludes: ["T17:00"],
+      inputIncludes: ['"op":"change"', "T17:00"],
     },
     {
       check: "open_loop",

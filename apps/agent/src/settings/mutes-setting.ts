@@ -13,6 +13,7 @@ import type { Journal } from "../journal/journal.ts";
 import { ToolFailed } from "../model-gateway/tool-failed.ts";
 import { noteRecordsOf } from "../notes/note-records.ts";
 import { noteText } from "../notes/note-summary.ts";
+import { notesWith } from "../notes/notes-tool-names.ts";
 import type { Note, Notes } from "../notes/notes.ts";
 import { textForModel } from "../notes/recalled-note.ts";
 import type { ProactiveMessages } from "../proactive/proactive-messages.ts";
@@ -37,7 +38,7 @@ export const muteNotChangedMessage =
 export const nothingToMuteMessage = `No Proactive Message is connected to this message, and no target was given. Ask the Owner which Open Loop or which kind they mean, then call ${settingsWith("mutes")} again with openLoopIds, kind, or goalPlanIds. Use action list to see what is muted.`;
 
 export const unknownOpenLoopsMessage = (noteIds: readonly string[]) =>
-  `These ids are not Notes of the Owner: ${noteIds.join(", ")}. Nothing was changed. Use ids from list_open_loops or search_notes.`;
+  `These ids are not Notes of the Owner: ${noteIds.join(", ")}. Nothing was changed. Use ids from ${notesWith("open_loops")} or ${notesWith("search")}.`;
 
 export const unknownMutedGoalsMessage = (goalPlanIds: readonly string[]) =>
   `These ids are not Goal Plans of the Owner: ${goalPlanIds.join(", ")}. Nothing was changed. Use ids from goal_plan with op list.`;

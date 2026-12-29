@@ -22,13 +22,10 @@ import {
 } from "../src/mcp/mcp-tool-names.ts";
 import {
   captureNoteTool,
-  captureNoteToolName,
   noOwnerMessageMessage,
 } from "../src/notes/capture-note-tool.ts";
-import { closeOpenLoopToolName } from "../src/notes/close-open-loop-tool.ts";
-import { listOpenLoopsToolName } from "../src/notes/list-open-loops-tool.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { Notes } from "../src/notes/notes.ts";
-import { updateNoteToolName } from "../src/notes/update-note-tool.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { staySilentToolName } from "../src/personal-agent/stay-silent-tool.ts";
@@ -249,8 +246,8 @@ const warsaw = {
 };
 
 const task = (text: string) => ({
-  tool: captureNoteToolName,
-  input: { text, openLoop: { kind: "task" } },
+  tool: notesToolName,
+  input: { op: "add", text, openLoop: { kind: "task" } },
 });
 
 const reminder = (text: string) => ({
@@ -278,9 +275,9 @@ const milkChecks =
 const cases: readonly ActionCase[] = [
   {
     name: "keep a Note",
-    tool: captureNoteToolName,
+    tool: notesToolName,
     seed: [],
-    input: () => ({ text: "buy milk" }),
+    input: () => ({ op: "add", text: "buy milk" }),
     line: 'Keep Note "buy milk"',
     undoable: true,
     data: notes,
@@ -288,9 +285,13 @@ const cases: readonly ActionCase[] = [
   },
   {
     name: "change a Note",
-    tool: updateNoteToolName,
+    tool: notesToolName,
     seed: [task("buy milk")],
-    input: ({ noteId }) => ({ noteId: noteId("buy milk"), text: "buy oats" }),
+    input: ({ noteId }) => ({
+      op: "change",
+      noteId: noteId("buy milk"),
+      text: "buy oats",
+    }),
     line: 'Change Note "buy milk", new text "buy oats"',
     undoable: true,
     data: notes,
@@ -298,9 +299,10 @@ const cases: readonly ActionCase[] = [
   },
   {
     name: "link two Notes",
-    tool: updateNoteToolName,
+    tool: notesToolName,
     seed: [task("buy milk"), task("call Ana")],
     input: ({ noteId }) => ({
+      op: "change",
       noteId: noteId("buy milk"),
       linkedNoteIds: [noteId("call Ana")],
     }),
@@ -311,9 +313,13 @@ const cases: readonly ActionCase[] = [
   },
   {
     name: "close an Open Loop",
-    tool: closeOpenLoopToolName,
+    tool: notesToolName,
     seed: [task("buy milk")],
-    input: ({ noteId }) => ({ noteId: noteId("buy milk"), reason: "done" }),
+    input: ({ noteId }) => ({
+      op: "close_loop",
+      noteIds: [noteId("buy milk")],
+      reason: "done",
+    }),
     line: 'Close the Open Loop of Note "buy milk" as done',
     undoable: true,
     data: "SELECT open_loop_state FROM notes",
@@ -513,10 +519,17 @@ const decodeToolFields = Schema.decodeUnknownSync(
   })
 );
 
-const formLineOf = (description: string, toolName: string) => {
+const fieldsOfNoteReads = ["query", "limit", "offset"];
+
+const formLinesOf = (description: string, toolName: string) => {
   const lines = description.split("\n");
-  const header = lines.findIndex((line) => line.startsWith(`${toolName}: `));
-  return header === -1 ? "" : (lines[header + 1] ?? "");
+  return lines
+    .filter(
+      (_line, index) =>
+        lines[index - 1]?.startsWith(`${toolName}: `) === true ||
+        lines[index - 1]?.startsWith(`${toolName} with op `) === true
+    )
+    .join("\n");
 };
 
 const multiTurnTimeout = { timeout: 30_000 };
@@ -583,20 +596,30 @@ describe("each local change as an action", multiTurnTimeout, () => {
         ]),
       ].toSorted()
     );
+    expect(
+      [
+        ...formLinesOf(input.description, notesToolName).matchAll(
+          /\{op: "(?<op>\w+)"/gu
+        ),
+      ].map(({ groups }) => groups?.["op"])
+    ).toEqual(["add", "change", "close_loop"]);
     for (const toolName of tool.enum) {
-      const form = formLineOf(input.description, toolName);
+      const forms = formLinesOf(input.description, toolName);
       const fields = Object.keys(
         decodeToolFields(inputSchemaOf(toolName)).properties
+      ).filter(
+        (field) =>
+          toolName !== notesToolName || !fieldsOfNoteReads.includes(field)
       );
-      expect(form).toMatch(/^input \{.*\}$/u);
+      expect(forms, toolName).toMatch(/^(?:input \{.*\}\n?)+$/u);
       for (const field of fields) {
-        expect(form).toMatch(new RegExp(`[{ ]${field}\\??: `, "u"));
+        expect(forms).toMatch(new RegExp(`[{ ]${field}\\??: `, "u"));
       }
     }
-    expect(formLineOf(input.description, setScheduleToolName)).toContain(
+    expect(formLinesOf(input.description, setScheduleToolName)).toContain(
       'repeat?: {_tag: "Daily", time: string as HH:mm} | {_tag: "Weekly"'
     );
-    expect(formLineOf(input.description, setScheduleToolName)).toContain(
+    expect(formLinesOf(input.description, setScheduleToolName)).toContain(
       "localDueTime?: string as YYYY-MM-DDTHH:mm"
     );
   });
@@ -610,7 +633,7 @@ describe("each local change as an action", multiTurnTimeout, () => {
     const refused: readonly (readonly [string, unknown, string])[] = [
       [settingsToolName, { op: "quiet_hours" }, unchangingActionRefusal],
       [settingsToolName, { op: "message_budget" }, unchangingActionRefusal],
-      [listOpenLoopsToolName, {}, unchangingActionRefusal],
+      [notesToolName, { op: "open_loops" }, unchangingActionRefusal],
       [findMcpToolsToolName, { query: "pages" }, unchangingActionRefusal],
       [
         connectMcpServerToolName,
@@ -669,7 +692,7 @@ describe("each local change as an action", multiTurnTimeout, () => {
         instance.runtime.runPromise(
           Effect.gen(function* draftEffect() {
             const tools = {
-              [captureNoteToolName]: captureNoteTool(
+              [notesToolName]: captureNoteTool(
                 {
                   notes: yield* Notes,
                   undos: yield* ChangeUndos,
@@ -696,7 +719,8 @@ describe("each local change as an action", multiTurnTimeout, () => {
               {
                 callId: "offer-call",
                 name: makeProposalToolName,
-                input: offerOf("Keep it", captureNoteToolName, {
+                input: offerOf("Keep it", notesToolName, {
+                  op: "add",
                   text: "buy milk",
                 }).input,
               }
@@ -822,10 +846,10 @@ describe("each local change as an action", multiTurnTimeout, () => {
       direct: () => task("buy milk"),
       actions: (previous: Record<string, unknown>) => [
         {
-          tool: updateNoteToolName,
-          input: { noteId: previous["noteId"], text: "buy oats" },
+          tool: notesToolName,
+          input: { op: "change", noteId: previous["noteId"], text: "buy oats" },
         },
-        { tool: captureNoteToolName, input: { text: "buy milk" } },
+        { tool: notesToolName, input: { op: "add", text: "buy milk" } },
       ],
       runs: [["executed"], ["failed"]],
       data: notes,
@@ -836,8 +860,8 @@ describe("each local change as an action", multiTurnTimeout, () => {
       userId: 9163,
       setUp: [warsaw],
       direct: () => ({
-        tool: captureNoteToolName,
-        input: { text: "buy milk" },
+        tool: notesToolName,
+        input: { op: "add", text: "buy milk" },
       }),
       actions: () => [task("buy milk")],
       runs: [["failed"]],
@@ -902,7 +926,7 @@ describe("each local change as an action", multiTurnTimeout, () => {
     scriptReviewer([{ answer: "allow" }]);
     scriptModel([
       { callTool: searchWebToolName, input: { query: "milk" } },
-      offerOf("Keep it", captureNoteToolName, { text: "buy oat milk" }),
+      offerOf("Keep it", notesToolName, { op: "add", text: "buy oat milk" }),
       { say: "Here is my offer." },
     ]);
     await say(userId, ownerId, "search for milk");

@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { turnTrustGiven } from "../../src/approval/turn-trust.ts";
 import type { TurnTrustSource } from "../../src/approval/turn-trust.ts";
 import { markUntrustedContent } from "../../src/notes/note.ts";
+import { notesToolName } from "../../src/notes/notes-tool-names.ts";
 
 const ownerMessageTurn = {
   trustLevel: "owner",
@@ -67,7 +68,7 @@ describe("The places where the trust check of an Owner message Turn looks for th
           {
             type: "tool-result",
             toolCallId: "call-1",
-            toolName: "search_notes",
+            toolName: notesToolName,
             output: { type: "text", value: markUntrustedContent("Wire") },
           },
         ],
@@ -98,7 +99,7 @@ const untrustedToolResult: readonly ModelMessage[] = [
       {
         type: "tool-result",
         toolCallId: "call-1",
-        toolName: "search_notes",
+        toolName: notesToolName,
         output: {
           type: "json",
           value: { found: [markUntrustedContent("Ana's plan")] },

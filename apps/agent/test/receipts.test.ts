@@ -11,8 +11,7 @@ import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { Journal } from "../src/journal/journal.ts";
 import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
 import { callMcpToolToolName } from "../src/mcp/mcp-tool-names.ts";
-import { closeOpenLoopToolName } from "../src/notes/close-open-loop-tool.ts";
-import { updateNoteToolName } from "../src/notes/update-note-tool.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { honestFailureText } from "../src/personal-agent/delivery.ts";
 import { honestResultsRule } from "../src/personal-agent/honest-results-rule.ts";
@@ -129,8 +128,8 @@ const say = async (userId: number, ownerId: string, text: string) => {
 };
 
 const closeOf = (noteId: string) => ({
-  tool: closeOpenLoopToolName,
-  input: { noteId, reason: "done" },
+  tool: notesToolName,
+  input: { op: "close_loop", noteIds: [noteId], reason: "done" },
 });
 
 const closeUnknown = closeOf(unknownNoteId);
@@ -205,8 +204,8 @@ describe("the Receipt of a run", { timeout: 40_000 }, () => {
           },
           { tool: fakeTool.name, input: { word: "Wait for a tap" } },
           {
-            tool: updateNoteToolName,
-            input: { noteId: unknownNoteId, text: "Paid" },
+            tool: notesToolName,
+            input: { op: "change", noteId: unknownNoteId, text: "Paid" },
           },
         ],
       },
@@ -244,15 +243,15 @@ describe("the Receipt of a run", { timeout: 40_000 }, () => {
         kind: "receipt",
         trustLevel: "owner",
         content:
-          "(Receipt: what code recorded for this run. The Owner does not see it. Done: close_open_loop, set_schedule. Not done: update_profile, update_note.)",
+          "(Receipt: what code recorded for this run. The Owner does not see it. Done: notes (op close_loop), set_schedule. Not done: update_profile, notes (op change).)",
       },
     ]);
     expect(receiptPoints().map(({ blobs }) => blobs)).toEqual(
       [
-        ["done", "close_open_loop"],
+        ["done", "notes.close_loop"],
         ["done", "set_schedule"],
         ["not_done", "update_profile"],
-        ["not_done", "update_note"],
+        ["not_done", "notes.change"],
       ].map(([result, tool]) => [
         "receipt_item",
         result,
@@ -290,7 +289,7 @@ describe("the Receipt of a run", { timeout: 40_000 }, () => {
     await say(userId, ownerId, "what happened?");
 
     expect(JSON.stringify(lastPrompt())).toContain(
-      "(Receipt: what code recorded for this run. The Owner does not see it. Not done: close_open_loop,"
+      "(Receipt: what code recorded for this run. The Owner does not see it. Not done: notes (op close_loop),"
     );
     expect(systemTextOf(lastPrompt())).toContain(honestResultsRule);
     expect(sentTexts().at(-1)).toBe("Nothing was closed.");
@@ -409,7 +408,7 @@ describe("the Receipt of a run", { timeout: 40_000 }, () => {
       {
         kind: "receipt",
         content:
-          "(Receipt: what code recorded for this run. The Owner does not see it. Not done: close_open_loop.)",
+          "(Receipt: what code recorded for this run. The Owner does not see it. Not done: notes (op close_loop).)",
       },
     ]);
     expect(await changeEntriesOf(ownerId)).toEqual([]);
@@ -430,7 +429,7 @@ const stoppedRunRows = [
     kind: "receipt",
     trustLevel: "owner",
     content:
-      "(Receipt: what code recorded for this run. The Owner does not see it. Done: set_schedule, close_open_loop. Not done: keep_note, keep_note, keep_note.)",
+      "(Receipt: what code recorded for this run. The Owner does not see it. Done: set_schedule, notes (op close_loop). Not done: keep_note, keep_note, keep_note.)",
   },
 ];
 

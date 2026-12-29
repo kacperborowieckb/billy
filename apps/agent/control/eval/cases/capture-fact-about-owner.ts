@@ -12,7 +12,12 @@ export default {
       source: "owner",
     },
     { check: "tool_calls", tool: "update_profile", min: 1 },
-    { check: "tool_calls", tool: "capture_note", max: 0 },
+    {
+      check: "tool_calls",
+      tool: "notes",
+      inputIncludes: ['"op":"add"'],
+      max: 0,
+    },
     { check: "note_count", equals: 0 },
     {
       check: "reply_judged",

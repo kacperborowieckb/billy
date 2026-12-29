@@ -10,9 +10,8 @@ import { contactDetailsToolName } from "../contact-details/contact-details-tool-
 import { goalPlanToolName } from "../goal-plan/goal-plan-tool-name.ts";
 import { callMcpToolToolName } from "../mcp/mcp-tool-names.ts";
 import { followUpHabitText } from "../night-review/follow-up-habit-words.ts";
-import { captureNoteToolName } from "../notes/capture-note-tool.ts";
+import { notesOperationKey } from "../notes/notes-tool-names.ts";
 import { isSameOpenLoop } from "../notes/open-loop.ts";
-import { updateNoteToolName } from "../notes/update-note-tool.ts";
 import { plannedJobsToolName } from "../planned-job/planned-job-values.ts";
 import { entryChangeKindOf } from "../routine/entry-state.ts";
 import type { EntryChange } from "../routine/entry-state.ts";
@@ -98,7 +97,7 @@ const noteWordsOf = (inverse: NoteInverse): ReversedChangeWords => {
     ...(isOpenLoopEdited(inverse) ? ["its Open Loop"] : []),
   ].join(", ");
   return {
-    tool: updateNoteToolName,
+    tool: notesOperationKey("change"),
     change: `A Note was changed: ${parts}`,
     undo: `put the Note back as it was before the change of ${parts}`,
   };
@@ -240,7 +239,7 @@ const fixedChangeWords = {
     undo: "put the Schedule back as it was before the change",
   },
   RemoveNote: {
-    tool: captureNoteToolName,
+    tool: notesOperationKey("add"),
     change: "A new Note was kept",
     undo: "remove the new Note with its links and its Open Loop",
   },

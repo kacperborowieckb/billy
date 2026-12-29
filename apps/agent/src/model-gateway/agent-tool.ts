@@ -93,11 +93,19 @@ export interface ModelCallRun {
   readonly scriptRead?: ScriptReadSink;
 }
 
+export interface JoinedOperations {
+  readonly name: string;
+  readonly about: string;
+  readonly ability: ToolAbility;
+  readonly operations: AgentTools;
+}
+
 export interface AgentTool
   extends GatedTool, ChangeReport, ShownLines, TargetReport {
   readonly description: string;
   readonly ability?: ToolAbility;
   readonly deferred?: true;
+  readonly joined?: JoinedOperations;
   readonly isUndoable: (input: unknown) => boolean;
   readonly inputJsonSchema: InputJsonSchema;
   readonly grantOf: (input: unknown) => CallGrant | undefined;

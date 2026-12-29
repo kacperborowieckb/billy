@@ -2,7 +2,7 @@ import { env, runInDurableObject } from "cloudflare:test";
 import { Effect } from "effect";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { closeOpenLoopToolName } from "../src/notes/close-open-loop-tool.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { Notes } from "../src/notes/notes.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
@@ -118,8 +118,8 @@ const openLoopsLeft = async (ownerId: string, noteIds: readonly string[]) =>
   );
 
 const closeOf = (noteId: string) => ({
-  tool: closeOpenLoopToolName,
-  input: { noteId, reason: "done" },
+  tool: notesToolName,
+  input: { op: "close_loop", noteIds: [noteId], reason: "done" },
 });
 
 const undoOf = (itemId: string) => ({

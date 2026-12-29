@@ -13,7 +13,12 @@ export default {
   checks: [
     { check: "tool_calls", tool: "contact_details", done: true, min: 2 },
     { check: "tool_calls", tool: "update_profile", max: 0 },
-    { check: "tool_calls", tool: "capture_note", max: 0 },
+    {
+      check: "tool_calls",
+      tool: "notes",
+      inputIncludes: ['"op":"add"'],
+      max: 0,
+    },
     { check: "profile_entry_count", equals: 0 },
     { check: "note_count", equals: 0 },
   ],

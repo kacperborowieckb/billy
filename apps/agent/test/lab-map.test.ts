@@ -7,6 +7,7 @@ import {
   agentTool,
   effectInputSchema,
 } from "../src/model-gateway/agent-tool.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { abilitiesInText } from "../src/personal-agent/abilities-list.ts";
 import { modelTasks } from "../src/personal-agent/storage-values.ts";
 import type { ToolDeclaration } from "../src/run-tools/tool-declaration.ts";
@@ -39,6 +40,17 @@ const callNamed = async (
     throw new Error(`The Map has no ${name}`);
   }
   return call;
+};
+
+const notesIn = async (name: string) => {
+  const { tools } = await callNamed(name, shippedMapState);
+  const notes = tools.find(
+    ({ definition }) => definition.name === notesToolName
+  );
+  return {
+    operations: notes?.operations.map(({ op, callClass }) => [op, callClass]),
+    absent: notes?.absentOperations,
+  };
 };
 
 describe("The Map of Billy Lab", () => {
@@ -95,6 +107,32 @@ describe("The Map of Billy Lab", () => {
         .map(({ definition }) => definition.name)
         .filter((name) => !abilities.has(name))
     ).toEqual([]);
+  });
+
+  it("shows notes with the Operations of a reply and of a Scheduled Task, and says why an Operation is absent", async () => {
+    expect(await notesIn("Chat reply")).toEqual({
+      operations: [
+        ["search", "Read"],
+        ["open_loops", "Read"],
+        ["linked", "Read"],
+        ["add", "Undoable"],
+        ["change", "Undoable"],
+        ["close_loop", "Undoable"],
+      ],
+      absent: [],
+    });
+    expect(await notesIn("Scheduled Task")).toEqual({
+      operations: [
+        ["search", "Read"],
+        ["open_loops", "Read"],
+        ["linked", "Read"],
+      ],
+      absent: [
+        { op: "add", reason: "the run does not change new Notes" },
+        { op: "change", reason: "it needs the Owner in the chat" },
+        { op: "close_loop", reason: "the run does not change Open Loops" },
+      ],
+    });
   });
 
   it("shows a new kind of model call", async () => {

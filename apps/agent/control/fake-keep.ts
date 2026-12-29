@@ -1,5 +1,7 @@
 import { Option, Schema } from "effect";
 
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
+
 export const fakeKeepPrefix = "keep: ";
 export const fakeKeepAfterMissPrefix = "keep after miss: ";
 
@@ -18,7 +20,10 @@ const keepCall = (id: string, input: Record<string, unknown>) => ({
     {
       id,
       type: "function",
-      function: { name: "capture_note", arguments: JSON.stringify(input) },
+      function: {
+        name: notesToolName,
+        arguments: JSON.stringify({ op: "add", ...input }),
+      },
     },
   ],
 });

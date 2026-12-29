@@ -10,8 +10,7 @@ import { runBrowserTaskToolName } from "../src/browser-task/browser-task-names.t
 import { runScriptToolName } from "../src/code-mode/script-api.ts";
 import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
 import { callMcpToolToolName } from "../src/mcp/mcp-tool-names.ts";
-import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
-import { searchNotesToolName } from "../src/notes/search-notes-tool.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { readPageToolName } from "../src/page-read/page-read-names.ts";
 import { searchWebToolName } from "../src/web-search/web-search-names.ts";
 import {
@@ -53,7 +52,7 @@ const slow = { timeout: 60_000 };
 const everyReadWorked = [
   { name: searchWebToolName, type: "json" },
   { name: runBrowserTaskToolName, type: "json" },
-  { name: searchNotesToolName, type: "json" },
+  { name: notesToolName, type: "json" },
   { name: callMcpToolToolName, type: "json" },
   { name: runScriptToolName, type: "json" },
 ];
@@ -173,7 +172,7 @@ describe("A Scheduled Task", slow, () => {
     {
       name: "a Note from a forward",
       userId: 1_111_006,
-      read: { callTool: searchNotesToolName, input: { query: "job" } },
+      read: { callTool: notesToolName, input: { op: "search", query: "job" } },
     },
     {
       name: "a mail or other text of a Connection",
@@ -230,7 +229,7 @@ describe("A watch", slow, () => {
     const result = "The invoice of Ana came: 40 zł.";
     scriptJobModel([...everyKindOfRead(prompt), finishJob(result)]);
     scriptModel([
-      { callTool: captureNoteToolName, input: { text: "invoice Ana 40" } },
+      { callTool: notesToolName, input: { op: "add", text: "invoice Ana 40" } },
       { say: "Noted." },
       handsOver,
     ]);
@@ -257,7 +256,7 @@ describe("A watch", slow, () => {
       { callTool: finishJobToolName, input: { result: [{ picture: 1 }] } },
     ]);
     scriptModel([
-      { callTool: captureNoteToolName, input: { text: "invoice Ana 40" } },
+      { callTool: notesToolName, input: { op: "add", text: "invoice Ana 40" } },
       { say: "Noted." },
       handsOver,
     ]);
@@ -327,7 +326,10 @@ describe("A watch", slow, () => {
     const release = holdJobModel();
     scriptJobModel([finishJob("The invoice of Zenon came.")]);
     scriptModel([
-      { callTool: captureNoteToolName, input: { text: "invoice Zenon 77" } },
+      {
+        callTool: notesToolName,
+        input: { op: "add", text: "invoice Zenon 77" },
+      },
       { say: "Noted." },
       handsOver,
     ]);

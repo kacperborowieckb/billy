@@ -1,5 +1,6 @@
 import type {
   LabMapCall,
+  LabMapOperation,
   LabMapTask,
   LabMapTool,
 } from "../../../src/lab/lab-map-values.ts";
@@ -90,15 +91,62 @@ const listElement = (tasks: readonly LabMapTask[]) =>
     )
   );
 
-const callClassText = ({ callClass, callClassDependsOnInput }: LabMapTool) =>
+const callClassText = ({
+  callClass,
+  callClassDependsOnInput,
+}: Omit<LabMapOperation, "op">) =>
   callClassDependsOnInput
     ? `${callClass}, and higher for some inputs`
     : callClass;
 
+const tableOf = (rows: readonly (readonly [string, string])[]) =>
+  element(
+    "table",
+    {},
+    element(
+      "tbody",
+      {},
+      ...rows.map(([name, text]) =>
+        element(
+          "tr",
+          {},
+          element("td", { className: "short" }, name),
+          element("td", {}, text)
+        )
+      )
+    )
+  );
+
+const operationsElements = ({ operations, absentOperations }: LabMapTool) => [
+  ...(operations.length === 0
+    ? []
+    : [
+        paragraph("Operations", "quiet"),
+        tableOf(
+          operations.map((operation) => [
+            operation.op,
+            callClassText(operation),
+          ])
+        ),
+      ]),
+  ...(absentOperations.length === 0
+    ? []
+    : [
+        paragraph("Operations that it does not have here", "quiet"),
+        tableOf(absentOperations.map(({ op, reason }) => [op, reason])),
+      ]),
+];
+
+const callClassSummaryOf = (tool: LabMapTool) =>
+  tool.operations.length === 0
+    ? callClassText(tool)
+    : tool.operations.map(({ op }) => op).join(", ");
+
 const toolElement = (tool: LabMapTool) => {
   const { name, description, inputSchema } = tool.definition;
   return folded(
-    `${name}: ${callClassText(tool)}, ${tokensText(tool.estimatedTokens)}`,
+    `${name}: ${callClassSummaryOf(tool)}, ${tokensText(tool.estimatedTokens)}`,
+    ...operationsElements(tool),
     textBlock(description),
     paragraph("Input fields", "quiet"),
     textBlock(JSON.stringify(inputSchema, undefined, 2))
@@ -122,22 +170,7 @@ const absentToolsElements = ({ absentTools }: LabMapCall) =>
     ? []
     : [
         element("h2", {}, `Tools that it does not have: ${absentTools.length}`),
-        element(
-          "table",
-          {},
-          element(
-            "tbody",
-            {},
-            ...absentTools.map(({ name, reason }) =>
-              element(
-                "tr",
-                {},
-                element("td", { className: "short" }, name),
-                element("td", {}, reason)
-              )
-            )
-          )
-        ),
+        tableOf(absentTools.map(({ name, reason }) => [name, reason])),
       ];
 
 const callElement = (task: LabMapTask, call: LabMapCall) =>

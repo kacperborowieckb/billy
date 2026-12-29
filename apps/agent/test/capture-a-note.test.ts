@@ -9,7 +9,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { Journal } from "../src/journal/journal.ts";
-import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { failureNoticeText } from "../src/personal-agent/delivery.ts";
 import { honestResultsRule } from "../src/personal-agent/honest-results-rule.ts";
@@ -77,7 +77,7 @@ const capturedEntriesOf = async (ownerId: string) => {
 };
 
 const captureNote = (input: { text: string; url?: string }) =>
-  ({ callTool: captureNoteToolName, input }) as const;
+  ({ callTool: notesToolName, input: { op: "add", ...input } }) as const;
 
 const waitForReplies = (count: number) =>
   vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(count), {
@@ -173,7 +173,7 @@ describe("Capture a Note", () => {
     const offered = fakeModel.doGenerateCalls[0]?.tools?.map(
       (offeredTool) => offeredTool.name
     );
-    expect(offered).toContain(captureNoteToolName);
+    expect(offered).toContain(notesToolName);
     expect(offered).not.toContain("fetch");
     network.mockRestore();
   });
@@ -365,8 +365,8 @@ describe("Capture a Note", () => {
             {
               eventId,
               toolCallId: "call-1",
-              toolName: captureNoteToolName,
-              input: { text: "buy jam" },
+              toolName: notesToolName,
+              input: { op: "add", text: "buy jam" },
               redactor: {
                 secrets: [],
                 redact: (text) => text,
@@ -429,8 +429,8 @@ describe("Capture a Note", () => {
               {
                 eventId: event?.eventId ?? "",
                 toolCallId: `call-${index}`,
-                toolName: captureNoteToolName,
-                input: { text: `note ${index}` },
+                toolName: notesToolName,
+                input: { op: "add", text: `note ${index}` },
                 redactor: {
                   secrets: [],
                   redact: (text) => text,
@@ -515,8 +515,8 @@ describe("Capture a Note", () => {
               {
                 eventId: event?.eventId ?? "",
                 toolCallId: `call-${index}`,
-                toolName: captureNoteToolName,
-                input: { text: `note ${index}` },
+                toolName: notesToolName,
+                input: { op: "add", text: `note ${index}` },
                 redactor: {
                   secrets: [],
                   redact: (text) => text,
@@ -549,12 +549,12 @@ const sendAndWaitForReply = async (userId: number) => {
 describe("a scripted tool call whose input does not decode", () => {
   it("is reported to the test", async () => {
     scriptModel([
-      { callTool: captureNoteToolName, input: { unknownField: "x" } },
+      { callTool: notesToolName, input: { op: "add", unknownField: "x" } },
       { say: "Done" },
     ]);
 
     await sendAndWaitForReply(7801);
 
-    expect(takeUndecodedToolCalls()).toEqual([captureNoteToolName]);
+    expect(takeUndecodedToolCalls()).toEqual([notesToolName]);
   });
 });

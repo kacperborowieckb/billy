@@ -1,6 +1,7 @@
 import { Schema } from "effect";
 
 import { defaultBehaviorConfig } from "../behavior/behavior-config.ts";
+import { notesToolName } from "../notes/notes-tool-names.ts";
 import {
   localDueTimeFormat,
   LocalDueTimeSchema,
@@ -40,8 +41,7 @@ export const SetScheduleInput = Schema.Struct({
   noteId: Schema.optionalKey(
     Schema.String.pipe(
       Schema.annotate({
-        description:
-          "The id of the Note that this Schedule is about, when the Owner asked for the Schedule together with something to keep. Use an id that capture_note or search_notes returned.",
+        description: `The id of the Note that this Schedule is about, when the Owner asked for the Schedule together with something to keep. Use an id from an earlier result of ${notesToolName}.`,
       })
     )
   ),
@@ -49,8 +49,7 @@ export const SetScheduleInput = Schema.Struct({
     Schema.Array(Schema.String).pipe(
       Schema.check(Schema.isMaxLength(maxOpenLoopIdsPerSchedule)),
       Schema.annotate({
-        description:
-          "The ids of the Open Loops (Notes with an Open Loop) that this Schedule is about. Give them for a follow-up that you set yourself: a RunPrompt Schedule that checks on them. Use ids that list_open_loops, search_notes, or capture_note returned. Leave them out for a Schedule that the Owner asked for.",
+        description: `The ids of the Open Loops (Notes with an Open Loop) that this Schedule is about. Give them for a follow-up that you set yourself: a RunPrompt Schedule that checks on them. Use ids from an earlier result of ${notesToolName}. Leave them out for a Schedule that the Owner asked for.`,
       })
     )
   ),

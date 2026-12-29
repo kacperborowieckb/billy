@@ -1,7 +1,10 @@
 import { env, runInDurableObject } from "cloudflare:test";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { closeOpenLoopToolName } from "../src/notes/close-open-loop-tool.ts";
+import {
+  notesOperationKey,
+  notesToolName,
+} from "../src/notes/notes-tool-names.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { undoReceiptItemToolName } from "../src/receipt/undo-output.ts";
@@ -150,7 +153,10 @@ describe("undo of a Receipt item", { timeout: 60_000 }, () => {
     scriptModel([
       {
         callTools: [
-          { tool: closeOpenLoopToolName, input: { noteId, reason: "done" } },
+          {
+            tool: notesToolName,
+            input: { op: "close_loop", noteIds: [noteId], reason: "done" },
+          },
         ],
       },
       { say: "Closed it." },
@@ -196,7 +202,9 @@ describe("undo of a Receipt item", { timeout: 60_000 }, () => {
     );
     expect(
       undoPoints().map(({ blobs, indexes }) => [blobs?.slice(0, 4), indexes])
-    ).toEqual([[["undo", "undone", "", closeOpenLoopToolName], [ownerId]]]);
+    ).toEqual([
+      [["undo", "undone", "", notesOperationKey("close_loop")], [ownerId]],
+    ]);
 
     scriptReviewer([allowed]);
 
@@ -281,7 +289,10 @@ describe("undo of a Receipt item", { timeout: 60_000 }, () => {
     scriptModel([
       {
         callTools: [
-          { tool: closeOpenLoopToolName, input: { noteId, reason: "done" } },
+          {
+            tool: notesToolName,
+            input: { op: "close_loop", noteIds: [noteId], reason: "done" },
+          },
         ],
       },
       { say: "Closed it." },
@@ -338,7 +349,10 @@ describe("undo of a Receipt item", { timeout: 60_000 }, () => {
     scriptModel([
       {
         callTools: [
-          { tool: closeOpenLoopToolName, input: { noteId, reason: "done" } },
+          {
+            tool: notesToolName,
+            input: { op: "close_loop", noteIds: [noteId], reason: "done" },
+          },
         ],
       },
       { say: "Closed it." },
@@ -369,7 +383,10 @@ describe("undo of a Receipt item", { timeout: 60_000 }, () => {
     scriptModel([
       {
         callTools: [
-          { tool: closeOpenLoopToolName, input: { noteId, reason: "done" } },
+          {
+            tool: notesToolName,
+            input: { op: "close_loop", noteIds: [noteId], reason: "done" },
+          },
         ],
       },
       { say: "Closed it." },

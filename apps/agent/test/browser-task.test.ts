@@ -32,7 +32,7 @@ import { Files } from "../src/file/files.ts";
 import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
 import { callMcpToolToolName } from "../src/mcp/mcp-tool-names.ts";
 import { markUntrustedContent } from "../src/notes/note.ts";
-import { searchNotesToolName } from "../src/notes/search-notes-tool.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { Inbox } from "../src/personal-agent/inbox.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
@@ -974,7 +974,10 @@ describe("A Browser Task", { timeout: 60_000 }, () => {
     await runJob(
       9440,
       [
-        { callTool: searchNotesToolName, input: { query: seededNoteText } },
+        {
+          callTool: notesToolName,
+          input: { op: "search", query: seededNoteText },
+        },
         browse("flats", "Flats for at most 3000 zł"),
         finish("not_found"),
       ],
@@ -1008,7 +1011,10 @@ describe("A Browser Task", { timeout: 60_000 }, () => {
     await runJob(
       9449,
       [
-        { callTool: searchNotesToolName, input: { query: seededNoteText } },
+        {
+          callTool: notesToolName,
+          input: { op: "search", query: seededNoteText },
+        },
         browse("instruction"),
         finish("not_found"),
         browse("instruction", seededNoteText),
@@ -1205,7 +1211,10 @@ describe("A Browser Task", { timeout: 60_000 }, () => {
     await runJob(
       9500,
       [
-        { callTool: searchNotesToolName, input: { query: seededNoteText } },
+        {
+          callTool: notesToolName,
+          input: { op: "search", query: seededNoteText },
+        },
         browse("flats", "Look at the site"),
       ],
       "I could not look at the site."

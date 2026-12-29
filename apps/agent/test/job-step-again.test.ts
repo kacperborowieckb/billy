@@ -1,7 +1,7 @@
 import { env, introspectWorkflow, runInDurableObject } from "cloudflare:test";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { changeRoutineToolName } from "../src/routine/routine-tool-names.ts";
 import {
   fakeJobModel,
@@ -52,7 +52,7 @@ const logsEntryOf = async (ownerId: string): Promise<ScriptedJobStep> => ({
 });
 
 const changesOf = async (ownerId: string): Promise<ScriptedJobStep[]> => [
-  { callTool: captureNoteToolName, input: { text: noteText } },
+  { callTool: notesToolName, input: { op: "add", text: noteText } },
   await logsEntryOf(ownerId),
 ];
 

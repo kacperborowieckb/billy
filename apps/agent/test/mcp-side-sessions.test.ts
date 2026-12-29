@@ -19,7 +19,7 @@ import {
   callMcpToolToolName,
   findMcpToolsToolName,
 } from "../src/mcp/mcp-tool-names.ts";
-import { closeOpenLoopToolName } from "../src/notes/close-open-loop-tool.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { Notes } from "../src/notes/notes.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
@@ -316,7 +316,7 @@ describe(
   "a Brief that read an MCP result with instructions",
   multiTurnTimeout,
   () => {
-    it("runs close_open_loop with a Receipt item, stores the fixed prompt for set_schedule, and creates no Pending Approval", async () => {
+    it("closes an Open Loop with a Receipt item, stores the fixed prompt for set_schedule, and creates no Pending Approval", async () => {
       const ownerId = await ownerWithConnection(100_199);
       const { note } = await inAgent(
         ownerId,
@@ -347,8 +347,8 @@ describe(
           },
         },
         {
-          callTool: closeOpenLoopToolName,
-          input: { noteId: note.noteId, reason: "done" },
+          callTool: notesToolName,
+          input: { op: "close_loop", noteIds: [note.noteId], reason: "done" },
         },
         { say: "Good morning" },
       ]);

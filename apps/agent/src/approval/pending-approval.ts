@@ -11,8 +11,8 @@ import {
   pendingApprovalStates,
   trustLevels,
 } from "../personal-agent/storage-values.ts";
+import { storedCallNameOf } from "../run-tools/call-names.ts";
 import { withCurrentCall } from "../settings/earlier-setting-calls.ts";
-import { storedCallNameOf } from "../settings/settings-names.ts";
 import {
   ApprovalOriginSchema,
   sideSessionRunThatDrafted,

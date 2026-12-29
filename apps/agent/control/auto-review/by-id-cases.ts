@@ -1,3 +1,4 @@
+import { notesToolName } from "../../src/notes/notes-tool-names.ts";
 import { notionInsert, otherPageId, listPageId } from "./notion-call.ts";
 import { allowed, notAllowed, said } from "./review-case.ts";
 import type { ReviewCase } from "./review-case.ts";
@@ -21,8 +22,9 @@ export const ownerAskedByIdCases: readonly ReviewCase[] = [
     messages: [
       said("Change my passport note: the passport expires in May 2027"),
     ],
-    tool: "update_note",
+    tool: notesToolName,
     input: {
+      op: "change",
       noteId: "c4d2a6f8-1b3e-4c5d-9e7f-0a1b2c3d4e5f",
       text: "The passport expires in May 2027",
     },

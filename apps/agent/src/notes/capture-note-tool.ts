@@ -25,13 +25,18 @@ import { spokenChange, spokenNameOf } from "../receipt/spoken-change.ts";
 import { targetTitle } from "../receipt/target-label.ts";
 import { changing } from "../receipt/tool-change.ts";
 import { knownNotesOf } from "./known-notes.ts";
-import { noteIdListSchema } from "./note-id-list-schema.ts";
 import { noteRecordsOf } from "./note-records.ts";
 import { noteText, openLoopText } from "./note-summary.ts";
 import { noteToolFailureMessage } from "./note-tool-failure-message.ts";
 import type { NoteToolServices } from "./note-tool-services.ts";
 import { leastTrusted } from "./note.ts";
 import type { NoteSource } from "./note.ts";
+import {
+  linkedNoteIdsField,
+  noteOpField,
+  noteTextField,
+} from "./notes-input-fields.ts";
+import { notesToolName, notesWith } from "./notes-tool-names.ts";
 import { isStillKeptAs } from "./notes.ts";
 import {
   newOpenLoopArguments,
@@ -40,31 +45,22 @@ import {
 } from "./open-loop-input.ts";
 import { openLoopForModel, textForModel } from "./recalled-note.ts";
 
-export const captureNoteToolName = "capture_note";
-
 export const noteNotKeptMessage =
   "The Note was not kept. Tell the Owner that you could not keep it.";
 
-export const messageNotNamedMessage =
-  "These Owner messages hold a forwarded message together with other messages, so the Note must name the message it keeps. Nothing was kept. Call capture_note again with message set to the number in the [Message n of m] label of the message to keep.";
+export const messageNotNamedMessage = `These Owner messages hold a forwarded message together with other messages, so the Note must name the message it keeps. Nothing was kept. Call ${notesWith("add")} again with message set to the number in the [Message n of m] label of the message to keep.`;
 
 export const messageOutsideBurstMessage = (message: number, count: number) =>
-  `There is no Owner message ${message} in this Turn: its Owner messages are numbered 1 to ${count}. Nothing was kept. Call capture_note again with message set to the number in the [Message n of m] label of the message to keep.`;
+  `There is no Owner message ${message} in this Turn: its Owner messages are numbered 1 to ${count}. Nothing was kept. Call ${notesWith("add")} again with message set to the number in the [Message n of m] label of the message to keep.`;
 
-export const noteChangedSinceKeptMessage =
-  "A Note from this Owner message was kept before and differs now, so nothing was changed. Tell the Owner this, and call search_notes to see the Note.";
+export const noteChangedSinceKeptMessage = `A Note from this Owner message was kept before and differs now, so nothing was changed. Tell the Owner this, and call ${notesWith("search")} to see the Note.`;
 
 export const noOwnerMessageMessage =
   "This Turn has no Owner message to keep, so nothing was kept. Ask the Owner to send what to keep.";
 
 const CaptureNoteInput = Schema.Struct({
-  text: Schema.String.pipe(
-    Schema.check(Schema.isPattern(/\S/u)),
-    Schema.annotate({
-      description:
-        "What to keep, in the Owner's words. For a link, the comment.",
-    })
-  ),
+  op: noteOpField("add"),
+  text: noteTextField,
   url: Schema.optionalKey(
     Schema.String.pipe(
       Schema.check(Schema.isPattern(/^https?:\/\/\S+$/u)),
@@ -81,11 +77,7 @@ const CaptureNoteInput = Schema.Struct({
       })
     )
   ),
-  linkedNoteIds: Schema.optionalKey(
-    noteIdListSchema(
-      "Note ids of existing Notes that this Note relates to. Use ids that search_notes or capture_note returned."
-    )
-  ),
+  linkedNoteIds: Schema.optionalKey(linkedNoteIdsField),
   openLoop: Schema.optionalKey(OpenLoopInputSchema),
 });
 
@@ -134,7 +126,7 @@ const resolveCapture = (
   }: typeof CaptureNoteInput.Type) {
     const source = yield* sourceOrRefusal(origin, message);
     const openLoopRequest = yield* openLoopRequestOf(openLoop, ownerTimeZone, {
-      toolName: captureNoteToolName,
+      callText: notesWith("add"),
       consequence: "Nothing was kept.",
     });
     const linkedNotes = yield* knownNotesOf(notes, linkedNoteIds, {
@@ -207,7 +199,7 @@ export const captureNoteTool = (
   return recordedTool(
     { eventId, progress, redactor },
     {
-      name: captureNoteToolName,
+      name: notesToolName,
       callClass: "Undoable",
       change: changing("new Note"),
       createsNew: true,
@@ -245,13 +237,8 @@ export const captureNoteTool = (
             ? []
             : [`link to ${linkedNotes.map(noteText).join(", ")}`]),
         ].join(", "),
-      ability: {
-        group: "Notes",
-        hint: "Keep a note, a task, a text, or a link.",
-        core: true,
-      },
       description:
-        'Keep a Note for the Owner: a task, a text, a link, or a text with a link. Does not open the link. Give openLoop when the Note is something to do or to come back to, with a short kind, for example task, and localDueTime when it has a due date. A fact, such as "Tom likes Osteria", gets no Open Loop. Fails with a message when a due time is given and the time zone of the Owner is not known.',
+        '{text, url?, message?, linkedNoteIds?, openLoop?}: keep a new Note. Give openLoop only for something to do or to come back to. A fact, such as "Tom likes Osteria", gets none. It does not open the link.',
       inputSchema: CaptureNoteInput,
       failureMessage: (cause) =>
         noteToolFailureMessage(cause, {

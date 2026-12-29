@@ -5,8 +5,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { makeProposalToolName } from "../src/approval/proposal-tool-names.ts";
 import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
 import { callMcpToolToolName } from "../src/mcp/mcp-tool-names.ts";
-import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
-import { searchNotesToolName } from "../src/notes/search-notes-tool.ts";
+import {
+  notesOperationKey,
+  notesToolName,
+} from "../src/notes/notes-tool-names.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { briefPrompt } from "../src/schedule/brief-prompt.ts";
@@ -93,8 +95,8 @@ const scheduledTaskCall = {
 };
 
 const searchCall = {
-  callTool: searchNotesToolName,
-  input: { query: "PRIVATE-QUERY" },
+  callTool: notesToolName,
+  input: { op: "search", query: "PRIVATE-QUERY" },
 };
 
 const fireBrief = async (ownerId: string) => {
@@ -138,7 +140,11 @@ describe(
       const points = await waitForPoints("untapped_call", 2);
       expect(points).toEqual(
         [
-          { tool: searchNotesToolName, callClass: "Read", path: "call_class" },
+          {
+            tool: notesOperationKey("search"),
+            callClass: "Read",
+            path: "call_class",
+          },
           {
             tool: setScheduleToolName,
             callClass: "Undoable",
@@ -178,8 +184,8 @@ describe(
       await ownerInWarsaw(9906);
       scriptModel([
         {
-          callTool: captureNoteToolName,
-          input: { text: "PRIVATE-NOTE", message: 2 },
+          callTool: notesToolName,
+          input: { op: "add", text: "PRIVATE-NOTE", message: 2 },
         },
         { say: "Kept" },
       ]);
@@ -188,7 +194,7 @@ describe(
       await waitForSends(1);
 
       expect(await waitForPoints("untapped_call", 1)).toMatchObject([
-        { path: "undoable_change", tool: captureNoteToolName },
+        { path: "undoable_change", tool: notesOperationKey("add") },
       ]);
     });
 
@@ -401,11 +407,11 @@ describe("Operator metric of a tool call with an invalid input", () => {
     const ownerId = await ownerInWarsaw(9930);
     scriptModel([
       {
-        callTool: captureNoteToolName,
-        input: { note: "PRIVATE-VALUE timed out" },
+        callTool: notesToolName,
+        input: { op: "add", note: "PRIVATE-VALUE timed out" },
         refusedInput: true,
       },
-      { callTool: captureNoteToolName, input: { text: "PRIVATE-NOTE" } },
+      { callTool: notesToolName, input: { op: "add", text: "PRIVATE-NOTE" } },
       { say: "Kept" },
     ]);
 
@@ -421,7 +427,7 @@ describe("Operator metric of a tool call with an invalid input", () => {
         kind: "invalid_tool_input",
         result: "refused",
         path: "",
-        tool: captureNoteToolName,
+        tool: notesOperationKey("add"),
         eventId: expect.any(String),
         connection: "",
         callClass: "",

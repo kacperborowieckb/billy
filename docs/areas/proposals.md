@@ -22,7 +22,7 @@ The current rules for offers that wait for a tap of the Owner. Terms follow [CON
 | Proactive Turn (the Brief, a follow-up) | yes | yes | no |
 | Compaction, the reviewer | no | no | no |
 
-A Proactive Turn of a Schedule with `setBy: agent` has a fixed tool set that includes `make_proposal` ([0072](../decisions/archive/0072-prompt-origin-and-agent-run-tools.md)). A Scheduled Task Turn also gets `list_open_loops`, so that it can offer to close stale Open Loops.
+A Proactive Turn of a Schedule with `setBy: agent` has a fixed tool set that includes `make_proposal` ([0072](../decisions/archive/0072-prompt-origin-and-agent-run-tools.md)). A Scheduled Task Turn also gets `notes` op `open_loops`, so that it can offer to close stale Open Loops.
 
 ## The gate and the MCP write Proposal
 
@@ -50,14 +50,14 @@ A Proactive Turn of a Schedule with `setBy: agent` has a fixed tool set that inc
 - Each local tool of an Owner message Turn is an action tool, and also `call_mcp_tool`. Code takes the list from the tool set, so a new tool needs no second list.
 - A call is an action when it changes something. Code refuses a `Read` call, a `Blocked` call, and a call whose Owner tap is `InTheRun`.
 - A Side Session has the same action tools, also a tool that the run cannot call directly. Code takes them from the tool set of a tap: the main Conversation tools with no Owner message Burst.
-- A call with no context for a tap is refused at the draft with the reason of its tool. Example: `capture_note` in a Side Session has no Owner message as its source.
+- A call with no context for a tap is refused at the draft with the reason of its tool. Example: `notes` op `add` in a Side Session has no Owner message as its source.
 - A change of a style rule is never an action ([0076](../decisions/archive/0076-style-writer.md)).
 
 ### Action schema
 
 - `actions.items` is one object with `tool`, a string `enum` of the action tools, and `input`, an object. The schema uses no `anyOf`, `oneOf`, `$ref`, or array size keyword. Code enforces the limits.
 - The description of `input` holds two lines for each action tool: its name with the first sentence of its description, and its short form, for example `{noteId: string, reason: "done" | "dropped" | "replaced"}`. Code derives each form from the input schema of the tool. A string with a fixed form names it with the `title` of its schema.
-- The description of `make_proposal` says that `capture_note` can be an action only in a Turn that answers an Owner message.
+- The description of `make_proposal` says that `notes` op `add` can be an action only in a Turn that answers an Owner message.
 - For `call_mcp_tool`, the model gets the service tool schema from `find_mcp_tools`.
 
 ### Checks at the draft
@@ -70,7 +70,7 @@ A Proactive Turn of a Schedule with `setBy: agent` has a fixed tool set that inc
 ### Lines and buttons
 
 - Code writes one line for each action and never cuts or hides one. All lines of a Proposal together have the limit of one Approval line (3,500 characters), or code refuses the Proposal.
-- A tool can give a second code line for an action when its Approval line does not show each value. `update_note` names the Notes that it links and unlinks. `set_schedule` names its Note and Open Loops and says when it sets a follow-up. A mute with no kind takes the kind of the Open Loops at the tap, and its line says so. The code line of `settings` with op `identity_preset` holds only the title of the preset.
+- A tool can give a second code line for an action when its Approval line does not show each value. `notes` op `change` names the Notes that it links and unlinks. `set_schedule` names its Note and Open Loops and says when it sets a follow-up. A mute with no kind takes the kind of the Open Loops at the tap, and its line says so. The code line of `settings` with op `identity_preset` holds only the title of the preset.
 - A Choice with no action gets the code line "Nothing runs".
 - Code orders the actions of each Choice so that the calls to one Connection stand together, in the order of the first call to each Connection, before it stores them. The lines of two or more calls to one Connection stand under one header with the display name of the Connection, and with the date once when every timed line has the same local date ([0086](../decisions/0086-short-lines.md)).
 - **Undoable calls:** keep a Note, log Routine entries, edit a Note, close an Open Loop, set, change, or cancel a Schedule, add or remove a Profile fact, set the time zone, mute or unmute proactive messages, change the Quiet Hours or the Budget, set the Identity Preset, and set the Detail Level. The gate reads the same declaration ([0075](../decisions/archive/0075-write-classes.md)).
@@ -131,7 +131,7 @@ A Proposal gets no Auto-review, at any Trust Level and in any Turn kind: the tap
 - **Trust of a tap.** An action of an `untrusted` Proposal marks its work as a direct call of an `untrusted` Turn does. A tap never makes outside text the text of the Owner.
 - **Changed data.** Each action that changes a local record (a Schedule, a Note and its Open Loop, a Routine, or Routine entries) stores its Target Fingerprint at the draft. Before the first action of a tap runs, code reads the Target Fingerprint of every action of the Choice again. When one differs, or its record cannot be read, no action runs. Each such action ends as `Failed` with its reason, and each other action shows `Did not run`. The check comes before any change, so an earlier action of the same Choice can change the record of a later one ([#417](https://github.com/kacperborowieckb/billy/issues/417)).
 - **Changed state during the run.** The tool resolves the stored input again. When it cannot run, the action fails with the reason and changes nothing.
-- **Repeat.** `set_schedule` and `capture_note` write one record for a request of one Event. After a tap or an Approve of a direct call, an earlier record counts as done only when it still matches the line. A direct call with no tap keeps its own repeat rule. A close of an Open Loop counts as done only when it closed in the same Event with the requested reason.
+- **Repeat.** `set_schedule` and `notes` op `add` write one record for a request of one Event. After a tap or an Approve of a direct call, an earlier record counts as done only when it still matches the line. A direct call with no tap keeps its own repeat rule. A close of an Open Loop counts as done only when it closed in the same Event with the requested reason.
 - **Offered Schedule.** A `set_schedule` action follows the rules of a tap, not of the run. A call with Open Loops and no `ownerAskedForSchedule` is a follow-up, and its line says so. Each other offered Schedule is a Schedule of the Owner. Its prompt origin is `model_text` for a follow-up and `owner_asked` for an Owner Schedule ([0072](../decisions/archive/0072-prompt-origin-and-agent-run-tools.md)).
 - **Service action.** It runs as an approved call: stored input, Call Fingerprint, and the confirmation argument ([0042](../decisions/archive/0042-confirmed-calls-and-failed-call-text.md)). A changed live definition fails it. A Server Question ends it as `asked`. The Owner gets the question with the reply Turn, and an answer runs only the call that asked.
 - A due time in a line is a local time. A tap reads it in the time zone of the Owner at the tap.
@@ -145,7 +145,7 @@ A Proposal gets no Auto-review, at any Trust Level and in any Turn kind: the tap
 - Code writes the Journal Entry `ApprovalWithdrawn` in the transaction of the state change. The Conversation gets the Approval line after the stored form of that Turn, so the request prefix stays append-only. A withdrawal records no Outcome.
 - After the model run and before Delivery, code edits the message to `Withdrawn` with no buttons. A Turn that resumes after a reset with no model step left edits it too. A later tap gets `This was withdrawn`, and code edits the message again.
 - The open Approvals section of the Turn Context Block marks each Proposal and each Batch, with its id. It tells the model to do what the Owner asked in words with its own tools, also for a part of it and also after a yes, and then to withdraw it. A bare yes gets the request to tap. The line of an `untrusted` Batch names for each call only its id, its tool, and its status.
-- **Code withdraws on a change of the same record** ([0087](../decisions/0087-batch-one-approval-for-the-waiting-calls-of-one-run.md), option b of #427). After the model run and before Delivery, code withdraws each open Proposal or Batch that has an action on the same record as a direct change of the Turn. A direct change is a call that ran at once and that is not the run of an Approval. A tool names its records: the Open Loop of a Note (`close_open_loop`, `update_note` with an Open Loop), a Schedule (`change_schedule`, `cancel_schedule`), and for a call to a Connection the target of its `approvalRead` of the kind `Name`, for example the event. The withdrawal is the same as one by the model. A Turn that only reads, or that changes another record, withdraws nothing. This runs only in a Turn that has `withdraw_proposal`.
+- **Code withdraws on a change of the same record** ([0087](../decisions/0087-batch-one-approval-for-the-waiting-calls-of-one-run.md), option b of #427). After the model run and before Delivery, code withdraws each open Proposal or Batch that has an action on the same record as a direct change of the Turn. A direct change is a call that ran at once and that is not the run of an Approval. A tool names its records: the Open Loop of a Note (`notes` op `close_loop`, `notes` op `change` with an Open Loop), a Schedule (`change_schedule`, `cancel_schedule`), and for a call to a Connection the target of its `approvalRead` of the kind `Name`, for example the event. The withdrawal is the same as one by the model. A Turn that only reads, or that changes another record, withdraws nothing. This runs only in a Turn that has `withdraw_proposal`.
 
 ## Outcomes
 

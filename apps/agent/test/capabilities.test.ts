@@ -126,16 +126,13 @@ describe("The abilities list", () => {
       ).toSorted()
     ).toStrictEqual([
       "call_mcp_tool",
-      "capture_note",
-      "close_open_loop",
       "end_onboarding",
       "find_mcp_tools",
       "learn_style",
-      "list_open_loops",
       "list_schedules",
       "make_proposal",
+      "notes",
       "react",
-      "search_notes",
       "search_web",
       "set_schedule",
       "start_background_job",

@@ -8,7 +8,7 @@ import {
 } from "../approval/pending-approval.ts";
 import type { PendingApproval } from "../approval/pending-approval.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
-import { listOpenLoopsToolName } from "../notes/list-open-loops-tool.ts";
+import { notesWith } from "../notes/notes-tool-names.ts";
 import { Notes } from "../notes/notes.ts";
 import type { Note } from "../notes/notes.ts";
 import type { OpenLoopPage } from "../notes/open-loop-store.ts";
@@ -113,7 +113,7 @@ export const openItemsText = ({
       ...openLoops.notes.map((note) => openLoopLine(note, timeZone)),
       ...moreLine(
         openLoops.openLoopCount - openLoops.notes.length,
-        `: call ${listOpenLoopsToolName}`
+        `: call ${notesWith("open_loops")}`
       ),
     ]),
     ...section("Active Schedules (the earliest due first):", [
@@ -131,7 +131,7 @@ export const openItemsText = ({
     ]),
   ];
   return [
-    `Open items when code wrote this Summary (${timeText(listedAt, timeZone)}). Code listed them from storage. They can be out of date: call ${listOpenLoopsToolName} or ${listSchedulesToolName} for the current state.`,
+    `Open items when code wrote this Summary (${timeText(listedAt, timeZone)}). Code listed them from storage. They can be out of date: call ${notesWith("open_loops")} or ${listSchedulesToolName} for the current state.`,
     ...(lines.length === 0 ? ["None were open."] : lines),
   ].join("\n");
 };

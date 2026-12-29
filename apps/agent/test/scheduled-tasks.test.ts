@@ -10,7 +10,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { Journal } from "../src/journal/journal.ts";
 import { UsageLedger } from "../src/model-gateway/usage-ledger.ts";
-import { searchNotesToolName } from "../src/notes/search-notes-tool.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { storeDueScheduleEvents } from "../src/personal-agent/due-schedule-events.ts";
 import type { Inbox } from "../src/personal-agent/inbox.ts";
@@ -646,7 +646,7 @@ describe("a Scheduled Task after a reset of the Durable Object", () => {
     const ownerId = await ownerInWarsaw(100_463);
     await seedScheduledTask(ownerId);
     scriptModel([
-      { callTool: searchNotesToolName, input: { query: "tasks" } },
+      { callTool: notesToolName, input: { op: "search", query: "tasks" } },
       { say: "Your tasks are done" },
     ]);
     const callsBefore = fakeModel.doGenerateCalls.length;
@@ -784,7 +784,7 @@ describe("the saved Conversation of a Scheduled Task with a secret in its prompt
     const ownerId = await ownerInWarsaw(9461);
     await seedSecretPrompt(ownerId);
     scriptModel([
-      { callTool: searchNotesToolName, input: { query: "tasks" } },
+      { callTool: notesToolName, input: { op: "search", query: "tasks" } },
       { error: "down" },
       { error: "down" },
       { error: "down" },
@@ -802,7 +802,7 @@ describe("the saved Conversation of a Scheduled Task with a secret in its prompt
     await seedSecretPrompt(ownerId);
     const before = await savedConversationText(ownerId);
     scriptModel([
-      { callTool: searchNotesToolName, input: { query: "tasks" } },
+      { callTool: notesToolName, input: { op: "search", query: "tasks" } },
       { say: "Your tasks are done" },
     ]);
     fakeTelegram.answerWith("refuse");

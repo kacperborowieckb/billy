@@ -9,7 +9,7 @@ import {
 import { startBackgroundJobToolName } from "../src/background-job/start-background-job-tool-name.ts";
 import { stopBackgroundJobToolName } from "../src/background-job/stop-background-job-tool-name.ts";
 import { takeJobChangesFor } from "../src/background-job/untold-job-changes.ts";
-import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { undoReceiptItemToolName } from "../src/receipt/undo-output.ts";
 import { useFakeClock } from "./fake-clock.ts";
 import {
@@ -32,8 +32,8 @@ const ferry = "The ferry leaves at 9";
 const savedFerry = `I saved the note "${ferry}".`;
 
 const savesFerry = {
-  callTool: captureNoteToolName,
-  input: { text: ferry },
+  callTool: notesToolName,
+  input: { op: "add", text: ferry },
 } as const;
 
 const keepsWorking = {

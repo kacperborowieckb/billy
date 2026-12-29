@@ -11,7 +11,7 @@ import type { OwnWords } from "../personal-agent/own-words.ts";
 import { assistantPartsOf, isToolCall } from "../personal-agent/tool-steps.ts";
 import { isStyleRule } from "../profile/learned-style-rule.ts";
 import { Profile } from "../profile/profile.ts";
-import { callNameOf } from "../settings/settings-names.ts";
+import { callNameOf } from "../run-tools/call-names.ts";
 import { Redactor } from "../tracing/redactor.ts";
 import { replyFactsOf } from "./reply-facts.ts";
 import type {

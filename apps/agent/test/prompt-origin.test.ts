@@ -9,9 +9,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { Journal } from "../src/journal/journal.ts";
 import { UsageLedger } from "../src/model-gateway/usage-ledger.ts";
-import { closeOpenLoopToolName } from "../src/notes/close-open-loop-tool.ts";
 import { untrustedContentOpening } from "../src/notes/note.ts";
 import type { TrustLevel } from "../src/notes/note.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { Notes } from "../src/notes/notes.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { storeDueScheduleEvents } from "../src/personal-agent/due-schedule-events.ts";
@@ -286,8 +286,8 @@ const mergesOf = async (ownerId: string) => {
 };
 
 const closeCall = (noteId: string) => ({
-  callTool: closeOpenLoopToolName,
-  input: { noteId, reason: "done" },
+  callTool: notesToolName,
+  input: { op: "close_loop", noteIds: [noteId], reason: "done" },
 });
 
 const followUpCall = (
@@ -558,7 +558,7 @@ describe(
         proactiveToolNames,
         proactiveToolNames,
       ]);
-      expect(toolResultOfLastCall(closeOpenLoopToolName)).toMatchObject({
+      expect(toolResultOfLastCall(notesToolName)).toMatchObject({
         type: "json",
         value: { alreadyClosed: false },
       });
@@ -595,7 +595,7 @@ describe(
       expect(await mergesOf(ownerId)).toEqual([
         { lead: lead.scheduleId, merged: [merged.scheduleId] },
       ]);
-      expect(toolResultOfLastCall(closeOpenLoopToolName)).toMatchObject({
+      expect(toolResultOfLastCall(notesToolName)).toMatchObject({
         type: "json",
         value: { alreadyClosed: false },
       });
@@ -667,7 +667,7 @@ describe(
           { trust_level: "untrusted" },
         ])
       );
-      expect(toolResultOfLastCall(closeOpenLoopToolName)).toMatchObject({
+      expect(toolResultOfLastCall(notesToolName)).toMatchObject({
         type: "json",
         value: { alreadyClosed: false },
       });

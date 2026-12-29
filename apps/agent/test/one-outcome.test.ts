@@ -4,8 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { JournalRecord } from "../src/journal/journal.ts";
 import { Journal } from "../src/journal/journal.ts";
-import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
-import { searchNotesToolName } from "../src/notes/search-notes-tool.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { Conversation } from "../src/personal-agent/conversation.ts";
 import { honestFailureText } from "../src/personal-agent/delivery.ts";
@@ -339,7 +338,7 @@ describe("One outcome for each Event: silence", () => {
 
   it("refuses silence after a write tool changed Owner data, and the model answers with text", async () => {
     scriptModel([
-      { callTool: captureNoteToolName, input: { text: "buy milk" } },
+      { callTool: notesToolName, input: { op: "add", text: "buy milk" } },
       staySilent,
       { say: "Kept: buy milk" },
     ]);
@@ -382,7 +381,7 @@ describe("One outcome for each Event: silence", () => {
 
   it("allows silence after a read-only tool call", async () => {
     scriptModel([
-      { callTool: searchNotesToolName, input: { query: "milk" } },
+      { callTool: notesToolName, input: { op: "search", query: "milk" } },
       staySilent,
     ]);
 
@@ -395,7 +394,7 @@ describe("One outcome for each Event: silence", () => {
 
   it("sends the honest failure text when the model fails after a refused silence", async () => {
     scriptModel([
-      { callTool: captureNoteToolName, input: { text: "buy milk" } },
+      { callTool: notesToolName, input: { op: "add", text: "buy milk" } },
       staySilent,
       { error: "down" },
       { error: "down" },
@@ -412,7 +411,7 @@ describe("One outcome for each Event: silence", () => {
     expect(trace?.outcome).toBeNull();
     expect(trace?.refusedOutcomeTools).toEqual([staySilentToolName]);
     expect(trace?.steps.flatMap((step) => step.toolCalls)).toMatchObject([
-      { name: captureNoteToolName, failed: false },
+      { name: notesToolName, failed: false },
       { name: staySilentToolName, failed: true },
     ]);
   });

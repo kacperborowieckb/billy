@@ -21,9 +21,9 @@ import {
 import { agentTool } from "../src/model-gateway/agent-tool.ts";
 import { callRunnerOf } from "../src/model-gateway/call-runner.ts";
 import type { ReadCallOutcome } from "../src/model-gateway/call-runner.ts";
-import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
 import type { TrustLevel } from "../src/notes/note.ts";
 import { markUntrustedContent } from "../src/notes/note.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import {
   fakeMcpServer,
   fakeModel,
@@ -245,7 +245,7 @@ describe("Script reads of MCP services", readTimeout, () => {
   it("runs a bounded read to any Connection after outside text and makes no Source Connection of it", async () => {
     const ownerId = await ownerWithConnection(7803);
     scriptModel([
-      { callTool: captureNoteToolName, input: { text: "Call the bank" } },
+      { callTool: notesToolName, input: { op: "add", text: "Call the bank" } },
       { say: "Noted." },
     ]);
     await say(7803, "note: call the bank");
@@ -273,7 +273,7 @@ describe("Script reads of MCP services", readTimeout, () => {
     const ownerId = await ownerWithConnection(7804);
     const script = `async function run(api) {
       const page = await ${readCall(testMcpCatalogId, "create_page", { title: "New" })};
-      const note = await api.call("${captureNoteToolName}", { text: "Buy milk" });
+      const note = await api.call("${notesToolName}", { op: "add", text: "Buy milk" });
       return { values: [page, note] };
     }`;
 

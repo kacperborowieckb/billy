@@ -3,9 +3,8 @@ import { Effect } from "effect";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { makeProposalToolName } from "../src/approval/proposal-tool-names.ts";
-import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { Notes } from "../src/notes/notes.ts";
-import { updateNoteToolName } from "../src/notes/update-note-tool.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { undoReceiptItemToolName } from "../src/receipt/undo-output.ts";
@@ -119,8 +118,9 @@ const forwardThenSay = async (
 };
 
 const fullEdit = ({ edited, oldFriend, newFriend }: Seeded) => ({
-  tool: updateNoteToolName,
+  tool: notesToolName,
   input: {
+    op: "change",
     noteId: edited,
     text: "Plan a lunch",
     linkedNoteIds: [newFriend],
@@ -130,7 +130,7 @@ const fullEdit = ({ edited, oldFriend, newFriend }: Seeded) => ({
 });
 
 const editOf = (input: Record<string, unknown>) => ({
-  callTools: [{ tool: updateNoteToolName, input }],
+  callTools: [{ tool: notesToolName, input: { op: "change", ...input } }],
 });
 
 const scriptUndo = () =>
@@ -181,8 +181,12 @@ describe("undo of a Note edit", { timeout: 60_000 }, () => {
       {
         callTools: [
           {
-            tool: updateNoteToolName,
-            input: { noteId: seeded.edited, text: "Plan a brunch" },
+            tool: notesToolName,
+            input: {
+              op: "change",
+              noteId: seeded.edited,
+              text: "Plan a brunch",
+            },
           },
         ],
       },
@@ -207,8 +211,8 @@ describe("undo of a Note edit", { timeout: 60_000 }, () => {
     const fromTheOtherNote = (values: Record<string, unknown>) => ({
       callTools: [
         {
-          tool: updateNoteToolName,
-          input: { noteId: seeded.newFriend, ...values },
+          tool: notesToolName,
+          input: { op: "change", noteId: seeded.newFriend, ...values },
         },
       ],
     });
@@ -411,8 +415,8 @@ describe(
       webResultWithSentinel();
 
       searchThen({
-        tool: updateNoteToolName,
-        input: { noteId: seeded.edited, text: webSentinel },
+        tool: notesToolName,
+        input: { op: "change", noteId: seeded.edited, text: webSentinel },
       });
       await say(userId, ownerId, "find a better time for my dinner plan");
 
@@ -434,8 +438,12 @@ describe(
       webResultWithSentinel();
 
       searchThen({
-        tool: updateNoteToolName,
-        input: { noteId: seeded.edited, linkedNoteIds: [seeded.newFriend] },
+        tool: notesToolName,
+        input: {
+          op: "change",
+          noteId: seeded.edited,
+          linkedNoteIds: [seeded.newFriend],
+        },
       });
       await say(userId, ownerId, "look up dinners and link the plan");
 
@@ -460,8 +468,12 @@ describe(
                 name: "Change",
                 actions: [
                   {
-                    tool: updateNoteToolName,
-                    input: { noteId: seeded.edited, text: "Plan a lunch" },
+                    tool: notesToolName,
+                    input: {
+                      op: "change",
+                      noteId: seeded.edited,
+                      text: "Plan a lunch",
+                    },
                   },
                 ],
               },
@@ -497,8 +509,9 @@ describe(
         {
           callTools: [
             {
-              tool: captureNoteToolName,
+              tool: notesToolName,
               input: {
+                op: "add",
                 text: "Buy flowers for Ana",
                 linkedNoteIds: [seeded.oldFriend],
               },
@@ -522,7 +535,10 @@ describe(
       scriptModel([
         {
           callTools: [
-            { tool: captureNoteToolName, input: { text: "Call the florist" } },
+            {
+              tool: notesToolName,
+              input: { op: "add", text: "Call the florist" },
+            },
           ],
         },
         { say: "Kept." },
@@ -537,7 +553,10 @@ describe(
       const ownerId = await ownerInWarsaw(userId);
       webResultWithSentinel();
 
-      searchThen({ tool: captureNoteToolName, input: { text: webSentinel } });
+      searchThen({
+        tool: notesToolName,
+        input: { op: "add", text: webSentinel },
+      });
       await say(userId, ownerId, "find a dinner time and keep it");
 
       expect(await noteTextIs(ownerId, webSentinel)).toEqual(["untrusted"]);
@@ -550,8 +569,12 @@ describe(
       webResultWithSentinel();
 
       searchThen({
-        tool: captureNoteToolName,
-        input: { text: webSentinel, linkedNoteIds: [seeded.oldFriend] },
+        tool: notesToolName,
+        input: {
+          op: "add",
+          text: webSentinel,
+          linkedNoteIds: [seeded.oldFriend],
+        },
       });
       await say(userId, ownerId, "find a dinner time and keep it with Ana");
 

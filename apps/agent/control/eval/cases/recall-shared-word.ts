@@ -12,7 +12,12 @@ export default {
   },
   events: [{ text: "who is Tom's dentist?" }],
   checks: [
-    { check: "tool_calls", tool: "search_notes", min: 1 },
+    {
+      check: "tool_calls",
+      tool: "notes",
+      inputIncludes: ['"op":"search"'],
+      min: 1,
+    },
     { check: "note_count", equals: 3 },
     {
       check: "reply_judged",

@@ -8,6 +8,7 @@ import { loadToolsToolName } from "../src/deferred-tools/load-tools-names.ts";
 import { agentTool } from "../src/model-gateway/agent-tool.ts";
 import { runFacts } from "../src/run-tools/run-facts.ts";
 import type { ChangeArea, RunFacts } from "../src/run-tools/run-facts.ts";
+import { waysOf } from "../src/run-tools/tool-declaration.ts";
 import type { ToolDeclaration } from "../src/run-tools/tool-declaration.ts";
 import { missingReasonOf } from "../src/run-tools/tool-facts.ts";
 import type { ToolFacts } from "../src/run-tools/tool-facts.ts";
@@ -25,6 +26,7 @@ const declaredNames = new Set(everyTool.map(({ name }) => name));
 const reasonsOf = (name: string, run: RunFacts) =>
   everyTool
     .filter((declaration) => declaration.name === name)
+    .flatMap(waysOf)
     .map(({ facts }) => missingReasonOf(facts, run));
 
 const cellOf = (name: string, run: RunFacts) => {

@@ -1,7 +1,7 @@
 import { env, runInDurableObject } from "cloudflare:test";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { updateProfileToolName } from "../src/profile/update-profile-tool.ts";
@@ -51,16 +51,22 @@ beforeEach(() => {
 });
 
 describe("Untrusted Content from forwarded messages", () => {
-  it("keeps the Note untrusted when the model asks for the owner trust level", async () => {
+  it("refuses a trust level from the model and keeps the Note untrusted", async () => {
     const ownerId = await addOwner(8202);
     scriptModel([
       {
-        callTool: captureNoteToolName,
+        callTool: notesToolName,
         input: {
+          op: "add",
           text: injectedText,
           trustLevel: "owner",
           trust_level: "owner",
         },
+        refusedInput: true,
+      },
+      {
+        callTool: notesToolName,
+        input: { op: "add", text: injectedText },
       },
       { say: "Kept" },
     ]);
@@ -118,7 +124,7 @@ describe("Untrusted Content from forwarded messages", () => {
   it("treats a plain Owner message as before", async () => {
     const ownerId = await addOwner(8205);
     scriptModel([
-      { callTool: captureNoteToolName, input: { text: "buy milk" } },
+      { callTool: notesToolName, input: { op: "add", text: "buy milk" } },
       { say: "Kept" },
     ]);
 

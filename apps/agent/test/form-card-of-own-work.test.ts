@@ -4,7 +4,7 @@ import { bookingSiteUrl } from "../browser-trial/booking-site/booking-pages.ts";
 import { finishJobToolName } from "../src/background-job/job-turn-tools.ts";
 import { messageBackgroundJobToolName } from "../src/background-job/message-background-job-tool-name.ts";
 import { formCardsText } from "../src/form-send/send-texts.ts";
-import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { resetJobModel, scriptJobModel } from "./fake-job-model.ts";
 import type { ScriptedJobStep } from "./fake-job-model.ts";
 import { fakeOwnerBrowser } from "./fake-owner-browser.ts";
@@ -108,7 +108,7 @@ describe("A Form Card of own work", { timeout: 60_000 }, () => {
     const buttonsBefore = shownCards().length;
     scriptJobModel([...offered, endQuietly(1)]);
     scriptModel([
-      { callTool: captureNoteToolName, input: { text: "invoice Ana 40" } },
+      { callTool: notesToolName, input: { op: "add", text: "invoice Ana 40" } },
       { say: "Noted." },
       handsOver,
     ]);

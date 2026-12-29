@@ -1,5 +1,6 @@
 import { Option, Schema } from "effect";
 
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { nextLocalMinute } from "./fake-schedule.ts";
 
 export const fakeFollowUpRequestPrefix = "follow up: ";
@@ -64,7 +65,7 @@ export const fakeFollowUpRequest = (
 ) => {
   const words = ownerText.slice(fakeFollowUpRequestPrefix.length);
   if (toolResult === undefined) {
-    return toolCall("list_open_loops", {});
+    return toolCall(notesToolName, { op: "open_loops" });
   }
   const set = decodeSet(toolResult);
   if (Option.isSome(set)) {
@@ -89,11 +90,14 @@ export const fakeFollowUpRun = (
   toolResult: string | undefined
 ) =>
   toolResult === undefined
-    ? toolCall("close_open_loop", {
-        noteId: prompt.slice(
-          prompt.indexOf(fakeFollowUpClosePrefix) +
-            fakeFollowUpClosePrefix.length
-        ),
+    ? toolCall(notesToolName, {
+        op: "close_loop",
+        noteIds: [
+          prompt.slice(
+            prompt.indexOf(fakeFollowUpClosePrefix) +
+              fakeFollowUpClosePrefix.length
+          ),
+        ],
         reason: "done",
       })
     : say(`Follow-up run: ${toolResult}`);

@@ -17,7 +17,8 @@ import { agentToolServices } from "../personal-agent/agent-tool-services.ts";
 import { ownerAskingOf } from "../personal-agent/approval-step.ts";
 import { mcpToolServicesOf } from "../personal-agent/mcp-tool-services-of.ts";
 import { runFacts } from "../run-tools/run-facts.ts";
-import { toolsOfRun } from "../run-tools/tools-of-run.ts";
+import { everyTool, toolsOfRun } from "../run-tools/tools-of-run.ts";
+import { currentToolNameOf } from "../settings/earlier-setting-calls.ts";
 import { ownerTimeZone } from "../time/owner-current-time.ts";
 import { manifestFrozenVersion } from "./script-manifest.ts";
 import type { ScriptManifest } from "./script-manifest.ts";
@@ -122,6 +123,12 @@ export const runStoredIntents = Effect.fnUntraced(function* runStoredIntents(
   );
   return { ran, drafts, tools, trustLevel: trust.current() };
 });
+
+export const asksForGoneTool = (intents: readonly Intent[]) =>
+  intents.some(
+    ({ tool }) =>
+      !everyTool.some(({ name }) => name === currentToolNameOf(tool))
+  );
 
 export const failureOfIntents = (
   results: readonly { readonly outcome: string }[]

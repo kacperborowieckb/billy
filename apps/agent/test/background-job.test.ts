@@ -10,7 +10,7 @@ import {
 import { startBackgroundJobToolName } from "../src/background-job/start-background-job-tool-name.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { ListNewestTracesResponseSchema } from "../src/edge/operator-contract.ts";
-import { searchNotesToolName } from "../src/notes/search-notes-tool.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
@@ -165,7 +165,7 @@ describe("A Background Job", () => {
   it("replies at once, runs its Job Turns outside the chat, and sends one result", async () => {
     const ownerId = await addOwner(9101);
     scriptJobModel([
-      { callTool: searchNotesToolName, input: { query: "trips" } },
+      { callTool: notesToolName, input: { op: "search", query: "trips" } },
       keepWorking("No trip Notes."),
       finishJob("You have no trips."),
     ]);
@@ -270,7 +270,10 @@ describe("A Background Job", () => {
   it("shows the steps and offered tool names of a Job Turn in its Trace skeleton", async () => {
     const ownerId = await addOwner(9199);
     scriptJobModel([
-      { callTool: searchNotesToolName, input: { query: "private words" } },
+      {
+        callTool: notesToolName,
+        input: { op: "search", query: "private words" },
+      },
       { callTool: "a_private_tool_name", input: {} },
       finishJob("Done."),
     ]);
@@ -297,7 +300,7 @@ describe("A Background Job", () => {
       modelId: "fake-job-model",
       replied: true,
       steps: [
-        { toolCalls: [{ name: searchNotesToolName, failed: false }] },
+        { toolCalls: [{ name: "notes (op search)", failed: false }] },
         { toolCalls: [{ name: "unknown", failed: true }] },
         { toolCalls: [] },
       ],
@@ -309,7 +312,7 @@ describe("A Background Job", () => {
     const ownerId = await addOwner(9104);
     await captureUntrustedNote(ownerId, "Rome trip from a forwarded mail");
     scriptJobModel([
-      { callTool: searchNotesToolName, input: { query: "Rome" } },
+      { callTool: notesToolName, input: { op: "search", query: "Rome" } },
       keepWorking("Found the Rome trip."),
       finishJob("Your Rome trip is in the Notes."),
     ]);

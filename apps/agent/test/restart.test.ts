@@ -9,7 +9,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { loadToolsToolName } from "../src/deferred-tools/load-tools-names.ts";
 import { isRestartRecord, Journal } from "../src/journal/journal.ts";
-import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { restartSection } from "../src/personal-agent/turn-restart.ts";
@@ -138,7 +138,10 @@ const allDone = (ownerId: string, count: number) =>
   );
 
 const keepThursday = [
-  { callTool: captureNoteToolName, input: { text: "dentist on Thursday" } },
+  {
+    callTool: notesToolName,
+    input: { op: "add", text: "dentist on Thursday" },
+  },
   { say: "Kept: dentist on Thursday" },
 ] as const;
 
@@ -241,6 +244,48 @@ describe(
       expect(replyTargets()).toEqual([undefined]);
       const tags = await journalTags(ownerId);
       expect(tags.filter((tag) => tag === "NoteCaptured")).toHaveLength(1);
+    });
+
+    it("counts a search of notes that runs again as a read, and does not run the finished add of notes again", async () => {
+      const ownerId = await addOwner(14_120);
+      const search = {
+        callTool: notesToolName,
+        input: { op: "search", query: "dentist" },
+      };
+      waitBurst(quietMillis);
+      scriptModel([search, ...keepThursday, search, { say: "Kept for 9." }]);
+      const releaseModel = holdModel(2);
+
+      await send(14_120, "keep: dentist on Thursday", 1);
+      await waitForModelCalls(3);
+      await send(14_120, "and it is at 9", 2);
+      releaseModel();
+      await waitForSupersede(ownerId);
+      await advanceWhile(waitForSent(1));
+      await allDone(ownerId, 2);
+
+      expect(await noteTexts(ownerId)).toEqual(["dentist on Thursday"]);
+      expect(countOf(await journalTags(ownerId), "NoteCaptured")).toBe(1);
+      const last = fakeModel.doGenerateCalls.at(-1)?.prompt ?? [];
+      expect(toolMessageCountOf(last)).toBe(3);
+      const traces = await inAgent(
+        ownerId,
+        TurnTraces.pipe(Effect.flatMap(({ read }) => read))
+      );
+      expect(
+        traces.map(({ trace }) =>
+          ("steps" in trace ? (trace.steps ?? []) : []).flatMap(
+            ({ toolCalls }) =>
+              toolCalls.map(({ name, callClass }) => [name, callClass])
+          )
+        )
+      ).toEqual([
+        [
+          [notesToolName, "Read"],
+          [notesToolName, "Undoable"],
+        ],
+        [[notesToolName, "Read"]],
+      ]);
     });
 
     it("continues a Turn whose finished steps were stored before the settings tool, and does not run the change again", async () => {
