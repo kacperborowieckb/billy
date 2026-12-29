@@ -11,7 +11,7 @@ const checkScreenMaxLength = 1500;
 const openingLineCount = 2;
 
 const clearCheckSentence =
-  /request is being verified|checking your browser before|checking if the site connection is secure|verify(?:ing)? you are human by completing|detected unusual traffic from your|(?:complete|enter|solve) the captcha[^.\n]* to (?:access|continue|proceed|view|visit)/iu;
+  /request is being verified|checking your browser before|checking if the site connection is secure|verify(?:ing)? you are human by completing|detected unusual traffic from your/iu;
 
 const humanProofOpening =
   /are you (?:a )?(?:human|robot)|(?:confirm|prove|verify|verifying)(?: that)? you(?:['’]re| are)(?: a| not a)? (?:human|person|robot)|(?:complete|enter|solve) the captcha|detected unusual traffic|nie jesteś robotem|jesteś człowiekiem/iu;

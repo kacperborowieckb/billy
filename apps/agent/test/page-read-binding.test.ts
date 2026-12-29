@@ -111,6 +111,11 @@ describe("the page read binding", () => {
     ["HTTP 403 of the page", { status: 403 }, "blocked"],
     ["a bot challenge", { status: 200, title: "Just a moment..." }, "blocked"],
     ["HTTP 429 of the page", { status: 429 }, "rate_limited"],
+    [
+      "HTTP 429 of a check screen",
+      { status: 429, title: "Access denied" },
+      "blocked",
+    ],
     ["HTTP 404 of the page", { status: 404 }, "page_error"],
     ["HTTP 503 of the page", { status: 503 }, "page_error"],
   ] as const)(
@@ -170,7 +175,7 @@ describe("the page read binding", () => {
     ],
     [
       "a contact page with a captcha field",
-      "# Contact\n\nPhone: 555 0100\n\nOpen 9 to 17\n\nEnter the captcha\n\nVerify that you are human",
+      "# Contact\n\nPhone: 555 0100\n\nEnter the captcha to continue\n\nVerify that you are human",
     ],
     [
       "a status page",

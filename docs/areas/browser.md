@@ -227,7 +227,7 @@ A check screen is a short page that a site shows in place of its content: "One m
 
 - **Only a short page.** A page with 1,500 characters of visible text or more is never a check screen. For `read_page`, visible text has no front matter, no image, and no link target.
 - **A sentence that only a check screen has counts at each place**, such as "Your request is being verified" or "Verify you are human by completing the action below". An address with `/captcha` counts too.
-- **Words that a normal page can also use count only in the opening**: the title and the first two lines with text. There, a request for proof that a person is there counts, and so does a line that is only "Just a moment" or "One moment, please", or that says "Access denied" or "You have been blocked" and nothing about it. So a contact page with a captcha field at its end is a normal page.
+- **Words that a normal page can also use count only in the opening**: the title and the first two lines with text. There, a request for proof that a person is there counts, and so does a line that starts with "Just a moment", "One moment, please", "Access denied", or "You have been blocked" and then ends or goes on after a punctuation mark. "Access denied errors" does not count. So a contact page with a captcha field at its end is a normal page.
 - The status is not a part of this rule. Each tool adds its own rule for it.
 
 ## Limits
