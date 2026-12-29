@@ -19,14 +19,14 @@ description: How to observe a change in the running Billy agent. Use when you pr
 - **Routes change the map.** After a route change, run `pnpm control map` and commit the Feature Map; `pnpm verify` fails on drift.
 - **Production stays the repository owner's.** Some control commands are protected actions ([decision 0037](../../../docs/decisions/0037-agent-merge-and-automations.md)). Before you run one, get explicit approval from the repository owner for that command. A command is protected when it does one of these:
   - It changes a deployed Instance or the Cloudflare account.
-  - It makes a destructive data change outside temporary test storage.
+  - It makes a destructive data change.
   - It spends money, for example with a real model or Browser Run.
   - It sends an external message.
 
-  To find if a command is protected, read its row in the [command table](../../../docs/verification/agent.md#control-cli). The Network column names the services that it contacts. The What it does column names the changes that it makes and the costs. Reason: a list of commands goes out of date when a command is added, but the rule does not. These are examples, not a full list:
+  To find if a command is protected, read its row in the [command table](../../../docs/verification/agent.md#control-cli). The Network column names the services that it contacts. Look for changes and costs in both columns. Reason: a list of commands goes out of date when a command is added, but the rule does not. These are examples, not a full list:
   - `setup`, `setup-proof`, and `delete` change the Cloudflare account.
   - `eval`, `review-set`, `lab --real-model`, and `browser look-up` call the real model.
   - `request --remote-browser` spends Browser Run time.
-  - `owner add`, `claim link`, `invite add`, and `cost-limit --limit` change a deployed Instance when `--url` is set to it.
+  - `owner add`, `claim link`, `invite add`, and `cost-limit --window --limit` change a deployed Instance when `--url` is set to it.
 
 Example: `pnpm control request --message "keep: buy a gift for Ana before Friday" --contains "Kept note"`.
