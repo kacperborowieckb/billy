@@ -30,7 +30,7 @@ import {
 const refusedText = "this link doesn't work, ask for a new one";
 const alreadyInText = "you're already in, just text me";
 const welcomeText =
-  "hey, i'm billy. i remember things for you, chase what you forget, and do small jobs in your calendar and mail";
+  "hey, i'm billy. a goal, a chore, a thing you've been putting off for weeks, just say it and i'll take it from there\n\ni'll text you first when it matters, and ask before anything i can't undo";
 const claimLifetimeMillis = 7 * 24 * 60 * 60 * 1000;
 const welcomeMessageId = 9001;
 
