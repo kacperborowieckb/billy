@@ -50,13 +50,13 @@ export const workLogTool: JoinedToolDeclaration<WorkLogOp> = {
     }),
     ...inTheReplyOrAfterItsTap({
       op: "correct",
-      hint: "Correct an entry of it.",
+      hint: "Correct an entry of a Work Log.",
       facts: { reads: ["Work Logs"], changes: ["Work Logs"] },
       make: (run) => correctWorkLogTool(workLogServicesOf(run), run.burst),
     }),
     ...inTheReplyOrAfterItsTap({
       op: "delete",
-      hint: "Delete entries of it.",
+      hint: "Delete entries of a Work Log.",
       facts: { reads: ["Work Logs"], changes: ["Work Logs"] },
       make: (run) => deleteFromWorkLogTool(workLogServicesOf(run)),
     }),

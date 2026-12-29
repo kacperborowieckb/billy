@@ -4,14 +4,18 @@ import type { FileOp } from "../file/file-tool-names.ts";
 import { findFilesTool } from "../file/find-files-tool.ts";
 import { readFilePagesTool } from "../file/read-file-pages-tool.ts";
 import { readFileTool } from "../file/read-file-tool.ts";
-import { reachedCostLimitOf } from "./job-tools.ts";
-import { fileServicesOf, recordingOf } from "./run-services.ts";
+import {
+  fileServicesOf,
+  reachedCostLimitOf,
+  recordingOf,
+} from "./run-services.ts";
 import { jobWorkOf } from "./tool-declaration.ts";
 import type { JoinedToolDeclaration } from "./tool-declaration.ts";
 
 export const filesTool: JoinedToolDeclaration<FileOp> = {
   name: filesToolName,
-  about: "Find and read the photos, PDFs, and voice messages of the Owner.",
+  about:
+    "The Files of the Owner: photos, PDFs, voice messages, and long texts that a job kept.",
   ability: { group: "Files" },
   operations: [
     {

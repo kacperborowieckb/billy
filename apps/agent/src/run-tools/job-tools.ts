@@ -45,7 +45,7 @@ import {
   startPartToolName,
 } from "../job-part/part-values.ts";
 import { startPartTool } from "../job-part/start-part-tool.ts";
-import { ownerTimeZoneOf } from "./run-services.ts";
+import { ownerTimeZoneOf, reachedCostLimitOf } from "./run-services.ts";
 import {
   goalFinishOf,
   jobStepOf,
@@ -72,11 +72,6 @@ export const offerFormOf = (run: ToolRun, cards?: CardServices) =>
     jobStepOf(run),
     cards
   );
-
-export const reachedCostLimitOf = ({
-  services: { scriptRuns, behavior },
-}: ToolRun) =>
-  Effect.map(scriptRuns.reachedCostLimitOf(behavior), Option.isSome);
 
 export const jobControlTools: readonly ToolDeclaration[] = [
   {

@@ -17,6 +17,7 @@ import { spokenChange, spokenNameOf } from "../receipt/spoken-change.ts";
 import { sameTarget, targetTitle } from "../receipt/target-label.ts";
 import { changing } from "../receipt/tool-change.ts";
 import { textFoundInWords } from "../routine/owner-words.ts";
+import { workLogOpField } from "./work-log-input-fields.ts";
 import { OlderThan, outputOfPage } from "./work-log-output.ts";
 import { workLogRecordsOf } from "./work-log-records.ts";
 import type { WorkLogChange } from "./work-log-row-state.ts";
@@ -38,7 +39,7 @@ const EntryId = Schema.String.pipe(
 );
 
 const ListWorkLogInput = Schema.Struct({
-  op: Schema.Literal("list"),
+  op: workLogOpField("list"),
   subjectId: Schema.optionalKey(
     Schema.String.pipe(
       Schema.annotate({
@@ -51,7 +52,7 @@ const ListWorkLogInput = Schema.Struct({
 });
 
 const CorrectWorkLogInput = Schema.Struct({
-  op: Schema.Literal("correct"),
+  op: workLogOpField("correct"),
   entryId: EntryId,
   text: Schema.Trim.pipe(
     Schema.check(
@@ -65,7 +66,7 @@ const CorrectWorkLogInput = Schema.Struct({
 });
 
 const DeleteFromWorkLogInput = Schema.Struct({
-  op: Schema.Literal("delete"),
+  op: workLogOpField("delete"),
   entryIds: Schema.NonEmptyArray(EntryId),
 });
 

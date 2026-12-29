@@ -10,11 +10,13 @@ import {
 import { startBackgroundJobToolName } from "../src/background-job/start-background-job-tool-name.ts";
 import { filesToolName } from "../src/file/file-tool-names.ts";
 import { Files } from "../src/file/files.ts";
+import { costLimitMessage } from "../src/file/read-file-pages-tool.ts";
 import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { jobToolNames } from "./every-tool-set.ts";
 import {
+  holdJobModel,
   resetJobModel,
   scriptJobModel,
   fakeJobModel,
@@ -239,6 +241,27 @@ describe("A Background Job with Files", { timeout: 60_000 }, () => {
       )
     ).toEqual([{ event_id: `${job.job_id}:1` }]);
     expect(jobToolResults()).toContain("Read fewer pages");
+  });
+
+  it("reads no pages when the Cost Limit is reached", async () => {
+    const ownerId = await addOwner(9206);
+    const fileId = await keepLongPdf(ownerId, { pages: 31, forwarded: false });
+    const release = holdJobModel();
+    scriptJobModel([
+      readPages(fileId, 1, 30),
+      finishJob("I could not read it."),
+    ]);
+    await startJobInChat(9206, "Read my 31-page report");
+    await waitFor(() =>
+      expect(fakeJobModel.doGenerateCalls.length).toBeGreaterThan(0)
+    );
+
+    const agent = await agentOf(ownerId);
+    await agent.setCostLimit("daily", 0);
+    release();
+
+    await waitFor(() => expect(jobToolResults()).toContain(costLimitMessage));
+    expect(fakeExtractorModel.doGenerateCalls).toEqual([]);
   });
 
   it("becomes untrusted after it reads a forwarded PDF, and a later Turn reads its result File on purpose", async () => {

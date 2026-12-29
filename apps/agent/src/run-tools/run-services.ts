@@ -1,3 +1,5 @@
+import { Effect, Option } from "effect";
+
 import type { NoteToolServices } from "../notes/note-tool-services.ts";
 import { mcpToolServicesOf } from "../personal-agent/mcp-tool-services-of.ts";
 import type { OwnerMessageToolServices } from "../personal-agent/owner-message-tool-services.ts";
@@ -45,6 +47,11 @@ export const routineServicesOf = ({
   undos: services.undos,
   ownerTimeZone: ownerTimeZoneOf(services),
 });
+
+export const reachedCostLimitOf = ({
+  services: { scriptRuns, behavior },
+}: ToolRun) =>
+  Effect.map(scriptRuns.reachedCostLimitOf(behavior), Option.isSome);
 
 export const mcpServicesOf = ({ services }: ToolRun) =>
   mcpToolServicesOf(services);

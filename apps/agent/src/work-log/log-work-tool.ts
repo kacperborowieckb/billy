@@ -7,6 +7,7 @@ import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type { RecordedToolServices } from "../personal-agent/recorded-tool.ts";
 import { mergedRecordIds } from "./records-read.ts";
 import type { WorkLogRun } from "./work-log-entries.ts";
+import { workLogOpField } from "./work-log-input-fields.ts";
 import { workLogToolName } from "./work-log-tool-names.ts";
 import {
   maxEntryTextCharacters,
@@ -27,7 +28,7 @@ const shortText = (maxCharacters: number, description: string) =>
   );
 
 const LogWorkInput = Schema.Struct({
-  op: Schema.Literal("add"),
+  op: workLogOpField("add"),
   entries: Schema.NonEmptyArray(
     Schema.Struct({
       kind: Schema.Literals(workLogEntryKinds).pipe(
