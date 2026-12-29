@@ -17,7 +17,7 @@ import {
   copyNotSentText,
   newerValuesText,
 } from "../src/billy-page/share-page.ts";
-import { readFileToolName } from "../src/file/file-tool-names.ts";
+import { filesToolName } from "../src/file/file-tool-names.ts";
 import {
   copiesOf,
   objectKeysOf,
@@ -304,7 +304,7 @@ describe(
 );
 
 describe("a file asked for in the chat", multiTurnTimeout, () => {
-  it("comes after the reply with the values of now, and find_files finds it", async () => {
+  it("comes after the reply with the values of now, and files with op find finds it", async () => {
     const { userId, ownerId, runId, pageId } = await ownerWithPage(1_170_021);
     await logRun(userId, runId, "5 km");
     scriptModel([
@@ -323,11 +323,11 @@ describe("a file asked for in the chat", multiTurnTimeout, () => {
     expect(sentTexts().at(-1)).toBe("The PDF comes now.");
     const [copy] = await copiesOf(ownerId);
     scriptModel([
-      { callTool: "find_files", input: { query: pageName } },
+      { callTool: filesToolName, input: { op: "find", query: pageName } },
       { say: "I found one." },
     ]);
     await say(userId, "find my marathon file", fakeTelegram.sent.length);
-    expect(toolOutputOf("find_files")).toContain(copy?.file_id ?? "none");
+    expect(toolOutputOf(filesToolName)).toContain(copy?.file_id ?? "none");
   });
 
   it("keeps the page too when the Owner asks only for a file", async () => {
@@ -474,12 +474,12 @@ describe("Forget and the copies of a page", multiTurnTimeout, () => {
     await shareInTelegram(userId, await lastValuesOf(userId, pageId), "csv");
     const [copy] = await copiesOf(ownerId);
     const readsCopy = {
-      callTool: readFileToolName,
-      input: { fileId: copy?.file_id ?? "none" },
+      callTool: filesToolName,
+      input: { op: "read", fileId: copy?.file_id ?? "none" },
     };
     scriptModel([readsCopy, { say: `The file says: ${secret}.` }]);
     await say(userId, "what does the file say?", fakeTelegram.sent.length);
-    expect(toolOutputOf(readFileToolName)).toContain(secret);
+    expect(toolOutputOf(filesToolName)).toContain(secret);
     scriptJobModel([readsCopy, finishJob(`The job found: ${secret}.`)]);
     scriptModel([handsOver, { say: "I am on it." }]);
     await say(userId, "look at the file well", fakeTelegram.sent.length);

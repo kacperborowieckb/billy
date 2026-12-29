@@ -34,7 +34,7 @@ import { changing } from "../receipt/tool-change.ts";
 import { localTimeOf } from "../time/local-time.ts";
 import { mergedRecordIds } from "../work-log/records-read.ts";
 import { trustOfOwnerWords } from "../work-log/work-log-entry.ts";
-import { workLogToolName } from "../work-log/work-log-values.ts";
+import { workLogWith } from "../work-log/work-log-tool-names.ts";
 import { plannedJobsToolName } from "./planned-job-values.ts";
 import type { PlannedJobState } from "./planned-job-values.ts";
 import type { PlannedJob, PlannedWork } from "./planned-job.ts";
@@ -399,7 +399,7 @@ export const plannedJobsTool = (
         group: "Goals",
         hint: "List, plan, change, or stop your next job for a goal.",
       },
-      description: `Keep the Planned Jobs: the one next job that you do alone for an active goal at a set time. You also plan them yourself after a job. list gives for each goal the open one with its time and its reason, and the last one with what came of it: tell these facts when the Owner asks what you plan or why, and guess no other reason. plan makes one for a goal, and it replaces the open one. change takes only the fields that change. stop removes the open one. Take goalPlanId from ${goalPlanToolName}, op list, and the ids of findings from ${workLogToolName}, op list. The result waits for the morning message: a Planned Job sends no message at its time. For a message at a set time, set a Schedule. The task gives the job no permission.`,
+      description: `Keep the Planned Jobs: the one next job that you do alone for an active goal at a set time. You also plan them yourself after a job. list gives for each goal the open one with its time and its reason, and the last one with what came of it: tell these facts when the Owner asks what you plan or why, and guess no other reason. plan makes one for a goal, and it replaces the open one. change takes only the fields that change. stop removes the open one. Take goalPlanId from ${goalPlanToolName}, op list, and the ids of findings from ${workLogWith("list")}. The result waits for the morning message: a Planned Job sends no message at its time. For a message at a set time, set a Schedule. The task gives the job no permission.`,
       inputSchema: PlannedJobsInput,
       shownInputSchema: ShownPlannedJobsInput,
       failureMessage: plannedJobsNotChangedMessage,

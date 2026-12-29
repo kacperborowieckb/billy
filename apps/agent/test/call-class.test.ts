@@ -36,8 +36,6 @@ const localTable: Readonly<Record<string, readonly Row[]>> = {
   ...Object.fromEntries(
     operationTables.map(({ tool, calls }) => [tool, calls])
   ),
-  find_files: [row("Read", {})],
-  read_file: [row("Read", { fileId: "a" })],
   list_schedules: [row("Read")],
   list_grants: [row("Read")],
   list_changes: [row("Read")],
@@ -48,8 +46,6 @@ const localTable: Readonly<Record<string, readonly Row[]>> = {
   send_pictures: [row("Read")],
   message_background_job: [row("Read")],
   stop_background_job: [row("Lasting")],
-  read_file_pages: [row("Read")],
-  save_job_file: [row("Read")],
   run_browser_task: [row("Read")],
   start_part: [
     row("Read", { brief: "a", waitsForTap: false }),
@@ -143,11 +139,6 @@ const localTable: Readonly<Record<string, readonly Row[]>> = {
   change_routine: routineOps.map((op) => row("Undoable", { op, values: {} })),
   disconnect_mcp_connection: [row("AlwaysAsk", { connection: "a" })],
   undo_receipt_item: [row("Lasting", { itemId: "u1" })],
-  work_log: [
-    row("Read", { op: "list" }),
-    row("Undoable", { op: "correct", entryId: "a", text: "b" }),
-    row("Undoable", { op: "delete", entryIds: ["a"] }),
-  ],
   billy_pages: [
     row("Read", { op: "make" }),
     row("Read", { op: "send", pageId: "a" }),
@@ -155,8 +146,6 @@ const localTable: Readonly<Record<string, readonly Row[]>> = {
     row("Undoable", { op: "change", pageId: "a", request: "b", name: "c" }),
     row("Undoable", { op: "delete", pageId: "a" }),
   ],
-  read_work_log: [row("Read", {})],
-  log_work: [row("Read", { entries: [{ kind: "done", text: "a" }] })],
 };
 
 const reviewedEntries = reviewedMcpProfiles.map((profile) =>
@@ -297,6 +286,7 @@ const localCallsThatAsked = [
   "stored_scripts set_up",
   "triggers set_up",
   "undo_receipt_item",
+  "work_log delete",
 ];
 
 const serviceToolsThatAsked = new Set([

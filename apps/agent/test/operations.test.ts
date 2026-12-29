@@ -3,6 +3,10 @@ import { describe, expect, it } from "vitest";
 import { gateDecisionOf } from "../src/approval/tool-gate.ts";
 import { labMapOf } from "../src/lab/lab-map.ts";
 import type { AgentTool } from "../src/model-gateway/agent-tool.ts";
+import {
+  absentOperationMessage,
+  foreignFieldsMessage,
+} from "../src/model-gateway/joined-tool.ts";
 import { opsOfTools } from "../src/run-tools/ops-of-tools.ts";
 import { isJoined } from "../src/run-tools/tool-declaration.ts";
 import { everyTool } from "../src/run-tools/tools-of-run.ts";
@@ -34,6 +38,57 @@ const gateOf = (tool: AgentTool, input: unknown) =>
           words === "with owner words" ? "the Owner words" : undefined,
       })._tag
   );
+
+interface WrongCall {
+  readonly tool: AgentTool;
+  readonly input: Readonly<Record<string, string>>;
+  readonly message: string;
+}
+
+const absentOpCallsOf = (
+  tool: AgentTool,
+  everyOp: readonly string[]
+): readonly WrongCall[] =>
+  everyOp
+    .filter((op) => !opsOf(tool).includes(op))
+    .map((op) => ({
+      tool,
+      input: { op },
+      message: absentOperationMessage({
+        name: tool.joined?.name ?? "",
+        operations: tool.joined?.operations ?? {},
+      }),
+    }));
+
+const foreignFieldCallsOf = async (
+  tool: AgentTool
+): Promise<readonly WrongCall[]> => {
+  const fieldsOfOps = await Promise.all(
+    Object.entries(tool.joined?.operations ?? {}).map(
+      async ([op, { inputJsonSchema }]) => {
+        const { properties = {} } = await inputJsonSchema();
+        return {
+          op,
+          fields: Object.keys(properties).filter((field) => field !== "op"),
+        };
+      }
+    )
+  );
+  const everyField = [...new Set(fieldsOfOps.flatMap(({ fields }) => fields))];
+  return fieldsOfOps.flatMap(({ op, fields }) =>
+    everyField
+      .filter((field) => !fields.includes(field))
+      .map((field) => ({
+        tool,
+        input: { op, [field]: "a" },
+        message: foreignFieldsMessage(
+          { name: tool.joined?.name ?? "", op },
+          [field],
+          fields
+        ),
+      }))
+  );
+};
 
 describe("Each joined tool", () => {
   it("has a table with a call for each Operation", () => {
@@ -111,6 +166,30 @@ describe.each(operationTables)("The tool $tool", (table) => {
         expect(tool.isUndoable(input), where).toBe(reversal !== undefined);
         expect(gateOf(tool, input), where).toEqual(gate);
       }
+    }
+  });
+
+  it("refuses an Operation that the run does not have and a field of another Operation, and names what is possible", async () => {
+    const toolSets = await everyToolSet();
+    const everyOp = [...new Set(table.calls.map(({ input }) => input.op))];
+    const wrongCalls = await Promise.all(
+      Object.values(toolSets).flatMap((tools) => {
+        const tool = tools[table.tool];
+        return tool === undefined
+          ? []
+          : [absentOpCallsOf(tool, everyOp), foreignFieldCallsOf(tool)];
+      })
+    );
+
+    expect(wrongCalls.flat()).not.toEqual([]);
+    const refusals = await Promise.all(
+      wrongCalls.flat().map(async ({ tool, input, message }) => ({
+        message,
+        validation: await tool.validateInput(input),
+      }))
+    );
+    for (const { message, validation } of refusals) {
+      expect(validation).toMatchObject({ success: false, error: { message } });
     }
   });
 

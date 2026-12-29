@@ -55,9 +55,3 @@ export const runOutcomeText = {
   stopped: "the Owner stopped the job",
   failed: "the run failed",
 } as const satisfies Record<RunOutcome, string>;
-
-export const logWorkToolName = "log_work";
-
-export const workLogToolName = "work_log";
-
-export const readWorkLogToolName = "read_work_log";

@@ -341,7 +341,7 @@ describe("a page of the Owner's records", multiTurnTimeout, () => {
     await makePageCard(userId, pageInput([distanceSource(runId)]));
 
     scriptModel([
-      { callTool: "find_files", input: { query: pageName } },
+      { callTool: "files", input: { op: "find", query: pageName } },
       { say: "I have none." },
     ]);
     await say(userId, "find my file", fakeTelegram.sent.length);

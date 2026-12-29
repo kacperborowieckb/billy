@@ -1,7 +1,7 @@
 import { Effect } from "effect";
 
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
-import { readFileToolName } from "../file/file-tool-names.ts";
+import { filesWith } from "../file/file-tool-names.ts";
 import { Files } from "../file/files.ts";
 import { Conversation } from "../personal-agent/conversation.ts";
 import { sideSessionToolsOf } from "../personal-agent/side-session-tools.ts";
@@ -44,7 +44,7 @@ export const rememberCodeText = Effect.fnUntraced(function* rememberCodeText({
 });
 
 const reportStubOf = (names: readonly string[], fileId: string) =>
-  `I sent the Owner a short report of what I read in ${listedNames(names)}. The report holds text of the service, so it is not here. When the Owner asks about it or answers it, first read it with ${readFileToolName} and the fileId ${fileId}.`;
+  `I sent the Owner a short report of what I read in ${listedNames(names)}. The report holds text of the service, so it is not here. When the Owner asks about it or answers it, first read it with ${filesWith("read")} and fileId ${fileId}.`;
 
 export const firstLookSession = (
   behavior: BehaviorConfig,

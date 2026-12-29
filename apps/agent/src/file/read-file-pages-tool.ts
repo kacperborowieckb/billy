@@ -8,14 +8,12 @@ import type { Redactor } from "../tracing/redactor.ts";
 import type { FileExtractor } from "./file-extractor.ts";
 import { maxPdfPages } from "./file-limits.ts";
 import { markUntrustedFileText } from "./file-text.ts";
-import { findFilesToolName } from "./file-tool-names.ts";
+import { filesToolName, filesWith } from "./file-tool-names.ts";
+import { fileIdField, fileOpField } from "./files-input-fields.ts";
 import type { Files, StoredFile } from "./files.ts";
 import { pdfPagesOf } from "./pdf-pages.ts";
 import type { PageRange } from "./pdf-pages.ts";
-import { readFilePagesToolName } from "./read-file-pages-tool-name.ts";
 import { unknownFileMessage } from "./read-file-tool.ts";
-
-export { readFilePagesToolName };
 
 export interface ReadFilePagesServices {
   readonly files: Files["Service"];
@@ -37,12 +35,8 @@ const pageNumber = (description: string) =>
   );
 
 const ReadFilePagesInput = Schema.Struct({
-  fileId: Schema.String.pipe(
-    Schema.check(Schema.isPattern(/\S/u)),
-    Schema.annotate({
-      description: `The id of a PDF File, from the goal or from ${findFilesToolName}.`,
-    })
-  ),
+  op: fileOpField("read_pages"),
+  fileId: fileIdField,
   firstPage: pageNumber("The first page to read, from 1."),
   lastPage: pageNumber(
     `The last page to read. At most ${maxPdfPages} pages in one call.`
@@ -51,8 +45,7 @@ const ReadFilePagesInput = Schema.Struct({
 
 type ReadFilePagesCall = typeof ReadFilePagesInput.Type;
 
-export const notPdfMessage =
-  "This File is not a PDF with a known page count, so it has no pages to read. Use read_file.";
+export const notPdfMessage = `This File is not a PDF with a known page count, so it has no pages to read. Use ${filesWith("read")}.`;
 
 export const costLimitMessage =
   "The Owner's cost limit is reached, so code read no pages. Finish with what you have.";
@@ -108,8 +101,8 @@ export const readFilePagesTool = (
   recordedTool(
     { eventId, progress: services.progress, redactor: services.redactor },
     {
-      name: readFilePagesToolName,
-      description: `Read the text of a range of pages of a PDF File, also of a PDF that is too long to read at once. Each call reads at most ${maxPdfPages} pages and costs a model call, so read each range once and keep what you need.`,
+      name: filesToolName,
+      description: `{fileId, firstPage, lastPage}: the text of a page range of a PDF, also of a PDF that is too long to read at once. A call reads at most ${maxPdfPages} pages and costs money, so read each range once.`,
       inputSchema: ReadFilePagesInput,
       callClass: "Read",
       runsOutsideTransaction: true,

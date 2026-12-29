@@ -7,8 +7,8 @@ import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type { RecordedToolServices } from "../personal-agent/recorded-tool.ts";
 import { mergedRecordIds } from "./records-read.ts";
 import type { WorkLogRun } from "./work-log-entries.ts";
+import { workLogToolName } from "./work-log-tool-names.ts";
 import {
-  logWorkToolName,
   maxEntryTextCharacters,
   maxFindingKeyCharacters,
   workLogEntryKinds,
@@ -27,6 +27,7 @@ const shortText = (maxCharacters: number, description: string) =>
   );
 
 const LogWorkInput = Schema.Struct({
+  op: Schema.Literal("add"),
   entries: Schema.NonEmptyArray(
     Schema.Struct({
       kind: Schema.Literals(workLogEntryKinds).pipe(
@@ -68,9 +69,9 @@ export const logWorkTool = (
   return recordedTool(
     { eventId, progress, redactor },
     {
-      name: logWorkToolName,
+      name: workLogToolName,
       description:
-        "Record in the Work Log of this repeated work what this run did, found, could not do, and what the next run must know. The result says for each finding with a findingKey whether it is new or was seen in an earlier run. Record findings before you write the message to the Owner.",
+        "{entries}: record what this run did, found, could not do, and what the next run must know. The result says for each finding with a findingKey if it is new or was seen before. Do it before you write to the Owner.",
       inputSchema: LogWorkInput,
       callClass: "Read",
       failureMessage: workNotLoggedMessage,

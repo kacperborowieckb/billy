@@ -45,7 +45,7 @@ const FindMcpToolsInput = Schema.Struct({
 });
 
 export const findMcpToolsResultSources = resultSources({
-  toolName: findMcpToolsToolName,
+  callKey: findMcpToolsToolName,
   inputSchema: FindMcpToolsInput,
   sourcesOf: ({ connection }, output) =>
     connection === undefined

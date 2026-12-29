@@ -49,8 +49,8 @@ const mcpResult = {
 
 const fileOf = (output: object) => ({
   toolCallId: "call-4",
-  toolName: "read_file",
-  input: {},
+  toolName: "files",
+  input: { op: "read" },
   output: {
     madeByJob: true,
     text: markUntrustedContent("https://text.example/x"),

@@ -3,7 +3,7 @@ import { Option, Schema } from "effect";
 import type { ResultSources } from "../approval/result-sources.ts";
 import { markUntrustedContent } from "../notes/note.ts";
 import type { TrustLevel } from "../notes/note.ts";
-import { readFileToolName } from "./file-tool-names.ts";
+import { filesOperationKey } from "./file-tool-names.ts";
 
 const WebJobTextSchema = Schema.Struct({
   sources: Schema.Array(Schema.String),
@@ -39,7 +39,7 @@ export const webJobTextIn = (output: unknown) =>
   Option.map(decodeTextOfWebJob(output), ({ webJob }) => webJob);
 
 export const readFileResultSources: ResultSources = {
-  toolName: readFileToolName,
+  callKey: filesOperationKey("read"),
   sourcesOf: (_input, output) =>
     Option.match(webJobTextIn(output), {
       onNone: () => [],

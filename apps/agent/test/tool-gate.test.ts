@@ -715,12 +715,12 @@ const dueTime = { localDueTime: "2099-01-01T09:00" };
 const localChanges: Readonly<Record<string, readonly LocalChange[]>> = {
   offer_form: [{ input: { form: 1 }, reversal: "cannot be undone" }],
   ...Object.fromEntries(
-    operationTables.map(({ tool, calls }) => [
-      tool,
-      calls.flatMap(({ input, reversal }) =>
+    operationTables.flatMap(({ tool, calls }) => {
+      const changes = calls.flatMap(({ input, reversal }) =>
         reversal === undefined ? [] : [{ input, reversal }]
-      ),
-    ])
+      );
+      return changes.length === 0 ? [] : [[tool, changes] as const];
+    })
   ),
   set_schedule: [
     {
@@ -822,16 +822,6 @@ const localChanges: Readonly<Record<string, readonly LocalChange[]>> = {
   stop_background_job: [{ input: {}, reversal: "cannot be undone" }],
   triggers: [{ input: { op: "set_up" }, reversal: "cannot be undone" }],
   stored_scripts: [{ input: { op: "set_up" }, reversal: "cannot be undone" }],
-  work_log: [
-    {
-      input: { op: "correct", entryId: "a", text: "b" },
-      reversal: "RestoreWorkLogEntries",
-    },
-    {
-      input: { op: "delete", entryIds: ["a"] },
-      reversal: "RestoreWorkLogEntries",
-    },
-  ],
   ask_for_grant: [
     {
       input: { connection: "a", tool: "b", bounds: {} },
@@ -841,8 +831,7 @@ const localChanges: Readonly<Record<string, readonly LocalChange[]>> = {
 };
 
 const readTools = [
-  "find_files",
-  "read_file",
+  "files",
   "list_schedules",
   "list_grants",
   "list_changes",
@@ -851,8 +840,6 @@ const readTools = [
   "show_current_screen",
   "send_pictures",
   "message_background_job",
-  "read_file_pages",
-  "save_job_file",
   "run_browser_task",
   "start_part",
   "finish_part",
@@ -875,8 +862,6 @@ const readTools = [
   "withdraw_proposal",
   "end_onboarding",
   "forget_preview",
-  "log_work",
-  "read_work_log",
   "billy_pages",
 ];
 

@@ -1,7 +1,7 @@
 import { Schema } from "effect";
 
 export interface ResultSources {
-  readonly toolName: string;
+  readonly callKey: string;
   readonly sourcesOf: (input: unknown, output: unknown) => readonly string[];
   readonly ownAccountsOf: (
     input: unknown,
@@ -10,21 +10,21 @@ export interface ResultSources {
 }
 
 interface ResultSourcesDeclaration<Input> {
-  readonly toolName: string;
+  readonly callKey: string;
   readonly inputSchema: Schema.Codec<Input, unknown>;
   readonly sourcesOf: (input: Input, output: unknown) => readonly string[];
   readonly ownAccountsOf?: (input: Input) => readonly string[];
 }
 
 export const resultSources = <Input>({
-  toolName,
+  callKey,
   inputSchema,
   sourcesOf,
   ownAccountsOf = () => [],
 }: ResultSourcesDeclaration<Input>): ResultSources => {
   const isInput = Schema.is(inputSchema);
   return {
-    toolName,
+    callKey,
     sourcesOf: (input, output) =>
       isInput(input) ? sourcesOf(input, output) : [],
     ownAccountsOf: (input) => (isInput(input) ? ownAccountsOf(input) : []),

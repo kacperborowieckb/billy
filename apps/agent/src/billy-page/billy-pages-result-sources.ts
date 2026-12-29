@@ -50,7 +50,7 @@ export const ownAccountsOutputOf = (
   connections.length === 0 ? {} : { ownAccounts: [...new Set(connections)] };
 
 export const billyPagesResultSources: ResultSources = {
-  toolName: billyPagesToolName,
+  callKey: billyPagesToolName,
   sourcesOf: () => [],
   ownAccountsOf: (input, output) => [
     ...connectionsOfInput(input),

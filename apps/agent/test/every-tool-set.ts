@@ -20,12 +20,11 @@ import { fakeTurnServicesOf } from "./worker.ts";
 
 export const proactiveToolNames = [
   "call_mcp_tool",
-  "find_files",
+  "files",
   "find_mcp_tools",
   "list_schedules",
   "make_proposal",
   "notes",
-  "read_file",
   "read_page",
   "run_script",
   "search_web",
@@ -34,19 +33,17 @@ export const proactiveToolNames = [
 
 export const scheduledTaskToolNames = [
   "call_mcp_tool",
-  "find_files",
+  "files",
   "find_mcp_tools",
   "list_schedules",
-  "log_work",
   "make_proposal",
   "notes",
-  "read_file",
   "read_page",
-  "read_work_log",
   "routines",
   "run_script",
   "search_web",
   "start_background_job",
+  "work_log",
 ];
 
 export const jobToolNames = [
@@ -54,16 +51,13 @@ export const jobToolNames = [
   "call_mcp_tool",
   "change_routine",
   "complete_form_details",
-  "find_files",
+  "files",
   "find_mcp_tools",
   "finish_job",
   "keep_working",
   "notes",
   "offer_form",
-  "read_file",
-  "read_file_pages",
   "run_script",
-  "save_job_file",
   "read_page",
   "run_browser_task",
   "search_web",

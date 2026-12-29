@@ -9,16 +9,12 @@ import {
   undoTools,
   watchTools,
 } from "./chat-tools.ts";
+import { filesTool } from "./files-tool.ts";
 import { jobControlTools, longWorkTools, stepTools } from "./job-tools.ts";
 import { notesTool } from "./notes-tool.ts";
 import { serviceTools, webTools } from "./outside-tools.ts";
 import { pageTools } from "./page-tools.ts";
-import {
-  fileTools,
-  routineTools,
-  scheduleTools,
-  scriptTools,
-} from "./record-tools.ts";
+import { routineTools, scheduleTools, scriptTools } from "./record-tools.ts";
 import { runFacts } from "./run-facts.ts";
 import type { RunFacts } from "./run-facts.ts";
 import { isJoined, waysOf } from "./tool-declaration.ts";
@@ -30,11 +26,11 @@ import type {
 } from "./tool-declaration.ts";
 import { missingReasonOf } from "./tool-facts.ts";
 import type { ToolFacts } from "./tool-facts.ts";
-import { workLogTools } from "./work-log-tools.ts";
+import { workLogTool } from "./work-log-tool.ts";
 
 export const everyTool: readonly DeclaredTool[] = [
   notesTool,
-  ...fileTools,
+  filesTool,
   ...ownerTools,
   ...scheduleTools,
   ...routineTools,
@@ -47,7 +43,7 @@ export const everyTool: readonly DeclaredTool[] = [
   ...pageTools,
   ...watchTools,
   ...historyTools,
-  ...workLogTools,
+  workLogTool,
   ...jobControlTools,
   ...longWorkTools,
   ...stepTools,

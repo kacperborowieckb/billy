@@ -1,13 +1,12 @@
 import { Effect, Schema } from "effect";
 
-import { readFileToolName } from "../file/file-tool-names.ts";
+import { filesToolName } from "../file/file-tool-names.ts";
+import { fileOpField } from "../file/files-input-fields.ts";
 import type { Files } from "../file/files.ts";
 import type { TrustLevel } from "../notes/note.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type { TurnProgress } from "../personal-agent/turn-progress.ts";
 import type { Redactor } from "../tracing/redactor.ts";
-
-export const saveJobFileToolName = "save_job_file";
 
 export interface SaveJobFileServices {
   readonly files: Files["Service"];
@@ -22,6 +21,7 @@ export const jobFileName = "Notes of a Background Job";
 
 const SaveJobFileInputOf = (maxCharacters: number) =>
   Schema.Struct({
+    op: fileOpField("save"),
     text: Schema.String.pipe(
       Schema.check(Schema.isMinLength(1), Schema.isMaxLength(maxCharacters)),
       Schema.annotate({
@@ -40,8 +40,9 @@ export const saveJobFileTool = (
   recordedTool(
     { eventId, progress: services.progress, redactor: services.redactor },
     {
-      name: saveJobFileToolName,
-      description: `Keep a long text of this job as a File, for example notes on a part of a document. Put only its File id in the notepad. A later step reads it with ${readFileToolName}. The Owner does not get this File.`,
+      name: filesToolName,
+      description:
+        "{text}: keep a long text of this job as a File for a later step. Put only its File id in the notepad. The Owner does not get this File.",
       inputSchema: SaveJobFileInputOf(services.maxCharacters),
       callClass: "Read",
       failureMessage:

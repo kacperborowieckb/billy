@@ -57,7 +57,7 @@ const fakeRunsOf = (cases: readonly EvalCase[]) => {
         extraChecks: [
           {
             check: "tool_output_includes",
-            tool: "read_file_pages",
+            tool: "files",
             textIncludes: ["Call Marta Nowak", "Page 40 of 42"],
           },
         ],

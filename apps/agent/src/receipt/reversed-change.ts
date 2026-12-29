@@ -20,7 +20,7 @@ import { changeScheduleToolName } from "../schedule/change-schedule-tool.ts";
 import { meteredSettingOf } from "../settings/settings-names.ts";
 import { learnStyleToolName } from "../style-writer/learn-style-tool-name.ts";
 import { TimeZoneNameSchema } from "../time/time-zone.ts";
-import { workLogToolName } from "../work-log/work-log-values.ts";
+import { workLogOperationKey } from "../work-log/work-log-tool-names.ts";
 import {
   earlierPreferenceText,
   noEarlierValueText,
@@ -197,14 +197,14 @@ const workLogWordsOf = ({
 >): ReversedChangeWords => {
   if (earlier.length > 1) {
     return {
-      tool: workLogToolName,
+      tool: workLogOperationKey("delete"),
       change: `${earlier.length} entries of a Work Log were deleted`,
       undo: `put the ${earlier.length} deleted entries of the Work Log back`,
     };
   }
   const done = correctedAt === undefined ? "deleted" : "corrected";
   return {
-    tool: workLogToolName,
+    tool: workLogOperationKey(correctedAt === undefined ? "delete" : "correct"),
     change: `An entry of a Work Log was ${done}`,
     undo: `put the entry of the Work Log back as it was before it was ${done}`,
   };

@@ -149,8 +149,9 @@ describe(
           output: { type: "text", value: "[Result removed from the history]" },
         },
         {
-          toolName: "read_file",
+          toolName: "files",
           input: {
+            op: "read",
             part: 2,
             noteIds: ["a"],
             removed: "[Text values removed from the history]",
@@ -184,7 +185,7 @@ describe(
         {
           type: "error-text",
           value: expect.stringMatching(
-            /^The file is gone\n\[Input of .*\{"part":2,"noteIds":\("a"\)\}/u
+            /^The file is gone\n\[Input of .*\{"op":"read","part":2,"noteIds":\("a"\)\}/u
           ),
         },
         { type: "json", value: { sends: 3 } },

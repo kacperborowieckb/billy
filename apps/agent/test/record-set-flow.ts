@@ -10,7 +10,7 @@ import { Notes } from "../src/notes/notes.ts";
 import { updateProfileToolName } from "../src/profile/update-profile-tool.ts";
 import { cancelScheduleToolName } from "../src/schedule/cancel-schedule-tool.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
-import { workLogToolName } from "../src/work-log/work-log-values.ts";
+import { workLogToolName } from "../src/work-log/work-log-tool-names.ts";
 import { keepsProfileFact } from "./job-part-flow.ts";
 import { agentOf } from "./mcp-approval-flow.ts";
 import { sqlIn } from "./routine-flow.ts";

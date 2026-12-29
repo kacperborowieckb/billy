@@ -7,7 +7,7 @@ import { goalPlanToolName } from "../src/goal-plan/goal-plan-tool-name.ts";
 import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { reasonOfOwnerTask } from "../src/planned-job/planned-jobs-tool.ts";
 import { searchWebToolName } from "../src/web-search/web-search-names.ts";
-import { workLogToolName } from "../src/work-log/work-log-values.ts";
+import { workLogToolName } from "../src/work-log/work-log-tool-names.ts";
 import { advanceUntil, passTime, useFakeClock } from "./fake-clock.ts";
 import {
   fakeJobModel,

@@ -7,11 +7,9 @@ import {
   finishJobToolName,
   keepWorkingToolName,
 } from "../src/background-job/job-turn-tools.ts";
-import { saveJobFileToolName } from "../src/background-job/save-job-file-tool.ts";
 import { startBackgroundJobToolName } from "../src/background-job/start-background-job-tool-name.ts";
-import { readFileToolName } from "../src/file/file-tool-names.ts";
+import { filesToolName } from "../src/file/file-tool-names.ts";
 import { Files } from "../src/file/files.ts";
-import { readFilePagesToolName } from "../src/file/read-file-pages-tool-name.ts";
 import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
@@ -108,8 +106,8 @@ const keepWorking = (notepad: string) =>
 
 const readPages = (fileId: string, firstPage: number, lastPage: number) =>
   ({
-    callTool: readFilePagesToolName,
-    input: { fileId, firstPage, lastPage },
+    callTool: filesToolName,
+    input: { op: "read_pages", fileId, firstPage, lastPage },
   }) as const;
 
 const keepLongPdf = async (
@@ -264,7 +262,7 @@ describe("A Background Job with Files", { timeout: 60_000 }, () => {
     expect(writeBack?.message).toContain(resultFileId);
 
     scriptModel([
-      { callTool: readFileToolName, input: { fileId: resultFileId } },
+      { callTool: filesToolName, input: { op: "read", fileId: resultFileId } },
       { say: "It asks for a payment." },
     ]);
     await telegramWebhook(
@@ -304,8 +302,8 @@ describe("A Background Job with Files", { timeout: 60_000 }, () => {
     const ownerPdf = await keepLongPdf(ownerId, { pages: 2, forwarded: false });
     scriptJobModel([
       {
-        callTool: saveJobFileToolName,
-        input: { text: "Long notes on chapter 1." },
+        callTool: filesToolName,
+        input: { op: "save", text: "Long notes on chapter 1." },
       },
       keepWorking("Chapter 1 notes are in the saved File."),
       finishJob("Both chapters are summarized."),

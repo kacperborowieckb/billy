@@ -7,6 +7,7 @@ import { callMcpToolResultSources } from "../mcp/call-mcp-tool-input.ts";
 import { findMcpToolsResultSources } from "../mcp/find-mcp-tools-tool.ts";
 import { holdsUntrustedContent } from "../notes/note.ts";
 import { readPageResultSources } from "../page-read/read-page-tool.ts";
+import { callKeyOf } from "../run-tools/call-names.ts";
 import { searchWebResultSources } from "../web-search/search-web-tool.ts";
 import { workLogResultSources } from "../work-log/work-log-result-sources.ts";
 import type { ResultSources } from "./result-sources.ts";
@@ -60,7 +61,7 @@ const declaredResultSources: ReadonlyMap<string, ResultSources> = new Map(
     browserTaskResultSources,
     billyPagesResultSources,
     ...workLogResultSources,
-  ].map((declared) => [declared.toolName, declared])
+  ].map((declared) => [declared.callKey, declared])
 );
 
 export const mergedSourceConnections = (
@@ -78,7 +79,7 @@ const ofUntrustedResults =
   (results: readonly ToolResultOfTurn[]) =>
     mergedSourceConnections(
       results.flatMap((result) => {
-        const declared = declaredResultSources.get(result.toolName);
+        const declared = declaredResultSources.get(callKeyOf(result));
         return declared !== undefined && holdsUntrustedContent(result.output)
           ? [of(declared, result)]
           : [];

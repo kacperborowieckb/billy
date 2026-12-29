@@ -2,10 +2,10 @@ import { Option } from "effect";
 
 import type { ResultSources } from "../approval/result-sources.ts";
 import { sourcesOfWorkLogOutput } from "./work-log-output.ts";
-import { readWorkLogToolName, workLogToolName } from "./work-log-values.ts";
+import { workLogOperationKey } from "./work-log-tool-names.ts";
 
-const workLogResultSourcesOf = (toolName: string): ResultSources => ({
-  toolName,
+const workLogResultSourcesOf = (callKey: string): ResultSources => ({
+  callKey,
   sourcesOf: (_input, output) =>
     Option.match(sourcesOfWorkLogOutput(output), {
       onNone: () => [],
@@ -19,6 +19,6 @@ const workLogResultSourcesOf = (toolName: string): ResultSources => ({
 });
 
 export const workLogResultSources: readonly ResultSources[] = [
-  workLogResultSourcesOf(workLogToolName),
-  workLogResultSourcesOf(readWorkLogToolName),
+  workLogResultSourcesOf(workLogOperationKey("list")),
+  workLogResultSourcesOf(workLogOperationKey("read")),
 ];

@@ -1,10 +1,11 @@
 import { Option, Predicate } from "effect";
 
 import { runBrowserTaskToolName } from "../browser-task/browser-task-names.ts";
-import { readFileToolName } from "../file/file-tool-names.ts";
+import { filesOperationKey } from "../file/file-tool-names.ts";
 import { webJobTextIn } from "../file/web-job-text.ts";
 import { readPageToolName } from "../page-read/page-read-names.ts";
 import { pageAddressOf } from "../page-read/page-url.ts";
+import { callKeyOf } from "../run-tools/call-names.ts";
 import { searchWebToolName } from "../web-search/web-search-names.ts";
 import type { ToolResultOfTurn } from "./source-connections.ts";
 
@@ -43,8 +44,8 @@ export const urlsInText = (text: string): readonly string[] =>
 export const foundUrlsOfResults = (
   results: readonly ToolResultOfTurn[]
 ): readonly string[] =>
-  results.flatMap(({ toolName, output }) => {
-    if (toolName === readFileToolName) {
+  results.flatMap(({ toolName, input, output }) => {
+    if (callKeyOf({ toolName, input }) === filesOperationKey("read")) {
       return Option.match(webJobTextIn(output), {
         onNone: () => [],
         onSome: ({ links }) => urlsInText(links),
