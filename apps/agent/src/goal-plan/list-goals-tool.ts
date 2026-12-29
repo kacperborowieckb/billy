@@ -20,13 +20,11 @@ import type { WorkLogEntryKind } from "../work-log/work-log-values.ts";
 import type { WorkLog } from "../work-log/work-log.ts";
 import type { GoalPlan } from "./goal-plan.ts";
 import type { GoalPlans } from "./goal-plans.ts";
-import { goalsToolName } from "./goals-tool-names.ts";
+import { goalsToolName, noPlannedJobText } from "./goals-tool-names.ts";
 import { listedPlanOf } from "./listed-plan.ts";
 
 export const goalsNotReadMessage =
   "The goals could not be read. Tell the Owner that you could not look at them.";
-
-export const noPlannedJobText = "none";
 
 export const listedGoalsGuide = `Tell learned, lastLooks, and the time, reason, and state of a Planned Job as facts from code, and guess no other reason. help is what you prepared and told the Owner with no answer yet: when the Owner asks for it in words, write its result. When a step says that its text is not shown, read it with ${workLogWith("list")} and the goalPlanId as subjectId.`;
 

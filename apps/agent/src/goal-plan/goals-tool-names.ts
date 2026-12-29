@@ -2,6 +2,8 @@ import { operationKeyOf, operationText } from "../run-tools/operation-names.ts";
 
 export const goalsToolName = "goals";
 
+export const noPlannedJobText = "none";
+
 export const goalPlanChangeOps = [
   "start",
   "change",

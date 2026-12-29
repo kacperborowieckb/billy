@@ -1,7 +1,9 @@
 import { DateTime, Option, Schema } from "effect";
 
-import { goalsToolName } from "../src/goal-plan/goals-tool-names.ts";
-import { noPlannedJobText } from "../src/goal-plan/list-goals-tool.ts";
+import {
+  goalsToolName,
+  noPlannedJobText,
+} from "../src/goal-plan/goals-tool-names.ts";
 import { planningMarker } from "../src/planned-job/planning-instructions.ts";
 import { PlanningRequestSchema } from "../src/planned-job/planning-request-schema.ts";
 import type { ChatCompletionBodySchema } from "./fake-completion.ts";

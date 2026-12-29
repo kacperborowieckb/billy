@@ -4,8 +4,10 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { fakeCalendarTools } from "../control/mcp-flow/fake-calendar-tools.ts";
 import { answerCalendarTool } from "../control/mcp-flow/fake-calendar.ts";
 import { loadToolsToolName } from "../src/deferred-tools/load-tools-names.ts";
-import { goalsToolName } from "../src/goal-plan/goals-tool-names.ts";
-import { noPlannedJobText } from "../src/goal-plan/list-goals-tool.ts";
+import {
+  goalsToolName,
+  noPlannedJobText,
+} from "../src/goal-plan/goals-tool-names.ts";
 import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { reasonOfOwnerTask } from "../src/planned-job/planned-jobs-tool.ts";
 import { searchWebToolName } from "../src/web-search/web-search-names.ts";

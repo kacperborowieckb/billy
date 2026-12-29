@@ -14,6 +14,8 @@ The mark **(chosen in this record)** shows a rule that the spec does not say.
 
 The current rules are in [Goals](../areas/goals.md) and in [Schedules and proactivity](../areas/schedules-and-proactivity.md#budgets).
 
+[0177](0177-one-tool-for-each-object-with-operations.md) changes the tool: `goals` takes the place of `goal_plan`.
+
 ## Decision
 
 ### 1. The Goal Plan
