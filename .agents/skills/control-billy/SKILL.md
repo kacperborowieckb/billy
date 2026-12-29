@@ -17,6 +17,16 @@ description: How to observe a change in the running Billy agent. Use when you pr
 - **Send a file with `attach: <path>`.** A `--message "attach: <path>|<caption>"` reaches the agent as a Telegram file message, so a change of File intake needs no new harness. Ask about it later with `file: <words>`.
 - **Prove the Mobile Channel through the device socket.** `request` drives Telegram only. For a change that the app sees, run `pnpm control device chat`: it pairs a Device, sends the texts over the device socket as the app does, and prints the answer from the Display transcript. Add `--approve` for an Approval press and `--send-twice` for a resend with one client message id. With `--url` and `--owner` it uses a running Instance; a local `pnpm control dev` is one with fakes, so it costs nothing. A Channel function belongs in the Channel contract suite (`test/channel-contract.test.ts`), so prove that both adapters pass it.
 - **Routes change the map.** After a route change, run `pnpm control map` and commit the Feature Map; `pnpm verify` fails on drift.
-- **Production stays the owner's.** `owner add --url`, `claim link --url`, `invite add --url`, `invite cancel --url`, `invite remove --url`, or `invite undo-removal --url` with a deployed Instance, `eval`, and `request --remote-browser` (it spends Browser Run time on the account of `wrangler login`) are protected actions ([decision 0037](../../../docs/decisions/0037-agent-merge-and-automations.md)).
+- **Production stays the repository owner's.** Some control commands are protected actions ([decision 0037](../../../docs/decisions/0037-agent-merge-and-automations.md)). Before you run one, get explicit approval from the repository owner for that command. A command is protected when it does one of these:
+  - It changes a deployed Instance or the Cloudflare account.
+  - It makes a destructive data change.
+  - It spends money, for example with a real model or Browser Run.
+  - It sends an external message.
+
+  To find if a command is protected, read its row in the [command table](../../../docs/verification/agent.md#control-cli). The Network column names the services that it contacts. Look for changes and costs in both columns. Reason: a list of commands goes out of date when a command is added, but the rule does not. These are examples, not a full list:
+  - `setup`, `setup-proof`, and `delete` change the Cloudflare account.
+  - `eval`, `review-set`, `lab --real-model`, and `browser look-up` call the real model.
+  - `request --remote-browser` spends Browser Run time.
+  - `owner add`, `claim link`, `invite add`, and `cost-limit --window --limit` change a deployed Instance when `--url` is set to it.
 
 Example: `pnpm control request --message "keep: buy a gift for Ana before Friday" --contains "Kept note"`.
