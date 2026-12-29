@@ -17,7 +17,8 @@ A **helper model call** is a model call that is not a step of a chat Turn, a Job
 5. **Each Forget removes the content of all helper calls.** Their input is text with short aliases, or a text that a model wrote, so no id shows which call had the forgotten fact. The run stays, with the mark `removed_by_forget`. The rows of a forgotten Turn are deleted. A call that runs during a Forget keeps no content.
 6. **The bytes of a file or a picture are not kept.** A text with the type, the size, and the hash is in their place, and the Lab shows the mark `file_left_out`.
 7. **A Browser Task keeps no goal, no address, no page text, and no typed value**, as [0111](0111-page-read-and-found-url.md) and the [rules of the browser](../areas/browser.md) say for each record. The Lab shows the fixed text of the request with the mark `redacted`.
-8. **The other rules of the Trace stay.** Secrets and Contact Details become a mark before the write, and the retention step deletes the rows after the same period.
+8. **The Trace keeps the output limit of a call, and if its messages are read only one time.** So a [try](0175-a-try-runs-no-tool.md) sends them too.
+9. **The other rules of the Trace stay.** Secrets and Contact Details become a mark before the write, and the retention step deletes the rows after the same period.
 
 ## Rejected options
 
