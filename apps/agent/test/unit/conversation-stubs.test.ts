@@ -19,6 +19,7 @@ import { testMcpCatalogEntry } from "../../src/mcp/mcp-test-catalog.ts";
 import { markUntrustedContent } from "../../src/notes/note.ts";
 import type { TrustLevel } from "../../src/notes/note.ts";
 import { untrustedContentStub } from "../../src/personal-agent/conversation-stubs.ts";
+import { removedInputStubTextOf } from "../../src/personal-agent/removed-input-stubs.ts";
 import { replied, storedFormOf } from "../../src/personal-agent/stored-turn.ts";
 import { holdsOnlyStubs } from "../../src/personal-agent/stub-reply.ts";
 import {
@@ -581,6 +582,8 @@ describe("A reply that holds only Stubs", () => {
     "[Brief, Mon 08:00] sent to the Owner. Text removed from the history\n(read: Notion)",
     '{ "removed": "[Input removed from the history]" }',
     '```json\n{ "removed": "[Input removed from the history]" }\n```',
+    removedInputStubTextOf({}),
+    removedInputStubTextOf({ limit: 3, noteIds: ["a", "b"] }),
     `~~~text\n${earlierReplyStub}\n~~~`,
   ])("is %s", (text) => {
     expect(holdsOnlyStubs(text)).toBe(true);

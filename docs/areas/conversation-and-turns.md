@@ -304,6 +304,7 @@ A planned miss is a cache miss of step 1 that code knows the reason for: `no_ear
 - A Stub is one line in square brackets that code writes. It names the tool, the status (done, failed, timed out, no result, or waits for Approval with its id), counts, Note ids, and the Trace of its Turn by the Turn Event id. It holds no text from the content.
 - A failed call, a timed-out call, and a call with no result have an error result type.
 - **MCP Stubs.** For `call_mcp_tool` and `find_mcp_tools`, the Stub names the catalog id of the Connection and the catalog name of the tool. Code reads them from the input of the call and finds them in the MCP Catalog. A name that the Catalog does not list is left out. The ordered result ids follow the id shape rule of [mcp-connections.md](mcp-connections.md).
+- **Removed inputs.** The request shows a call whose input lost a value with an empty input, and a Stub in its result gives the values that code kept. Code makes this form from the stored rows for each request, always with the same bytes. The rule is in [approvals-and-trust.md](approvals-and-trust.md#input).
 - **Call again.** The Stub and the system text tell the model to call a tool that reads the data by itself, not to ask the Owner for data that a tool can read, and never to repeat a change, because a Stub also stands for a change that is done.
 - The Trace holds the full inputs and results for the retention period. After that, only the Journal Entries of the Turn stay.
 
