@@ -20,7 +20,7 @@ import type { JobTrust } from "../../src/background-job/job-trust.ts";
 import { runBrowserTaskToolName } from "../../src/browser-task/browser-task-names.ts";
 import { runScriptToolName } from "../../src/code-mode/script-api.ts";
 import { markUntrustedFileText } from "../../src/file/file-text.ts";
-import { readFileToolName } from "../../src/file/file-tool-names.ts";
+import { filesToolName } from "../../src/file/file-tool-names.ts";
 import { testMcpCatalogId } from "../../src/mcp/mcp-test-catalog.ts";
 import {
   callMcpToolToolName,
@@ -32,6 +32,7 @@ import { notesToolName } from "../../src/notes/notes-tool-names.ts";
 import { readPageToolName } from "../../src/page-read/page-read-names.ts";
 import type { OwnerMessageEvent } from "../../src/personal-agent/inbox.ts";
 import { searchWebToolName } from "../../src/web-search/web-search-names.ts";
+import { workLogToolName } from "../../src/work-log/work-log-tool-names.ts";
 
 const siteUrl = "https://flats.test/list";
 const goal = `Find a flat on ${siteUrl}`;
@@ -153,18 +154,42 @@ const resultOf = (toolName: string, output: unknown, input: unknown = {}) => ({
   output,
 });
 
+const workLogPage = (mayHoldPrivateText: boolean) => ({
+  entries: outsideText,
+  sourceConnections: ["web-search"],
+  ownAccountsRead: [],
+  mayHoldPrivateText,
+  knowsPrivateText: mayHoldPrivateText,
+});
+
 const publicReads = {
   "a web search": resultOf(searchWebToolName, { results: outsideText }),
   "a page": resultOf(readPageToolName, { text: outsideText }, { url: siteUrl }),
   "an earlier look-up": resultOf(runBrowserTaskToolName, { text: outsideText }),
-  "a File of the Owner": resultOf(readFileToolName, { text: outsideFileText }),
+  "a File of the Owner": resultOf(
+    filesToolName,
+    { text: outsideFileText },
+    { op: "read" }
+  ),
+  "pages of a File of the Owner": resultOf(
+    filesToolName,
+    { text: outsideFileText },
+    { op: "read_pages" }
+  ),
+  ...Object.fromEntries(
+    (["list", "read"] as const).map((op) => [
+      `op ${op} of a Work Log with no private text`,
+      resultOf(workLogToolName, workLogPage(false), { op }),
+    ])
+  ),
   "the File of a job that read outside text only from the web": resultOf(
-    readFileToolName,
+    filesToolName,
     {
       madeByJob: true,
       webJob: { sources: ["web-search"], links: siteUrl },
       text: outsideText,
-    }
+    },
+    { op: "read" }
   ),
   "a Script that read only the web": resultOf(runScriptToolName, {
     values: outsideText,
@@ -200,10 +225,27 @@ const privateReads = {
     op: "open_loops",
     openLoops: [outsideText],
   }),
-  "a File that a job made": resultOf(readFileToolName, {
-    madeByJob: true,
-    text: outsideFileText,
-  }),
+  "a File that a job made": resultOf(
+    filesToolName,
+    { madeByJob: true, text: outsideFileText },
+    { op: "read" }
+  ),
+  "pages of a File that a job made": resultOf(
+    filesToolName,
+    { madeByJob: true, text: outsideFileText },
+    { op: "read_pages" }
+  ),
+  "a found File with outside text": resultOf(
+    filesToolName,
+    { files: [outsideText] },
+    { op: "find" }
+  ),
+  ...Object.fromEntries(
+    (["list", "read"] as const).map((op) => [
+      `op ${op} of a Work Log that can hold private text`,
+      resultOf(workLogToolName, workLogPage(true), { op }),
+    ])
+  ),
   "a Script over stored outside text": resultOf(runScriptToolName, {
     readStoredOutsideText: true,
     values: outsideText,

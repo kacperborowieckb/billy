@@ -7,14 +7,11 @@ import { endedWithInvalidCallOutput } from "../src/background-job/run-job-turn.t
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { runBrowserTaskToolName } from "../src/browser-task/browser-task-names.ts";
 import { loadToolsToolName } from "../src/deferred-tools/load-tools-names.ts";
-import { readFileToolName } from "../src/file/file-tool-names.ts";
+import { filesToolName } from "../src/file/file-tool-names.ts";
 import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { undoReceiptItemToolName } from "../src/receipt/undo-output.ts";
-import { correctionNeedsOwnerWordsMessage } from "../src/work-log/work-log-chat-tool.ts";
-import {
-  logWorkToolName,
-  workLogToolName,
-} from "../src/work-log/work-log-values.ts";
+import { correctionNeedsOwnerWordsMessage } from "../src/work-log/work-log-chat-tools.ts";
+import { workLogToolName } from "../src/work-log/work-log-tool-names.ts";
 import type { WorkLogSubject } from "../src/work-log/work-log-values.ts";
 import { WorkLog } from "../src/work-log/work-log.ts";
 import {
@@ -102,8 +99,8 @@ const pageForOwnerText = async (ownerId: string) =>
   );
 
 const invalidLog = {
-  callTool: logWorkToolName,
-  input: { entries: "Flat A for 2800 zł" },
+  callTool: workLogToolName,
+  input: { op: "add", entries: "Flat A for 2800 zł" },
 };
 
 const failedJobCallsOf = async (ownerId: string) => {
@@ -165,7 +162,7 @@ describe("The Work Log of a Scheduled Task", slow, () => {
     expect(start).toContain("Flat A for 2800 zł");
     expect(start).toContain("the run sent a message");
     expect(start).toContain("I found flat A.");
-    const logged = toolOutputOf(logWorkToolName);
+    const logged = toolOutputOf(workLogToolName);
     expect(logged.indexOf('"finding":"seen"')).toBeGreaterThan(0);
     expect(logged.indexOf('"finding":"new"')).toBeGreaterThan(
       logged.indexOf('"finding":"seen"')
@@ -228,7 +225,7 @@ describe("The Work Log of a Scheduled Task", slow, () => {
     expect(written.map((entry) => entry.knows_private_text)).toEqual([0, 0]);
   });
 
-  it("keeps the Finding when the job ends in the same step as an invalid log_work and then corrects it", async () => {
+  it("keeps the Finding when the job ends in the same step as an invalid add to the Work Log and then corrects it", async () => {
     const ownerId = await ownerWhoWrote(1_161_001);
     scriptModel([handsOver]);
     scriptJobModel([
@@ -253,7 +250,7 @@ describe("The Work Log of a Scheduled Task", slow, () => {
     );
   });
 
-  it("does not go to the next step when keep_working comes with an invalid log_work", async () => {
+  it("does not go to the next step when keep_working comes with an invalid add to the Work Log", async () => {
     const ownerId = await ownerWhoWrote(1_161_002);
     scriptModel([handsOver]);
     scriptJobModel([
@@ -278,7 +275,10 @@ describe("The Work Log of a Scheduled Task", slow, () => {
     scriptJobModel([
       {
         callTogether: [
-          { callTool: readFileToolName, input: { fileId: "no-such-file" } },
+          {
+            callTool: filesToolName,
+            input: { op: "read", fileId: "no-such-file" },
+          },
           finishJob("Flat A is free."),
         ],
       },
@@ -288,7 +288,7 @@ describe("The Work Log of a Scheduled Task", slow, () => {
 
     await waitFor(() => expect(sentTexts()).toEqual(["Flat A is free."]));
     expect(fakeJobModel.doGenerateCalls).toHaveLength(1);
-    expect(await failedJobCallsOf(ownerId)).toEqual([readFileToolName]);
+    expect(await failedJobCallsOf(ownerId)).toEqual([filesToolName]);
   });
 
   it("still sends the result when each call up to the step limit is invalid", async () => {

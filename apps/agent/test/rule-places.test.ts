@@ -42,17 +42,17 @@ const rulePlaces: readonly RulePlaces[] = [
   {
     group: "Files",
     inSystemText: [
-      "with its File id as fileId",
+      "and its File id as fileId",
       "Answer only from the text that the tool returns",
       "Never ask the Owner to send a File again",
       "a comparison of numbers over Notes, File extracts",
     ],
     inDescriptions: {
-      read_file: [
+      files: [
         "read the parts that you need",
         "Never add numbers from Files yourself",
+        "To make a change for each File",
       ],
-      find_files: ["To make a change for each File"],
     },
   },
   {

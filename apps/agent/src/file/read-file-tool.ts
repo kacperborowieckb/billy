@@ -6,8 +6,9 @@ import { markUntrustedContent } from "../notes/note.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import { filePartsOf } from "./file-parts.ts";
 import { markUntrustedFileText } from "./file-text.ts";
-import { findFilesToolName, readFileToolName } from "./file-tool-names.ts";
+import { filesToolName, filesWith } from "./file-tool-names.ts";
 import type { FileToolServices } from "./file-tool-services.ts";
+import { fileIdField, fileOpField } from "./files-input-fields.ts";
 import type { StoredFile } from "./files.ts";
 import { foundFile } from "./found-file.ts";
 import { webJobText } from "./web-job-text.ts";
@@ -16,15 +17,11 @@ import type { WebJob } from "./web-job-text.ts";
 export const fileNotReadMessage =
   "The File could not be read. Tell the Owner that you could not look in their file.";
 
-export const unknownFileMessage = `There is no File with this id. Use an id that ${findFilesToolName} returned.`;
+export const unknownFileMessage = `There is no File with this id. Use an id that ${filesWith("find")} returned.`;
 
 const ReadFileInput = Schema.Struct({
-  fileId: Schema.String.pipe(
-    Schema.check(Schema.isPattern(/\S/u)),
-    Schema.annotate({
-      description: `The File id, from the message that brought the File or from ${findFilesToolName}.`,
-    })
-  ),
+  op: fileOpField("read"),
+  fileId: fileIdField,
   part: Schema.optionalKey(
     Schema.Int.pipe(
       Schema.check(Schema.isGreaterThanOrEqualTo(1)),
@@ -66,12 +63,9 @@ export const readFileTool = (
   recordedTool(
     { eventId, progress, redactor },
     {
-      name: readFileToolName,
-      ability: {
-        group: "Files",
-        hint: "Read the text that code read from a File.",
-      },
-      description: `Read the text that code read from one File of the Owner at intake. A short text comes at once. For a long text, the first call returns the number of parts and no text, and each later call returns the part that you ask for: read the parts that you need. A File with no text says why in extractState. Never add numbers from Files yourself.`,
+      name: filesToolName,
+      description:
+        "{fileId, part?}: the text that code read from one File. For a long text, the first call gives the number of parts and no text: then read the parts that you need. Never add numbers from Files yourself.",
       inputSchema: ReadFileInput,
       callClass: "Read",
       failureMessage: fileNotReadMessage,

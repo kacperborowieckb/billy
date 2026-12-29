@@ -1,4 +1,4 @@
-import { readFileToolName } from "../file/file-tool-names.ts";
+import { filesWith } from "../file/file-tool-names.ts";
 import {
   changesBeforeMessage,
   changesNotNamedIn,
@@ -13,10 +13,10 @@ import type { UntoldJobChanges } from "./untold-job-changes.ts";
 export type JobMessageRow = typeof backgroundJobMessages.$inferSelect;
 
 const resultFileLineOf = (fileId: string) =>
-  `[The full result is the File ${fileId}. Read it with ${readFileToolName}.]`;
+  `[The full result is the File ${fileId}. Read it with ${filesWith("read")}.]`;
 
 export const untrustedResultStubOf = (fileId: string) =>
-  `[Result of a Background Job that read Untrusted Content, removed from the history. The full result is the File ${fileId}. When the Owner wants work on it, such as a comparison or more facts, call ${startBackgroundJobToolName}: the job gets this File. Read it with ${readFileToolName} when they only ask what it says.]`;
+  `[Result of a Background Job that read Untrusted Content, removed from the history. The full result is the File ${fileId}. When the Owner wants work on it, such as a comparison or more facts, call ${startBackgroundJobToolName}: the job gets this File. Read it with ${filesWith("read")} when they only ask what it says.]`;
 
 const writeBackBodyOf = ({ text, trustLevel, fileId }: JobMessageRow) => {
   if (fileId === null) {

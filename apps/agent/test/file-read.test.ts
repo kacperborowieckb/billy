@@ -1,10 +1,7 @@
 import { env, runInDurableObject } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import {
-  findFilesToolName,
-  readFileToolName,
-} from "../src/file/file-tool-names.ts";
+import { filesToolName } from "../src/file/file-tool-names.ts";
 import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
@@ -96,7 +93,7 @@ describe(
       await sendPdf(userId, "Notice period: 3 months");
       const fileId = await fileIdOf(ownerId);
       scriptModel([
-        { callTool: readFileToolName, input: { fileId } },
+        { callTool: filesToolName, input: { op: "read", fileId } },
         { callTool: notesToolName, input: { op: "add", text: "3 months" } },
         { say: "Three months" },
       ]);
@@ -132,15 +129,15 @@ describe(
 
       const fileId = await fileIdOf(ownerId);
       scriptModel([
-        { callTool: readFileToolName, input: { fileId } },
+        { callTool: filesToolName, input: { op: "read", fileId } },
         { say: "Long" },
       ]);
       await say(userId, "read my file", fakeTelegram.sent.length);
-      expect(resultOf(readFileToolName)).toMatchObject({ partCount: 2 });
-      expect(resultOf(readFileToolName)).not.toHaveProperty("text");
+      expect(resultOf(filesToolName)).toMatchObject({ partCount: 2 });
+      expect(resultOf(filesToolName)).not.toHaveProperty("text");
 
       scriptModel([
-        { callTool: readFileToolName, input: { fileId, part: 2 } },
+        { callTool: filesToolName, input: { op: "read", fileId, part: 2 } },
         { say: "The end" },
       ]);
       await say(userId, "and the end?", fakeTelegram.sent.length);
@@ -160,11 +157,14 @@ describe(
       const userId = 9610 + (nextUpdateId % 1000);
       await addOwner(userId);
       await sendPdf(userId, "Notice period: 3 months");
-      scriptModel([{ callTool: findFilesToolName, input }, { say: "Done" }]);
+      scriptModel([
+        { callTool: filesToolName, input: { op: "find", ...input } },
+        { say: "Done" },
+      ]);
 
       await say(userId, "find it", fakeTelegram.sent.length);
 
-      const { files } = resultOf(findFilesToolName);
+      const { files } = resultOf(filesToolName);
       expect(files).toHaveLength(count);
     });
 
@@ -176,13 +176,16 @@ describe(
       await sendPdf(userId, "Projekt Falcon: pierwsze spotkanie");
       await sendPdf(userId, "Lista zakupów");
       scriptModel([
-        { callTool: findFilesToolName, input: { query: "projekt Falcon" } },
+        {
+          callTool: filesToolName,
+          input: { op: "find", query: "projekt Falcon" },
+        },
         { say: "Done" },
       ]);
 
       await say(userId, "find it", fakeTelegram.sent.length);
 
-      const { files } = resultOf(findFilesToolName);
+      const { files } = resultOf(filesToolName);
       expect(files).toHaveLength(2);
       expect(files[1]).toMatchObject({ fileId: otherEnding });
     });

@@ -1,10 +1,4 @@
 import { runScriptToolName } from "../code-mode/script-api.ts";
-import {
-  findFilesToolName,
-  readFileToolName,
-} from "../file/file-tool-names.ts";
-import { findFilesTool } from "../file/find-files-tool.ts";
-import { readFileTool } from "../file/read-file-tool.ts";
 import { ownerWordsOfTurn } from "../personal-agent/burst.ts";
 import { runScriptToolOf } from "../personal-agent/run-script-tool-of.ts";
 import {
@@ -32,34 +26,8 @@ import {
   setScheduleTool,
   setScheduleToolName,
 } from "../schedule/set-schedule-tool.ts";
-import {
-  fileServicesOf,
-  routineServicesOf,
-  scheduleServicesOf,
-} from "./run-services.ts";
+import { routineServicesOf, scheduleServicesOf } from "./run-services.ts";
 import type { ToolDeclaration } from "./tool-declaration.ts";
-
-export const fileTools: readonly ToolDeclaration[] = [
-  {
-    name: findFilesToolName,
-    facts: { reads: ["files"], changes: [] },
-    offerable: true,
-    make: (run) => findFilesTool(fileServicesOf(run), run.eventId),
-  },
-  {
-    name: readFileToolName,
-    facts: { reads: ["files"], changes: [] },
-    offerable: true,
-    make: (run) =>
-      readFileTool(
-        {
-          ...fileServicesOf(run),
-          backgroundJobs: run.services.backgroundJobs,
-        },
-        run.eventId
-      ),
-  },
-];
 
 export const scheduleTools: readonly ToolDeclaration[] = [
   {

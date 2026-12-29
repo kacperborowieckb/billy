@@ -202,14 +202,14 @@ A copy is a File with the values and the times of one moment, and it never chang
 - A copy of a page from research shows the date of the result, because no read replaces it. A job makes no copy: it makes the page, and the Owner shares it from there.
 - A page with no table gives no CSV. At the reached Owner Cost Limit there is no copy. The reason goes to the Owner in one line.
 - A copy is light, shows the full date at its foot, and has no controls. Only links of the data work in a PDF.
-- The File has the origin `billy_page`, the Trust Level of the page and its values, and the name `<page> <day>`. `find_files` offers it.
+- The File has the origin `billy_page`, the Trust Level of the page and its values, and the name `<page> <day>`. `files` op `find` offers it.
 - The browser time is a Usage row with the task `page_picture`. No model runs.
 
 ## Versions and files
 
 - `billy_pages` holds the page and the number of its current version. `billy_page_versions` holds the name, the locale, the layout, and the sources of each version. `billy_page_values` holds the last value of each source of each version.
 - A change writes a new version and sets the current number. An undo sets the number back and marks the undone version (`undone_at`). `last_version` is the highest number that was ever used.
-- `billy_page_files` links a File to a version with a purpose and the ids of the records in it. The purposes are `card`, `not_shown`, `copy`, and `unfinished`. Only a File with the purpose `copy` shows in `find_files`. An Update changes only which card is the current one, and no copy.
+- `billy_page_files` links a File to a version with a purpose and the ids of the records in it. The purposes are `card`, `not_shown`, `copy`, and `unfinished`. Only a File with the purpose `copy` shows in `files` op `find`. An Update changes only which card is the current one, and no copy.
 - `keepFile` (`page-files.ts`) writes the row and its link with the purpose `unfinished`, then the bytes, then the real purpose. When the write fails, it deletes the object, the link, and the row. A Forget during the write finds the link, and then the copy is not sent.
 
 ## Forget

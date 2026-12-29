@@ -10,6 +10,7 @@ import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { withDeferredTools } from "../src/deferred-tools/deferred-tools.ts";
 import { loadToolsToolName } from "../src/deferred-tools/load-tools-names.ts";
 import { toolsToLoad } from "../src/deferred-tools/tools-to-load.ts";
+import { filesToolName, filesWith } from "../src/file/file-tool-names.ts";
 import { forgetPreviewToolName } from "../src/forget/forget-preview-tool.ts";
 import type { AgentTools } from "../src/model-gateway/agent-tool.ts";
 import { estimatedTokensOf } from "../src/model-gateway/estimated-tokens.ts";
@@ -27,7 +28,7 @@ import {
   settingsToolName,
 } from "../src/settings/settings-names.ts";
 import { triggerToolName } from "../src/trigger/trigger-values.ts";
-import { workLogToolName } from "../src/work-log/work-log-values.ts";
+import { workLogToolName } from "../src/work-log/work-log-tool-names.ts";
 import { everyToolSet } from "./every-tool-set.ts";
 import {
   fakeModel,
@@ -243,6 +244,16 @@ describe("The Deferred tools of the main Conversation", () => {
     );
   });
 
+  it("have the required input of a read of files named in the system text with its op, because the model can call it with no load", async () => {
+    const read = offered[filesToolName]?.joined?.operations["read"];
+    const schema = await read?.inputJsonSchema();
+
+    expect(schema?.required).toStrictEqual(["op", "fileId"]);
+    expect(mainSystemText()).toContain(
+      `call ${filesWith("read")} and its File id as fileId`
+    );
+  });
+
   it("have each input of forget_preview named in the Forget rule, because the model can call it with no load", async () => {
     const schema = await offered[forgetPreviewToolName]?.inputJsonSchema();
 
@@ -286,7 +297,6 @@ describe("The Deferred tools of the main Conversation", () => {
   });
 
   it.each([
-    { tool: "read_file", named: "with its File id as fileId" },
     {
       tool: "undo_receipt_item",
       named:

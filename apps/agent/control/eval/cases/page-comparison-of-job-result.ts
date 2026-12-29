@@ -14,7 +14,12 @@ export default {
   ],
   checks: [
     { check: "tool_calls", tool: "start_background_job", min: 2, max: 2 },
-    { check: "tool_calls", tool: "read_file", min: 1 },
+    {
+      check: "tool_calls",
+      tool: "files",
+      inputIncludes: ['"op":"read"'],
+      min: 1,
+    },
     { check: "page_count", min: 1, max: 2 },
     {
       check: "page_shows",

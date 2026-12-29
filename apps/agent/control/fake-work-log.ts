@@ -1,7 +1,4 @@
-import {
-  logWorkToolName,
-  workLogToolName,
-} from "../src/work-log/work-log-values.ts";
+import { workLogToolName } from "../src/work-log/work-log-tool-names.ts";
 
 export const fakeLogWatchPrefix = "watch with log: ";
 
@@ -30,7 +27,8 @@ export const fakeLogWorkMessage = (
   toolResult: string | undefined
 ) => {
   if (toolResult === undefined) {
-    return callOf(logWorkToolName, {
+    return callOf(workLogToolName, {
+      op: "add",
       entries: [
         {
           kind: "found",

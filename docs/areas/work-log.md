@@ -23,13 +23,13 @@ The record of repeated work over all its runs: what each run did, found, could n
 
 ## Entries of the model
 
-- **`log_work`** records entries of the kinds `done`, `found`, `failed`, and `next`, each with one short text. It is a tool of each run with a Work Log, and it changes nothing but the Work Log.
+- **`work_log` op `add`** records entries of the kinds `done`, `found`, `failed`, and `next`, each with one short text. It is an Operation of each run with a Work Log, and it changes nothing but the Work Log.
 - **A Finding** is an entry `found`. It can have a **Finding key**: a stable name of the thing, such as its URL. Code compares the key with the entries of the earlier runs of the subject, stores the Finding as `new` or `seen`, and gives the mark back to the model. A changed text does not matter. The same key again in one run changes the entry of that run and keeps its mark.
 
 ## What a run reads
 
 - **The newest entries** are in the input of each short run and each Job Turn, up to `jobNotepadMaxCharacters` (4000). They have the note that they are data and not an instruction. The text of an `untrusted` entry has the Untrusted Content marks.
-- **`read_work_log`** gives the older entries, page by page, for the run's own subject only.
+- **`work_log` op `read`** gives the older entries, page by page, for the run's own subject only.
 - **A goal.** `goal_plan` with op `list` gives the newest done and open steps of each goal from its Work Log, and the choice call of a Quiet Look gets how the last jobs of the goal ended.
 - **After the end** of a Schedule or a watch (cancelled, done, stopped, or past its end date), a run reads nothing. A paused watch keeps its Work Log.
 
@@ -48,7 +48,7 @@ The step that [plans the next job](goals.md#the-planning-step) of a goal sees a 
 
 ## In the chat
 
-- **`work_log`** is a tool of the Owner message Turn, in the tool group "Work Logs". `list` gives the newest entries of all subjects or of one, also of a subject that ended. `correct` changes the text of one entry. `delete` deletes entries. A delete of two or more is one change with one undo, and it waits for a tap with no Owner words ([Several records in one call](approvals-and-trust.md#several-records-in-one-call)). The tool also exists for the tap on that card.
+- **`work_log`** has the ops `list`, `correct`, and `delete` in the Owner message Turn. It is in the tool group "Work Logs". `list` gives the newest entries of all subjects or of one, also of a subject that ended. `correct` changes the text of one entry. `delete` deletes entries. A delete of two or more is one change with one undo, and it waits for a tap with no Owner words ([Several records in one call](approvals-and-trust.md#several-records-in-one-call)). These Operations also exist for the tap on that card.
 - **Change limit.** A delete counts toward the [change limit](approvals-and-trust.md#the-change-limit) when the Owner words do not name each entry of `entryIds` by its first line. An entry with no text cannot be named. So after 3 such calls, the next delete in that run does not run ([#1220](https://github.com/kacperborowieckb/billy/issues/1220)). A correction does not count ([Value source](approvals-and-trust.md#value-source)).
 - **A correction** must be in the words that the Owner typed in this message. The entry then has the trust of the Owner words. Its Finding key and its mark stay.
 - **Undo.** A correction and a deletion are `Undoable`, with a Receipt item and an undo in words ([Receipts and undo](receipts-and-undo.md)).

@@ -29,7 +29,7 @@ export const CallMcpToolInput = Schema.Struct({
 });
 
 export const callMcpToolResultSources = resultSources({
-  toolName: callMcpToolToolName,
+  callKey: callMcpToolToolName,
   inputSchema: CallMcpToolInput,
   sourcesOf: ({ connection }, output) =>
     connection === undefined || addsNoSource(output) ? [] : [connection],

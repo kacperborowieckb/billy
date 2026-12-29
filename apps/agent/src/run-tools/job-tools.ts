@@ -15,10 +15,6 @@ import { messageBackgroundJobTool } from "../background-job/message-background-j
 import { refusalWithoutNewResult } from "../background-job/pages-of-job.ts";
 import { readApprovedResultToolName } from "../background-job/read-approved-result-tool-name.ts";
 import { readApprovedResultTool } from "../background-job/read-approved-result-tool.ts";
-import {
-  saveJobFileTool,
-  saveJobFileToolName,
-} from "../background-job/save-job-file-tool.ts";
 import { sendPicturesToolName } from "../background-job/send-pictures-tool-name.ts";
 import { sendPicturesTool } from "../background-job/send-pictures-tool.ts";
 import { showCurrentScreenToolName } from "../background-job/show-current-screen-tool-name.ts";
@@ -36,10 +32,6 @@ import { refusalWhileFormWaits } from "../background-job/waits-for-form.ts";
 import { refusalOfFirstFinishBeforeNewForm } from "../background-job/words-without-form.ts";
 import { runBrowserTaskToolName } from "../browser-task/browser-task-names.ts";
 import { browserTaskTool } from "../browser-task/browser-task-tool.ts";
-import {
-  readFilePagesTool,
-  readFilePagesToolName,
-} from "../file/read-file-pages-tool.ts";
 import { completeFormDetailsTool } from "../form-send/complete-form-details-tool.ts";
 import {
   completeFormDetailsToolName,
@@ -53,7 +45,7 @@ import {
   startPartToolName,
 } from "../job-part/part-values.ts";
 import { startPartTool } from "../job-part/start-part-tool.ts";
-import { ownerTimeZoneOf } from "./run-services.ts";
+import { ownerTimeZoneOf, reachedCostLimitOf } from "./run-services.ts";
 import {
   goalFinishOf,
   jobStepOf,
@@ -80,9 +72,6 @@ export const offerFormOf = (run: ToolRun, cards?: CardServices) =>
     jobStepOf(run),
     cards
   );
-
-const reachedCostLimitOf = ({ services: { scriptRuns, behavior } }: ToolRun) =>
-  Effect.map(scriptRuns.reachedCostLimitOf(behavior), Option.isSome);
 
 export const jobControlTools: readonly ToolDeclaration[] = [
   {
@@ -168,42 +157,6 @@ export const jobControlTools: readonly ToolDeclaration[] = [
 ];
 
 export const longWorkTools: readonly ToolDeclaration[] = [
-  {
-    name: readFilePagesToolName,
-    facts: { reads: ["files"], changes: [], takesMinutes: true },
-    make: (run) => {
-      const { services } = run;
-      const { extractor, recordExtractUsage } = jobWorkOf(run).services;
-      return readFilePagesTool(
-        {
-          ...services,
-          extractor,
-          recordExtractUsage,
-          reachedCostLimit: reachedCostLimitOf(run),
-        },
-        run.eventId
-      );
-    },
-  },
-  {
-    name: saveJobFileToolName,
-    facts: { reads: [], changes: ["job files"], steps: "Background Job" },
-    make: (run) => {
-      const { services, eventId } = run;
-      const { jobId, trustLevel } = jobWorkOf(run).scope;
-      return saveJobFileTool(
-        {
-          files: services.files,
-          jobId,
-          trustLevel,
-          maxCharacters: services.behavior.jobFileMaxCharacters,
-          progress: services.progress,
-          redactor: services.redactor,
-        },
-        eventId
-      );
-    },
-  },
   {
     name: runBrowserTaskToolName,
     facts: { reads: ["web pages"], changes: [], takesMinutes: true },

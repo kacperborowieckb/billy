@@ -3,10 +3,9 @@ import { messageBackgroundJobToolName } from "../src/background-job/message-back
 import { startBackgroundJobToolName } from "../src/background-job/start-background-job-tool-name.ts";
 import { stopBackgroundJobToolName } from "../src/background-job/stop-background-job-tool-name.ts";
 import { maxPdfPages } from "../src/file/file-limits.ts";
-import { findFilesToolName } from "../src/file/file-tool-names.ts";
-import { readFilePagesToolName } from "../src/file/read-file-pages-tool-name.ts";
+import { filesToolName } from "../src/file/file-tool-names.ts";
 import { notesToolName } from "../src/notes/notes-tool-names.ts";
-import { logWorkToolName } from "../src/work-log/work-log-values.ts";
+import { workLogToolName } from "../src/work-log/work-log-tool-names.ts";
 import {
   fakeBrowseJobMessage,
   fakeShowJobMessage,
@@ -246,8 +245,9 @@ const noteJobTurnMessage = (text: string, results: readonly string[]) =>
 const logJobTurnMessage = (finding: string, results: readonly string[]) =>
   callsOf(results.length + 1, [
     {
-      name: logWorkToolName,
+      name: workLogToolName,
       input: {
+        op: "add",
         entries:
           results.length === 0
             ? finding
@@ -346,8 +346,10 @@ const fakeJobTurnMessage = (messages: Messages) => {
   if (findResult === undefined) {
     return callOf(
       1,
-      findFilesToolName,
-      sentFileId === undefined ? { query: fileWords } : {}
+      filesToolName,
+      sentFileId === undefined
+        ? { op: "find", query: fileWords }
+        : { op: "find" }
     );
   }
   const { fileId, pageCount } = foundFileOf(findResult, sentFileId);
@@ -355,7 +357,8 @@ const fakeJobTurnMessage = (messages: Messages) => {
   const pageTexts = results.slice(1, 1 + ranges.length);
   const nextRange = ranges[pageTexts.length];
   if (nextRange !== undefined) {
-    return callOf(results.length + 1, readFilePagesToolName, {
+    return callOf(results.length + 1, filesToolName, {
+      op: "read_pages",
       fileId,
       ...nextRange,
     });

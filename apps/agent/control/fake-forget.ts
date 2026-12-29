@@ -1,5 +1,6 @@
 import { Option, Schema } from "effect";
 
+import { filesToolName } from "../src/file/file-tool-names.ts";
 import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { fakeRecallMessage, fakeRecallPrefix } from "./fake-recall.ts";
 
@@ -74,7 +75,8 @@ export const fakeForgetFileMessage = (
   toolResult: string | undefined
 ) => {
   if (toolResult === undefined) {
-    return toolCall("find_files", {
+    return toolCall(filesToolName, {
+      op: "find",
       query: ownerText.slice(fakeForgetFilePrefix.length),
     });
   }

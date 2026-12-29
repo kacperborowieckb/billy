@@ -7,16 +7,16 @@ import {
   finishJobToolName,
   keepWorkingToolName,
 } from "../src/background-job/job-turn-tools.ts";
-import { saveJobFileToolName } from "../src/background-job/save-job-file-tool.ts";
 import { startBackgroundJobToolName } from "../src/background-job/start-background-job-tool-name.ts";
-import { readFileToolName } from "../src/file/file-tool-names.ts";
+import { filesToolName } from "../src/file/file-tool-names.ts";
 import { Files } from "../src/file/files.ts";
-import { readFilePagesToolName } from "../src/file/read-file-pages-tool-name.ts";
+import { costLimitMessage } from "../src/file/read-file-pages-tool.ts";
 import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { jobToolNames } from "./every-tool-set.ts";
 import {
+  holdJobModel,
   resetJobModel,
   scriptJobModel,
   fakeJobModel,
@@ -108,8 +108,8 @@ const keepWorking = (notepad: string) =>
 
 const readPages = (fileId: string, firstPage: number, lastPage: number) =>
   ({
-    callTool: readFilePagesToolName,
-    input: { fileId, firstPage, lastPage },
+    callTool: filesToolName,
+    input: { op: "read_pages", fileId, firstPage, lastPage },
   }) as const;
 
 const keepLongPdf = async (
@@ -243,6 +243,30 @@ describe("A Background Job with Files", { timeout: 60_000 }, () => {
     expect(jobToolResults()).toContain("Read fewer pages");
   });
 
+  it("reads no pages when the Cost Limit is reached", async () => {
+    const ownerId = await addOwner(9206);
+    const fileId = await keepLongPdf(ownerId, { pages: 31, forwarded: false });
+    const release = holdJobModel();
+    scriptJobModel([
+      readPages(fileId, 1, 30),
+      finishJob("I could not read it."),
+    ]);
+    await startJobInChat(9206, "Read my 31-page report");
+    await waitFor(() =>
+      expect(fakeJobModel.doGenerateCalls.length).toBeGreaterThan(0)
+    );
+
+    const agent = await agentOf(ownerId);
+    await agent.setCostLimit("daily", 0);
+    release();
+
+    await waitFor(() =>
+      expect(sentTexts()).toEqual([startReply, "I could not read it."])
+    );
+    expect(jobToolResults()).toContain(costLimitMessage);
+    expect(fakeExtractorModel.doGenerateCalls).toEqual([]);
+  });
+
   it("becomes untrusted after it reads a forwarded PDF, and a later Turn reads its result File on purpose", async () => {
     const ownerId = await addOwner(9202);
     const fileId = await keepLongPdf(ownerId, { pages: 35, forwarded: true });
@@ -264,7 +288,7 @@ describe("A Background Job with Files", { timeout: 60_000 }, () => {
     expect(writeBack?.message).toContain(resultFileId);
 
     scriptModel([
-      { callTool: readFileToolName, input: { fileId: resultFileId } },
+      { callTool: filesToolName, input: { op: "read", fileId: resultFileId } },
       { say: "It asks for a payment." },
     ]);
     await telegramWebhook(
@@ -304,8 +328,8 @@ describe("A Background Job with Files", { timeout: 60_000 }, () => {
     const ownerPdf = await keepLongPdf(ownerId, { pages: 2, forwarded: false });
     scriptJobModel([
       {
-        callTool: saveJobFileToolName,
-        input: { text: "Long notes on chapter 1." },
+        callTool: filesToolName,
+        input: { op: "save", text: "Long notes on chapter 1." },
       },
       keepWorking("Chapter 1 notes are in the saved File."),
       finishJob("Both chapters are summarized."),

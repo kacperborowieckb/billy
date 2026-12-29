@@ -57,7 +57,7 @@ const decodeSeenUrl = Schema.decodeUnknownOption(
 );
 
 export const browserTaskResultSources = resultSources({
-  toolName: runBrowserTaskToolName,
+  callKey: runBrowserTaskToolName,
   inputSchema: FormTaskInput,
   sourcesOf: (_input, output) =>
     Option.match(decodeSeenUrl(output), {

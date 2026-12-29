@@ -3,7 +3,7 @@ import { Effect } from "effect";
 
 import type { WrittenEntry } from "../src/work-log/work-log-entries.ts";
 import { trustOfOwnerWords } from "../src/work-log/work-log-entry.ts";
-import { logWorkToolName } from "../src/work-log/work-log-values.ts";
+import { workLogToolName } from "../src/work-log/work-log-tool-names.ts";
 import type { WorkLogSubject } from "../src/work-log/work-log-values.ts";
 import { WorkLog } from "../src/work-log/work-log.ts";
 import { fakeModel } from "./fakes.ts";
@@ -45,8 +45,8 @@ export const runEndsOf = async (ownerId: string) => {
 export const logs = (
   ...entries: readonly [WrittenEntry, ...WrittenEntry[]]
 ) => ({
-  callTool: logWorkToolName,
-  input: { entries },
+  callTool: workLogToolName,
+  input: { op: "add", entries },
 });
 
 export const flatAt = (key: string, text: string): WrittenEntry => ({

@@ -2,11 +2,11 @@ import { runInDurableObject } from "cloudflare:test";
 import { Effect } from "effect";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { readFileToolName } from "../src/file/file-tool-names.ts";
+import { filesToolName } from "../src/file/file-tool-names.ts";
 import { Files } from "../src/file/files.ts";
 import { goalPlanToolName } from "../src/goal-plan/goal-plan-tool-name.ts";
 import { notesToolName } from "../src/notes/notes-tool-names.ts";
-import { workLogToolName } from "../src/work-log/work-log-values.ts";
+import { workLogToolName } from "../src/work-log/work-log-tool-names.ts";
 import type { WorkLogSubject } from "../src/work-log/work-log-values.ts";
 import {
   fakeJobModel,
@@ -79,7 +79,7 @@ const keepsFile = async (ownerId: string): Promise<KeptRecord> => {
   return {
     id,
     pick: { fileIds: [id] },
-    read: { callTool: readFileToolName, input: { fileId: id } },
+    read: { callTool: filesToolName, input: { op: "read", fileId: id } },
   };
 };
 

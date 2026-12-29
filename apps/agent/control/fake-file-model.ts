@@ -1,9 +1,6 @@
 import { Option, Schema } from "effect";
 
-import {
-  findFilesToolName,
-  readFileToolName,
-} from "../src/file/file-tool-names.ts";
+import { filesToolName } from "../src/file/file-tool-names.ts";
 
 export const fakeFilePrefix = "file: ";
 
@@ -49,7 +46,7 @@ const afterToolResult = (toolResult: string) => {
     const [best] = found.value.files;
     return best === undefined
       ? say("I found no File.")
-      : callOf("read", readFileToolName, { fileId: best.fileId });
+      : callOf("read", filesToolName, { op: "read", fileId: best.fileId });
   }
   const read = decodeReadFile(toolResult);
   if (Option.isNone(read)) {
@@ -57,7 +54,7 @@ const afterToolResult = (toolResult: string) => {
   }
   const { fileId, name, extractState, partCount, text } = read.value;
   if (text === undefined && partCount > 1) {
-    return callOf("part", readFileToolName, { fileId, part: 1 });
+    return callOf("part", filesToolName, { op: "read", fileId, part: 1 });
   }
   return say(`From ${name}: ${text ?? extractState}`);
 };
@@ -70,5 +67,8 @@ export const fakeFileQuestionMessage = (
     return afterToolResult(toolResult);
   }
   const query = request.slice(fakeFilePrefix.length).trim();
-  return callOf("find", findFilesToolName, query === "" ? {} : { query });
+  return callOf("find", filesToolName, {
+    op: "find",
+    ...(query === "" ? {} : { query }),
+  });
 };

@@ -9,8 +9,7 @@ import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { billyPagesToolName } from "../billy-page/billy-page-values.ts";
 import { runBrowserTaskToolName } from "../browser-task/browser-task-names.ts";
 import { scriptUseRule } from "../code-mode/script-use-rule.ts";
-import { readFileToolName } from "../file/file-tool-names.ts";
-import { readFilePagesToolName } from "../file/read-file-pages-tool-name.ts";
+import { filesWith } from "../file/file-tool-names.ts";
 import { offerFormToolName } from "../form-send/form-tool-names.ts";
 import { startPartToolName } from "../job-part/part-values.ts";
 import type { AgentTools } from "../model-gateway/agent-tool.ts";
@@ -35,10 +34,9 @@ import {
 import type { JobCall } from "./job-call-outcomes.ts";
 import type { JobStartContext } from "./job-start-context.ts";
 import { finishJobToolName, keepWorkingToolName } from "./job-turn-tools.ts";
-import { saveJobFileToolName } from "./save-job-file-tool.ts";
 import { waitUntilToolName } from "./wait-until-tool.ts";
 
-const missingDetailRule = `Nobody can answer a question of this job, because its result ends it. When the goal points to something that it does not say, such as "those hotels", or a detail is missing, take it from the earlier messages of the Owner. Your own earlier answers are not here. When the goal is about things that you found, first read the result of the earlier job that found them, with ${readFileToolName}, and work with exactly those things: keep their links, and look up only the facts that the result lacks. When one of them is gone or a page shows other facts now, say so in the result, and never put another thing in its place. When no earlier result has them, look them up again as the Owner first asked for them, do not search the Notes for them, and say in the result that you looked again and that the list can differ from the first one. Then do the work with what you have, and say in the result which detail was open. Finish with a question only when no useful work is possible without the answer.`;
+const missingDetailRule = `Nobody can answer a question of this job, because its result ends it. When the goal points to something that it does not say, such as "those hotels", or a detail is missing, take it from the earlier messages of the Owner. Your own earlier answers are not here. When the goal is about things that you found, first read the result of the earlier job that found them, with ${filesWith("read")}, and work with exactly those things: keep their links, and look up only the facts that the result lacks. When one of them is gone or a page shows other facts now, say so in the result, and never put another thing in its place. When no earlier result has them, look them up again as the Owner first asked for them, do not search the Notes for them, and say in the result that you looked again and that the list can differ from the first one. Then do the work with what you have, and say in the result which detail was open. Finish with a question only when no useful work is possible without the answer.`;
 
 const makesPages = ({ changes }: RunFacts) => changes.includes("pages");
 
@@ -74,7 +72,7 @@ export const jobTurnSystemTextOf = (facts: RunFacts) =>
     missingDetailRule,
     honestJobResultsRule,
     scriptUseRule,
-    `Read a long PDF in page ranges with ${readFilePagesToolName}. Keep long text with ${saveJobFileToolName} and put only its File id in the notepad.`,
+    `Read a long PDF in page ranges with ${filesWith("read_pages")}. Keep long text with ${filesWith("save")} and put only its File id in the notepad.`,
     `Look something up on a website that needs steps, such as a filter or a date, with ${runBrowserTaskToolName}. ${jobLookUpOrderRule} When it stops for the Owner, give the Owner the reason and the link. ${correctRefusedBrowseRule} ${ownSafetyRuleHonestyRule}`,
     ...formRulesOf(facts),
     `${answerFormRule} You can use only a form for which you have a tool. A picture also lets the Owner check what a web page says. Several web pages to compare are easier to follow when each picture comes with its own words. Pictures usually come with the result, and earlier when the Owner wants to follow the work.`,
@@ -109,7 +107,7 @@ const earlierResultLinesOf = ({ earlierResults = [] }: JobStartContext) =>
   earlierResults.length === 0
     ? []
     : [
-        `Results that your earlier jobs gave the Owner, oldest first. Read one with ${readFileToolName} only when the goal is about it:`,
+        `Results that your earlier jobs gave the Owner, oldest first. Read one with ${filesWith("read")} only when the goal is about it:`,
         ...earlierResults.map(
           ({ fileId, name }) => `- File ${fileId}: ${name}`
         ),

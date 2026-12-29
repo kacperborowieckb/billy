@@ -70,7 +70,7 @@ const sourceHostOf = (input: ReadInput, output: unknown) =>
   });
 
 export const readPageResultSources = resultSources({
-  toolName: readPageToolName,
+  callKey: readPageToolName,
   inputSchema: ReadPageInput,
   sourcesOf: (input, output) => [
     pageDestinationOf(sourceHostOf(input, output)),

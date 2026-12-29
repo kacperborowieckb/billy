@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { saveJobFileToolName } from "../src/background-job/save-job-file-tool.ts";
-import { readFileToolName } from "../src/file/file-tool-names.ts";
+import { filesToolName } from "../src/file/file-tool-names.ts";
 import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
 import { pageCards } from "./billy-page-flow.ts";
 import {
@@ -60,8 +59,8 @@ const resultFileAfter = async (
 };
 
 const reads = (fileId: string): ScriptedJobStep => ({
-  callTool: readFileToolName,
-  input: { fileId },
+  callTool: filesToolName,
+  input: { op: "read", fileId },
 });
 
 beforeEach(() => {
@@ -162,7 +161,7 @@ describe(
       const userId = 1_173_305;
       const ownerId = await addOwner(userId);
       await resultFileAfter({ userId, ownerId }, [
-        { callTool: saveJobFileToolName, input: { text: "The plan." } },
+        { callTool: filesToolName, input: { op: "save", text: "The plan." } },
         searches,
       ]);
       const [saved] = await rowsOf<{ file_id: string; trust_level: string }>(

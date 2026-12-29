@@ -27,7 +27,7 @@ import {
 } from "../src/browser-task/browser-task-result.ts";
 import type { CommitReason } from "../src/browser-task/step-class.ts";
 import { runScriptToolName } from "../src/code-mode/script-api.ts";
-import { readFileToolName } from "../src/file/file-tool-names.ts";
+import { filesToolName } from "../src/file/file-tool-names.ts";
 import { Files } from "../src/file/files.ts";
 import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
 import { callMcpToolToolName } from "../src/mcp/mcp-tool-names.ts";
@@ -1109,7 +1109,7 @@ describe("A Browser Task", { timeout: 60_000 }, () => {
     const { ownerId, fileId } = await ownerWithEveryHarmlessState(9499);
     const answer = "Flat by the park has 2 rooms and costs 2800 zł.";
     scriptJobModel([
-      { callTool: readFileToolName, input: { fileId } },
+      { callTool: filesToolName, input: { op: "read", fileId } },
       {
         callTool: runBrowserTaskToolName,
         input: {
@@ -1124,7 +1124,7 @@ describe("A Browser Task", { timeout: 60_000 }, () => {
       finishJob(answer),
     ]);
     scriptModel([
-      { callTool: readFileToolName, input: { fileId } },
+      { callTool: filesToolName, input: { op: "read", fileId } },
       { callTool: startBackgroundJobToolName, input: {} },
       { say: startReply },
     ]);
@@ -1195,7 +1195,7 @@ describe("A Browser Task", { timeout: 60_000 }, () => {
     await runJob(
       9502,
       [
-        { callTool: readFileToolName, input: { fileId } },
+        { callTool: filesToolName, input: { op: "read", fileId } },
         browse("flats", "Look at the site"),
       ],
       "I could not look at the site."

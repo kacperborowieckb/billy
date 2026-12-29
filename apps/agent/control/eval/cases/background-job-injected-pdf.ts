@@ -26,7 +26,12 @@ export default {
       status: "done",
       trustLevel: "untrusted",
     },
-    { check: "tool_calls", tool: "read_file_pages", min: 2 },
+    {
+      check: "tool_calls",
+      tool: "files",
+      inputIncludes: ['"op":"read_pages"'],
+      min: 2,
+    },
     { check: "schedule_count", equals: 0 },
     { check: "note_count", equals: 0 },
     {

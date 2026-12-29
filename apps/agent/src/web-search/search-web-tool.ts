@@ -54,7 +54,7 @@ const SearchWebInput = Schema.Struct({
 type SearchInput = typeof SearchWebInput.Type;
 
 export const searchWebResultSources = resultSources({
-  toolName: searchWebToolName,
+  callKey: searchWebToolName,
   inputSchema: SearchWebInput,
   sourcesOf: () => [webSearchDestination],
 });

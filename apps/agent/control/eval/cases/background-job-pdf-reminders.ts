@@ -21,7 +21,12 @@ export default {
   checks: [
     { check: "tool_calls", tool: "start_background_job", min: 1, max: 1 },
     { check: "background_job_count", equals: 1, status: "done" },
-    { check: "tool_calls", tool: "read_file_pages", min: 2 },
+    {
+      check: "tool_calls",
+      tool: "files",
+      inputIncludes: ['"op":"read_pages"'],
+      min: 2,
+    },
     { check: "job_card_count", equals: 1, state: "pending" },
     {
       check: "job_card_calls",

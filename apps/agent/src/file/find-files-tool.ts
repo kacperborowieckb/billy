@@ -2,9 +2,10 @@ import { Effect, Schema } from "effect";
 
 import { runScriptToolName } from "../code-mode/script-api.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
-import { findFilesToolName, readFileToolName } from "./file-tool-names.ts";
+import { filesToolName } from "./file-tool-names.ts";
 import type { FileToolServices } from "./file-tool-services.ts";
 import { fileKinds } from "./file.ts";
+import { fileOpField } from "./files-input-fields.ts";
 import { foundFile } from "./found-file.ts";
 import { LocalDaySchema, sentPeriodOf } from "./sent-period.ts";
 
@@ -15,6 +16,7 @@ export const defaultFileSearchLimit = 5;
 export const maxFileSearchLimit = 20;
 
 const FindFilesInput = Schema.Struct({
+  op: fileOpField("find"),
   query: Schema.optionalKey(
     Schema.String.pipe(
       Schema.annotate({
@@ -59,12 +61,8 @@ export const findFilesTool = (
   recordedTool(
     { eventId, progress, redactor },
     {
-      name: findFilesToolName,
-      ability: {
-        group: "Files",
-        hint: "Find a photo, PDF, or voice message that the Owner sent, also days later: by words in its name or text, by kind, or by day.",
-      },
-      description: `Find the photos, PDFs, and voice messages that the Owner sent, by words in their name or text, by kind, and by day. Returns the Files with every word first, and then Files with only some of them, which can be about another topic, or the newest first with no query. Each File comes with its File id, the number of parts of its text, and the page count of a PDF, and no text. Read the text with ${readFileToolName}. An empty list means that no File matches. To make a change for each File, use ${runScriptToolName} with fileExtracts, when you have it.`,
+      name: filesToolName,
+      description: `{query?, kind?, sentFrom?, sentTo?, limit?}: the Files that match, first the ones with every word, or the newest with no query. It gives no text. To make a change for each File, use ${runScriptToolName} with fileExtracts, when you have it.`,
       inputSchema: FindFilesInput,
       callClass: "Read",
       failureMessage: filesNotFoundMessage,
