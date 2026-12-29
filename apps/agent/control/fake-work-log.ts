@@ -11,12 +11,12 @@ const fakeDeleteWorkLogRequest = "work log: delete all";
 
 const listedEntryId = /, id (?<entryId>[0-9a-f-]{36})/gu;
 
-const callOf = (name: string, input: object) => ({
+const callOf = (name: string, input: object, step = name) => ({
   role: "assistant",
   content: null,
   tool_calls: [
     {
-      id: `call-${name}`,
+      id: `call-${step}`,
       type: "function",
       function: { name, arguments: JSON.stringify(input) },
     },
@@ -58,7 +58,7 @@ export const fakeWorkLogMessage = (
   toolResult: string | undefined
 ) => {
   if (toolResult === undefined) {
-    return callOf(workLogToolName, { op: "list" });
+    return callOf(workLogToolName, { op: "list" }, `${workLogToolName}-list`);
   }
   const entryIds = [...toolResult.matchAll(listedEntryId)].map(
     ({ groups }) => groups?.["entryId"] ?? ""
