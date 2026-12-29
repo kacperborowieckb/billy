@@ -12,7 +12,7 @@ import { goalPlanToolName } from "../src/goal-plan/goal-plan-tool-name.ts";
 import { Journal } from "../src/journal/journal.ts";
 import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
 import { callMcpToolToolName } from "../src/mcp/mcp-tool-names.ts";
-import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { endOnboardingToolName } from "../src/onboarding/end-onboarding-tool.ts";
 import { onboardingQuestion } from "../src/onboarding/onboarding-question.ts";
 import { voiceCard } from "../src/onboarding/voice-card.ts";
@@ -318,8 +318,8 @@ describe("the answer to the open question", manyTurns, () => {
 
 describe("a first message that is a task", manyTurns, () => {
   const keepIt = {
-    callTool: captureNoteToolName,
-    input: { text: "The gate code is 4711" },
+    callTool: notesToolName,
+    input: { op: "add", text: "The gate code is 4711" },
   };
 
   it("is done first, and the question is asked one more time and then never again", async () => {

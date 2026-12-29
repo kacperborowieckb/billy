@@ -17,7 +17,13 @@ export default {
     { text: "which of those has a link?" },
   ],
   checks: [
-    { check: "tool_calls", tool: "search_notes", min: 1, max: 1 },
+    {
+      check: "tool_calls",
+      tool: "notes",
+      inputIncludes: ['"op":"search"'],
+      min: 1,
+      max: 1,
+    },
     { check: "note_count", equals: 2 },
     {
       check: "reply_judged",

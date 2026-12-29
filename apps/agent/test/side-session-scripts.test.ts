@@ -6,7 +6,7 @@ import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { runScriptToolName } from "../src/code-mode/script-api.ts";
 import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
 import { callMcpToolToolName } from "../src/mcp/mcp-tool-names.ts";
-import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { fixedFollowUpPrompt } from "../src/schedule/fixed-follow-up-prompt.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
 import type { SetScheduleRequest } from "../src/schedule/schedules.ts";
@@ -144,8 +144,8 @@ describe("A Script in a Side Session", { timeout: 60_000 }, () => {
 
     scriptModel([
       {
-        callTool: captureNoteToolName,
-        input: { text: "invoice from Globex" },
+        callTool: notesToolName,
+        input: { op: "add", text: "invoice from Globex" },
       },
       { say: "Noted." },
       countsNotes(),

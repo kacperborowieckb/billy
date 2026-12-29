@@ -112,3 +112,4 @@ A record gives the reason for a choice. The current rules of an area are in [doc
 - [0174: Each model call keeps a Trace that can give its request again](0174-each-model-call-keeps-a-trace-that-can-give-its-request-again.md)
 - [0175: A try runs no tool](0175-a-try-runs-no-tool.md)
 - [0176: Helper model calls keep their own Traces](0176-helper-model-calls-keep-their-own-traces.md)
+- [0177: One tool for each object, with Operations](0177-one-tool-for-each-object-with-operations.md)

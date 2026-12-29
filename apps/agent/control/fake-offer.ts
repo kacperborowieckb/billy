@@ -1,6 +1,7 @@
 import { Option, Schema } from "effect";
 
 import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { openProposalsRule } from "../src/personal-agent/open-proposals-rule.ts";
 import { decodeSetPreset } from "./fake-identity.ts";
 
@@ -126,7 +127,10 @@ type ListedOpenLoop = (typeof ListedOpenLoopsSchema.Type)["openLoops"][number];
 const closeActionOf = (
   { noteId }: ListedOpenLoop,
   reason: "done" | "dropped"
-) => ({ tool: "close_open_loop", input: { noteId, reason } });
+) => ({
+  tool: notesToolName,
+  input: { op: "close_loop", noteIds: [noteId], reason },
+});
 
 const fakeDropProposalOf = (openLoops: readonly ListedOpenLoop[]) =>
   toolCall("make_proposal", {
@@ -208,7 +212,7 @@ const fakeOpenLoopOffer = (
   toolResult: string | undefined
 ) => {
   if (toolResult === undefined) {
-    return toolCall("list_open_loops", {});
+    return toolCall(notesToolName, { op: "open_loops" });
   }
   return Option.match(decodeListed(toolResult), {
     onNone: () => say(askForTap),

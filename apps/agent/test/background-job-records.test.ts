@@ -10,9 +10,7 @@ import {
 import { startBackgroundJobToolName } from "../src/background-job/start-background-job-tool-name.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
-import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
-import { closeOpenLoopToolName } from "../src/notes/close-open-loop-tool.ts";
-import { searchNotesToolName } from "../src/notes/search-notes-tool.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { draftsOfJobNextStep } from "../src/routine/entry-calls.ts";
 import { changeRoutineToolName } from "../src/routine/routine-tool-names.ts";
 import {
@@ -107,8 +105,8 @@ const activeNotesOf = (ownerId: string) =>
   );
 
 const noteCall = (text: string, more: Record<string, unknown> = {}) => ({
-  callTool: captureNoteToolName,
-  input: { text, ...more },
+  callTool: notesToolName,
+  input: { op: "add", text, ...more },
 });
 
 beforeEach(() => {
@@ -141,7 +139,7 @@ describe("A Background Job that changes records", { timeout: 60_000 }, () => {
     await captureUntrustedNote(ownerId, "a forwarded ferry plan");
 
     await startsJob(11_108, [
-      { callTool: searchNotesToolName, input: { query: "forwarded" } },
+      { callTool: notesToolName, input: { op: "search", query: "forwarded" } },
       noteCall("Pay the ferry to the new account"),
     ]);
     await resultText();
@@ -159,7 +157,7 @@ describe("A Background Job that changes records", { timeout: 60_000 }, () => {
       ...remindersUpToTheLimit,
       noteCall("The ferry leaves at 9"),
     ]);
-    const card = await openCardOf(ownerId, captureNoteToolName);
+    const card = await openCardOf(ownerId, notesToolName);
     expect(await activeNotesOf(ownerId)).toEqual([]);
 
     await pressApprove(11_102, card);
@@ -188,8 +186,8 @@ describe("A Background Job that changes records", { timeout: 60_000 }, () => {
 
     await startsJob(11_103, [
       {
-        callTool: closeOpenLoopToolName,
-        input: { noteId: note?.note_id, reason: "done" },
+        callTool: notesToolName,
+        input: { op: "close_loop", noteIds: [note?.note_id], reason: "done" },
       },
     ]);
     await resultText();
@@ -294,7 +292,7 @@ describe("A Background Job that changes records", { timeout: 60_000 }, () => {
     );
     await captureUntrustedNote(ownerId, "a forwarded trip plan");
     await startsJob(11_107, [
-      { callTool: searchNotesToolName, input: { query: "forwarded" } },
+      { callTool: notesToolName, input: { op: "search", query: "forwarded" } },
       {
         callTool: triggerToolName,
         input: {

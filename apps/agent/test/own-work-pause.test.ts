@@ -3,6 +3,7 @@ import { DateTime, Effect } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { goalPlanToolName } from "../src/goal-plan/goal-plan-tool-name.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import {
   ownWorkLineOf,
   ownWorkPauseMeaning,
@@ -365,8 +366,8 @@ describe("a run that already started", slow, () => {
     const before = fakeModel.doGenerateCalls.length;
     const release = holdModel(before + 1);
     scriptModel([
-      { callTool: "search_notes", input: { query: "gift" } },
-      { callTool: "search_notes", input: { query: "Ana" } },
+      { callTool: notesToolName, input: { op: "search", query: "gift" } },
+      { callTool: notesToolName, input: { op: "search", query: "Ana" } },
     ]);
     await makeDue(ownerId, "text = 'Look at my notes'");
     await fireDue(ownerId);

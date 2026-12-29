@@ -8,7 +8,11 @@ import type {
 } from "../background-job/job-turn-scope.ts";
 import type { PageResearch } from "../billy-page/page-research.ts";
 import type { GoalJobFinish } from "../goal-work/finish-goal-job-tool.ts";
-import type { AgentTool, AgentTools } from "../model-gateway/agent-tool.ts";
+import type {
+  AgentTool,
+  AgentTools,
+  JoinedOperations,
+} from "../model-gateway/agent-tool.ts";
 import type { PartBriefFacts } from "../part-brief/part-brief-check.ts";
 import type { AgentStorage } from "../personal-agent/agent-storage.ts";
 import type { Burst } from "../personal-agent/burst.ts";
@@ -54,8 +58,7 @@ export interface ToolsBesideThis {
   readonly names: () => ReadonlySet<string>;
 }
 
-export interface ToolDeclaration {
-  readonly name: string;
+export interface DeclaredWork {
   readonly facts: ToolFacts;
   readonly offerable?: true;
   readonly leftOutWhen?: string;
@@ -64,6 +67,35 @@ export interface ToolDeclaration {
     beside: ToolsBesideThis
   ) => AgentTool | undefined;
 }
+
+export interface ToolDeclaration extends DeclaredWork {
+  readonly name: string;
+}
+
+export interface OperationDeclaration<
+  Op extends string = string,
+> extends DeclaredWork {
+  readonly op: Op;
+  readonly hint: string;
+}
+
+export interface JoinedToolDeclaration<Op extends string = string> extends Pick<
+  JoinedOperations,
+  "name" | "about" | "ability"
+> {
+  readonly operations: readonly OperationDeclaration<Op>[];
+}
+
+export type DeclaredTool = ToolDeclaration | JoinedToolDeclaration;
+
+export const isJoined = (
+  declared: DeclaredTool
+): declared is JoinedToolDeclaration => "operations" in declared;
+
+export const waysOf = (
+  declared: DeclaredTool
+): readonly (ToolDeclaration | OperationDeclaration)[] =>
+  isJoined(declared) ? declared.operations : [declared];
 
 const partOf = <Part>(part: Part | undefined, name: string): Part => {
   if (part === undefined) {

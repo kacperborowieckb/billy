@@ -2,7 +2,7 @@ import { runInDurableObject } from "cloudflare:test";
 import { Effect } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { Conversation } from "../src/personal-agent/conversation.ts";
 import { outcomeWhileApprovalWaitsMessage } from "../src/personal-agent/outcome-refusal.ts";
 import { reactToolName } from "../src/personal-agent/react-tool.ts";
@@ -106,7 +106,7 @@ describe("An outcome tool that the model writes as text", () => {
 
   it("is refused like the tool call, and the model answers with text", async () => {
     scriptModel([
-      { callTool: captureNoteToolName, input: { text: "buy milk" } },
+      { callTool: notesToolName, input: { op: "add", text: "buy milk" } },
       { say: staySilentToolName },
       { say: "I kept a Note to buy milk." },
     ]);

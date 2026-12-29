@@ -2,8 +2,8 @@ import type { ModelMessage, ToolCallPart } from "ai";
 import { Option, Schema } from "effect";
 
 import { meteredCallOf } from "../approval/metered-call.ts";
-import { toolNamed } from "../model-gateway/agent-tool.ts";
 import type { AgentTool, AgentTools } from "../model-gateway/agent-tool.ts";
+import { toolOfCall } from "../model-gateway/tool-of-call.ts";
 import { isUnconfirmedToolMessage } from "../personal-agent/recorded-tool.ts";
 import {
   assistantPartsOf,
@@ -11,7 +11,7 @@ import {
   toolOutputsOf,
 } from "../personal-agent/tool-steps.ts";
 import type { ToolOutput } from "../personal-agent/tool-steps.ts";
-import { callNameOf } from "../settings/settings-names.ts";
+import { callNameOf } from "../run-tools/call-names.ts";
 import { doneLabel } from "./done-prefix.ts";
 import { fixedTryCallIds } from "./fixed-tries.ts";
 import { queuedLinePrefix } from "./queued-send-line.ts";
@@ -307,7 +307,7 @@ export const itemsOfCall = (
   call: ToolCallPart,
   { output, label, scope }: CallOutcome
 ): readonly ReceiptItem[] => {
-  const tool = toolNamed(tools, call.toolName);
+  const tool = toolOfCall(tools, call);
   if (tool === undefined || output === undefined) {
     return [];
   }

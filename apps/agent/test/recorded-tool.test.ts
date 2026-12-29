@@ -5,10 +5,8 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { noDecidingValues } from "../src/approval/deciding-values.ts";
 import { ToolFailed } from "../src/model-gateway/agent-tool.ts";
 import type { AgentTool } from "../src/model-gateway/agent-tool.ts";
-import {
-  captureNoteTool,
-  captureNoteToolName,
-} from "../src/notes/capture-note-tool.ts";
+import { captureNoteTool } from "../src/notes/capture-note-tool.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { Notes } from "../src/notes/notes.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
@@ -219,7 +217,7 @@ describe("Recorded tool", () => {
             const crashing = recordedTool(
               { eventId, progress, redactor },
               {
-                name: captureNoteToolName,
+                name: notesToolName,
                 callClass: "Undoable",
                 decidingValues: noDecidingValues,
                 change: changing("change to a Note"),

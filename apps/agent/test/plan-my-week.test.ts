@@ -12,9 +12,8 @@ import {
 import { maxActionsPerChoice } from "../src/approval/proposal.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { callMcpToolToolName } from "../src/mcp/mcp-tool-names.ts";
-import { listOpenLoopsToolName } from "../src/notes/list-open-loops-tool.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { Notes } from "../src/notes/notes.ts";
-import { updateNoteToolName } from "../src/notes/update-note-tool.ts";
 import { routinesToolName } from "../src/routine/routine-tool-names.ts";
 import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
 import {
@@ -75,7 +74,7 @@ const weekRead = () =>
   });
 
 const readsOfTheWeek = (): ScriptedModelStep[] => [
-  { callTool: listOpenLoopsToolName, input: {} },
+  { callTool: notesToolName, input: { op: "open_loops" } },
   { callTool: routinesToolName, input: { op: "list" } },
   weekRead(),
 ];
@@ -134,8 +133,9 @@ const planActions = (noteIds: ReadonlyMap<string, string>) => {
     ...plannedEvents.map(eventAction),
     ...laterReminders,
     ...Object.entries(plannedDueTimes()).map(([text, localDueTime]) => ({
-      tool: updateNoteToolName,
+      tool: notesToolName,
       input: {
+        op: "change",
         noteId: noteIds.get(text) ?? "",
         openLoop: { kind: "task", localDueTime },
       },
@@ -369,7 +369,7 @@ describe.each(starts)(
         ownerTextsOf(fakeModel.doGenerateCalls.at(-1)?.prompt ?? []).at(-1)
       ).toContain(request);
       for (const openLoop of [taxes, library, forwardedLoop]) {
-        expect(toolOutputOf(listOpenLoopsToolName)).toContain(openLoop);
+        expect(toolOutputOf(notesToolName)).toContain(openLoop);
       }
       expect(toolOutputOf(routinesToolName)).toContain(routineName);
       expect(toolOutputOf(callMcpToolToolName)).toContain("Team planning");

@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { waitEndedByOwnerText } from "../src/background-job/job-wait-context.ts";
 import { listBackgroundJobsToolName } from "../src/background-job/list-background-jobs-tool-name.ts";
 import { messageBackgroundJobToolName } from "../src/background-job/message-background-job-tool-name.ts";
-import { searchNotesToolName } from "../src/notes/search-notes-tool.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { cancelScheduleToolName } from "../src/schedule/cancel-schedule-tool.ts";
 import { localTimeOf } from "../src/time/local-time.ts";
 import { passTime, useFakeClock } from "./fake-clock.ts";
@@ -236,7 +236,7 @@ describe("A Forget during the Wait", slow, () => {
     await keepNote(ownerId, "Falcon lease", "seed-note");
     await startsChatJob(userId, "Look at my papers", [
       waitsFor(1),
-      { callTool: searchNotesToolName, input: { query: "Falcon" } },
+      { callTool: notesToolName, input: { op: "search", query: "Falcon" } },
       waitsFor(3, { notepad: "The Falcon lease ends soon" }),
       finishJob("Too late."),
     ]);

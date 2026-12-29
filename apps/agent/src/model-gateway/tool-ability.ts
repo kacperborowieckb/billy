@@ -1,6 +1,5 @@
 export const abilityGroups = [
   "Notes",
-  "Open Loops",
   "Files",
   "Schedules",
   "Routines",
@@ -29,6 +28,8 @@ export interface ToolAbility {
   readonly hint: string;
   readonly core?: true;
 }
+
+export type JoinedAbility = Omit<ToolAbility, "hint">;
 
 export const abilityOf = ({
   ability,

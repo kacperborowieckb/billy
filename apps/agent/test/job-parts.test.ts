@@ -12,7 +12,7 @@ import {
   tooManyPartsMessage,
 } from "../src/job-part/start-part-tool.ts";
 import { UsageLedger } from "../src/model-gateway/usage-ledger.ts";
-import { searchNotesToolName } from "../src/notes/search-notes-tool.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { ownerCurrentTimeText } from "../src/time/owner-current-time.ts";
 import { searchWebToolName } from "../src/web-search/web-search-names.ts";
 import { partToolNames } from "./every-tool-set.ts";
@@ -193,7 +193,7 @@ describe("The input of a Part", slow, () => {
     await keepNote(ownerId, "Falcon lease", "seed-note");
     scriptJobModel([
       readsCalendar,
-      { callTool: searchNotesToolName, input: { query: "Falcon" } },
+      { callTool: notesToolName, input: { op: "search", query: "Falcon" } },
       startsPart(cafe),
       keepWorking("The notepad knows Falcon."),
       finishJob("Cafe Fale is quiet."),

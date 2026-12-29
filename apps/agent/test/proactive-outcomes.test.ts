@@ -10,7 +10,7 @@ import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { DeviceSockets } from "../src/display-transcript/device-sockets.ts";
 import { DisplayTranscript } from "../src/display-transcript/display-transcript.ts";
 import { Journal } from "../src/journal/journal.ts";
-import { closeOpenLoopToolName } from "../src/notes/close-open-loop-tool.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { Notes } from "../src/notes/notes.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { AgentStorage } from "../src/personal-agent/agent-storage.ts";
@@ -167,8 +167,8 @@ describe("the Outcome of a Proactive Message in a connected Turn", () => {
     await sendBrief(ownerId, 1);
     scriptModel([
       {
-        callTool: closeOpenLoopToolName,
-        input: { noteId: note.noteId, reason: "done" },
+        callTool: notesToolName,
+        input: { op: "close_loop", noteIds: [note.noteId], reason: "done" },
       },
       { say: "Closed" },
     ]);

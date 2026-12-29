@@ -4,6 +4,7 @@ import type { GoalJobKind } from "../src/goal-lesson/goal-lesson-values.ts";
 import { goalChoiceMarker } from "../src/goal-work/goal-choice-instructions.ts";
 import { GoalChoiceRequestSchema } from "../src/goal-work/goal-choice-request.ts";
 import { callMcpToolToolName } from "../src/mcp/mcp-tool-names.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { readPageToolName } from "../src/page-read/page-read-names.ts";
 import {
   maxTriggerLabelCharacters,
@@ -19,8 +20,6 @@ type ChatMessages = (typeof ChatCompletionBodySchema.Type)["messages"];
 const finishJobToolName = "finish_job";
 
 const keepWorkingToolName = "keep_working";
-
-const searchNotesToolName = "search_notes";
 
 const fakeSearchResultUrl = "https://search.example/1";
 
@@ -197,7 +196,7 @@ export const fakeGoalJobMessage = (messages: ChatMessages) => {
   }
   const noteWords = noteToRead.exec(goal)?.groups?.["words"];
   if (noteWords !== undefined && step === 0) {
-    return callOf(step, searchNotesToolName, { query: noteWords });
+    return callOf(step, notesToolName, { op: "search", query: noteWords });
   }
   if (draftedStep.test(goal)) {
     return callOf(step, finishJobToolName, {

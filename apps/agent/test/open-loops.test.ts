@@ -9,20 +9,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { Journal } from "../src/journal/journal.ts";
 import type { JournalRecord } from "../src/journal/journal.ts";
-import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
-import {
-  closeOpenLoopToolName,
-  noOpenLoopMessage,
-} from "../src/notes/close-open-loop-tool.ts";
-import {
-  listOpenLoopsToolName,
-  openLoopsPerPage,
-} from "../src/notes/list-open-loops-tool.ts";
+import { noOpenLoopMessage } from "../src/notes/close-open-loop-tool.ts";
+import { openLoopsPerPage } from "../src/notes/list-open-loops-tool.ts";
 import { markUntrustedContent } from "../src/notes/note.ts";
+import { notesToolName, notesWith } from "../src/notes/notes-tool-names.ts";
 import { Notes } from "../src/notes/notes.ts";
 import { noTimeZoneForOpenLoopMessage } from "../src/notes/open-loop-input.ts";
-import { searchNotesToolName } from "../src/notes/search-notes-tool.ts";
-import { updateNoteToolName } from "../src/notes/update-note-tool.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
@@ -146,7 +138,7 @@ describe("Open Loops on Notes", () => {
   it("keeps a task as one Note with an open Open Loop and an OpenLoopOpened Journal Entry", async () => {
     const ownerId = await ownerInWarsaw(100_285);
     scriptModel([
-      { callTool: captureNoteToolName, input: giftTask },
+      { callTool: notesToolName, input: { op: "add", ...giftTask } },
       { say: "Kept" },
     ]);
 
@@ -170,7 +162,7 @@ describe("Open Loops on Notes", () => {
         dueAt: `${nextYear}-01-15T17:00:00.000Z`,
       }),
     ]);
-    expect(lastToolResultOf(captureNoteToolName)).toMatchObject({
+    expect(lastToolResultOf(notesToolName)).toMatchObject({
       type: "json",
       value: {
         openLoop: {
@@ -186,7 +178,10 @@ describe("Open Loops on Notes", () => {
   it("keeps a fact with no Open Loop", async () => {
     const ownerId = await addOwner(100_286);
     scriptModel([
-      { callTool: captureNoteToolName, input: { text: "Tom likes Osteria" } },
+      {
+        callTool: notesToolName,
+        input: { op: "add", text: "Tom likes Osteria" },
+      },
       { say: "Kept" },
     ]);
 
@@ -205,44 +200,52 @@ describe("Open Loops on Notes", () => {
   it("refuses a due time when the time zone is not known and keeps nothing", async () => {
     const ownerId = await addOwner(100_287);
     scriptModel([
-      { callTool: captureNoteToolName, input: giftTask },
+      { callTool: notesToolName, input: { op: "add", ...giftTask } },
       { say: "Which time zone?" },
     ]);
 
     await ownerSays(100_287, giftTask.text, 1);
 
     expect(await notesOf(ownerId)).toEqual([]);
-    expect(lastToolResultOf(captureNoteToolName)).toMatchObject({
+    expect(lastToolResultOf(notesToolName)).toMatchObject({
       type: "error-text",
       value: expect.stringContaining(
         noTimeZoneForOpenLoopMessage({
-          toolName: captureNoteToolName,
+          callText: notesWith("add"),
           consequence: "Nothing was kept.",
         })
       ),
     });
   });
 
-  it("opens an Open Loop on an existing Note with update_note and changes its due time", async () => {
+  it("opens an Open Loop on an existing Note with op change and changes its due time", async () => {
     const ownerId = await ownerInWarsaw(100_288);
     scriptModel([
-      { callTool: captureNoteToolName, input: { text: "renew the passport" } },
+      {
+        callTool: notesToolName,
+        input: { op: "add", text: "renew the passport" },
+      },
       { say: "Kept" },
     ]);
     await ownerSays(100_288, "renew the passport", 1);
     const [note] = await notesOf(ownerId);
     scriptModel([
       {
-        callTool: updateNoteToolName,
-        input: { noteId: note?.note_id, openLoop: { kind: "task" } },
+        callTool: notesToolName,
+        input: {
+          op: "change",
+          noteId: note?.note_id,
+          openLoop: { kind: "task" },
+        },
       },
       { say: "Noted as open" },
     ]);
     await ownerSays(100_288, "I still need to renew the passport", 2);
     scriptModel([
       {
-        callTool: updateNoteToolName,
+        callTool: notesToolName,
         input: {
+          op: "change",
           noteId: note?.note_id,
           openLoop: { kind: "task", localDueTime: `${nextYear}-03-01T09:00` },
         },
@@ -285,15 +288,15 @@ describe("Open Loops on Notes", () => {
   it("closes an Open Loop with a reason and writes OpenLoopClosed", async () => {
     const ownerId = await ownerInWarsaw(100_289);
     scriptModel([
-      { callTool: captureNoteToolName, input: giftTask },
+      { callTool: notesToolName, input: { op: "add", ...giftTask } },
       { say: "Kept" },
     ]);
     await ownerSays(100_289, giftTask.text, 1);
     const [note] = await notesOf(ownerId);
     scriptModel([
       {
-        callTool: closeOpenLoopToolName,
-        input: { noteId: note?.note_id, reason: "done" },
+        callTool: notesToolName,
+        input: { op: "close_loop", noteIds: [note?.note_id], reason: "done" },
       },
       { say: "Closed" },
     ]);
@@ -321,19 +324,26 @@ describe("Open Loops on Notes", () => {
   it("gives a tool error and writes nothing for an unknown Note or a Note with no open Open Loop", async () => {
     const ownerId = await addOwner(100_290);
     scriptModel([
-      { callTool: captureNoteToolName, input: { text: "Tom likes Osteria" } },
+      {
+        callTool: notesToolName,
+        input: { op: "add", text: "Tom likes Osteria" },
+      },
       { say: "Kept" },
     ]);
     await ownerSays(100_290, "Tom likes Osteria", 1);
     const [fact] = await notesOf(ownerId);
     scriptModel([
       {
-        callTool: closeOpenLoopToolName,
-        input: { noteId: "no-such-note", reason: "done" },
+        callTool: notesToolName,
+        input: { op: "close_loop", noteIds: ["no-such-note"], reason: "done" },
       },
       {
-        callTool: closeOpenLoopToolName,
-        input: { noteId: fact?.note_id, reason: "dropped" },
+        callTool: notesToolName,
+        input: {
+          op: "close_loop",
+          noteIds: [fact?.note_id],
+          reason: "dropped",
+        },
       },
       { say: "Nothing to close" },
     ]);
@@ -343,11 +353,11 @@ describe("Open Loops on Notes", () => {
     const toolResults = (fakeModel.doGenerateCalls.at(-1)?.prompt ?? [])
       .flatMap((message) => (message.role === "tool" ? message.content : []))
       .flatMap((part) =>
-        part.type === "tool-result" && part.toolName === closeOpenLoopToolName
+        part.type === "tool-result" && part.toolName === notesToolName
           ? [part.output]
           : []
       );
-    expect(toolResults).toEqual([
+    expect(toolResults.slice(1)).toEqual([
       {
         type: "error-text",
         value: expect.stringContaining(
@@ -444,23 +454,27 @@ describe("Open Loops on Notes", () => {
     );
   });
 
-  it("returns open Open Loops from list_open_loops and the Open Loop of each Note from search_notes", async () => {
+  it("returns open Open Loops from op open_loops and the Open Loop of each Note from op search", async () => {
     await ownerInWarsaw(100_292);
     scriptModel([
-      { callTool: captureNoteToolName, input: giftTask },
-      { callTool: captureNoteToolName, input: { text: "Ana likes scarves" } },
+      { callTool: notesToolName, input: { op: "add", ...giftTask } },
+      {
+        callTool: notesToolName,
+        input: { op: "add", text: "Ana likes scarves" },
+      },
       { say: "Kept" },
     ]);
     await ownerSays(100_292, "gift for Ana; she likes scarves", 1);
     scriptModel([
-      { callTool: listOpenLoopsToolName, input: {} },
-      { callTool: searchNotesToolName, input: { query: "Ana" } },
+      { callTool: notesToolName, input: { op: "open_loops" } },
       { say: "One open" },
+      { callTool: notesToolName, input: { op: "search", query: "Ana" } },
+      { say: "Found" },
     ]);
 
     await ownerSays(100_292, "what is open?", 2);
 
-    expect(lastToolResultOf(listOpenLoopsToolName)).toMatchObject({
+    expect(lastToolResultOf(notesToolName)).toMatchObject({
       type: "json",
       value: {
         openLoopCount: 1,
@@ -473,7 +487,8 @@ describe("Open Loops on Notes", () => {
         ],
       },
     });
-    const search = lastToolResultOf(searchNotesToolName);
+    await ownerSays(100_292, "find Ana", 3);
+    const search = lastToolResultOf(notesToolName);
     expect(search?.type).toBe("json");
     const found =
       search?.type === "json"
@@ -556,8 +571,8 @@ describe("Open Loops on Notes", () => {
       )
     );
     const close = {
-      callTool: closeOpenLoopToolName,
-      input: { noteId, reason: "done" },
+      callTool: notesToolName,
+      input: { op: "close_loop", noteIds: [noteId], reason: "done" },
     } as const;
     scriptModel([close, { say: "Closed" }]);
     const releaseModel = holdModel(1);
@@ -578,7 +593,7 @@ describe("Open Loops on Notes", () => {
     expect(
       records.filter((record) => record._tag === "OpenLoopClosed")
     ).toHaveLength(1);
-    expect(lastToolResultOf(closeOpenLoopToolName)).toMatchObject({
+    expect(lastToolResultOf(notesToolName)).toMatchObject({
       type: "json",
       value: { alreadyClosed: true, openLoop: { state: "closed" } },
     });
@@ -600,8 +615,9 @@ describe("Open Loops on Notes", () => {
       )
     );
     const open = {
-      callTool: updateNoteToolName,
+      callTool: notesToolName,
       input: {
+        op: "change",
         noteId,
         text: "fix the bike on Sunday",
         linkedNoteIds: [shopId],
@@ -646,7 +662,7 @@ describe("Open Loops on Notes", () => {
     const updateResults = (fakeModel.doGenerateCalls.at(-1)?.prompt ?? [])
       .flatMap((message) => (message.role === "tool" ? message.content : []))
       .flatMap((part) =>
-        part.type === "tool-result" && part.toolName === updateNoteToolName
+        part.type === "tool-result" && part.toolName === notesToolName
           ? [part.output.type]
           : []
       );
@@ -664,8 +680,12 @@ describe("Open Loops on Notes", () => {
     const ownerId = await addOwner(100_296);
     scriptModel([
       {
-        callTool: captureNoteToolName,
-        input: { text: "send Ana the report", openLoop: { kind: "waiting" } },
+        callTool: notesToolName,
+        input: {
+          op: "add",
+          text: "send Ana the report",
+          openLoop: { kind: "waiting" },
+        },
       },
       { say: "Kept" },
     ]);
@@ -697,12 +717,10 @@ describe("Open Loops on Notes", () => {
       expect.objectContaining({ _tag: "OpenLoopOpened", kind: "waiting" }),
     ]);
     const offered = offeredToolsOf(0);
-    expect(offered).toEqual(
-      expect.arrayContaining([captureNoteToolName, listOpenLoopsToolName])
-    );
-    expect(offered).toContain(closeOpenLoopToolName);
+    expect(offered).toEqual(expect.arrayContaining([notesToolName]));
+    expect(offered).toContain(notesToolName);
     expect(offered).toContain("set_schedule");
-    expect(lastToolResultOf(captureNoteToolName)).toMatchObject({
+    expect(lastToolResultOf(notesToolName)).toMatchObject({
       type: "json",
       value: {
         openLoop: { kind: markUntrustedContent("waiting"), state: "open" },
@@ -720,9 +738,9 @@ describe("Open Loops on Notes", () => {
           .join("\n")
     );
     expect(savedSteps).toContain(
-      `[Result removed from the history. ${captureNoteToolName}: done. Note ids: `
+      `[Result removed from the history. notes (op add): done. Note ids: `
     );
     expect(savedSteps).not.toContain("waiting");
-    expect(offered).toContain(updateNoteToolName);
+    expect(offered).toContain(notesToolName);
   });
 });

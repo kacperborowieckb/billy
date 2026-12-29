@@ -27,6 +27,7 @@ import {
 } from "./tool-approval.ts";
 import type { ReviewedCall, TurnGate } from "./tool-approval.ts";
 import { ToolFailed } from "./tool-failed.ts";
+import { toolOfCall } from "./tool-of-call.ts";
 
 export const toolNotInTurnReason =
   "This tool is not in the tool set of this Turn, so code did not run it";
@@ -209,7 +210,7 @@ export const callRunnerOf = ({
   const callReview = gate.callReview ?? alwaysAskReview;
   const turnGate = { ...gate, callReview };
   const decisionOf = (call: ReviewedCall) => {
-    const tool = toolNamed(tools, call.toolName);
+    const tool = toolOfCall(tools, call);
     if (tool === undefined) {
       return Effect.succeedNone;
     }
@@ -227,7 +228,7 @@ export const callRunnerOf = ({
     { modelStepKey, ...call }: TypedCall,
     scriptRead?: ScriptReadSink
   ) => {
-    const tool = toolNamed(tools, call.toolName);
+    const tool = toolOfCall(tools, call);
     if (tool === undefined) {
       return Effect.fail(new ToolFailed({ message: toolNotInTurnReason }));
     }

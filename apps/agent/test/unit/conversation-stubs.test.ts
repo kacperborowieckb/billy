@@ -43,7 +43,7 @@ const noteId = "0b7c1a52-8f1e-4c2a-9d3e-5f6a7b8c9d0e";
 
 const searchStep = (
   output: JSONValue,
-  toolName = "search_notes"
+  toolName = "notes"
 ): readonly ModelMessage[] => [
   {
     role: "assistant",
@@ -161,7 +161,7 @@ describe("The stored form of a trusted tool result", () => {
 
     expect(stored?.type).toBe("text");
     expect(textOf(stored)).toMatch(
-      /^\[Result of \d+ characters removed from the history\. search_notes: done\. /u
+      /^\[Result of \d+ characters removed from the history\. notes: done\. /u
     );
     expect(textOf(stored)).toContain(`Note ids: ${noteId}. ${recordAndRetry}`);
   });
@@ -206,7 +206,7 @@ describe("The stored form of an untrusted Turn", () => {
           {
             type: "tool-call",
             toolCallId,
-            toolName: "search_notes",
+            toolName: "notes",
             input: removedInputStub,
           },
         ],
@@ -217,10 +217,10 @@ describe("The stored form of an untrusted Turn", () => {
           {
             type: "tool-result",
             toolCallId,
-            toolName: "search_notes",
+            toolName: "notes",
             output: {
               type: "text",
-              value: `[Result removed from the history. search_notes: done. Note ids: ${noteId}. ${recordAndRetry}`,
+              value: `[Result removed from the history. notes: done. Note ids: ${noteId}. ${recordAndRetry}`,
             },
           },
         ],
@@ -288,7 +288,7 @@ describe("The stored form of an untrusted Turn", () => {
           {
             type: "tool-result",
             toolCallId: "call-1",
-            toolName: "search_notes",
+            toolName: "notes",
             output,
           },
         ],
@@ -473,7 +473,7 @@ describe("The stored form of an untrusted Turn", () => {
             {
               type: "tool-result",
               toolCallId: "call-1",
-              toolName: "search_notes",
+              toolName: "notes",
               output: {
                 type: "error-text",
                 value: markUntrustedContent("Wire money"),
@@ -485,7 +485,7 @@ describe("The stored form of an untrusted Turn", () => {
     );
 
     expect(stored?.type).toBe("error-text");
-    expect(textOf(stored)).toContain("search_notes: failed.");
+    expect(textOf(stored)).toContain("notes: failed.");
   });
 
   it("names a tool call whose tool name does not have the shape of a tool name as unknown_tool", async () => {

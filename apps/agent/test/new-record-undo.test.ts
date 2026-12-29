@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { makeProposalToolName } from "../src/approval/proposal-tool-names.ts";
-import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { undoReceiptItemToolName } from "../src/receipt/undo-output.ts";
 import { changedSinceMessage } from "../src/receipt/undo-receipt-item-tool.ts";
 import { changeRoutineToolName } from "../src/routine/routine-tool-names.ts";
@@ -119,8 +119,9 @@ describe(
       const { noteId } = await seedNoteAndReminder(ownerId);
       const before = await recordsOf(ownerId);
       await run(userId, ownerId, {
-        tool: captureNoteToolName,
+        tool: notesToolName,
         input: {
+          op: "add",
           text: "Buy milk",
           linkedNoteIds: [noteId],
           openLoop: { kind: "errand" },
@@ -137,8 +138,8 @@ describe(
       const userId = 9801;
       const ownerId = await ownerInWarsaw(userId);
       await run(userId, ownerId, {
-        tool: captureNoteToolName,
-        input: { text: "Call the insurer" },
+        tool: notesToolName,
+        input: { op: "add", text: "Call the insurer" },
       });
       const [note] = await sqlIn<{ note_id: string }>(
         ownerId,
@@ -185,8 +186,13 @@ describe(
         {
           callTools: [
             {
-              tool: captureNoteToolName,
-              input: { text: "Dinner", linkedNoteIds: [noteId], message: 2 },
+              tool: notesToolName,
+              input: {
+                op: "add",
+                text: "Dinner",
+                linkedNoteIds: [noteId],
+                message: 2,
+              },
             },
           ],
         },

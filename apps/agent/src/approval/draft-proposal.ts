@@ -4,6 +4,7 @@ import { shownLineTextOf } from "../mcp/mcp-line-text.ts";
 import { toolNamed } from "../model-gateway/agent-tool.ts";
 import type { AgentTool, AgentTools } from "../model-gateway/agent-tool.ts";
 import type { ApprovalRequestedCall } from "../model-gateway/model-step.ts";
+import { toolOfInput } from "../model-gateway/tool-of-call.ts";
 import { Redactor } from "../tracing/redactor.ts";
 import { inputFormOf } from "./action-form.ts";
 import { fitsOneApprovalRow } from "./approval-summary.ts";
@@ -146,11 +147,13 @@ interface RequestedToolInput {
 }
 
 const refusedInput = Effect.fnUntraced(function* refusedInput(
-  { tool, toolName }: RequestedToolInput,
+  { tool, toolName, requestedInput }: RequestedToolInput,
   issue: string
 ) {
   const redactor = yield* Redactor;
-  const form = yield* Effect.promise(() => inputFormOf(tool));
+  const form = yield* Effect.promise(() =>
+    inputFormOf(toolOfInput(tool, requestedInput))
+  );
   return yield* refusedWith(
     actionInputRefusal({
       toolName,
@@ -185,15 +188,16 @@ const checkedActionOf = Effect.fnUntraced(function* checkedActionOf(
   { drafting, actionTools }: ActionCheck,
   { tool: toolName, input: requestedInput }: RequestedAction
 ) {
-  const tool = toolNamed(actionTools, toolName);
-  if (tool === undefined || tool.offeredActionTools !== undefined) {
+  const named = toolNamed(actionTools, toolName);
+  if (named === undefined || named.offeredActionTools !== undefined) {
     return yield* refusedWith(notAnActionRefusal);
   }
   const decodedInput = yield* decodedActionInputOf({
-    tool,
+    tool: named,
     toolName,
     requestedInput,
   });
+  const tool = toolOfInput(named, decodedInput);
   const input = yield* tool
     .actionInputOf(decodedInput)
     .pipe(Effect.mapError(({ message }) => refusedWith(notMade(message))));

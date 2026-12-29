@@ -1,7 +1,7 @@
 import type { ToolCallPart } from "ai";
 
-import { toolNamed } from "../model-gateway/agent-tool.ts";
 import type { AgentTool, AgentTools } from "../model-gateway/agent-tool.ts";
+import { toolOfCall } from "../model-gateway/tool-of-call.ts";
 import { isUnconfirmedToolMessage } from "../personal-agent/recorded-tool.ts";
 import type { ToolOutput } from "../personal-agent/tool-steps.ts";
 import type { ChangeResult } from "./tool-change.ts";
@@ -81,7 +81,7 @@ export const fixedTryCallIds = (
 ) =>
   new Set(
     calls.flatMap((failed, index) => {
-      const tool = toolNamed(tools, failed.toolName);
+      const tool = toolOfCall(tools, failed);
       const failedOutput = outputs.get(failed.toolCallId);
       const isFixedLater =
         tool !== undefined &&
@@ -91,7 +91,7 @@ export const fixedTryCallIds = (
           .slice(index + 1)
           .some(
             (later) =>
-              later.toolName === failed.toolName &&
+              toolOfCall(tools, later) === tool &&
               isSameChange(
                 tool,
                 { call: failed, output: failedOutput },

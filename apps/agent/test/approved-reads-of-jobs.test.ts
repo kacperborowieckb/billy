@@ -7,7 +7,7 @@ import {
   untrustedContentClosing,
   untrustedContentOpening,
 } from "../src/notes/note.ts";
-import { searchNotesToolName } from "../src/notes/search-notes-tool.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { readPageToolName } from "../src/page-read/page-read-names.ts";
 import {
   fakeJobModel,
@@ -38,8 +38,8 @@ const slow = { timeout: 60_000 };
 const query = "flats near the park";
 
 const readsNote: ScriptedCall = {
-  callTool: searchNotesToolName,
-  input: { query: "flat" },
+  callTool: notesToolName,
+  input: { op: "search", query: "flat" },
 };
 
 const jobEnds = "The errand is done.";

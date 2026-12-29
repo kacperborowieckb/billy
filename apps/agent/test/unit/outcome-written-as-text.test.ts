@@ -53,7 +53,7 @@ describe("The outcome tool that a reply names", () => {
     "re🔥act",
     "react to it",
     "They react to light.",
-    "capture_note",
+    "notes",
   ])("is none for %s", (text) => {
     expect(written(text)).toBeUndefined();
   });

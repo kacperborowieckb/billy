@@ -2,7 +2,10 @@ import { runInDurableObject } from "cloudflare:test";
 import { DateTime, Effect } from "effect";
 
 import { loadToolsToolName } from "../src/deferred-tools/load-tools-names.ts";
-import { closeOpenLoopToolName } from "../src/notes/close-open-loop-tool.ts";
+import {
+  notesOperationKey,
+  notesToolName,
+} from "../src/notes/notes-tool-names.ts";
 import { Notes } from "../src/notes/notes.ts";
 import { updateProfileToolName } from "../src/profile/update-profile-tool.ts";
 import { cancelScheduleToolName } from "../src/schedule/cancel-schedule-tool.ts";
@@ -112,15 +115,15 @@ export const recordSets: readonly RecordSet[] = [
   },
   {
     name: "a close of Open Loops",
-    tool: closeOpenLoopToolName,
+    tool: notesOperationKey("close_loop"),
     seed: seedOpenLoop,
     several: (noteIds) => ({
-      callTool: closeOpenLoopToolName,
-      input: { noteIds, reason: "dropped" },
+      callTool: notesToolName,
+      input: { op: "close_loop", noteIds, reason: "dropped" },
     }),
     one: (noteId) => ({
-      callTool: closeOpenLoopToolName,
-      input: { noteId, reason: "dropped" },
+      callTool: notesToolName,
+      input: { op: "close_loop", noteIds: [noteId], reason: "dropped" },
     }),
     shownSql: "SELECT note_id AS id FROM notes WHERE open_loop_state = 'open'",
     card: (count) => `Close ${count} Open Loops as dropped`,

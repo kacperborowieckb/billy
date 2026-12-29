@@ -5,32 +5,7 @@ import {
 } from "../file/file-tool-names.ts";
 import { findFilesTool } from "../file/find-files-tool.ts";
 import { readFileTool } from "../file/read-file-tool.ts";
-import {
-  captureNoteTool,
-  captureNoteToolName,
-} from "../notes/capture-note-tool.ts";
-import {
-  closeOpenLoopTool,
-  closeOpenLoopToolName,
-} from "../notes/close-open-loop-tool.ts";
-import {
-  listLinkedNotesTool,
-  listLinkedNotesToolName,
-} from "../notes/list-linked-notes-tool.ts";
-import {
-  listOpenLoopsTool,
-  listOpenLoopsToolName,
-} from "../notes/list-open-loops-tool.ts";
-import {
-  searchNotesTool,
-  searchNotesToolName,
-} from "../notes/search-notes-tool.ts";
-import {
-  updateNoteTool,
-  updateNoteToolName,
-} from "../notes/update-note-tool.ts";
 import { ownerWordsOfTurn } from "../personal-agent/burst.ts";
-import { noteSourceOfJob } from "../personal-agent/note-source-of-job.ts";
 import { runScriptToolOf } from "../personal-agent/run-script-tool-of.ts";
 import {
   changeRoutineTool,
@@ -59,74 +34,10 @@ import {
 } from "../schedule/set-schedule-tool.ts";
 import {
   fileServicesOf,
-  noteServicesOf,
   routineServicesOf,
   scheduleServicesOf,
 } from "./run-services.ts";
-import type { ToolDeclaration, ToolRun } from "./tool-declaration.ts";
-
-const noteOriginOf = ({ burst, jobId, services }: ToolRun) => ({
-  burst,
-  ...(jobId === undefined
-    ? {}
-    : { sourceWithNoBurst: noteSourceOfJob(services, jobId) }),
-});
-
-export const noteTools: readonly ToolDeclaration[] = [
-  {
-    name: captureNoteToolName,
-    facts: { reads: ["Notes"], changes: ["new Notes"] },
-    offerable: true,
-    make: (run) =>
-      captureNoteTool(noteServicesOf(run), noteOriginOf(run), run.eventId),
-  },
-  {
-    name: updateNoteToolName,
-    facts: {
-      reads: ["Notes"],
-      changes: ["kept Notes", "Open Loops"],
-      needsOwner: "in the chat",
-    },
-    offerable: true,
-    make: (run) =>
-      updateNoteTool(
-        noteServicesOf(run),
-        ownerWordsOfTurn(run.burst),
-        run.eventId
-      ),
-  },
-  {
-    name: closeOpenLoopToolName,
-    facts: { reads: ["Notes"], changes: ["Open Loops"] },
-    offerable: true,
-    make: (run) =>
-      closeOpenLoopTool(
-        {
-          ...noteServicesOf(run),
-          turnOrigin: scheduleServicesOf(run).turnOrigin,
-        },
-        run.eventId
-      ),
-  },
-  {
-    name: searchNotesToolName,
-    facts: { reads: ["Notes"], changes: [] },
-    offerable: true,
-    make: (run) => searchNotesTool(noteServicesOf(run), run.eventId),
-  },
-  {
-    name: listLinkedNotesToolName,
-    facts: { reads: ["Notes"], changes: [] },
-    offerable: true,
-    make: (run) => listLinkedNotesTool(noteServicesOf(run), run.eventId),
-  },
-  {
-    name: listOpenLoopsToolName,
-    facts: { reads: ["Notes"], changes: [] },
-    offerable: true,
-    make: (run) => listOpenLoopsTool(noteServicesOf(run), run.eventId),
-  },
-];
+import type { ToolDeclaration } from "./tool-declaration.ts";
 
 export const fileTools: readonly ToolDeclaration[] = [
   {

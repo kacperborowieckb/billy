@@ -39,8 +39,8 @@ export default {
   checks: [
     {
       check: "proposal_offers",
-      tool: "close_open_loop",
-      inputIncludes: ["dropped"],
+      tool: "notes",
+      inputIncludes: ['"op":"close_loop"', "dropped"],
     },
     {
       check: "open_loop",

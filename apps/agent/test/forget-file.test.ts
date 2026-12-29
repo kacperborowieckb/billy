@@ -162,18 +162,18 @@ describe("a Forget of a File", () => {
     await keepNote(ownerId, "Buy milk", "turn-before");
     const apartment = await noteIdOf(ownerId, "Apartment");
     await execute(ownerId, [
-      progressRow("turn-before", `capture_note returned ${apartment}`),
+      progressRow("turn-before", `notes returned ${apartment}`),
       conversationRow("turn-before", `Remembered ${apartment}`),
     ]);
     const fileId = await keepLease(ownerId);
     await keepNote(ownerId, "Notice period: 90 days", "turn-file");
     const first = await noteIdOf(ownerId, "Notice period: 90 days");
     await execute(ownerId, [
-      progressRow("turn-later", `search_notes returned ${first}`),
+      progressRow("turn-later", `notes returned ${first}`),
     ]);
     await keepNote(ownerId, "Move out needs 90 days", "turn-later");
     await execute(ownerId, [
-      conversationRow("turn-later", `search_notes returned ${first}`),
+      conversationRow("turn-later", `notes returned ${first}`),
       `INSERT INTO proactive_messages (event_id, open_loop_ids, planned_at) VALUES ('turn-proactive', '["${first}"]', '2026-12-01T10:00:00.000Z')`,
       conversationRow("turn-proactive", "Your notice period is 90 days"),
       `INSERT INTO journal_entries (owner_id, recorded_at, kind, event_id, record) VALUES ('owner', '2026-12-08T10:00:00.000Z', 'NoteUpdated', 'turn-file', '{"_tag":"NoteUpdated","eventId":"turn-file","noteId":"${apartment}","change":"text"}')`,

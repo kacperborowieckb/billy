@@ -7,7 +7,7 @@ import { ForgetExecutor } from "../src/forget/forget-executor.ts";
 import { ForgetPlans } from "../src/forget/forget-plans.ts";
 import { forgetPreviewToolName } from "../src/forget/forget-preview-tool.ts";
 import { forgetStepRetryMinutes } from "../src/forget/forget-steps.ts";
-import { searchNotesToolName } from "../src/notes/search-notes-tool.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { deviceClient } from "./device-client.ts";
 import { newCode, openSocket, pair } from "./device-requests.ts";
 import { runningMachineOf } from "./fake-machine.ts";
@@ -46,7 +46,7 @@ const seedFalcon = async (userId: number) => {
   const falcon = await noteIdOf(ownerId, falconText);
   await execute(ownerId, [
     conversationRow("turn-capture", "Remembered the Falcon budget"),
-    conversationRow("turn-read", `search_notes returned ${falcon}`),
+    conversationRow("turn-read", `notes returned ${falcon}`),
     conversationRow("turn-milk", "Remembered milk"),
     conversationRow("turn-old", "An old summary of Falcon", "summary"),
     traceRow("turn-read", `{"note":"${falcon}","text":"${falconText}"}`),
@@ -193,7 +193,7 @@ describe("the Forget executor", () => {
     await execute(ownerId, [
       `INSERT INTO forget_plans (forget_id, pending_approval_id, plan_hash, plan, created_at) VALUES ('rejected-forget', 'rejected-approval', 'old-hash', '{"scope":{"noteIds":["${falcon}"]}}', '2026-12-01T10:00:00.000Z')`,
       `INSERT INTO pending_approvals (pending_approval_id, kind, position, turn_event_id, tool_call_id, tool_name, frozen_input, summary, trust_level, state, created_at, expires_at, call_class, owner_summary) VALUES ('rejected-approval', 'forget_plan', 903, 'old-preview-turn', 'c4', 'forget_execute', '{"forgetId":"rejected-forget","planHash":"old-hash"}', 'Forget 1 Note', 'owner', 'withdrawn', '2026-12-01T10:00:00.000Z', '2026-12-01T10:10:00.000Z', 'AlwaysAsk', 'I will delete: Project Falcon budget is 40k')`,
-      `INSERT INTO pending_approvals (pending_approval_id, kind, position, turn_event_id, tool_call_id, tool_name, frozen_input, summary, trust_level, state, created_at, expires_at, call_class, result) VALUES ('done-approval', 'approval', 904, 'turn-done', 'c5', 'update_note', '{"noteId":"other"}', 'Update a note', 'owner', 'approved', '2026-12-01T10:00:00.000Z', '2099-01-01T00:00:00.000Z', 'Undoable', '{"updated":"${falcon}"}')`,
+      `INSERT INTO pending_approvals (pending_approval_id, kind, position, turn_event_id, tool_call_id, tool_name, frozen_input, summary, trust_level, state, created_at, expires_at, call_class, result) VALUES ('done-approval', 'approval', 904, 'turn-done', 'c5', 'notes', '{"op":"change","noteId":"other"}', 'Update a note', 'owner', 'approved', '2026-12-01T10:00:00.000Z', '2099-01-01T00:00:00.000Z', 'Undoable', '{"updated":"${falcon}"}')`,
       traceRow("turn-block", '{"step":"weather"}'),
       "INSERT INTO trace_request_part_uses (trace_sequence, kind, task, hash) SELECT sequence, 'owner_context', 'reply', 'oc1' FROM turn_traces WHERE event_id = 'turn-block'",
       conversationRow("turn-block", "Talked about the weather"),
@@ -227,7 +227,7 @@ describe("the Forget executor", () => {
     expect(stored).not.toContain("entry-1");
     expect(await rowsOf(ownerId, "SELECT * FROM notes")).toHaveLength(2);
     scriptModel([
-      { callTool: searchNotesToolName, input: { query: "Falcon" } },
+      { callTool: notesToolName, input: { op: "search", query: "Falcon" } },
       { say: "I do not know." },
     ]);
     await telegramWebhook(
@@ -359,9 +359,9 @@ describe("the Forget executor", () => {
   it("cancels an open Approval that holds a forgotten id", async () => {
     const { ownerId, falcon } = await seedFalcon(300_003);
     await execute(ownerId, [
-      `INSERT INTO pending_approvals (pending_approval_id, kind, position, turn_event_id, tool_call_id, tool_name, frozen_input, summary, trust_level, state, created_at, expires_at, call_class, owner_details, grant_target) VALUES ('open-approval', 'approval', 900, 'turn-approval', 'c', 'update_note', '{"noteId":"${falcon}","text":"Falcon secret"}', 'Update Falcon', 'owner', 'pending', '2026-12-04T10:00:00.000Z', '2099-01-01T00:00:00.000Z', 'Undoable', 'Details: Falcon secret', 'falcon@example.com')`,
+      `INSERT INTO pending_approvals (pending_approval_id, kind, position, turn_event_id, tool_call_id, tool_name, frozen_input, summary, trust_level, state, created_at, expires_at, call_class, owner_details, grant_target) VALUES ('open-approval', 'approval', 900, 'turn-approval', 'c', 'notes', '{"op":"change","noteId":"${falcon}","text":"Falcon secret"}', 'Update Falcon', 'owner', 'pending', '2026-12-04T10:00:00.000Z', '2099-01-01T00:00:00.000Z', 'Undoable', 'Details: Falcon secret', 'falcon@example.com')`,
       conversationRow("turn-approval", "Falcon update asked"),
-      `INSERT INTO pending_approvals (pending_approval_id, kind, position, turn_event_id, tool_call_id, trust_level, state, created_at, expires_at, proposal) VALUES ('open-proposal', 'choice_proposal', 902, 'turn-unrelated-proposal', 'c3', 'owner', 'pending', '2026-12-04T10:00:00.000Z', '2099-01-01T00:00:00.000Z', '{"choices":[{"name":"Update","actions":[{"toolName":"update_note","summary":"s","quick":false,"frozenInput":{"noteId":"${falcon}"}}]}]}')`,
+      `INSERT INTO pending_approvals (pending_approval_id, kind, position, turn_event_id, tool_call_id, trust_level, state, created_at, expires_at, proposal) VALUES ('open-proposal', 'choice_proposal', 902, 'turn-unrelated-proposal', 'c3', 'owner', 'pending', '2026-12-04T10:00:00.000Z', '2099-01-01T00:00:00.000Z', '{"choices":[{"name":"Update","actions":[{"toolName":"notes","summary":"s","quick":false,"frozenInput":{"op":"change","noteId":"${falcon}"}}]}]}')`,
       `INSERT INTO pending_approvals (pending_approval_id, kind, position, turn_event_id, tool_call_id, tool_name, frozen_input, summary, trust_level, state, created_at, expires_at, call_class, server_question) VALUES ('open-question', 'server_question', 901, 'turn-approval', 'c2', 'notion_update', '{"noteId":"${falcon}"}', 'Which Falcon page', 'owner', 'pending', '2026-12-04T10:00:00.000Z', '2099-01-01T00:00:00.000Z', 'Undoable', '{"catalogId":"notion","tool":"update","serviceName":"Notion","form":{"inputKey":"k","message":"Pick ${falcon}","field":"f","choices":[{"value":"${falcon}","label":"Falcon"}]},"sentArguments":{},"round":0}')`,
     ]);
     const approval = await previewAndGetApproval(300_003, ownerId, falcon);

@@ -12,8 +12,11 @@ import type { McpCatalogTool } from "../src/mcp/mcp-catalog.ts";
 import type { FingerprintedMcpToolCopy } from "../src/mcp/mcp-tool-fingerprint.ts";
 import type { McpToolServices } from "../src/mcp/mcp-tool-services.ts";
 import { reviewedMcpProfiles } from "../src/mcp/profiles/reviewed-profiles.ts";
+import type { AgentTool } from "../src/model-gateway/agent-tool.ts";
 import { routineOps } from "../src/routine/change-routine-input.ts";
 import { everyToolSet } from "./every-tool-set.ts";
+import { takesCall } from "./operation-table.ts";
+import { operationTables } from "./operation-tables.ts";
 
 interface Row {
   readonly input: unknown;
@@ -30,11 +33,11 @@ const dueTime = { localDueTime: "2099-01-01T09:00" };
 const runPrompt = { _tag: "RunPrompt", prompt: "a" };
 
 const localTable: Readonly<Record<string, readonly Row[]>> = {
-  search_notes: [row("Read", { query: "a" })],
+  ...Object.fromEntries(
+    operationTables.map(({ tool, calls }) => [tool, calls])
+  ),
   find_files: [row("Read", {})],
   read_file: [row("Read", { fileId: "a" })],
-  list_linked_notes: [row("Read", { noteId: "a" })],
-  list_open_loops: [row("Read")],
   list_schedules: [row("Read")],
   list_grants: [row("Read")],
   list_changes: [row("Read")],
@@ -79,12 +82,6 @@ const localTable: Readonly<Record<string, readonly Row[]>> = {
   forget_preview: [row("AlwaysAsk")],
   make_proposal: [row("AlwaysAsk")],
   offer_voices: [row("AlwaysAsk")],
-  capture_note: [
-    row("Undoable", { text: "a" }),
-    row("Undoable", { text: "a", linkedNoteIds: ["b"] }),
-  ],
-  update_note: [row("Undoable", { noteId: "a", text: "b" })],
-  close_open_loop: [row("Undoable", { noteId: "a", reason: "done" })],
   set_schedule: [
     row("Undoable", { action: { _tag: "SendText", text: "a" }, ...dueTime }),
     row("Undoable", { action: runPrompt, ...dueTime }),
@@ -290,6 +287,7 @@ const localCallsThatAsked = [
   "goal_plan pause",
   "goal_plan start",
   "make_proposal",
+  "notes close_loop",
   "offer_form",
   "offer_voices",
   "planned_jobs plan",
@@ -368,12 +366,21 @@ const jobToolSetNames: ReadonlySet<string> = new Set([
   "goalDraft",
 ]);
 
-const localRowsOf = (toolName: string, toolSetName: string) =>
-  (jobToolSetNames.has(toolSetName)
-    ? rowsOfNarrowJobTools[toolName]
-    : undefined) ??
-  localTable[toolName] ??
-  [];
+const localRowsOf = (
+  toolName: string,
+  toolSetName: string,
+  tool: AgentTool
+): readonly Row[] =>
+  (
+    (jobToolSetNames.has(toolSetName)
+      ? rowsOfNarrowJobTools[toolName]
+      : undefined) ??
+    localTable[toolName] ??
+    []
+  ).filter(({ input }) => takesCall(tool, input));
+
+const operationsOf = (tool: AgentTool): readonly AgentTool[] =>
+  tool.joined === undefined ? [tool] : Object.values(tool.joined.operations);
 
 const opOf = (input: unknown) =>
   Predicate.hasProperty(input, "op") ? ` ${String(input.op)}` : "";
@@ -384,7 +391,7 @@ describe("The call class", () => {
 
     for (const [toolSetName, tools] of Object.entries(toolSets)) {
       for (const [toolName, tool] of Object.entries(tools)) {
-        const rows = localRowsOf(toolName, toolSetName);
+        const rows = localRowsOf(toolName, toolSetName, tool);
         const where = `${toolName} in ${toolSetName}`;
         expect(rows, where).not.toEqual([]);
         for (const { input, callClass } of rows) {
@@ -405,8 +412,11 @@ describe("The call class", () => {
       services: { call_mcp_tool: serviceTool },
     }).flatMap((tools) =>
       Object.entries(tools).flatMap(([name, tool]) =>
-        (tool.callClass !== "Read" || !tool.readsForEveryInput) &&
-        tool.decidingValuesOf === undefined
+        operationsOf(tool).some(
+          (operation) =>
+            (operation.callClass !== "Read" || !operation.readsForEveryInput) &&
+            operation.decidingValuesOf === undefined
+        )
           ? [name]
           : []
       )
@@ -529,7 +539,7 @@ describe("The call class", () => {
 
     for (const [toolSetName, tools] of Object.entries(toolSets)) {
       for (const [toolName, tool] of Object.entries(tools)) {
-        for (const { input } of localRowsOf(toolName, toolSetName)) {
+        for (const { input } of localRowsOf(toolName, toolSetName, tool)) {
           if (asksTheOwner(tool, input)) {
             asking.add(`${toolName}${opOf(input)}`);
           }

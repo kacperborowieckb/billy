@@ -7,6 +7,7 @@ import { JobWorkflowFailed } from "../src/background-job/job-workflow-failed.ts"
 import { startJob } from "../src/background-job/start-job.ts";
 import type { JobRequest } from "../src/background-job/start-job.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import type { Burst } from "../src/personal-agent/burst.ts";
 import { wakeReasonText } from "../src/wake-reason/wake-reason-text.ts";
 import {
@@ -211,8 +212,8 @@ describe("the reason of a Trigger fire", slow, () => {
     scriptJobModel([finishJob("Ana sent one.")]);
     scriptModel([
       {
-        callTool: "capture_note",
-        input: { text: "invoice Ana 40" },
+        callTool: notesToolName,
+        input: { op: "add", text: "invoice Ana 40" },
       },
       { say: "Noted." },
       handsOver,

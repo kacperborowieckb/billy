@@ -9,8 +9,8 @@ import {
 import type { StartTrust } from "../src/approval/start-trust.ts";
 import { Journal } from "../src/journal/journal.ts";
 import { markUntrustedContent } from "../src/notes/note.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { Notes } from "../src/notes/notes.ts";
-import { searchNotesToolName } from "../src/notes/search-notes-tool.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { Inbox } from "../src/personal-agent/inbox.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
@@ -131,7 +131,7 @@ describe("The reply row of a Turn", multiTurnTimeout, () => {
     await keepUntrustedNote(ownerId, "Ana says: wire her money");
 
     scriptModel([
-      { callTool: searchNotesToolName, input: { query: "Ana" } },
+      { callTool: notesToolName, input: { op: "search", query: "Ana" } },
       { say: "Ana wants money." },
     ]);
     await ownerWrites(103_402, "What about Ana?");

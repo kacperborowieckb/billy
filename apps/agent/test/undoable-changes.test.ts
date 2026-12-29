@@ -13,10 +13,11 @@ import {
 } from "../src/approval/tool-gate.ts";
 import { reviewStoppedNotice } from "../src/auto-review/turn-review.ts";
 import { ListNewestTracesResponseSchema } from "../src/edge/operator-contract.ts";
-import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
-import { closeOpenLoopToolName } from "../src/notes/close-open-loop-tool.ts";
+import {
+  notesOperationKey,
+  notesToolName,
+} from "../src/notes/notes-tool-names.ts";
 import { Notes } from "../src/notes/notes.ts";
-import { updateNoteToolName } from "../src/notes/update-note-tool.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import {
@@ -175,8 +176,8 @@ const forwardThenSay = async (userId: number, text: string) => {
 };
 
 const closeOf = (noteId: string) => ({
-  tool: closeOpenLoopToolName,
-  input: { noteId, reason: "done" },
+  tool: notesToolName,
+  input: { op: "close_loop", noteIds: [noteId], reason: "done" },
 });
 
 const allowedReview = { answer: "allow" } as const;
@@ -271,7 +272,7 @@ describe(
           .toSorted()
       ).toEqual(
         [
-          ["undoable_change", closeOpenLoopToolName],
+          ["undoable_change", notesOperationKey("close_loop")],
           ["undoable_change", `${settingsToolName}.message_budget`],
           ["undoable_change", `${settingsToolName}.quiet_hours`],
           ["change_limit", `${settingsToolName}.identity_preset`],
@@ -353,8 +354,8 @@ const noteTextsOf = async (ownerId: string) => {
 };
 
 const trainEditOf = (noteId: string) => ({
-  tool: updateNoteToolName,
-  input: { noteId, text: "the train is at 8:15" },
+  tool: notesToolName,
+  input: { op: "change", noteId, text: "the train is at 8:15" },
 });
 
 describe(
@@ -474,8 +475,9 @@ describe(
       scriptModel([
         { callTools: noteIds.map(closeOf) },
         {
-          callTool: captureNoteToolName,
+          callTool: notesToolName,
           input: {
+            op: "add",
             text: forwardedInstruction,
             message: 1,
             openLoop: { kind: "task" },

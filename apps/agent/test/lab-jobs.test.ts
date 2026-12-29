@@ -5,7 +5,7 @@ import { contactDetailMark } from "../src/contact-details/contact-detail-mask.ts
 import { contactDetailsToolName } from "../src/contact-details/contact-details-tool-name.ts";
 import { startPartToolName } from "../src/job-part/part-values.ts";
 import type { LabRunLink, OpenedLabRun } from "../src/lab/lab-run-schema.ts";
-import { searchNotesToolName } from "../src/notes/search-notes-tool.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { redactedMark } from "../src/tracing/redactor.ts";
 import { resetJobModel, scriptJobModel, scriptPart } from "./fake-job-model.ts";
 import type { ScriptedJobStep } from "./fake-job-model.ts";
@@ -142,7 +142,7 @@ describe("a Forget", slow, () => {
     const ownerId = await ownerWhoWrote(userId);
     await keepNote(ownerId, "Falcon lease", "seed-note");
     scriptJobModel([
-      { callTool: searchNotesToolName, input: { query: "Falcon" } },
+      { callTool: notesToolName, input: { op: "search", query: "Falcon" } },
       { ...finishJob(jobResult), thinking: "The Falcon lease is a Note." },
     ]);
     await startsAJob(userId, "Look at my papers");
@@ -171,7 +171,9 @@ describe("a Forget", slow, () => {
     scriptModel([
       {
         say: "Lives in Wieliczka, so I look for trains there.",
-        callTools: [{ tool: searchNotesToolName, input: { query: "trains" } }],
+        callTools: [
+          { tool: notesToolName, input: { op: "search", query: "trains" } },
+        ],
       },
       { say: "No Note names a train." },
     ]);
@@ -218,8 +220,8 @@ describe("the step text of a job", slow, () => {
     const leak = `Call ${phone} with ${env.OPERATOR_TOKEN}`;
     scriptJobModel([
       {
-        callTool: searchNotesToolName,
-        input: { query: "flat" },
+        callTool: notesToolName,
+        input: { op: "search", query: "flat" },
         thinking: leak,
         text: leak,
       },

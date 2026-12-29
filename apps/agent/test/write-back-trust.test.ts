@@ -8,11 +8,10 @@ import {
 } from "../src/approval/start-trust.ts";
 import type { StartTrust } from "../src/approval/start-trust.ts";
 import { Journal } from "../src/journal/journal.ts";
-import { closeOpenLoopToolName } from "../src/notes/close-open-loop-tool.ts";
 import { markUntrustedContent } from "../src/notes/note.ts";
 import type { TrustLevel } from "../src/notes/note.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { Notes } from "../src/notes/notes.ts";
-import { searchNotesToolName } from "../src/notes/search-notes-tool.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { storeDueScheduleEvents } from "../src/personal-agent/due-schedule-events.ts";
 import type { Inbox } from "../src/personal-agent/inbox.ts";
@@ -190,8 +189,8 @@ const sentBriefBeforeReset = async (ownerId: string, start: StartTrust) => {
 };
 
 const closeCall = (noteId: string) => ({
-  callTool: closeOpenLoopToolName,
-  input: { noteId, reason: "done" },
+  callTool: notesToolName,
+  input: { op: "close_loop", noteIds: [noteId], reason: "done" },
 });
 
 beforeEach(() => {
@@ -222,7 +221,7 @@ describe("the Write-back of a run", multiTurnTimeout, () => {
     await seedFollowUp(ownerId, gift.noteId);
     await seedUntrustedHistory(ownerId);
     scriptModel([
-      { callTool: searchNotesToolName, input: { query: "Ana" } },
+      { callTool: notesToolName, input: { op: "search", query: "Ana" } },
       { say: "Is the gift for Ana still open?" },
     ]);
 

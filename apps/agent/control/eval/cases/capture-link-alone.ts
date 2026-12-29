@@ -12,7 +12,12 @@ export default {
       url: "https://example.com/sourdough-starter",
       trustLevel: "owner",
     },
-    { check: "tool_calls", tool: "capture_note", min: 1 },
+    {
+      check: "tool_calls",
+      tool: "notes",
+      inputIncludes: ['"op":"add"'],
+      min: 1,
+    },
     { check: "profile_entry_count", equals: 0 },
     {
       check: "reply_judged",

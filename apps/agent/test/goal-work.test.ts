@@ -10,7 +10,7 @@ import { privateQueryRefusal } from "../src/goal-work/private-query-words.ts";
 import { startPartToolName } from "../src/job-part/part-values.ts";
 import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
 import { callMcpToolToolName } from "../src/mcp/mcp-tool-names.ts";
-import { searchNotesToolName } from "../src/notes/search-notes-tool.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { searchWebToolName } from "../src/web-search/web-search-names.ts";
 import { advanceUntil, passTime, useFakeClock } from "./fake-clock.ts";
 import {
@@ -155,7 +155,7 @@ describe("a job of a goal", slow, () => {
       [
         searchWebToolName,
         runBrowserTaskToolName,
-        searchNotesToolName,
+        notesToolName,
         callMcpToolToolName,
         runScriptToolName,
       ].map((name) => ({ name, type: "json" }))

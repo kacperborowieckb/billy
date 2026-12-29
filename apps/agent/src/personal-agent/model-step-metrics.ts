@@ -5,7 +5,7 @@ import { noTools } from "../model-gateway/agent-tool.ts";
 import type { AgentTools } from "../model-gateway/agent-tool.ts";
 import type { ModelStep } from "../model-gateway/model-step.ts";
 import type { OwnerId } from "../owner-id.ts";
-import { meteredNameOf, sentCallOf } from "../settings/settings-names.ts";
+import { callKeyOf, sentCallOf } from "../run-tools/call-names.ts";
 import { OperatorMetrics } from "../tracing/operator-metrics.ts";
 import { hadInvalidInput } from "../tracing/trace-failure-code.ts";
 import type { ModelTurnKind } from "./model-turn-kind.ts";
@@ -120,7 +120,7 @@ const recordInvalidToolInputs = Effect.fnUntraced(
           ownerId,
           eventId,
           tool: Object.hasOwn(tools, call.name)
-            ? meteredNameOf(sentCallOf(call))
+            ? callKeyOf(sentCallOf(call))
             : "unknown",
         }),
       { discard: true }

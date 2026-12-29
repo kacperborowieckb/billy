@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { makeProposalToolName } from "../src/approval/proposal-tool-names.ts";
 import { forgetPreviewToolName } from "../src/forget/forget-preview-tool.ts";
-import { searchNotesToolName } from "../src/notes/search-notes-tool.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
 import { fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
 import {
@@ -128,7 +128,7 @@ describe("Forget of the lines of Proposals", () => {
       await keepNote(ownerId, noteText, "turn-capture");
       const noteId = await noteIdOf(ownerId, noteText);
       scriptModel([
-        { callTool: searchNotesToolName, input: { query: "Falcon" } },
+        { callTool: notesToolName, input: { op: "search", query: "Falcon" } },
         proposalOf(firstLine),
         { say: "I can set a reminder." },
       ]);
@@ -164,7 +164,7 @@ describe("Forget of the lines of Proposals", () => {
       await keepNote(ownerId, noteText, "turn-capture");
       const noteId = await noteIdOf(ownerId, noteText);
       scriptModel([
-        { callTool: searchNotesToolName, input: { query: "Falcon" } },
+        { callTool: notesToolName, input: { op: "search", query: "Falcon" } },
         proposalOf(firstLine),
         { say: "I can set a reminder." },
       ]);
@@ -194,7 +194,7 @@ describe("Forget of the lines of Proposals", () => {
       await keepNote(ownerId, noteText, "turn-capture");
       const noteId = await noteIdOf(ownerId, noteText);
       scriptModel([
-        { callTool: searchNotesToolName, input: { query: "Falcon" } },
+        { callTool: notesToolName, input: { op: "search", query: "Falcon" } },
         proposalOf(firstLine),
         { say: "I can set a reminder." },
       ]);
@@ -219,7 +219,7 @@ describe("Forget of the lines of Proposals", () => {
       await keepNote(ownerId, noteText, "turn-capture");
       const noteId = await noteIdOf(ownerId, noteText);
       scriptModel([
-        { callTool: searchNotesToolName, input: { query: "Falcon" } },
+        { callTool: notesToolName, input: { op: "search", query: "Falcon" } },
         proposalOf(firstLine),
         { say: "I can set a reminder." },
       ]);

@@ -11,8 +11,8 @@ import { Journal } from "../src/journal/journal.ts";
 import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
 import { callMcpToolToolName } from "../src/mcp/mcp-tool-names.ts";
 import { markUntrustedContent } from "../src/notes/note.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { Notes } from "../src/notes/notes.ts";
-import { searchNotesToolName } from "../src/notes/search-notes-tool.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { removedFromTrace } from "../src/tracing/read-tool-trace.ts";
@@ -443,7 +443,7 @@ describe("search_web in an untrusted Turn", multiTurnTimeout, () => {
     await say({
       telegramUserId: 100_577,
       steps: [
-        { callTool: searchNotesToolName, input: { query: "Ana" } },
+        { callTool: notesToolName, input: { op: "search", query: "Ana" } },
         search(query),
         { say: "The search waits for your Approval." },
       ],

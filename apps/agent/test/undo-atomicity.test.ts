@@ -3,9 +3,7 @@ import { Schema } from "effect";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { makeProposalToolName } from "../src/approval/proposal-tool-names.ts";
-import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
-import { closeOpenLoopToolName } from "../src/notes/close-open-loop-tool.ts";
-import { updateNoteToolName } from "../src/notes/update-note-tool.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { updateProfileToolName } from "../src/profile/update-profile-tool.ts";
 import { receiptItemIdOf } from "../src/receipt/change-undos.ts";
 import { UndoInverseJsonSchema } from "../src/receipt/undo-inverse.ts";
@@ -53,8 +51,8 @@ const routineCall = (op: string, values: Record<string, unknown>) => ({
 });
 
 const closeSeededLoop = ({ noteId }: Seeded) => ({
-  tool: closeOpenLoopToolName,
-  input: { noteId, reason: "done" },
+  tool: notesToolName,
+  input: { op: "close_loop", noteIds: [noteId], reason: "done" },
 });
 
 const undoableCalls: readonly UndoableCall[] = [
@@ -110,16 +108,21 @@ const undoableCalls: readonly UndoableCall[] = [
     name: "a Note edit",
     inverse: "RestoreNote",
     call: ({ noteId }) => ({
-      tool: updateNoteToolName,
-      input: { noteId, text: "Paid", openLoop: { kind: "errand" } },
+      tool: notesToolName,
+      input: {
+        op: "change",
+        noteId,
+        text: "Paid",
+        openLoop: { kind: "errand" },
+      },
     }),
   },
   {
     name: "a new Note",
     inverse: "RemoveNote",
     call: ({ noteId }) => ({
-      tool: captureNoteToolName,
-      input: { text: "Buy milk", linkedNoteIds: [noteId] },
+      tool: notesToolName,
+      input: { op: "add", text: "Buy milk", linkedNoteIds: [noteId] },
     }),
   },
   {

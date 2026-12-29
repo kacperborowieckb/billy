@@ -85,7 +85,7 @@ A successful undo gives one `undone` item, for example 'Undone: Schedule cancell
 
 A failed call gets no `not_done` item when a later call of the same run fixed it. This covers the usual failed try of the model, for example a call with a wrong id followed by a call with the right id.
 
-- Only a call of an undoable tool, of a tool that declares that it creates something new (`capture_note`), or of a tool that declares `coversEveryTry` (`call_mcp_tool`) can be a fixed try.
+- Only a call of an undoable tool, of a tool that declares that it creates something new (`notes` op `add`), or of a tool that declares `coversEveryTry` (`call_mcp_tool`) can be a fixed try.
 - A failed call is a call with an error result. A call that the reviewer or the gate denied (`execution-denied`) keeps its item, except for a `coversEveryTry` tool. A call that is not confirmed is not a failed try.
 - For `call_mcp_tool`, a failed try is also a denied call and a call with the result `not_run` (code did not make it, or the service answered with an error). Its target is the Connection and the tool, whatever the arguments. When both calls name a service record and the records are not the same, the later call fixes nothing. The same holds for two calls with no record id whose titles are not the same, such as two new events. A failed try with no later success of the same Connection and tool keeps its line.
 - A success is a later call of the same tool with the result `ran`, `changed_nothing`, or `listed_as_saved`.
@@ -93,8 +93,8 @@ A failed call gets no `not_done` item when a later call of the same run fixed it
 
 | Tool | Target |
 | --- | --- |
-| `close_open_loop` | The Note id, or "several" for a set |
-| `update_note` | The Note id |
+| `notes` op `close_loop` | The Note id, or "several" for a set |
+| `notes` op `change` | The Note id |
 | `cancel_schedule` | The Schedule id, or "several" for a set |
 | `change_schedule` | The Schedule id |
 | `update_profile` | The action, and the text or the entry id, or "several" for a set |
@@ -106,13 +106,13 @@ A failed call gets no `not_done` item when a later call of the same run fixed it
 | `call_mcp_tool` | The Connection and the tool |
 
 - A tool also declares when a failure is a miss of its target:
-  - `close_open_loop`: an unknown Note, or a Note with no open Open Loop.
+  - `notes` op `close_loop`: an unknown Note, or a Note with no open Open Loop.
   - `cancel_schedule` and `change_schedule`: no active Schedule has the id.
-  - `update_note`: the Note to change is unknown. An unknown Note to link or unlink is no miss.
+  - `notes` op `change`: the Note to change is unknown. An unknown Note to link or unlink is no miss.
   - `set_schedule`: an unknown Note.
 - A failed call that missed its target is fixed by any later success of the same tool.
 - A failed call of another kind, for example a past due time or a refused limit, is fixed only by a later success on the same target. So a failed Reminder for one text followed by a success for another text keeps its line.
-- A tool that creates something new has no target before it exists. A failed `capture_note` call is fixed by any later successful `capture_note` call of the same run, whatever its text.
+- A tool that creates something new has no target before it exists. A failed `notes` op `add` call is fixed by any later successful `notes` op `add` call of the same run, whatever its text.
 - A failed call with no later success keeps its item.
 
 ## Targets
@@ -149,7 +149,7 @@ Billy says a change once, in its own sentence. Code adds a told sentence only in
 | `unconfirmed` | "I am not sure that I moved the reminder "Pay Ana"." | Always |
 | `undone` | None | Never. The reply of Billy says it |
 
-- **Housekeeping** is a change that Billy makes for itself: a style rule, a follow-up, a Schedule of a Proactive Turn, and an Open Loop that it closes when the Owner did not ask for the close (`onYourOwnInitiative` of `close_open_loop`; without it, the close is told). It gives no told sentence when it failed, and none when it ran in a run that read no outside text. A follow-up has no name of its own, so the text must hold its time: "I set Thu 09:00 as the time to look again at "Buy a gift"."
+- **Housekeeping** is a change that Billy makes for itself: a style rule, a follow-up, a Schedule of a Proactive Turn, and an Open Loop that it closes when the Owner did not ask for the close (`onYourOwnInitiative` of `notes` op `close_loop`; without it, the close is told). It gives no told sentence when it failed, and none when it ran in a run that read no outside text. A follow-up has no name of its own, so the text must hold its time: "I set Thu 09:00 as the time to look again at "Buy a gift"."
 - **The name check** compares whole words, with no regard to capital letters. A time counts in its 24-hour and its 12-hour form, and "9:00 pm" does not name 09:00.
 - **Form.** The sentences are one paragraph after the text of the model, in the same message, with no button. Equal sentences come once with their number ("I could not save a note, 4 times."). Each different sentence comes, with no limit: first the changes that ran, then the failed and unconfirmed ones. A message with an empty text holds them alone. The words are English and never "Open Loop", "Goal Plan", "Schedule", or "Receipt".
 - **A sentence quotes** only text of a stored record, as a [label](#targets) does. For a failed or unconfirmed change in a service, it quotes the name of the record, or the sender of a mail, that code read before the call ("I could not change "Dentist" in Google Calendar."). When code read none, it names only the service, because the arguments of a call that did not run are text of the model.
@@ -223,10 +223,10 @@ The Owner undoes a change in words, for example "undo that". A message has no Un
 | The time zone (`settings` with op `time_zone`) | `RestoreTimeZone`: the earlier stored value with its source (absent when no value was stored), the stored value after the change with its `changedAt` time, the new zone, and for each repeating Schedule that the change moved its id, rule, earlier zone, earlier due time, and `changedAt` | "Time zone put back" | `OwnerPreferenceChanged` with the value `restored`, `ScheduleChanged` for each Schedule that moves back |
 | A Profile fact, added or removed (`update_profile`) | `RestoreProfileEntry`: the entry (id, source, text, `addedAt`, source Event id) and whether the call added or removed it, and `more` for the others of a set | "Profile put back" | `ProfileEntryRemoved`, `ProfileEntryAdded` |
 | A set, changed, or deleted [Contact Detail](contact-details.md) (`contact_details`) | `RestoreContactDetail`: the name, the id of the value that the call set, and the id of the value that it ended, with no value. It runs only while nothing changed since | "Contact Detail removed" for a first value, else "Contact Detail put back" | `ContactDetailEnded`, `ContactDetailSet` |
-| A new Note (`capture_note`) | `RemoveNote`: Note id, the stored text, Trust Level, Open Loop, `lastCheckedAt` time, and links (Note id and link date) | "Note removed" | `NoteUpdated` with the change `removed` |
+| A new Note (`notes` op `add`) | `RemoveNote`: Note id, the stored text, Trust Level, Open Loop, `lastCheckedAt` time, and links (Note id and link date) | "Note removed" | `NoteUpdated` with the change `removed` |
 | A log, a correction, a delete, or a confirm of Routine entries (`change_routine` with `log`, `correct`, `delete_entry`, or `confirm`) | `RestoreEntries`: for each entry, the stored entry with its revisions and Check-in answers before the change and after it (absent when no entry existed) | "Log removed", "Correction removed", "Entry put back", "Log back to draft" | None |
-| A closed Open Loop (`close_open_loop`) | `ReopenOpenLoop`: Note id, the earlier fields (kind, due time), and the closed fields (kind, due time, reason, the `lastCheckedAt` time that the close wrote), and `more` for the others of a set | "Open Loop opened again", "Open Loops opened again" | `OpenLoopOpened` |
-| An edit of a Note (`update_note`) | `RestoreNote`: Note id, the text, Trust Level, and Open Loop before the edit, the same fields after the edit with the `lastCheckedAt` time that the edit wrote, and the links that the edit added and removed (Note id and link date) | "Note put back" | `NoteUpdated` with the change `restored`, and `OpenLoopOpened`, `OpenLoopChanged`, or `OpenLoopClosed` when an Open Loop comes back in another state |
+| A closed Open Loop (`notes` op `close_loop`) | `ReopenOpenLoop`: Note id, the earlier fields (kind, due time), and the closed fields (kind, due time, reason, the `lastCheckedAt` time that the close wrote), and `more` for the others of a set | "Open Loop opened again", "Open Loops opened again" | `OpenLoopOpened` |
+| An edit of a Note (`notes` op `change`) | `RestoreNote`: Note id, the text, Trust Level, and Open Loop before the edit, the same fields after the edit with the `lastCheckedAt` time that the edit wrote, and the links that the edit added and removed (Note id and link date) | "Note put back" | `NoteUpdated` with the change `restored`, and `OpenLoopOpened`, `OpenLoopChanged`, or `OpenLoopClosed` when an Open Loop comes back in another state |
 | A replace of a Note by another Note (only the Night Review makes one, see [Replaced Notes](conversation-and-turns.md#replaced-notes)) | `RestoreReplacedNote`: the id and the text of the Replaced Note, the id, the text, and the `lastCheckedAt` time of the replacing Note, and the links that the replace added (Note id and link date) | "Note put back" | `NoteUpdated` with the change `restored` |
 | Quiet Hours, the Budget, the Identity Preset, the Detail Level, a mute or an unmute, a pause or a resume of own work | `RestorePreference`: the key, the earlier stored value with its source (absent when no value was stored), the stored value after the change with its `changedAt` time, and `briefMoved` | "Quiet Hours put back", "Own work put back", "Budget put back", "Identity Preset put back", "Detail Level put back", "Mute put back" | `OwnerPreferenceChanged` with the value `restored` |
 | A new Routine (`change_routine` with `set_up`) | `DeleteRoutine`: Routine id, `changedAt` | "Routine removed" | `ScheduleCancelled` for its Check-in |

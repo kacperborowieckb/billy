@@ -13,9 +13,8 @@ import { Journal } from "../src/journal/journal.ts";
 import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
 import { callMcpToolToolName } from "../src/mcp/mcp-tool-names.ts";
 import { UsageLedger } from "../src/model-gateway/usage-ledger.ts";
-import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { Notes } from "../src/notes/notes.ts";
-import { searchNotesToolName } from "../src/notes/search-notes-tool.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { TurnTraces } from "../src/tracing/turn-trace.ts";
@@ -237,7 +236,7 @@ describe("Auto-review of a Lasting card", () => {
     await forward(9602);
     await waitForSends(2);
     scriptModel([
-      { callTool: searchNotesToolName, input: { query: "dinner" } },
+      { callTool: notesToolName, input: { op: "search", query: "dinner" } },
       reviewedCall(),
       { say: "Reminder set." },
     ]);
@@ -424,7 +423,7 @@ describe("Auto-review of a Lasting card", () => {
           reviewedCallOf("One"),
           reviewedCallOf("Two"),
           reviewedCallOf("Three"),
-          { tool: captureNoteToolName, input: { text: "A new Note" } },
+          { tool: notesToolName, input: { op: "add", text: "A new Note" } },
         ],
       },
     ]);

@@ -3,7 +3,7 @@ import { Effect } from "effect";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { BackgroundJobs } from "../src/background-job/background-jobs.ts";
-import { searchNotesToolName } from "../src/notes/search-notes-tool.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import {
   partCallsOf,
   resetJobModel,
@@ -61,7 +61,7 @@ describe("A Forget of a Note that is in a Part Brief", slow, () => {
     const waiting = "end of a Falcon lease";
     const search = gate();
     scriptJobModel([
-      { callTool: searchNotesToolName, input: { query: "Falcon" } },
+      { callTool: notesToolName, input: { op: "search", query: "Falcon" } },
       startsPart(approved),
       startsPart(waiting),
       keepWorking("Two Falcon searches wait."),

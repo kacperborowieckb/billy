@@ -3,8 +3,7 @@ import { Effect, Schema } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { TraceSkeletonSchema } from "../src/edge/operator-contract.ts";
-import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
-import { updateNoteToolName } from "../src/notes/update-note-tool.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { TurnTraces } from "../src/tracing/turn-trace.ts";
@@ -60,15 +59,15 @@ describe("The value source in the Trace", () => {
   it("says where each deciding value of a call came from", async () => {
     const ownerId = await addOwner(8801);
     scriptModel([
-      { callTool: captureNoteToolName, input: { text: title } },
+      { callTool: notesToolName, input: { op: "add", text: title } },
       { say: "Kept" },
     ]);
     await say(8801, title, 1);
     const [noteId] = await noteIdsOf(ownerId);
     scriptModel([
       {
-        callTool: updateNoteToolName,
-        input: { noteId, text: "the train is at 8:15" },
+        callTool: notesToolName,
+        input: { op: "change", noteId, text: "the train is at 8:15" },
       },
       { say: "Done" },
     ]);
@@ -100,15 +99,15 @@ describe("The value source in the Trace", () => {
   it("marks a value that is not in the Owner words as Outside", async () => {
     const ownerId = await addOwner(8802);
     scriptModel([
-      { callTool: captureNoteToolName, input: { text: title } },
+      { callTool: notesToolName, input: { op: "add", text: title } },
       { say: "Kept" },
     ]);
     await say(8802, title, 1);
     const [noteId] = await noteIdsOf(ownerId);
     scriptModel([
       {
-        callTool: updateNoteToolName,
-        input: { noteId, text: "the bus is at 9:00" },
+        callTool: notesToolName,
+        input: { op: "change", noteId, text: "the bus is at 9:00" },
       },
       { say: "Done" },
     ]);

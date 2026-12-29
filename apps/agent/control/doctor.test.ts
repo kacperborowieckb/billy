@@ -402,7 +402,7 @@ describe("doctor Approval taps", () => {
         tapsRow(later, "owner-1", [
           "invalid_tool_input",
           "refused",
-          "capture_note",
+          "notes.add",
           2,
         ]),
         tapsRow(earlier, "owner-1", ["receipt_item", "not_done", "", 1]),
@@ -419,7 +419,7 @@ describe("doctor Approval taps", () => {
         "    denied_call: denied by blocked_tool 3",
         "    receipt_item: done 7, saved 2, undone 1",
         "    undo: undone 1",
-        "    invalid_tool_input: refused by capture_note 2",
+        "    invalid_tool_input: refused by notes.add 2",
         "  week of 2026-11-30, Owner owner-2: 0 Approval taps",
         "    untapped_call: ran by auto_review 3",
         "  week of 2026-11-23, Owner owner-1: 1 Approval taps, 100.0% approved",

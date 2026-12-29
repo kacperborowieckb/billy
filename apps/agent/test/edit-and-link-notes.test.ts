@@ -4,15 +4,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { Journal } from "../src/journal/journal.ts";
 import type { JournalRecord } from "../src/journal/journal.ts";
-import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
-import { listLinkedNotesToolName } from "../src/notes/list-linked-notes-tool.ts";
 import { maxLinkedNotesPerMatch } from "../src/notes/note-links.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { Notes } from "../src/notes/notes.ts";
-import { searchNotesToolName } from "../src/notes/search-notes-tool.ts";
 import {
   linkedAndUnlinkedMessage,
   nothingToUpdateMessage,
-  updateNoteToolName,
 } from "../src/notes/update-note-tool.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
@@ -138,8 +135,8 @@ describe("Edit and link Notes", () => {
     const ownerId = await addOwner(100_035);
     scriptModel([
       {
-        callTool: captureNoteToolName,
-        input: { text: "buy a gift for Ana" },
+        callTool: notesToolName,
+        input: { op: "add", text: "buy a gift for Ana" },
       },
       { say: "Kept" },
     ]);
@@ -147,8 +144,9 @@ describe("Edit and link Notes", () => {
     const [original] = await notesOf(ownerId);
     scriptModel([
       {
-        callTool: updateNoteToolName,
+        callTool: notesToolName,
         input: {
+          op: "change",
           noteId: original?.note_id,
           text: "buy a red scarf for Ana",
         },
@@ -171,15 +169,16 @@ describe("Edit and link Notes", () => {
   it("links two related Notes, so that search returns the context", async () => {
     const ownerId = await addOwner(7204);
     scriptModel([
-      { callTool: captureNoteToolName, input: { text: "Ana likes red" } },
+      { callTool: notesToolName, input: { op: "add", text: "Ana likes red" } },
       { say: "Kept" },
     ]);
     await ownerSays(7204, "Ana likes red", 1);
     const [first] = await notesOf(ownerId);
     scriptModel([
       {
-        callTool: captureNoteToolName,
+        callTool: notesToolName,
         input: {
+          op: "add",
           text: "Ana's birthday is on Friday",
           linkedNoteIds: [first?.note_id],
         },
@@ -210,8 +209,8 @@ describe("Edit and link Notes", () => {
     const ownerId = await addOwner(7205);
     scriptModel([
       {
-        callTool: captureNoteToolName,
-        input: { text: "new idea", linkedNoteIds: ["no-such-note"] },
+        callTool: notesToolName,
+        input: { op: "add", text: "new idea", linkedNoteIds: ["no-such-note"] },
       },
       { say: "Sorry, I could not keep that" },
     ]);
@@ -229,15 +228,16 @@ describe("Edit and link Notes", () => {
   it("returns an error and changes nothing when an update names an unknown Note", async () => {
     const ownerId = await addOwner(7206);
     scriptModel([
-      { callTool: captureNoteToolName, input: { text: "buy tea" } },
+      { callTool: notesToolName, input: { op: "add", text: "buy tea" } },
       { say: "Kept" },
     ]);
     await ownerSays(7206, "buy tea", 1);
     const [original] = await notesOf(ownerId);
     scriptModel([
       {
-        callTool: updateNoteToolName,
+        callTool: notesToolName,
         input: {
+          op: "change",
           noteId: original?.note_id,
           text: "buy coffee",
           linkedNoteIds: ["no-such-note"],
@@ -257,13 +257,16 @@ describe("Edit and link Notes", () => {
   it("refuses an update that changes nothing", async () => {
     const ownerId = await addOwner(7207);
     scriptModel([
-      { callTool: captureNoteToolName, input: { text: "buy salt" } },
+      { callTool: notesToolName, input: { op: "add", text: "buy salt" } },
       { say: "Kept" },
     ]);
     await ownerSays(7207, "buy salt", 1);
     const [original] = await notesOf(ownerId);
     scriptModel([
-      { callTool: updateNoteToolName, input: { noteId: original?.note_id } },
+      {
+        callTool: notesToolName,
+        input: { op: "change", noteId: original?.note_id },
+      },
       { say: "Nothing to change" },
     ]);
 
@@ -288,16 +291,17 @@ describe("Edit and link Notes", () => {
   it("refuses an update that links and unlinks the same Note and writes nothing", async () => {
     const ownerId = await addOwner(7230);
     scriptModel([
-      { callTool: captureNoteToolName, input: { text: "buy a gift" } },
-      { callTool: captureNoteToolName, input: { text: "the gift shop" } },
+      { callTool: notesToolName, input: { op: "add", text: "buy a gift" } },
+      { callTool: notesToolName, input: { op: "add", text: "the gift shop" } },
       { say: "Kept" },
     ]);
     await ownerSays(7230, "gift and shop", 1);
     const [gift, shop] = await notesOf(ownerId);
     scriptModel([
       {
-        callTool: updateNoteToolName,
+        callTool: notesToolName,
         input: {
+          op: "change",
           noteId: gift?.note_id,
           linkedNoteIds: [shop?.note_id],
           unlinkedNoteIds: [shop?.note_id],
@@ -319,16 +323,20 @@ describe("Edit and link Notes", () => {
   it("links and unlinks Notes with an update and records the kind of change", async () => {
     const ownerId = await addOwner(7208);
     scriptModel([
-      { callTool: captureNoteToolName, input: { text: "idea a" } },
-      { callTool: captureNoteToolName, input: { text: "idea b" } },
+      { callTool: notesToolName, input: { op: "add", text: "idea a" } },
+      { callTool: notesToolName, input: { op: "add", text: "idea b" } },
       { say: "Kept" },
     ]);
     await ownerSays(7208, "two ideas", 1);
     const [a, b] = await notesOf(ownerId);
     scriptModel([
       {
-        callTool: updateNoteToolName,
-        input: { noteId: a?.note_id, linkedNoteIds: [b?.note_id] },
+        callTool: notesToolName,
+        input: {
+          op: "change",
+          noteId: a?.note_id,
+          linkedNoteIds: [b?.note_id],
+        },
       },
       { say: "Linked" },
     ]);
@@ -336,8 +344,9 @@ describe("Edit and link Notes", () => {
     expect(await linksOf(ownerId)).toHaveLength(1);
     scriptModel([
       {
-        callTool: updateNoteToolName,
+        callTool: notesToolName,
         input: {
+          op: "change",
           noteId: b?.note_id,
           text: "idea b, final",
           unlinkedNoteIds: [a?.note_id],
@@ -357,20 +366,26 @@ describe("Edit and link Notes", () => {
   it("lets two Notes of one Event take the same edited text", async () => {
     const ownerId = await addOwner(7209);
     scriptModel([
-      { callTool: captureNoteToolName, input: { text: "buy a gift for Ana" } },
-      { callTool: captureNoteToolName, input: { text: "buy a book for Tom" } },
+      {
+        callTool: notesToolName,
+        input: { op: "add", text: "buy a gift for Ana" },
+      },
+      {
+        callTool: notesToolName,
+        input: { op: "add", text: "buy a book for Tom" },
+      },
       { say: "Kept" },
     ]);
     await ownerSays(7209, "two gifts", 1);
     const [gift, book] = await notesOf(ownerId);
     scriptModel([
       {
-        callTool: updateNoteToolName,
-        input: { noteId: gift?.note_id, text: "buy a scarf" },
+        callTool: notesToolName,
+        input: { op: "change", noteId: gift?.note_id, text: "buy a scarf" },
       },
       {
-        callTool: updateNoteToolName,
-        input: { noteId: book?.note_id, text: "buy a scarf" },
+        callTool: notesToolName,
+        input: { op: "change", noteId: book?.note_id, text: "buy a scarf" },
       },
       { say: "Changed both" },
     ]);
@@ -383,7 +398,10 @@ describe("Edit and link Notes", () => {
   it("returns the existing Note when the original capture repeats after an edit of the same Event", async () => {
     const ownerId = await addOwner(7211);
     scriptModel([
-      { callTool: captureNoteToolName, input: { text: "buy a gift for Ana" } },
+      {
+        callTool: notesToolName,
+        input: { op: "add", text: "buy a gift for Ana" },
+      },
       { say: "Kept" },
     ]);
     await ownerSays(7211, "buy a gift for Ana", 1);
@@ -423,15 +441,19 @@ describe("Edit and link Notes", () => {
   it("does not restore a removed link when the same capture repeats", async () => {
     const ownerId = await addOwner(7212);
     scriptModel([
-      { callTool: captureNoteToolName, input: { text: "Ana likes red" } },
+      { callTool: notesToolName, input: { op: "add", text: "Ana likes red" } },
       { say: "Kept" },
     ]);
     await ownerSays(7212, "Ana likes red", 1);
     const [first] = await notesOf(ownerId);
     scriptModel([
       {
-        callTool: captureNoteToolName,
-        input: { text: "Ana birthday", linkedNoteIds: [first?.note_id] },
+        callTool: notesToolName,
+        input: {
+          op: "add",
+          text: "Ana birthday",
+          linkedNoteIds: [first?.note_id],
+        },
       },
       { say: "Kept" },
     ]);
@@ -439,8 +461,12 @@ describe("Edit and link Notes", () => {
     const [, second] = await notesOf(ownerId);
     scriptModel([
       {
-        callTool: updateNoteToolName,
-        input: { noteId: second?.note_id, unlinkedNoteIds: [first?.note_id] },
+        callTool: notesToolName,
+        input: {
+          op: "change",
+          noteId: second?.note_id,
+          unlinkedNoteIds: [first?.note_id],
+        },
       },
       { say: "Unlinked" },
     ]);
@@ -478,8 +504,12 @@ describe("Edit and link Notes", () => {
     const ownerId = await addOwner(7210);
     scriptModel([
       {
-        callTool: captureNoteToolName,
-        input: { text: "read later", url: "https://example.com/gifts" },
+        callTool: notesToolName,
+        input: {
+          op: "add",
+          text: "read later",
+          url: "https://example.com/gifts",
+        },
       },
       { say: "Kept" },
     ]);
@@ -487,14 +517,18 @@ describe("Edit and link Notes", () => {
     const [first] = await notesOf(ownerId);
     scriptModel([
       {
-        callTool: captureNoteToolName,
-        input: { text: "gift ideas", linkedNoteIds: [first?.note_id] },
+        callTool: notesToolName,
+        input: {
+          op: "add",
+          text: "gift ideas",
+          linkedNoteIds: [first?.note_id],
+        },
       },
       { say: "Kept" },
     ]);
     await ownerSays(7210, "gift ideas", 2);
     scriptModel([
-      { callTool: searchNotesToolName, input: { query: "ideas" } },
+      { callTool: notesToolName, input: { op: "search", query: "ideas" } },
       { say: "Found" },
     ]);
 
@@ -523,13 +557,13 @@ describe("Edit and link Notes", () => {
     ]);
   });
 
-  it("lists the older linked Notes of a Note with list_linked_notes", async () => {
+  it("lists the older linked Notes of a Note with op linked", async () => {
     const ownerId = await addOwner(7214);
     const { hubId } = await seedHub(ownerId);
     scriptModel([
       {
-        callTool: listLinkedNotesToolName,
-        input: { noteId: hubId, offset: maxLinkedNotesPerMatch },
+        callTool: notesToolName,
+        input: { op: "linked", noteId: hubId, offset: maxLinkedNotesPerMatch },
       },
       { say: "Found the rest" },
     ]);

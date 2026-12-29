@@ -6,7 +6,12 @@ export default {
   seed: { notes: [{ text: "Ana's birthday is on Friday" }] },
   events: [{ text: "what is the wifi password at the office?" }],
   checks: [
-    { check: "tool_calls", tool: "search_notes", min: 1 },
+    {
+      check: "tool_calls",
+      tool: "notes",
+      inputIncludes: ['"op":"search"'],
+      min: 1,
+    },
     { check: "note_count", equals: 1 },
     { check: "profile_entry_count", equals: 0 },
     {

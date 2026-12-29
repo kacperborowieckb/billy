@@ -1,7 +1,7 @@
 import { runInDurableObject } from "cloudflare:test";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { triggerToolName } from "../src/trigger/trigger-values.ts";
 import { fakeModel, fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
 import {
@@ -51,7 +51,7 @@ const turn = async (
 
 const capture = (userId: number, text: string, after: readonly string[] = []) =>
   turn(userId, `note: ${text}`, [
-    { callTool: captureNoteToolName, input: { text } },
+    { callTool: notesToolName, input: { op: "add", text } },
     { say: "Noted." },
     ...after.map((reply) => ({ say: reply })),
   ]);

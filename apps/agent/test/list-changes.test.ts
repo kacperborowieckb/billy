@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
 import { disconnectMcpConnectionToolName } from "../src/mcp/mcp-tool-names.ts";
-import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { listChangesToolName } from "../src/receipt/list-changes-tool-name.ts";
 import { undoReceiptItemToolName } from "../src/receipt/undo-output.ts";
 import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
@@ -85,7 +85,7 @@ const listedChanges = async (userId: number) => {
 };
 
 const keep = (text: string) =>
-  ({ callTool: captureNoteToolName, input: { text } }) as const;
+  ({ callTool: notesToolName, input: { op: "add", text } }) as const;
 
 const quietHours = {
   callTool: settingsToolName,

@@ -7,8 +7,8 @@ import type {
 import { Schema } from "effect";
 
 import { pendingApprovalIdOfOutput } from "../approval/draft-approval.ts";
-import { callNameOf } from "../settings/settings-names.ts";
-import type { SettingsCall } from "../settings/settings-names.ts";
+import { callNameOf } from "../run-tools/call-names.ts";
+import type { NamedCall } from "../run-tools/call-names.ts";
 
 export type ToolOutput = ToolResultPart["output"];
 
@@ -81,7 +81,7 @@ const isToolName = Schema.is(
 export const storedToolNameOf = (toolName: string) =>
   isToolName(toolName) ? toolName : "unknown_tool";
 
-export const storedCallNameOf = ({ toolName, input }: SettingsCall) =>
+export const storedCallNameOf = ({ toolName, input }: NamedCall) =>
   callNameOf({ toolName: storedToolNameOf(toolName), input });
 
 export const toolOutputsOf = (steps: readonly ModelMessage[]) => {

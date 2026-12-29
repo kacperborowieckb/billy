@@ -1,5 +1,7 @@
 import { Option, Schema } from "effect";
 
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
+
 export const fakeRecallPrefix = "recall: ";
 
 const RecalledNotesSchema = Schema.fromJsonString(
@@ -29,8 +31,9 @@ export const fakeRecallMessage = (
           id: "call-recall-1",
           type: "function",
           function: {
-            name: "search_notes",
+            name: notesToolName,
             arguments: JSON.stringify({
+              op: "search",
               query: ownerText.slice(fakeRecallPrefix.length),
             }),
           },

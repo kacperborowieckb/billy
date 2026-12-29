@@ -7,8 +7,7 @@ import { DateTime, Effect } from "effect";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { Journal } from "../src/journal/journal.ts";
-import { closeOpenLoopToolName } from "../src/notes/close-open-loop-tool.ts";
-import { listOpenLoopsToolName } from "../src/notes/list-open-loops-tool.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { Notes } from "../src/notes/notes.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import {
@@ -254,12 +253,12 @@ describe("The Write-back of a Side Session", { timeout: 30_000 }, () => {
 
     const briefDueAt = await makeBriefDue(ownerId);
     scriptModel([
-      { callTool: listOpenLoopsToolName, input: {} },
+      { callTool: notesToolName, input: { op: "open_loops" } },
       {
         callTools: [
           {
-            tool: closeOpenLoopToolName,
-            input: { noteId: closedId, reason: "done" },
+            tool: notesToolName,
+            input: { op: "close_loop", noteIds: [closedId], reason: "done" },
           },
           {
             tool: setScheduleToolName,
@@ -310,7 +309,7 @@ describe("The Write-back of a Side Session", { timeout: 30_000 }, () => {
       },
       {
         role: "assistant",
-        content: `[Brief, ${localTimeOf(briefDueAt, warsaw)}] Good morning. The book is back.\n(done in this run: closed the Open Loop of ${closedId}, set a follow-up for ${followedId} on ${followUpDue}; read: ${listOpenLoopsToolName})\n(Receipt: what code recorded for this run. The Owner does not see it. Saved: follow-up Schedule ${followUp?.schedule_id}. Done: close_open_loop.)`,
+        content: `[Brief, ${localTimeOf(briefDueAt, warsaw)}] Good morning. The book is back.\n(done in this run: closed the Open Loop of ${closedId}, set a follow-up for ${followedId} on ${followUpDue}; read: notes (op open_loops))\n(Receipt: what code recorded for this run. The Owner does not see it. Saved: follow-up Schedule ${followUp?.schedule_id}. Done: notes (op close_loop).)`,
       },
       {
         role: "assistant",
@@ -358,7 +357,7 @@ describe("The Write-back of a Side Session", { timeout: 30_000 }, () => {
     });
     const providerDown = { error: "The model provider is down" };
     scriptModel([
-      { callTool: listOpenLoopsToolName, input: {} },
+      { callTool: notesToolName, input: { op: "open_loops" } },
       providerDown,
       providerDown,
       providerDown,
@@ -372,7 +371,7 @@ describe("The Write-back of a Side Session", { timeout: 30_000 }, () => {
     expect(rows.map(messageOf)).toEqual([
       {
         role: "assistant",
-        content: `[Scheduled Task, ${localTimeOf(task.nextDueAt, warsaw)}] Your Scheduled Task "${prompt}" did not run. I could not finish it this time.\n(read: ${listOpenLoopsToolName})`,
+        content: `[Scheduled Task, ${localTimeOf(task.nextDueAt, warsaw)}] Your Scheduled Task "${prompt}" did not run. I could not finish it this time.\n(read: notes (op open_loops))`,
       },
     ]);
   });
@@ -505,7 +504,7 @@ describe("The request of a Side Session", { timeout: 30_000 }, () => {
   it("holds the Owner Context Block and a run block with the last text messages of the chat, and no other row of the main history", async () => {
     const ownerId = await ownerInWarsaw(100_510);
     scriptModel([
-      { callTool: listOpenLoopsToolName, input: {} },
+      { callTool: notesToolName, input: { op: "open_loops" } },
       { say: "Nothing is open." },
     ]);
     await ownerSays(100_510, "what is open?", 2);
@@ -523,7 +522,7 @@ describe("The request of a Side Session", { timeout: 30_000 }, () => {
     expect(runInput).toContain(
       "Owner: I live in Warsaw\nAgent: Done\nOwner: what is open?\nAgent: Nothing is open."
     );
-    expect(bytesOf(messages)).not.toContain(listOpenLoopsToolName);
+    expect(bytesOf(messages)).not.toContain(notesToolName);
     expect(bytesOf(messages)).not.toContain(settingsToolName);
   });
 });

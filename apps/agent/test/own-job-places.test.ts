@@ -2,8 +2,7 @@ import { runInDurableObject } from "cloudflare:test";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { listBackgroundJobsToolName } from "../src/background-job/list-background-jobs-tool-name.ts";
-import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
-import { searchNotesToolName } from "../src/notes/search-notes-tool.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import {
   fakeJobModel,
   holdJobModel,
@@ -156,7 +155,7 @@ describe("The Pause of own work", slow, () => {
     const release = holdJobModel();
     scriptModel([handsOver]);
     scriptJobModel([
-      { callTool: searchNotesToolName, input: { query: "flat" } },
+      { callTool: notesToolName, input: { op: "search", query: "flat" } },
       finishJob("Found it."),
     ]);
     await firesTask(ownerId, "Look for a flat");
@@ -305,7 +304,10 @@ describe("The start of a job by a fire", slow, () => {
     );
     scriptModel([handsOver]);
     scriptJobModel([
-      { callTool: captureNoteToolName, input: { text: "The flat is taken" } },
+      {
+        callTool: notesToolName,
+        input: { op: "add", text: "The flat is taken" },
+      },
       finishJob("Saved."),
     ]);
     await firesTask(ownerId, "Look for a flat", {

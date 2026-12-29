@@ -7,7 +7,7 @@ import {
 } from "../src/code-mode/script-intents.ts";
 import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
 import { toolNotInTurnReason } from "../src/model-gateway/call-runner.ts";
-import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { rowsOf } from "./device-client.ts";
 import {
   fakeMcpServer,
@@ -60,8 +60,8 @@ const sendTo = (to: string, text: string) =>
   mcpCallOf(testMcpCatalogId, "send_message", { to, text });
 
 const noteOf = (text: string) => ({
-  callTool: captureNoteToolName,
-  input: { text },
+  callTool: notesToolName,
+  input: { op: "add", text },
 });
 
 const waitFor = <Value>(check: () => Value | Promise<Value>) =>
@@ -191,7 +191,7 @@ describe("Script Intents through the Call Runner", multiTurnTimeout, () => {
     expect(intentReply?.text).toBe(modelReply?.text);
     expect(intentReply?.text).toContain("Call the bank");
     expect(intentResultsOf(lastToolResult())).toMatchObject([
-      { tool: captureNoteToolName, outcome: "ran" },
+      { tool: notesToolName, outcome: "ran" },
     ]);
     expect(intentReply?.reply_markup).toBeUndefined();
 
@@ -398,10 +398,10 @@ describe("Script Intents through the Call Runner", multiTurnTimeout, () => {
       "[Text of a File that other people may have written]"
     );
     expect(result).toContain(
-      String.raw`\"tool\":\"capture_note\",\"outcome\":\"waits_for_owner\"`
+      String.raw`\"tool\":\"notes\",\"outcome\":\"waits_for_owner\"`
     );
     expect(await approvalsOf(ownerId)).toMatchObject([
-      { tool_name: captureNoteToolName, trust_level: "untrusted" },
+      { tool_name: notesToolName, trust_level: "untrusted" },
     ]);
     const prompt = JSON.stringify(fakeModel.doGenerateCalls.at(-1)?.prompt);
     expect(prompt).toContain("waits_for_owner");

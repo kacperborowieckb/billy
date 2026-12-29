@@ -11,18 +11,26 @@ import {
   runKindsWithNoModelCall,
 } from "../model-calls/model-calls.ts";
 import { noTools } from "../model-gateway/agent-tool.ts";
-import type { AgentTools } from "../model-gateway/agent-tool.ts";
+import type { AgentTool, AgentTools } from "../model-gateway/agent-tool.ts";
 import { estimatedTokensOf } from "../model-gateway/estimated-tokens.ts";
 import { toolDefinitionsOf } from "../model-gateway/tool-definitions.ts";
 import { runFacts } from "../run-tools/run-facts.ts";
 import type { RunFacts } from "../run-tools/run-facts.ts";
+import { isJoined, waysOf } from "../run-tools/tool-declaration.ts";
 import type {
-  ToolDeclaration,
+  DeclaredTool,
+  DeclaredWork,
   ToolRun,
 } from "../run-tools/tool-declaration.ts";
 import { missingReasonOf } from "../run-tools/tool-facts.ts";
 import { everyTool, toolsOfRun } from "../run-tools/tools-of-run.ts";
-import type { LabMapCall, LabMapTask, LabMapTool } from "./lab-map-values.ts";
+import type {
+  LabMapAbsentOperation,
+  LabMapCall,
+  LabMapOperation,
+  LabMapTask,
+  LabMapTool,
+} from "./lab-map-values.ts";
 import { toolRunWithUnreadState } from "./unread-state.ts";
 import type { ToolTextState } from "./unread-state.ts";
 
@@ -32,51 +40,86 @@ export interface LabMapState extends ModelCallState, ToolTextState {
 
 export interface CallsInMap {
   readonly calls?: Readonly<Record<string, ModelCalls>>;
-  readonly declarations?: readonly ToolDeclaration[];
+  readonly declarations?: readonly DeclaredTool[];
 }
 
 const callsOf = (calls: ModelCalls): readonly ModelCallKind[] =>
   "outsideBilly" in calls ? [] : calls;
 
-const reasonOf = (
-  declarations: readonly ToolDeclaration[],
+const reasonOf = (ways: readonly DeclaredWork[], facts: RunFacts): string => {
+  const permitted = ways.find(
+    (way) => missingReasonOf(way.facts, facts) === undefined
+  );
+  if (permitted?.leftOutWhen !== undefined) {
+    return `code leaves it out when ${permitted.leftOutWhen}`;
+  }
+  const missing =
+    permitted === undefined
+      ? ways
+          .map((way) => missingReasonOf(way.facts, facts))
+          .findLast((reason) => reason !== undefined)
+      : undefined;
+  return missing ?? "code leaves it out here and declares no reason";
+};
+
+const absentOperationsOf = (
+  declared: DeclaredTool,
+  tool: AgentTool | undefined,
+  facts: RunFacts
+): readonly LabMapAbsentOperation[] => {
+  if (!isJoined(declared)) {
+    return [];
+  }
+  return [...new Set(declared.operations.map(({ op }) => op))]
+    .filter((op) => !Object.hasOwn(tool?.joined?.operations ?? {}, op))
+    .map((op) => ({
+      op,
+      reason: reasonOf(
+        declared.operations.filter((operation) => operation.op === op),
+        facts
+      ),
+    }));
+};
+
+const reasonOfTool = (
+  declarations: readonly DeclaredTool[],
   name: string,
   facts: RunFacts
 ) => {
   const named = declarations.filter((declared) => declared.name === name);
-  const permitted = named.find(
-    (declared) => missingReasonOf(declared.facts, facts) === undefined
+  const operations = named.flatMap((declared) =>
+    absentOperationsOf(declared, undefined, facts)
   );
-  if (permitted === undefined) {
-    return named
-      .map((declared) => missingReasonOf(declared.facts, facts))
-      .findLast((reason) => reason !== undefined);
-  }
-  return permitted.leftOutWhen === undefined
-    ? undefined
-    : `code leaves it out when ${permitted.leftOutWhen}`;
+  return operations.length === 0
+    ? reasonOf(named.flatMap(waysOf), facts)
+    : operations.map(({ op, reason }) => `${op}: ${reason}`).join("; ");
 };
 
 const absentToolsOf = (
-  declarations: readonly ToolDeclaration[],
+  declarations: readonly DeclaredTool[],
   tools: AgentTools,
   facts: RunFacts
 ) =>
   [...new Set(declarations.map(({ name }) => name))]
     .filter((name) => !Object.hasOwn(tools, name))
-    .map((name) => ({
-      name,
-      reason:
-        reasonOf(declarations, name, facts) ??
-        "code leaves it out here and declares no reason",
-    }));
+    .map((name) => ({ name, reason: reasonOfTool(declarations, name, facts) }));
+
+const shownOperationsOf = ({ joined }: AgentTool): readonly LabMapOperation[] =>
+  Object.entries(joined?.operations ?? {}).map(([op, operation]) => ({
+    op,
+    callClass: operation.callClass,
+    callClassDependsOnInput: operation.callClassDependsOnInput,
+  }));
 
 const shownToolsOf = async (
-  tools: AgentTools
+  declarations: readonly DeclaredTool[],
+  tools: AgentTools,
+  facts: RunFacts | undefined
 ): Promise<readonly LabMapTool[]> => {
   const definitions = await Effect.runPromise(toolDefinitionsOf(tools));
   return definitions.flatMap((definition) => {
     const tool = tools[definition.name];
+    const declared = declarations.find(({ name }) => name === definition.name);
     return tool === undefined
       ? []
       : [
@@ -85,6 +128,11 @@ const shownToolsOf = async (
             callClass: tool.callClass,
             callClassDependsOnInput: tool.callClassDependsOnInput,
             estimatedTokens: estimatedTokensOf(JSON.stringify(definition)),
+            operations: shownOperationsOf(tool),
+            absentOperations:
+              declared === undefined || facts === undefined
+                ? []
+                : absentOperationsOf(declared, tool, facts),
           },
         ];
   });
@@ -117,7 +165,7 @@ export const labMapOf = async (
       startedBy: kind.startedBy,
       system,
       systemTokens: estimatedTokensOf(system),
-      tools: await shownToolsOf(tools),
+      tools: await shownToolsOf(declarations, tools, run?.facts),
       absentTools:
         run === undefined ? [] : absentToolsOf(declarations, tools, run.facts),
     };

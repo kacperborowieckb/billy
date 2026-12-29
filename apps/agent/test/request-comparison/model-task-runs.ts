@@ -7,8 +7,7 @@ import { seedProactiveMessages } from "../../eval/seed-proactive-messages.ts";
 import { defaultBehaviorConfig } from "../../src/behavior/behavior-config.ts";
 import { runBrowserTaskToolName } from "../../src/browser-task/browser-task-names.ts";
 import { startPartToolName } from "../../src/job-part/part-values.ts";
-import { captureNoteToolName } from "../../src/notes/capture-note-tool.ts";
-import { searchNotesToolName } from "../../src/notes/search-notes-tool.ts";
+import { notesToolName } from "../../src/notes/notes-tool-names.ts";
 import { offerVoicesToolName } from "../../src/onboarding/offer-voices-tool-name.ts";
 import { Schedules } from "../../src/schedule/schedules.ts";
 import { learnStyleToolName } from "../../src/style-writer/learn-style-tool-name.ts";
@@ -92,8 +91,8 @@ interface ModelTaskRun {
 }
 
 const readsNotes = {
-  callTool: searchNotesToolName,
-  input: { query: "flat" },
+  callTool: notesToolName,
+  input: { op: "search", query: "flat" },
 };
 
 const inboxIsEmpty = (ownerId: string) =>
@@ -155,8 +154,8 @@ const earlierThinkingAndRemovedInput: readonly ModelMessage[] = [
       {
         type: "tool-call",
         toolCallId: "earlier-call",
-        toolName: searchNotesToolName,
-        input: { removed: "[Input removed from the history]" },
+        toolName: notesToolName,
+        input: { op: "search", removed: "[Input removed from the history]" },
       },
     ],
   },
@@ -166,7 +165,7 @@ const earlierThinkingAndRemovedInput: readonly ModelMessage[] = [
       {
         type: "tool-result",
         toolCallId: "earlier-call",
-        toolName: searchNotesToolName,
+        toolName: notesToolName,
         output: { type: "json", value: { notes: [] } },
       },
     ],
@@ -222,7 +221,10 @@ const firedTrigger = async (userId: number) => {
   await startWatch(userId, ownerId);
   const sent = fakeTelegram.sent.length;
   scriptModel([
-    { callTool: captureNoteToolName, input: { text: "invoice from Globex" } },
+    {
+      callTool: notesToolName,
+      input: { op: "add", text: "invoice from Globex" },
+    },
     { say: "Noted." },
     readsNotes,
     { say: "Globex sent an invoice." },

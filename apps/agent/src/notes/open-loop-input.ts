@@ -36,23 +36,23 @@ export const OpenLoopInputSchema = Schema.Struct({
 export type OpenLoopInput = typeof OpenLoopInputSchema.Type;
 
 export interface OpenLoopInputMessages {
-  readonly toolName: string;
+  readonly callText: string;
   readonly consequence: string;
 }
 
 export const dueTimeNotReadableText = "so the due time cannot be read.";
 
 export const noTimeZoneForOpenLoopMessage = ({
-  toolName,
+  callText,
   consequence,
 }: OpenLoopInputMessages) =>
-  `The time zone of the Owner is not known, ${dueTimeNotReadableText} ${consequence} Call ${toolName} again without localDueTime, and ask the Owner for their time zone.`;
+  `The time zone of the Owner is not known, ${dueTimeNotReadableText} ${consequence} Call ${callText} again without localDueTime, and ask the Owner for their time zone.`;
 
 export const invalidOpenLoopDueTimeMessage = ({
-  toolName,
+  callText,
   consequence,
 }: OpenLoopInputMessages) =>
-  `The due time is not a real local date and time in the form ${localDueTimeFormat}. ${consequence} Check the date and call ${toolName} again.`;
+  `The due time is not a real local date and time in the form ${localDueTimeFormat}. ${consequence} Check the date and call ${callText} again.`;
 
 export const openLoopRequestOf = Effect.fnUntraced(function* openLoopRequestOf(
   input: OpenLoopInput | undefined,

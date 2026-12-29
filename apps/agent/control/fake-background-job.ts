@@ -5,6 +5,7 @@ import { stopBackgroundJobToolName } from "../src/background-job/stop-background
 import { maxPdfPages } from "../src/file/file-limits.ts";
 import { findFilesToolName } from "../src/file/file-tool-names.ts";
 import { readFilePagesToolName } from "../src/file/read-file-pages-tool-name.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { logWorkToolName } from "../src/work-log/work-log-values.ts";
 import {
   fakeBrowseJobMessage,
@@ -37,7 +38,6 @@ const jobContextLabel = "[Background Job, step ";
 const goalLabelStart = "Goal, ";
 const sentFilesLabel = "Files that the Owner sent with the request: ";
 const setScheduleToolName = "set_schedule";
-const captureNoteToolName = "capture_note";
 const finishJobToolName = "finish_job";
 const keepWorkingToolName = "keep_working";
 const searchWebToolName = "search_web";
@@ -240,7 +240,7 @@ const listJobTurnMessage = (
 
 const noteJobTurnMessage = (text: string, results: readonly string[]) =>
   results.length === 0
-    ? callOf(1, captureNoteToolName, { text })
+    ? callOf(1, notesToolName, { op: "add", text })
     : callOf(2, finishJobToolName, { result: "I saved your Note." });
 
 const logJobTurnMessage = (finding: string, results: readonly string[]) =>

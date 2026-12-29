@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { makeProposalToolName } from "../src/approval/proposal-tool-names.ts";
 import { ForgetPlans } from "../src/forget/forget-plans.ts";
-import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
 import { storageManifest } from "../src/storage-manifest/storage-manifest.ts";
 import { Triggers } from "../src/trigger/triggers.ts";
@@ -172,7 +172,10 @@ async function run(api) {
       const ownerId = await ownerInWarsaw(4602);
       await startWatch(4602, ownerId);
       scriptModel([
-        { callTool: captureNoteToolName, input: { text: "invoice from Acme" } },
+        {
+          callTool: notesToolName,
+          input: { op: "add", text: "invoice from Acme" },
+        },
         { say: "Noted." },
         {
           callTool: makeProposalToolName,

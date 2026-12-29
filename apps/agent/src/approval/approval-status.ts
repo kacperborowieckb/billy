@@ -5,7 +5,7 @@ import {
   maxShownValueCodeLength,
   answerTextOf,
 } from "../mcp/mcp-server-question.ts";
-import { storedCallNameOf } from "../settings/settings-names.ts";
+import { storedCallNameOf } from "../run-tools/call-names.ts";
 import { quoted, shortenedTo } from "./approval-summary.ts";
 import { selectedLineCountOf } from "./line-selection.ts";
 import {

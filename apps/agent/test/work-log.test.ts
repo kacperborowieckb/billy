@@ -8,7 +8,7 @@ import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { runBrowserTaskToolName } from "../src/browser-task/browser-task-names.ts";
 import { loadToolsToolName } from "../src/deferred-tools/load-tools-names.ts";
 import { readFileToolName } from "../src/file/file-tool-names.ts";
-import { searchNotesToolName } from "../src/notes/search-notes-tool.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { undoReceiptItemToolName } from "../src/receipt/undo-output.ts";
 import { correctionNeedsOwnerWordsMessage } from "../src/work-log/work-log-chat-tool.ts";
 import {
@@ -313,7 +313,7 @@ describe("The Work Log of a Scheduled Task", slow, () => {
     const ownerId = await ownerWhoWrote(1_113_006);
     scriptModel([handsOver]);
     scriptJobModel([
-      { callTool: searchNotesToolName, input: { query: "lease" } },
+      { callTool: notesToolName, input: { op: "search", query: "lease" } },
       logs({ kind: "done", text: "Read the lease" }) as ScriptedJobStep,
       finishJob("The lease ends in May."),
     ]);

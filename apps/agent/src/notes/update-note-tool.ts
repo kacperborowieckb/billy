@@ -21,13 +21,18 @@ import {
 } from "./note-tool-failure-message.ts";
 import type { NoteToolServices } from "./note-tool-services.ts";
 import {
+  linkedNoteIdsField,
+  noteIdField,
+  noteOpField,
+  noteTextField,
+} from "./notes-input-fields.ts";
+import { notesToolName, notesWith } from "./notes-tool-names.ts";
+import {
   openLoopEditArguments,
   OpenLoopInputSchema,
   openLoopRequestOf,
 } from "./open-loop-input.ts";
 import { openLoopForModel, textForModel } from "./recalled-note.ts";
-
-export const updateNoteToolName = "update_note";
 
 export const noteNotUpdatedMessage =
   "The Note was not updated. Tell the Owner that you could not change it.";
@@ -36,42 +41,20 @@ export const inBothLinkListsText =
   "are in both linkedNoteIds and unlinkedNoteIds";
 
 export const linkedAndUnlinkedMessage = (noteIds: readonly string[]) =>
-  `The Note was not updated. The Note ids ${noteIds.join(", ")} ${inBothLinkListsText}. Give each id in one list only and call ${updateNoteToolName} again.`;
+  `The Note was not updated. The Note ids ${noteIds.join(", ")} ${inBothLinkListsText}. Give each id in one list only and call ${notesWith("change")} again.`;
 
 export const nothingToUpdateMessage =
   "The Note was not updated. Give new text, Notes to link, Notes to unlink, or an Open Loop.";
 
 const UpdateNoteInput = Schema.Struct({
-  noteId: Schema.String.pipe(
-    Schema.check(Schema.isPattern(/\S/u)),
-    Schema.annotate({
-      description:
-        "The id of the Note to change. Use an id that search_notes or capture_note returned.",
-    })
-  ),
-  text: Schema.optionalKey(
-    Schema.String.pipe(
-      Schema.check(Schema.isPattern(/\S/u)),
-      Schema.annotate({
-        description:
-          "The whole new text of the Note, with the follow-up of the Owner applied. It replaces the old text.",
-      })
-    )
-  ),
-  linkedNoteIds: Schema.optionalKey(
-    noteIdListSchema("Note ids of existing Notes to link to this Note.")
-  ),
+  op: noteOpField("change"),
+  noteId: noteIdField,
+  text: Schema.optionalKey(noteTextField),
+  linkedNoteIds: Schema.optionalKey(linkedNoteIdsField),
   unlinkedNoteIds: Schema.optionalKey(
-    noteIdListSchema("Note ids of Notes to unlink from this Note.")
+    noteIdListSchema("Ids of Notes to unlink from this Note.")
   ),
-  openLoop: Schema.optionalKey(
-    OpenLoopInputSchema.pipe(
-      Schema.annotate({
-        description:
-          "The whole new Open Loop of the Note. It opens one when the Note has none, and replaces the kind and the due time of an open one. On a closed Open Loop it opens it again and clears its close reason, so give it only when the Owner takes the task up again. Leave out localDueTime only when it has no due date. To close an Open Loop, use close_open_loop.",
-      })
-    )
-  ),
+  openLoop: Schema.optionalKey(OpenLoopInputSchema),
 });
 
 const resolveUpdate = ({
@@ -102,7 +85,7 @@ const resolveUpdate = ({
       });
     }
     const openLoopRequest = yield* openLoopRequestOf(openLoop, ownerTimeZone, {
-      toolName: updateNoteToolName,
+      callText: notesWith("change"),
       consequence: "Nothing was changed.",
     });
     const [note] = yield* notes
@@ -148,7 +131,7 @@ export const updateNoteTool = (
   recordedTool(
     { eventId, progress, redactor },
     {
-      name: updateNoteToolName,
+      name: notesToolName,
       change: changing("change to a Note"),
       callClass: "Undoable",
       undoable: () => true,
@@ -230,12 +213,8 @@ export const updateNoteTool = (
             : [`unlink ${noteListText(knownNotes, unlinkedNoteIds)}`]),
           ...(openLoop === undefined ? [] : [openLoopText(openLoop)]),
         ].join(", "),
-      ability: {
-        group: "Notes",
-        hint: "Change a Note, link it to other Notes, or open or move its Open Loop.",
-      },
       description:
-        "Change one existing Note after a follow-up of the Owner: replace its text, link or unlink other Notes, or open or change its Open Loop. Creates no new Note.",
+        "{noteId, and any of text, linkedNoteIds, unlinkedNoteIds, openLoop}: change a Note after a follow-up of the Owner. text and openLoop replace the old value completely. An openLoop on a closed one opens it again.",
       inputSchema: UpdateNoteInput,
       failureMessage: (cause) =>
         noteToolFailureMessage(cause, {

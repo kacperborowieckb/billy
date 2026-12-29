@@ -16,7 +16,7 @@ import { messageBackgroundJobToolName } from "../background-job/message-backgrou
 import { stopBackgroundJobToolName } from "../background-job/stop-background-job-tool-name.ts";
 import { isFormCard, jobOfFormCard } from "../form-send/form-approvals.ts";
 import { holdsUntrustedContent, markUntrustedContent } from "../notes/note.ts";
-import { storedCallNameOf } from "../settings/settings-names.ts";
+import { storedCallNameOf } from "../run-tools/call-names.ts";
 import { openProposalsRule } from "./open-proposals-rule.ts";
 
 const proposalSourceLabel = "your Proposal";

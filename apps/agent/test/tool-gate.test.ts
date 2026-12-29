@@ -27,6 +27,7 @@ import type {
 } from "../src/approval/tool-gate.ts";
 import { agentTool, noReadUrl } from "../src/model-gateway/agent-tool.ts";
 import type { ModelStep } from "../src/model-gateway/model-step.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { refusalOfOutcomeTool } from "../src/personal-agent/outcome-refusal.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
@@ -39,6 +40,8 @@ import type { UndoInverse } from "../src/receipt/undo-inverse.ts";
 import { routineOps } from "../src/routine/change-routine-input.ts";
 import type { RoutineOp } from "../src/routine/change-routine-input.ts";
 import { everyToolSet } from "./every-tool-set.ts";
+import { takesCall } from "./operation-table.ts";
+import { operationTables } from "./operation-tables.ts";
 
 const gatedTool = (tool: CallClassified) => ({
   ...tool,
@@ -609,7 +612,11 @@ describe("The gate by the kind of a write", () => {
     const due = { localDueTime: "2099-01-01T09:00" };
 
     expect({
-      close: classOf("close_open_loop", { noteId: "a", reason: "done" }),
+      close: classOf(notesToolName, {
+        op: "close_loop",
+        noteIds: ["a"],
+        reason: "done",
+      }),
       reminder: classOf("set_schedule", {
         action: { _tag: "SendText", text: "Pay Ana" },
         ...due,
@@ -630,7 +637,11 @@ describe("The gate by the kind of a write", () => {
       }),
       newTime: classOf("change_schedule", { scheduleId: "a", ...due }),
       cancel: classOf("cancel_schedule", { scheduleId: "a" }),
-      noteEdit: classOf("update_note", { noteId: "a", text: "b" }),
+      noteEdit: classOf(notesToolName, {
+        op: "change",
+        noteId: "a",
+        text: "b",
+      }),
       timeZone: classOf("settings", {
         op: "time_zone",
         timeZone: "Europe/Warsaw",
@@ -648,7 +659,8 @@ describe("The gate by the kind of a write", () => {
         values: {},
       }),
       routineConfirm: classOf("change_routine", { op: "confirm", values: {} }),
-      linkedCapture: classOf("capture_note", {
+      linkedCapture: classOf(notesToolName, {
+        op: "add",
         text: "b",
         linkedNoteIds: ["a"],
       }),
@@ -702,11 +714,14 @@ const dueTime = { localDueTime: "2099-01-01T09:00" };
 
 const localChanges: Readonly<Record<string, readonly LocalChange[]>> = {
   offer_form: [{ input: { form: 1 }, reversal: "cannot be undone" }],
-  capture_note: [{ input: { text: "a" }, reversal: "RemoveNote" }],
-  update_note: [{ input: { noteId: "a", text: "b" }, reversal: "RestoreNote" }],
-  close_open_loop: [
-    { input: { noteId: "a", reason: "done" }, reversal: "ReopenOpenLoop" },
-  ],
+  ...Object.fromEntries(
+    operationTables.map(({ tool, calls }) => [
+      tool,
+      calls.flatMap(({ input, reversal }) =>
+        reversal === undefined ? [] : [{ input, reversal }]
+      ),
+    ])
+  ),
   set_schedule: [
     {
       input: { action: { _tag: "SendText", text: "a" }, ...dueTime },
@@ -826,11 +841,8 @@ const localChanges: Readonly<Record<string, readonly LocalChange[]>> = {
 };
 
 const readTools = [
-  "search_notes",
   "find_files",
   "read_file",
-  "list_linked_notes",
-  "list_open_loops",
   "list_schedules",
   "list_grants",
   "list_changes",
@@ -889,6 +901,9 @@ describe("Every local change", () => {
         const changes = localChanges[toolName] ?? [];
         expect(changes, where).not.toEqual([]);
         for (const { input, reversal } of changes) {
+          if (!takesCall(tool, input)) {
+            continue;
+          }
           const call = `${where} with ${JSON.stringify(input)}`;
           if (reversal === "cannot be undone") {
             expect(["Lasting", "AlwaysAsk"], call).toContain(

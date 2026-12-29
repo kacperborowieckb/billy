@@ -43,9 +43,7 @@ import {
   effectInputSchema,
 } from "../src/model-gateway/agent-tool.ts";
 import { modelAttempts } from "../src/model-gateway/model-call-policy.ts";
-import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
-import { closeOpenLoopToolName } from "../src/notes/close-open-loop-tool.ts";
-import { updateNoteToolName } from "../src/notes/update-note-tool.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import {
   failedApprovedCallMessage,
@@ -171,8 +169,8 @@ const say = async (userId: number, ownerId: string, text: string) => {
 };
 
 const keep = (text: string) => ({
-  callTool: captureNoteToolName,
-  input: { text, openLoop: { kind: "task" } },
+  callTool: notesToolName,
+  input: { op: "add", text, openLoop: { kind: "task" } },
 });
 
 const ownerWithTasks = async (userId: number, ...texts: string[]) => {
@@ -180,7 +178,7 @@ const ownerWithTasks = async (userId: number, ...texts: string[]) => {
   scriptModel([
     {
       callTools: texts.map((text) => ({
-        tool: captureNoteToolName,
+        tool: notesToolName,
         input: keep(text).input,
       })),
     },
@@ -191,8 +189,8 @@ const ownerWithTasks = async (userId: number, ...texts: string[]) => {
 };
 
 const closeAction = (noteId: string) => ({
-  tool: closeOpenLoopToolName,
-  input: { noteId, reason: "dropped" },
+  tool: notesToolName,
+  input: { op: "close_loop", noteIds: [noteId], reason: "dropped" },
 });
 
 const offer = (name: string, noteId: string) => ({
@@ -544,8 +542,8 @@ describe("a Choice with several actions", multiTurnTimeout, () => {
         input: {
           choices: [
             choice("Close it", closeAction(noteId), {
-              tool: closeOpenLoopToolName,
-              input: { noteId, reason: "done" },
+              tool: notesToolName,
+              input: { op: "close_loop", noteIds: [noteId], reason: "done" },
             }),
           ],
         },
@@ -583,8 +581,8 @@ describe("a Choice with several actions", multiTurnTimeout, () => {
           "Drop all 3",
           closeAction(noteA),
           {
-            tool: closeOpenLoopToolName,
-            input: { noteId: noteB, reason: "done" },
+            tool: notesToolName,
+            input: { op: "close_loop", noteIds: [noteB], reason: "done" },
           },
           closeAction(noteB),
           closeAction(noteC)
@@ -688,8 +686,8 @@ describe("a Choice with several actions", multiTurnTimeout, () => {
         choice(
           "Rename and drop",
           {
-            tool: updateNoteToolName,
-            input: { noteId, text: "task a, no longer needed" },
+            tool: notesToolName,
+            input: { op: "change", noteId, text: "task a, no longer needed" },
           },
           closeAction(noteId)
         )
@@ -730,8 +728,12 @@ describe("a Proposal that make_proposal offers", multiTurnTimeout, () => {
           name: "Drop it",
           actions: [
             {
-              toolName: closeOpenLoopToolName,
-              frozenInput: { noteId, reason: "dropped" },
+              toolName: notesToolName,
+              frozenInput: {
+                op: "close_loop",
+                noteIds: [noteId],
+                reason: "dropped",
+              },
               summary: 'Close the Open Loop of Note "buy milk" as dropped',
               callClass: "Undoable",
               targetFingerprint: expect.stringMatching(/^[0-9a-f]{64}$/u),
@@ -759,7 +761,7 @@ describe("a Proposal that make_proposal offers", multiTurnTimeout, () => {
     expect(await journalOf(ownerId, "ApprovalPending")).toMatchObject([
       {
         toolName: makeProposalToolName,
-        proposal: { choices: [{ toolNames: [closeOpenLoopToolName] }] },
+        proposal: { choices: [{ toolNames: [notesToolName] }] },
       },
     ]);
   });
@@ -1010,27 +1012,32 @@ describe("a Proposal that make_proposal offers", multiTurnTimeout, () => {
       [
         [
           choice("A", {
-            tool: closeOpenLoopToolName,
-            input: { noteId },
+            tool: notesToolName,
+            input: { op: "close_loop", noteIds: [noteId] },
           }),
         ],
-        'The input of the close_open_loop action is wrong. SchemaError(Missing key\n  at ["reason"])',
+        'The input of the notes action is wrong. SchemaError(Missing key\n  at ["reason"])',
       ],
       [
         [
           choice("A", {
-            tool: closeOpenLoopToolName,
-            input: { noteId, reason: "done", because: "old" },
+            tool: notesToolName,
+            input: {
+              op: "close_loop",
+              noteIds: [noteId],
+              reason: "done",
+              because: "old",
+            },
           }),
         ],
-        "Its form has no field named because.",
+        "notes with op close_loop does not take because.",
       ],
       [[choice("A", closeAction(crypto.randomUUID()))], "Nothing was closed."],
       [
         [
           choice("A", {
-            tool: closeOpenLoopToolName,
-            input: { noteId: secret, reason: "done" },
+            tool: notesToolName,
+            input: { op: "close_loop", noteIds: [secret], reason: "done" },
           }),
         ],
         operatorSecretRefusal,

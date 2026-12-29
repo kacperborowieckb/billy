@@ -4,9 +4,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { forgetPreviewToolName } from "../src/forget/forget-preview-tool.ts";
 import type { MemoryReviewRequest } from "../src/night-review/memory-review-request.ts";
-import { closeOpenLoopToolName } from "../src/notes/close-open-loop-tool.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { Notes } from "../src/notes/notes.ts";
-import { updateNoteToolName } from "../src/notes/update-note-tool.ts";
 import { listChangesToolName } from "../src/receipt/list-changes-tool-name.ts";
 import { undoReceiptItemToolName } from "../src/receipt/undo-output.ts";
 import { earlierVersionSent } from "./earlier-undo-message.ts";
@@ -249,8 +248,8 @@ describe("the undo of a close of the night", { timeout: 60_000 }, () => {
     await brief(ownerId);
     await says(userId, "the report was for Bo", [
       {
-        callTool: updateNoteToolName,
-        input: { noteId, text: "Send the report to Bo" },
+        callTool: notesToolName,
+        input: { op: "change", noteId, text: "Send the report to Bo" },
       },
       { say: "Ok." },
     ]);
@@ -326,7 +325,10 @@ describe("a close that code drops", { timeout: 60_000 }, () => {
   it("is already closed in the chat", async () => {
     const { userId, ownerId, noteId } = await reportIsDone(958_022);
     await says(userId, "close it", [
-      { callTool: closeOpenLoopToolName, input: { noteId, reason: "done" } },
+      {
+        callTool: notesToolName,
+        input: { op: "close_loop", noteIds: [noteId], reason: "done" },
+      },
       { say: "Closed." },
     ]);
 

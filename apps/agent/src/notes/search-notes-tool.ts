@@ -1,14 +1,12 @@
 import { Effect, Schema } from "effect";
 
-import { runScriptToolName } from "../code-mode/script-api.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
-import { maxLinkedNotesPerMatch } from "./note-links.ts";
 import type { NoteToolServices } from "./note-tool-services.ts";
+import { noteOpField } from "./notes-input-fields.ts";
+import { notesToolName } from "./notes-tool-names.ts";
 import type { RecalledNote } from "./notes.ts";
 import { recalledNote } from "./recalled-note.ts";
 import type { OwnerTimeZone } from "./recalled-note.ts";
-
-export const searchNotesToolName = "search_notes";
 
 export const notesNotSearchedMessage =
   "The Notes could not be searched. Tell the Owner that you could not look in your Notes.";
@@ -17,6 +15,7 @@ export const defaultSearchLimit = 5;
 export const maxSearchLimit = 20;
 
 const SearchNotesInput = Schema.Struct({
+  op: noteOpField("search"),
   query: Schema.String.pipe(
     Schema.check(Schema.isPattern(/\S/u)),
     Schema.annotate({
@@ -48,13 +47,9 @@ export const searchNotesTool = (
   recordedTool(
     { eventId, progress, redactor },
     {
-      name: searchNotesToolName,
-      ability: {
-        group: "Notes",
-        hint: "Find what the Owner kept or told you before.",
-        core: true,
-      },
-      description: `Search the Owner's Notes by keywords. Returns the Notes with every keyword first, and then Notes with only some of them, which can be about another topic. Each Note comes with its source, captured date, Open Loop (null when it has none), and the newest linked Notes (at most ${maxLinkedNotesPerMatch}, with the total count). An empty list means that no Note matches. When no Note and no Tracker holds the measure that the Owner asks about, use ${runScriptToolName} when you have it. Its Script returns noData. Do not say "no data" from an empty search alone.`,
+      name: notesToolName,
+      description:
+        "{query, limit?}: find what the Owner kept or told you before. Notes with every keyword come first. The ones after them can be about another topic.",
       inputSchema: SearchNotesInput,
       callClass: "Read",
       failureMessage: notesNotSearchedMessage,

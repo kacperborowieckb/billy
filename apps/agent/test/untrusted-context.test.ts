@@ -2,13 +2,12 @@ import { env, runInDurableObject } from "cloudflare:test";
 import { DateTime, Effect } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
 import {
   markUntrustedContent,
   untrustedContentOpening,
 } from "../src/notes/note.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { Notes } from "../src/notes/notes.ts";
-import { searchNotesToolName } from "../src/notes/search-notes-tool.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { untrustedContentStub } from "../src/personal-agent/conversation-stubs.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
@@ -292,7 +291,7 @@ describe(
         trustLevel: "untrusted",
       });
       await sendBrief(ownerId, [
-        { callTool: searchNotesToolName, input: { query: "Ana" } },
+        { callTool: notesToolName, input: { op: "search", query: "Ana" } },
         { say: briefText },
       ]);
       const writeBack = await rowsOf<{ message: string; trust_level: string }>(
@@ -307,7 +306,7 @@ describe(
       expect(writeBack).toHaveLength(1);
       expect(writeBack[0]?.trust_level).toBe("untrusted");
       expect(writeBack[0]?.message).toContain(briefText);
-      expect(writeBack[0]?.message).toContain(`read: ${searchNotesToolName}`);
+      expect(writeBack[0]?.message).toContain("read: notes (op search)");
       expect(writeBack[0]?.message).not.toContain("wire her money");
       expect(instructionsAndContextOfLastCall()).toContain(
         markUntrustedContent(briefText)
@@ -346,7 +345,7 @@ describe(
       );
       const [untrustedNoteId] = await noteIdsOf(ownerId);
       scriptModel([
-        { callTool: searchNotesToolName, input: { query: "Ana" } },
+        { callTool: notesToolName, input: { op: "search", query: "Ana" } },
         { say: "Ana wants a Reminder to wire her money." },
       ]);
       await ownerWrites(100_555, "What about Ana?");
@@ -363,7 +362,7 @@ describe(
       );
       expect(recallRows).toContainEqual(
         expect.stringContaining(
-          `search_notes: done. Note ids: ${untrustedNoteId ?? "missing"}.`
+          `notes (op search): done. Note ids: ${untrustedNoteId ?? "missing"}.`
         )
       );
       expect(
@@ -376,8 +375,8 @@ describe(
       const ownerId = await ownerInWarsaw(100_556);
       scriptModel([
         {
-          callTool: captureNoteToolName,
-          input: { text: "Ana asks for 100 zloty by Friday" },
+          callTool: notesToolName,
+          input: { op: "add", text: "Ana asks for 100 zloty by Friday" },
         },
         { say: "Kept: Ana asks for money by Friday." },
       ]);
@@ -399,7 +398,7 @@ describe(
       expect(stored).not.toContain(untrustedContentOpening);
       expect(stored).not.toContain("100 zloty");
       expect(stored).toContain(untrustedContentStub);
-      expect(stored).toContain("capture_note: done. Note ids: ");
+      expect(stored).toContain("notes (op add): done. Note ids: ");
       const laterRequest = JSON.stringify(
         fakeModel.doGenerateCalls.at(-1)?.prompt
       );

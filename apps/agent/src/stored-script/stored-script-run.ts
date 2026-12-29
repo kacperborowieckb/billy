@@ -39,6 +39,7 @@ import {
   boundContextOf,
   failureOfIntents,
   runServicesOf,
+  asksForGoneTool,
   runStoredIntents,
 } from "./stored-script-intents.ts";
 import type { RunServices } from "./stored-script-intents.ts";
@@ -348,6 +349,9 @@ const runScript = Effect.fnUntraced(function* runScript(run: StoredScriptRun) {
   }
   if (intents.length > behavior.maxIntentsPerRun) {
     return yield* failedRun(run, "too_many_intents", result.frozen);
+  }
+  if (asksForGoneTool(intents)) {
+    return yield* failedRun(run, "tool_gone", result.frozen);
   }
   const context = {
     run,

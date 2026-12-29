@@ -1,7 +1,7 @@
 import { Effect, Option } from "effect";
 
-import { toolNamed } from "../model-gateway/agent-tool.ts";
 import type { ApprovalRequestedCall } from "../model-gateway/model-step.ts";
+import { toolOfCall } from "../model-gateway/tool-of-call.ts";
 import {
   draftCallApproval,
   noSummaryRefusal,
@@ -15,7 +15,10 @@ export const draftApproval = (
   drafting: ApprovalDrafting,
   call: ApprovalRequestedCall
 ) => {
-  const tool = toolNamed(drafting.tools, call.name);
+  const tool = toolOfCall(drafting.tools, {
+    toolName: call.name,
+    input: call.input,
+  });
   if (tool === undefined) {
     return Effect.succeed<DraftOutcome>({
       _tag: "Refused",

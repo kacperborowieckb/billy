@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { readFileToolName } from "../src/file/file-tool-names.ts";
 import { Files } from "../src/file/files.ts";
 import { goalPlanToolName } from "../src/goal-plan/goal-plan-tool-name.ts";
-import { searchNotesToolName } from "../src/notes/search-notes-tool.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { workLogToolName } from "../src/work-log/work-log-values.ts";
 import type { WorkLogSubject } from "../src/work-log/work-log-values.ts";
 import {
@@ -61,7 +61,7 @@ const keepsNote = async (ownerId: string): Promise<KeptRecord> => {
   return {
     id,
     pick: { noteIds: [id] },
-    read: { callTool: searchNotesToolName, input: { query: "Falcon" } },
+    read: { callTool: notesToolName, input: { op: "search", query: "Falcon" } },
   };
 };
 

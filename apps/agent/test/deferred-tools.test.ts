@@ -196,7 +196,7 @@ describe("The Deferred tools of the main Conversation", () => {
     );
 
     expect(alwaysLoaded.map(({ name }) => name)).toContain(loadToolsToolName);
-    expect(alwaysLoaded).toHaveLength(16);
+    expect(alwaysLoaded).toHaveLength(13);
     expect(estimatedTokensOf(JSON.stringify(alwaysLoaded))).toBeLessThan(
       alwaysLoadedTokenLimit
     );
@@ -396,7 +396,6 @@ describe("The Deferred tools of the main Conversation", () => {
       alreadyAvailable: ["set_schedule", "list_schedules"],
       noMatchCount: 1,
       groups: [
-        "Notes",
         "Files",
         "Schedules",
         "Routines",

@@ -48,6 +48,7 @@ import {
   unknownNotesMessage,
 } from "../src/notes/note-tool-failure-message.ts";
 import { markUntrustedContent } from "../src/notes/note.ts";
+import { notesToolName, notesWith } from "../src/notes/notes-tool-names.ts";
 import {
   invalidOpenLoopDueTimeMessage,
   noTimeZoneForOpenLoopMessage,
@@ -56,7 +57,6 @@ import {
   linkedAndUnlinkedMessage,
   noteNotUpdatedMessage,
   nothingToUpdateMessage,
-  updateNoteToolName,
 } from "../src/notes/update-note-tool.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
@@ -200,7 +200,7 @@ describe("the failure code of a Trace skeleton", () => {
 
 const modelValue = "an-id-the-model-wrote";
 const openLoopMessages = {
-  toolName: updateNoteToolName,
+  callText: notesWith("add"),
   consequence: "Nothing was changed.",
 };
 
@@ -380,7 +380,7 @@ describe("a load of Deferred tools", () => {
   it("shows each tool with how it was found and the words with no match, never a requested word", () => {
     const stored = storedTraceWithCalls([
       { name: loadToolsToolName, input: { names: [privateName] } },
-      { name: updateNoteToolName, input: {} },
+      { name: notesToolName, input: { op: "change" } },
     ]);
     const { steps } = stored.trace as unknown as {
       steps: { toolCalls: { output: string }[] }[];
@@ -389,7 +389,7 @@ describe("a load of Deferred tools", () => {
     if (load !== undefined) {
       load.output = JSON.stringify({
         loaded: [
-          { tool: updateNoteToolName, by: "keyword" },
+          { tool: notesToolName, by: "keyword" },
           { tool: privateName, by: "name" },
         ],
         noMatchCount: 2,
@@ -398,8 +398,8 @@ describe("a load of Deferred tools", () => {
     }
 
     const skeleton = traceSkeletonOf(stored, {
-      offeredToolNames: new Set([loadToolsToolName, updateNoteToolName]),
-      deferredToolNames: new Set([updateNoteToolName]),
+      offeredToolNames: new Set([loadToolsToolName, notesToolName]),
+      deferredToolNames: new Set([notesToolName]),
       inputFieldsOf: () => new Set(),
       connectionOf: () => {},
       failureKind: undefined,
@@ -413,12 +413,12 @@ describe("a load of Deferred tools", () => {
             {
               name: loadToolsToolName,
               loadedTools: [
-                { tool: updateNoteToolName, by: "keyword" },
+                { tool: notesToolName, by: "keyword" },
                 { tool: "unknown", by: "name" },
               ],
               noMatchCount: 2,
             },
-            { name: updateNoteToolName, deferred: true },
+            { name: "notes (op change)", deferred: true },
           ],
         },
       ],

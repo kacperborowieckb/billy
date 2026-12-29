@@ -1,6 +1,7 @@
 import { env, runInDurableObject } from "cloudflare:test";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { codeStatusTextOf } from "../src/personal-agent/code-status-text.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
@@ -83,7 +84,9 @@ describe("A reply with a copied card status", () => {
     const ownerId = await ownerInWarsaw(100_534);
     scriptModel([
       {
-        callTools: [{ tool: "search_notes", input: { query: "gift" } }],
+        callTools: [
+          { tool: notesToolName, input: { op: "search", query: "gift" } },
+        ],
         say: `I look.${status}`,
       },
       { say: "You have none." },

@@ -1,4 +1,5 @@
-import type { AgentTools } from "../model-gateway/agent-tool.ts";
+import type { AgentTool, AgentTools } from "../model-gateway/agent-tool.ts";
+import { joinedTool } from "../model-gateway/joined-tool.ts";
 import { cardTools } from "./card-tools.ts";
 import {
   conversationTools,
@@ -9,23 +10,30 @@ import {
   watchTools,
 } from "./chat-tools.ts";
 import { jobControlTools, longWorkTools, stepTools } from "./job-tools.ts";
+import { notesTool } from "./notes-tool.ts";
 import { serviceTools, webTools } from "./outside-tools.ts";
 import { pageTools } from "./page-tools.ts";
 import {
   fileTools,
-  noteTools,
   routineTools,
   scheduleTools,
   scriptTools,
 } from "./record-tools.ts";
 import { runFacts } from "./run-facts.ts";
 import type { RunFacts } from "./run-facts.ts";
-import type { ToolDeclaration, ToolRun } from "./tool-declaration.ts";
+import { isJoined, waysOf } from "./tool-declaration.ts";
+import type {
+  DeclaredTool,
+  JoinedToolDeclaration,
+  ToolRun,
+  ToolsBesideThis,
+} from "./tool-declaration.ts";
 import { missingReasonOf } from "./tool-facts.ts";
+import type { ToolFacts } from "./tool-facts.ts";
 import { workLogTools } from "./work-log-tools.ts";
 
-export const everyTool: readonly ToolDeclaration[] = [
-  ...noteTools,
+export const everyTool: readonly DeclaredTool[] = [
+  notesTool,
   ...fileTools,
   ...ownerTools,
   ...scheduleTools,
@@ -46,38 +54,82 @@ export const everyTool: readonly ToolDeclaration[] = [
   ...cardTools,
 ];
 
-const permittedIn = (
-  run: RunFacts,
-  declarations: readonly ToolDeclaration[]
-): readonly ToolDeclaration[] => {
-  const permitted = new Map<string, ToolDeclaration>();
-  for (const declaration of declarations) {
-    if (
-      !permitted.has(declaration.name) &&
-      missingReasonOf(declaration.facts, run) === undefined
-    ) {
-      permitted.set(declaration.name, declaration);
+const isPermitted = ({ facts }: { readonly facts: ToolFacts }, run: RunFacts) =>
+  missingReasonOf(facts, run) === undefined;
+
+const firstOfEach = <Declared>(
+  declarations: readonly Declared[],
+  keyOf: (declared: Declared) => string
+): readonly Declared[] => {
+  const first = new Map<string, Declared>();
+  for (const declared of declarations) {
+    if (!first.has(keyOf(declared))) {
+      first.set(keyOf(declared), declared);
     }
   }
-  return [...permitted.values()];
+  return [...first.values()];
 };
+
+const joinedToolOf = (
+  { operations, ...joined }: JoinedToolDeclaration,
+  run: ToolRun,
+  beside: ToolsBesideThis
+): AgentTool | undefined => {
+  const permitted = firstOfEach(
+    operations.filter((operation) => isPermitted(operation, run.facts)),
+    ({ op }) => op
+  ).flatMap(({ op, hint, make }) => {
+    const tool = make(run, beside);
+    return tool === undefined
+      ? []
+      : [[op, { ...tool, ability: { ...joined.ability, hint } }] as const];
+  });
+  return permitted.length === 0
+    ? undefined
+    : joinedTool({ ...joined, operations: Object.fromEntries(permitted) });
+};
+
+const offerableOf = (
+  declarations: readonly DeclaredTool[]
+): readonly DeclaredTool[] =>
+  declarations.flatMap((declared): readonly DeclaredTool[] => {
+    if (!isJoined(declared)) {
+      return declared.offerable === true ? [declared] : [];
+    }
+    return [
+      {
+        ...declared,
+        operations: declared.operations.filter(
+          ({ offerable }) => offerable === true
+        ),
+      },
+    ];
+  });
 
 export const toolsOfRun = (
   run: ToolRun,
-  declarations: readonly ToolDeclaration[] = everyTool
+  declarations: readonly DeclaredTool[] = everyTool
 ): AgentTools => {
   const beside = {
     names: () => new Set(Object.keys(tools)),
     offerable: () =>
       toolsOfRun(
         { ...run, facts: runFacts.afterTap },
-        declarations.filter(({ offerable }) => offerable === true)
+        offerableOf(declarations)
       ),
   };
+  const permitted = firstOfEach(
+    declarations.filter((declared) =>
+      waysOf(declared).some((way) => isPermitted(way, run.facts))
+    ),
+    ({ name }) => name
+  );
   const tools: AgentTools = Object.fromEntries(
-    permittedIn(run.facts, declarations).flatMap(({ name, make }) => {
-      const tool = make(run, beside);
-      return tool === undefined ? [] : [[name, tool]];
+    permitted.flatMap((declared) => {
+      const tool = isJoined(declared)
+        ? joinedToolOf(declared, run, beside)
+        : declared.make(run, beside);
+      return tool === undefined ? [] : [[declared.name, tool]];
     })
   );
   return tools;

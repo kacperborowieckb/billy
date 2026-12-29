@@ -5,10 +5,10 @@ import { beforeEach, describe, expect, it } from "vitest";
 import type { JournalRecord } from "../src/journal/journal.ts";
 import { Journal } from "../src/journal/journal.ts";
 import {
-  captureNoteToolName,
   messageNotNamedMessage,
   messageOutsideBurstMessage,
 } from "../src/notes/capture-note-tool.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { Notes } from "../src/notes/notes.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import type { Conversation } from "../src/personal-agent/conversation.ts";
@@ -242,13 +242,13 @@ describe("A Turn answers a burst of Owner messages", () => {
     expect(await eventStates(ownerId)).toEqual(["done", "done", "done"]);
   });
 
-  it("keeps the forwarded text, origin, message id, and untrusted level of the forward that capture_note names", async () => {
+  it("keeps the forwarded text, origin, message id, and untrusted level of the forward that a new Note names", async () => {
     const ownerId = await addOwner(7107);
     const [turnEventId] = await storeBurst(ownerId, 7107, { forwarded: [1] });
     scriptModel([
       {
-        callTool: captureNoteToolName,
-        input: { text: "save this", message: 2 },
+        callTool: notesToolName,
+        input: { op: "add", text: "save this", message: 2 },
       },
       { say: "Saved" },
     ]);
@@ -267,13 +267,13 @@ describe("A Turn answers a burst of Owner messages", () => {
     expect(await eventStates(ownerId)).toEqual(["done", "done", "done"]);
   });
 
-  it("keeps the source of the Owner message that capture_note names", async () => {
+  it("keeps the source of the Owner message that a new Note names", async () => {
     const ownerId = await addOwner(7108);
     const [turnEventId] = await storeBurst(ownerId, 7108);
     scriptModel([
       {
-        callTool: captureNoteToolName,
-        input: { text: "buy milk", message: 3 },
+        callTool: notesToolName,
+        input: { op: "add", text: "buy milk", message: 3 },
       },
       { say: "Saved" },
     ]);
@@ -291,11 +291,11 @@ describe("A Turn answers a burst of Owner messages", () => {
     ]);
   });
 
-  it("keeps the first message as the source when capture_note names none in a Burst of Owner messages", async () => {
+  it("keeps the first message as the source when a new Note names none in a Burst of Owner messages", async () => {
     const ownerId = await addOwner(7110);
     await storeBurst(ownerId, 7110);
     scriptModel([
-      { callTool: captureNoteToolName, input: { text: "buy milk" } },
+      { callTool: notesToolName, input: { op: "add", text: "buy milk" } },
       { say: "Saved" },
     ]);
 
@@ -306,11 +306,11 @@ describe("A Turn answers a burst of Owner messages", () => {
     ]);
   });
 
-  it("refuses capture_note with no message for a Burst that holds a forwarded message and another message", async () => {
+  it("refuses a new Note with no message for a Burst that holds a forwarded message and another message", async () => {
     const ownerId = await addOwner(7111);
     await storeBurst(ownerId, 7111, { forwarded: [1] });
     scriptModel([
-      { callTool: captureNoteToolName, input: { text: "keep this" } },
+      { callTool: notesToolName, input: { op: "add", text: "keep this" } },
       { say: "I could not keep it" },
     ]);
 
@@ -325,14 +325,14 @@ describe("A Turn answers a burst of Owner messages", () => {
   });
 
   it.each([0])(
-    "refuses capture_note for message %i outside a Burst of three and keeps no Note",
+    "refuses a new Note for message %i outside a Burst of three and keeps no Note",
     async (message) => {
       const ownerId = await addOwner(7112 + message);
       await storeBurst(ownerId, 7112 + message, { forwarded: [1] });
       scriptModel([
         {
-          callTool: captureNoteToolName,
-          input: { text: "keep this", message },
+          callTool: notesToolName,
+          input: { op: "add", text: "keep this", message },
         },
         { say: "I could not keep it" },
       ]);

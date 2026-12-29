@@ -14,7 +14,7 @@ import {
 } from "../src/background-job/show-current-screen-tool.ts";
 import { startBackgroundJobToolName } from "../src/background-job/start-background-job-tool-name.ts";
 import { runBrowserTaskToolName } from "../src/browser-task/browser-task-names.ts";
-import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import {
   endedJobPressNotice,
@@ -298,7 +298,7 @@ describe("The pictures of a job", { timeout: 60_000 }, () => {
   it("as the whole answer come before a sentence for the change that the job made", async () => {
     await addOwner(9871);
     await startJob(9871, [
-      move(captureNoteToolName, { text: "Ask about the balcony" }),
+      move(notesToolName, { op: "add", text: "Ask about the balcony" }),
       browse("asked"),
       onlyPicture,
       finishJob([{ picture: 1 }]),

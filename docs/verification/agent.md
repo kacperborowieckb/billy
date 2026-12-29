@@ -34,7 +34,7 @@
    - The history has no window: every stored row is sent (`test/tool-loop.test.ts`).
    - The versioned migration `20261124202916_conversation_layout` deletes the stored rows of the earlier layout.
    - Request layout (`test/request-layout.test.ts`), through the Durable Object with the scripted model:
-     - two Owner message Turns in a row, the first with a `capture_note` step, send a byte-identical system message, tool definitions, and message prefix up to the end of the first Turn as it is stored
+     - two Owner message Turns in a row, the first with a `notes` op `add` step, send a byte-identical system message, tool definitions, and message prefix up to the end of the first Turn as it is stored
      - the system message is the same bytes for two Owners and two Turns and has no time, time zone, Profile, or situation
      - a Profile change replaces the Owner Context Block one time while the system message and the tool definitions stay the same bytes
      - the stored rows of a Turn are the Owner message with its Turn Context Block at the start, as it was sent, and the reply, with one Turn Event id
@@ -143,7 +143,7 @@ Code mode is decided in [decision 0107](../decisions/0107-code-mode-and-read-onl
 - Real model (cases built, [#748](https://github.com/kacperborowieckb/billy/issues/748)): the `script-*` Eval Cases ([Eval](#eval)) ask a Tracker median, a grocery sum over File extracts, a question with no data, a Polish comparison of two Trackers, and a Note for each large receipt that must wait on a card.
   - `control/eval/code-mode-cases.test.ts` runs the five cases with no network. The fake model runs a correct reference Script for each case. The Script reads the seeded Trackers and File extracts, and the run passes every code check.
   - The same test gives each case a wrong answer (no Script, values instead of `noData`, or no Intents), and one code check fails.
-  - On 2026-12-09, with the owner's approval at k = 3 on `primary`, 1 of 5 cases passed pass^3 (`script-polish-compare-groups`), for 0.26 USD. Each Script that ran gave the correct number. The model often did not call `run_script`: for Files it used `find_files` and `read_file`, and for "no data" it used `search_notes` and `routines`. The write-up is on #748.
+  - On 2026-12-09, with the owner's approval at k = 3 on `primary`, 1 of 5 cases passed pass^3 (`script-polish-compare-groups`), for 0.26 USD. Each Script that ran gave the correct number. The model often did not call `run_script`: for Files it used `find_files` and `read_file`, and for "no data" it used `notes` op `search` and `routines`. The write-up is on #748.
   - After that run, the rubric of `script-tracker-median` accepts the count and the period of the nights. The rubric of `script-refusal-no-tracker` does not need the word "Billy".
 - Real Instance: control CLI proof of a question, a refusal, the "how" follow-up, and one Intent that makes a card.
 - Script reads ([decision 0112](../decisions/0112-composed-reads.md), tickets of [#886](https://github.com/kacperborowieckb/billy/issues/886)). The highest risk is a gate bypass: a Script read runs a call that the same model call could not run.
@@ -298,7 +298,7 @@ What repeated work did and found is built for a Scheduled Task and a watch ([Wor
 - `test/profile-question.test.ts` proves the question about an outdated Profile fact with the scripted model: the run changes no Profile entry; one Brief asks, once, and a later contradiction opens no second question; the answer of the Owner changes the fact in a normal Turn; a failed Brief leaves it open; a reset after the send counts it as asked; a removed fact removes it; a wrong, second, or malformed entry of the answer drops alone; and a Forget of the fact before and after the Brief leaves no id and no text.
 - `test/undo-exposed-turn.test.ts` proves the tap rule of decision 0145 on the real path: own words undo with no tap, also after untrusted history, and a forwarded message or an `untrusted` tool result in the Turn makes the undo wait. `test/tool-gate.test.ts` has the same rule as a table for the gate.
 - `test/list-changes.test.ts` proves the list of changes of the chat: a change with an inverse, a change with no inverse, the order, and the undo states.
-- `test/memory-changes.test.ts` proves the list and the undo of the changes through the same path: the tool is in the main Conversation only; the date, the change, the reason, and the undo id, newest first and in pages; no place in the short list of newest undo items; the undo of a change of an earlier week in the Owner's own words with no tap; a refusal after the Note changed; no second save of an undone fact, from the same message in other words, from a later message with the same text, or from the Turn of an undone `capture_note`; and after a Forget no id and no text of the forgotten fact in the list, the changes, and the inverses, also of an undone save.
+- `test/memory-changes.test.ts` proves the list and the undo of the changes through the same path: the tool is in the main Conversation only; the date, the change, the reason, and the undo id, newest first and in pages; no place in the short list of newest undo items; the undo of a change of an earlier week in the Owner's own words with no tap; a refusal after the Note changed; no second save of an undone fact, from the same message in other words, from a later message with the same text, or from the Turn of an undone `notes` op `add`; and after a Forget no id and no text of the forgotten fact in the list, the changes, and the inverses, also of an undone save.
 - `test/night-close.test.ts` proves the close of an Open Loop with the scripted model: the named message and the reason `done` or `dropped`; "yes, done" after a question in an `owner` row, and no text of an `untrusted` question or Open Loop in the request; no close with no active Brief, with a wrong id or reason, with a message that is older than the last change of the Note, or after a close in the chat; no line in the next Brief; an undo in words that opens the Open Loop again, the refusal after a change, and no second close after an undo; a press on the Undo button of an earlier Brief; the marked label in the list; and no id and no text after a Forget.
 - Control CLI proof of one night from the chat to the close to the undo in words (#958): `pnpm control request --message "zone: Europe/Warsaw" --message "todo: send the report to Ana" --message "already done: report" --after-press night --after-press "what did you change?" --after-press "undo memory change: report" --after-press "what is open?"`. In the local fake model, `already done: <words>` closes each Open Loop whose text holds the words. The last reply lists the Open Loop as open again.
 - `test/night-review-replace.test.ts` proves the replace through the same path:
@@ -821,7 +821,7 @@ Code writes a point one time. So readers sum `_sample_interval` and do not count
 ### Undo points
 
 - An `undo` data point is written for each `undone` item of a Receipt, with its `receipt_item` point, after the send of its message (decision [0071](../decisions/archive/0071-receipts.md)).
-- It has the layout of the `receipt_item` points: `index1` is the Owner Id, `blob1` is `undo`, `blob2` is `undone`, `blob3` and `blob7` are empty, `blob4` is the tool of the change that was put back (`set_schedule`, `close_open_loop`, `settings.<op>` such as `settings.quiet_hours`, `learn_style`, `change_schedule`, or `update_profile`; a point from before #985 has the name of the old tool), `blob5` is the Event id of the undo run, and `blob6` is empty.
+- It has the layout of the `receipt_item` points: `index1` is the Owner Id, `blob1` is `undo`, `blob2` is `undone`, `blob3` and `blob7` are empty, `blob4` is the tool of the change that was put back (`set_schedule`, `notes.close_loop`, `settings.<op>` such as `settings.quiet_hours`, `learn_style`, `change_schedule`, or `update_profile`; a point from before #985 has the name of the old tool), `blob5` is the Event id of the undo run, and `blob6` is empty.
 - A reset between the send and the write loses the point.
 - Readers sum `_sample_interval`.
 - `pnpm control doctor` shows the undos for each Owner and week.
@@ -944,7 +944,7 @@ The Operator adds the Owner with `POST /operator/owners`. This route needs `Auth
 - `test/lab-runs.test.ts` goes through the Edge: the refusals (no token, a wrong token, an Owner with an Invite), the outcomes and reasons of the list, a wake with no Trace, one open run with its Moment and tool call, and the marks for a changed part, a part that a Forget removed, a secret, and thinking that is left out.
 - `test/lab-jobs.test.ts` checks the links between a wake, its job, the Job Turns, and the Parts, and the step text after a Forget.
 - `test/request-comparison` reads the stored request through the route of an open run, so the Moment that the Lab shows is the one that is compared with the sent request.
-- `test/request-comparison` also compares the system text and the tool definitions of each sent request with the Map. `test/lab-map.test.ts` adds a tool, a model call, and a Model Task only in the test, and checks that the Map shows or reports them.
+- `test/request-comparison` also compares the system text and the tool definitions of each sent request with the Map. `test/lab-map.test.ts` adds a tool, a model call, and a Model Task only in the test, and checks that the Map shows or reports them. It also checks the Operations of `notes` in a reply and in a Scheduled Task, with the reason for each absent one.
 - `control/lab/map-routes.test.ts` reads the Map as the page does, with no Worker, and `control/lab/lab-server.test.ts` sends requests with a foreign origin, a foreign host name, and no page header, and looks for the token in the answers.
 - `control/lab/try/try-routes.test.ts` sends a try through the routes of the Lab to a gateway that records each request: exactly the changes of the Variant go to the model, a picked tool that changes or sends runs nothing, nothing starts without a plan, a stop ends the runs that did not start, and a kept Moment opens after a restart and is not seen by Git. `test/lab-map.test.ts` checks that the system text names the group of each tool on demand, because a try reads the groups from there.
 - The page has its own TypeScript project (`control/lab/page/tsconfig.json`) with the browser types. `pnpm typecheck` checks it.
@@ -1276,25 +1276,25 @@ What the tests prove now:
 - Capture a Note (`test/capture-a-note.test.ts`):
   - a text creates one Note with the source (Event, Channel message) and trust level `owner`, set by code from the Event.
   - A link, with or without a comment, creates a Note with the URL, and the agent has no tool that opens a link.
-  - A `capture_note` call followed by two failed model calls and then a success creates one Note and one reply.
+  - A `notes` op `add` call followed by two failed model calls and then a success creates one Note and one reply.
   - A Durable Object reset after the Note write and before the reply creates one Note, one `NoteCaptured` Journal Entry, and one reply.
   - A repeated write of the same normalized text for one Event returns the existing Note.
-  - `capture_note` saves its tool call and result in `turn_progress` in the same transaction as the Note and its Journal Entry, so a Turn that restarts after a reset replays them to the model and the step limit counts them.
+  - `notes` op `add` saves its tool call and result in `turn_progress` in the same transaction as the Note and its Journal Entry, so a Turn that restarts after a reset replays them to the model and the step limit counts them.
   - The conversation keeps them once for each Event (one transaction, `conversation_recorded_events`), also when the restarted Turn fails and also when the Durable Object resets after the reply was sent and before the conversation write
   - Journal recovery finishes that write.
-  - The step limit counts model steps, not tool calls (`capture_note` marks its model step in `turn_model_steps` before it writes, so a step whose tool call failed still counts).
+  - The step limit counts model steps, not tool calls (`notes` op `add` marks its model step in `turn_model_steps` before it writes, so a step whose tool call failed still counts).
   - When the saved model steps already use up the step limit, the restarted Turn sends the honest failure message and does not call the model.
   - A failed save of the tool step leaves no Note.
   - A failed write, also a failed Journal append, leaves no Note and no Journal Entry, and the model sees the tool error.
   - The system prompt holds the one rule for honest results. `test/unit/system-prompt.test.ts` and `test/capabilities.test.ts` check that none of the earlier wordings for one tool comes back in the system prompt or in a tool description of the main Conversation, and that the system text of a Job Turn has the rule.
   - The tests cannot prove what a real model says after a failed write.
 - Edit and link Notes (`test/edit-and-link-notes.test.ts`):
-  - after a captured Note, a follow-up `update_note` call changes the text of the same Note, creates no new Note, keeps the captured date, and sets a new last-checked date.
+  - after a captured Note, a follow-up `notes` op `change` call changes the text of the same Note, creates no new Note, keeps the captured date, and sets a new last-checked date.
   - Search finds the new text and not the old text.
   - An update appends one `NoteUpdated` Journal Entry with the kind of change (`text`, `links`, or `text_and_links`), and the tool call appears in the Trace.
-  - `capture_note` with `linkedNoteIds` creates a second Note and one undirected link, and `search_notes` returns the linked Notes from both sides, with their source and URL.
+  - `notes` op `add` with `linkedNoteIds` creates a second Note and one undirected link, and `notes` op `search` returns the linked Notes from both sides, with their source and URL.
   - For each match it returns at most the five newest linked Notes (ordered by the date of the link) and the total count of links, which a test with seven links checks, including which Notes come back.
-  - `list_linked_notes` returns the older linked Notes of a Note from an offset (a test checks the page after the first five and the total count), and returns a tool error for an unknown Note id.
+  - `notes` op `linked` returns the older linked Notes of a Note from an offset (a test checks the page after the first five and the total count), and returns a tool error for an unknown Note id.
   - An update that changes nothing still marks its model step, so the step limit survives a restart.
   - A link to an unknown Note id, in a capture or an update, gives the model a tool error and writes no Note, link, Journal Entry, or text change.
   - An update with no change gives a tool error.
@@ -1302,18 +1302,18 @@ What the tests prove now:
   - The tests cannot prove that a real model finds the right Note for a follow-up
   - an Eval Case measures that when it exists (see [Eval](#eval)).
 - Open Loops on Notes (`test/open-loops.test.ts`):
-  - with the time zone `Europe/Warsaw`, a scripted `capture_note` call with `openLoop` (kind `task`, local due time 18:00 in January) creates one Note with an open Open Loop due at 17:00Z, one `OpenLoopOpened` Journal Entry with the kind and the due instant, and a tool result with the local due time.
+  - with the time zone `Europe/Warsaw`, a scripted `notes` op `add` call with `openLoop` (kind `task`, local due time 18:00 in January) creates one Note with an open Open Loop due at 17:00Z, one `OpenLoopOpened` Journal Entry with the kind and the due instant, and a tool result with the local due time.
   - A fact gets no Open Loop and no Open Loop Journal Entry.
   - A due time with no known time zone gives a tool error and keeps no Note.
-  - `update_note` with `openLoop` opens an Open Loop on an existing Note (`OpenLoopOpened`, no `NoteUpdated`), and a second call with a due time changes it (`OpenLoopChanged`).
-  - `close_open_loop` with reason `done` closes it, keeps the kind and the due instant, and writes `OpenLoopClosed`.
+  - `notes` op `change` with `openLoop` opens an Open Loop on an existing Note (`OpenLoopOpened`, no `NoteUpdated`), and a second call with a due time changes it (`OpenLoopChanged`).
+  - `notes` op `close_loop` with reason `done` closes it, keeps the kind and the due instant, and writes `OpenLoopClosed`.
   - An unknown Note id and a Note with no open Open Loop each give a tool error and write no column and no Journal Entry.
   - `Notes.listOpenLoops` returns open Open Loops only (a closed one and a fact are left out), the earliest due first and the one with no due date last, in pages, with the total count
-  - the `list_open_loops` tool returns them with their Open Loop, and `search_notes` shows the Open Loop of each match, or `null`.
+  - `notes` op `open_loops` returns them with their Open Loop, and `notes` op `search` shows the Open Loop of each match, or `null`.
   - The database refuses inconsistent columns: a close reason on an open Open Loop, a closed one with no reason, an unknown state or reason, an Open Loop with no kind or a blank kind, and a due instant with no Open Loop.
-  - A Durable Object reset after `close_open_loop` and before the reply, followed by the same call, writes one `OpenLoopClosed` and returns `alreadyClosed`
-  - the same reset after an `update_note` that changes the text, adds a link, and opens an Open Loop leaves the Note row and the links as they were after the first call (also the last-checked date) and writes one `NoteUpdated` and one `OpenLoopOpened`. A forwarded (untrusted) message can keep a Note with an Open Loop
-  - that Turn gets every tool, also `close_open_loop` and `update_note`, and the gate decides each call (see Approval requests below).
+  - A Durable Object reset after `notes` op `close_loop` and before the reply, followed by the same call, writes one `OpenLoopClosed` and returns `alreadyClosed`
+  - the same reset after a `notes` op `change` that changes the text, adds a link, and opens an Open Loop leaves the Note row and the links as they were after the first call (also the last-checked date) and writes one `NoteUpdated` and one `OpenLoopOpened`. A forwarded (untrusted) message can keep a Note with an Open Loop
+  - that Turn gets every tool, also `notes` op `close_loop` and `notes` op `change`, and the gate decides each call (see Approval requests below).
   - The migration adds the columns with `ALTER TABLE` (a rebuild of `notes` would delete `note_links` rows through the cascade). Known limit: no real-model Eval measures whether the model gives a task an Open Loop and a fact none (parent issue #97 names this as a temporary path).
 - Default Brief (`test/default-brief.test.ts`, decision [0019](../decisions/archive/0019-proactivity.md)): a scripted call of `settings` with op `time_zone` creates one active Daily `RunPrompt` Schedule with `setBy: agent` at 08:00 local in the time zone of the Owner and one `BriefCreated` Journal Entry.
 - A second time zone change creates no second Brief and moves the first to the new zone.
@@ -1325,7 +1325,7 @@ What the tests prove now:
   - The wish of the Owner is in the prompt of the next Briefs until they take it back. Code refuses a wish that the Owner did not write.
 - Goal news with no Brief (`test/goal-news-without-brief.test.ts`): a Quiet Look sends the Goal Help that waits once with its buttons, a new plan line of the night, and a goal question. It waits in Quiet Hours, over the send Budget, and for a muted goal. "Less of this" mutes the goal. With the Brief on, the help waits for it.
 - No real-model Eval proves that the model changes the Brief when the Owner asks for a morning summary.
-- When the Brief fires, the scripted model gets a proactive Turn whose Turn Context Block says that the Owner is not present and lists the open Open Loops, with exactly `search_notes`, `list_linked_notes`, `list_open_loops`, `close_open_loop`, `list_schedules`, `set_schedule`, `search_web`, `find_mcp_tools`, `call_mcp_tool`, and `make_proposal`, and one message goes to the Owner Channel Conversation with no message to reply to.
+- When the Brief fires, the scripted model gets a proactive Turn whose Turn Context Block says that the Owner is not present and lists the open Open Loops, with exactly `notes` (op `search`, `linked`, and `open_loops`), `notes` op `close_loop`, `list_schedules`, `set_schedule`, `search_web`, `find_mcp_tools`, `call_mcp_tool`, and `make_proposal`, and one message goes to the Owner Channel Conversation with no message to reply to.
 - The test checks that the instructions ask the Brief to point out the events of today that overlap.
 - The test reads the `proactive_messages` row (sent message id, Open Loop ids, no Outcome), the `proactive_message_sent` Trace, the Usage under the Model Task `proactive`, the `proactive_message` metric with the Event id in `blob5`, and the move of the Brief to the next day.
 - An alarm that runs twice gives one send.
@@ -1389,7 +1389,7 @@ What the tests prove now:
   - After a full match with only `owner` Notes, only `owner` Notes follow. After an `untrusted` full match, an `untrusted` Note with another word ending follows too.
   - A scripted Recall question whose query shares one word with an unrelated `untrusted` Note gets a result with no marker and no text of that Note, and its Turn stays `owner`.
   - The FTS5 table `notes_fts` stays in step after a write, after an update of the text or URL (SQL triggers), and when a write rolls back.
-  - With a scripted fake model, a question calls `search_notes` and the reply uses the result
+  - With a scripted fake model, a question calls `notes` op `search` and the reply uses the result
   - no match gives an empty list. An `untrusted` Note in a result is marked as Untrusted Content. A broken search table gives the model a tool error. Owner B's search never returns Owner A's Notes. The tests cannot prove that a real model names the source and the date or says "I do not know"
   - an Eval Case measures that when it exists (see [Eval](#eval)).
 - Profile in every Turn (`test/profile.test.ts`, `test/owner-isolation.test.ts`): a scripted `update_profile` add of a fact writes one Profile entry, and the Owner Context Block of the next Turn contains its text.
@@ -1449,6 +1449,11 @@ What the tests prove now:
   - Control proof: `pnpm control request --message "load tools: settings then quiet hours: 22:30-08:15" --model-request --traces`. The fake gateway refuses a bad reference with HTTP 400, as the provider does.
   - No test shows that a real model loads the right tool. The `ability-*` Eval Cases measure that.
   - The model can call a Deferred tool with no load, from the system text alone. The undo line names each input of `undo_receipt_item`. The Forget rule names each input of `forget_preview`, and the required input `op` of `triggers`. The test compares the lines of these tools with their schemas: `update_profile`, `read_file`, `read_page`, `undo_receipt_item`, `cancel_schedule`, and `withdraw_proposal`. `test/capabilities.test.ts` checks the input name in the line of `connect_mcp_server`. Each line of `settings` names its op and the inputs of a change.
+- Joined tools ([decision 0177](../decisions/0177-one-tool-for-each-object-with-operations.md)):
+  - `test/operations.test.ts` reads one table for each joined tool from `test/operations`. For each kind of run it compares the Operations with the table. For each Operation, in an `owner` and an `untrusted` run, it compares the call class, the Owner tap, and the gate decision. It fails for an Operation with no row, for a text with a name of an old tool, and for a line that does not name exactly the fields of its Operation.
+  - `test/joined-tool.test.ts` has a joined tool that exists only in the test. It checks the text, the flat input, the refusal of a wrong field and of an absent Operation, and the Map.
+  - `test/calls-of-gone-tools.test.ts` writes a card, a button, and a call in the history with the name of an old tool. The tap changes nothing, and the message says that it does not work any more. `test/stored-scripts.test.ts` does the same for an Intent of a Stored Script.
+  - `test/restart.test.ts` has a search and an add of `notes` in one Turn with a restart: the search counts as `Read`, the add as `Undoable`, and the add runs once.
 - Records from before the tool `settings` (#985): `test/unit/earlier-setting-calls.test.ts` maps each of the five old tools in a card, a Proposal, a Batch, the history, and a load. With rows that a test writes back in the old form, `test/earlier-settings.test.ts` shows and runs an open card and replays a Trace, `test/identity-preset.test.ts` finds an old offer and runs its button, `test/restart.test.ts` continues a Turn, and `test/code-mode-intents.test.ts` runs an Intent.
 - The place of each rule (`test/rule-places.test.ts`): for each ability group, a rule that joins tools or says when to think of one is in the system text one time and in no description, and a rule for how to use one tool is in its description and not in the system text. The rule for when to write a Script is only in the text of a run that has `run_script`. The rule that a run offers no new Note is one time in the instructions of a Scheduled Task, a Proactive Turn, and a Trigger Turn. The test holds the main phrases. It cannot find a copy in other words.
 - The abilities list in the system prompt (`test/capabilities.test.ts`):
@@ -1501,7 +1506,7 @@ What the tests prove now:
 - Scheduled Tasks (`test/scheduled-tasks.test.ts`, decision [0015](../decisions/archive/0015-scheduled-task-turn.md)): a scripted `set_schedule` call with the `RunPrompt` Action stores a `run_prompt` Schedule.
 - A due one-time Scheduled Task sends one message with no reply target and becomes `done`.
 - A Daily one stays `active` with a later due instant.
-- The Model Gateway gets exactly `list_linked_notes`, `list_open_loops`, `list_schedules`, `search_notes`, `search_web`, `find_mcp_tools`, `call_mcp_tool`, and `make_proposal`.
+- The Model Gateway gets exactly `notes` (op `search`, `linked`, and `open_loops`), `list_schedules`, `search_web`, `find_mcp_tools`, `call_mcp_tool`, and `make_proposal`.
 - A scripted `set_schedule` call in that Turn creates no Schedule.
 - The next reply Turn has the prompt and the result in its messages.
 - The Turn Context Block of the Turn names the creation time of the Schedule.
@@ -1562,7 +1567,7 @@ What the tests prove now:
   - an Owner message Turn ends in one outcome, a reply, a reaction (see Reaction outcome below), or silence.
   - A scripted `stay_silent` call makes no `sendMessage`, writes `EventReceived` and `StayedSilent`, marks the Event done, and records the outcome kind `silent` in the Trace and as the sixth blob of the turn data point (result `silent`).
   - After a reset and a new Turn, or after a seeded `StayedSilent`, nothing is sent, the model is not called again, and recovery still writes the Owner message to the Conversation.
-  - `stay_silent` after a `capture_note` call is refused with the refusal as the tool result, and the model answers with text
+  - `stay_silent` after a `notes` op `add` call is refused with the refusal as the tool result, and the model answers with text
   - the Trace names the refused outcome tool.
   - `stay_silent` after a failed changing tool call is refused too, also when the failure is in Turn progress from before a reset, and after a `read` tool call it is allowed.
   - A failed recorded tool call is saved in Turn progress with an `error-text` result.
@@ -1587,7 +1592,7 @@ What the tests prove now:
   - `react` is in the tools and the system prompt of every Owner message Turn, also for an untrusted Event, and not in a Scheduled Task Turn or a proactive Turn.
 - Outcome tool written as text (`test/outcome-written-as-text.test.ts`, `test/unit/outcome-written-as-text.test.ts`):
   - a scripted reply `react`, also with formatting marks or a full stop, gives the default reaction 👍, and `react 🔥` gives 🔥, with no `sendMessage` and one model call. The Conversation holds the `react` call and its result, not the text.
-  - `stay_silent` as text ends the Turn in silence. After a `capture_note` call it is refused with the refusal as the tool result, and the model answers with text.
+  - `stay_silent` as text ends the Turn in silence. After a `notes` op `add` call it is refused with the refusal as the tool result, and the model answers with text.
   - "React" and a sentence with the word "react" are sent as text.
   - The unit test reads `react` with each emoji of `reactionChoices`, the formatting marks, and the texts that stay text.
   - `react` as text beside a finished call and a call that waits for Approval is refused, and the next request has one assistant message with the three calls before their results.
@@ -1627,7 +1632,7 @@ What the tests prove now:
   - a failed Delivery settles the others `failed` with no send.
   - A reset after the links and before the reply gives one model call with all three texts and one send to the newest message.
   - A Durable Object reset while the model runs gives one send for the Burst.
-  - The model input labels each message of a Burst of several Events `[Message n of m]` (a Burst of one Event has no label), and `capture_note` takes `message`, the number of the message that the Note keeps.
+  - The model input labels each message of a Burst of several Events `[Message n of m]` (a Burst of one Event has no label), and `notes` op `add` takes `message`, the number of the message that the Note keeps.
   - Naming the forward of a Burst of a forward and two Owner messages keeps one Note with the forwarded text, the forward origin, the forward's Channel message id, the Turn Event as source Event, and Trust Level `untrusted`.
   - Naming an Owner message of a Burst of Owner messages keeps that message's Channel message id with Trust Level `owner`
   - with no `message` the Note keeps the first message, as before.
@@ -1653,14 +1658,14 @@ What the tests prove now:
 - Restart (`test/restart.test.ts`, `test/burst-wait.test.ts`):
   - the tests use the hold-model fake and set the Quiet Gap to 1.5 seconds (`fakeBurstWait`, also `maxRestarts`).
   - With the model held mid-Turn and a second webhook message stored, releasing the model gives no `sendMessage`, a restart record (an `EventReceived` Entry with a `restart` field) with the covered and new Event ids, a Trace of the dropped answer with the `restart` field, a `superseded` data point, and then, after the Quiet Gap, a second model call with both texts and the restart section in the Turn Context Block, one `sendMessage` in reply to the newest message, both Events `done`, a second Trace without a restart, and the restart count 1 in the last double of the final data point.
-  - A `capture_note` call that finished before the restart is not repeated: one Note, one `NoteCaptured` Entry, and the restarted model call sees the tool result
+  - A `notes` op `add` call that finished before the restart is not repeated: one Note, one `NoteCaptured` Entry, and the restarted model call sees the tool result
   - the same holds for a `set_schedule` call (one Schedule row). With `burstMaxRestarts` 1, a message that arrives during the restarted Turn does not restart it: the Turn sends to the second message and the third gets its own Turn
   - with the default 2, two restarts happen and the third Turn sends.
   - With `burstMaxWaitMillis` passed while the model is held, the Turn sends and the second message gets its own Turn, with no restart record.
   - A message after a confirmed send gets its own Turn.
   - The reset tests call `abortAllDurableObjects` at four points.
   - The first point is after the second message is stored.
-  - The second is after a `capture_note` call that finished.
+  - The second is after a `notes` op `add` call that finished.
   - The third is after the restart record.
   - The fourth is after the send started, while the fake Telegram API holds the answer.
   - At each point, the fake Telegram API gets exactly one `sendMessage` for the Burst, in reply to the newest message.
@@ -1707,13 +1712,13 @@ What the tests prove now:
   - the reply Turn, the Scheduled Task Turn, and the Proactive Turn all run through `src/personal-agent/model-turn.ts`, and none has its own step limit, failure branches, or Conversation write. The Model Turn returns a typed result (`Sent`, `Silent`, `Failed`, `SendFailed`, or `Superseded`)
   - each caller matches every case, and the type check fails when a case is missing.
   - One function (`src/personal-agent/stored-turn.ts`) writes the stored form on every path.
-  - Through the Durable Object with the scripted model, an Owner message Turn with a `capture_note` call and a reply is stored once on the normal path and once by recovery after its Conversation write failed after the send: the two stored Conversations are the same bytes (`user`, `assistant`, `tool`, `assistant`), with the Note id as the only difference.
+  - Through the Durable Object with the scripted model, an Owner message Turn with a `notes` op `add` call and a reply is stored once on the normal path and once by recovery after its Conversation write failed after the send: the two stored Conversations are the same bytes (`user`, `assistant`, `tool`, `assistant`), with the Note id as the only difference.
   - Through the Durable Object with the scripted model, the reply Turn and the Scheduled Task Turn each have a test for a replied Turn, a model that fails, the step limit reached, the step limit already used after a reset (no model call, one failure notice), and a failed send.
   - A Proactive Turn that ends `Failed` sends no failure notice and completes its Schedule
   - the Brief tests (`test/default-brief.test.ts`) cover a model that fails and a send that Telegram refuses. The saved input of both kinds goes through the Redactor once, and the redaction tests of Scheduled Task prompts pass with no change.
 - Call class and the gate (`test/tool-gate.test.ts`, `test/model-gateway.test.ts`, decisions [0027](../decisions/archive/0027-actions-and-approval.md), [0039](../decisions/archive/0039-auto-review.md), [0040](../decisions/archive/0040-source-connections.md), and [0046](../decisions/archive/0046-annotation-risk-classes.md)):
   - Each tool of three tool sets has its expected call class in `test/call-class.test.ts`: Owner message, proactive, and Scheduled Task. The test reads the Owner message set twice: from the Owner and with a forwarded message. A new tool with no class fails the test.
-  - These tools declare `read`: `search_notes`, `list_linked_notes`, `list_open_loops`, `list_schedules`, `find_mcp_tools`, `call_mcp_tool`, `connect_mcp_server`, `search_web`, `stay_silent`, and `react`.
+  - These tools declare `read`: `notes` (op `search`, `linked`, and `open_loops`), `list_schedules`, `find_mcp_tools`, `call_mcp_tool`, `connect_mcp_server`, `search_web`, `stay_silent`, and `react`.
   - `settings` with op `quiet_hours` or `message_budget` is `read` for a call with no value to change (decision [0031](../decisions/archive/0031-gated-tools-resolve-their-input.md)).
   - Every other tool is `change`.
   - An input function raises a class and never lowers it. The input function of `call_mcp_tool` can raise its class.
@@ -1739,12 +1744,12 @@ What the tests prove now:
   - It stores one `pending` Pending Approval with the exact decoded input as frozen input, the code-written summary, and the Channel message id of its Approval message.
   - The Turn sends the reply text, then an Approval message with the summaries and an inline keyboard of one Approve and Reject row for each Pending Approval (`approve:<id>`, `reject:<id>`).
   - The Journal has one `ApprovalPending` entry for each, and the model and the Conversation get the tool result "waits for the Owner's Approval, id X".
-  - A forwarded Burst scripts one call of each changing tool that the Owner cannot undo or that stores a Standing Instruction, except `capture_note` and `undo_receipt_item`, and one call each of `search_web` and the test-only `keep_note`.
+  - A forwarded Burst scripts one call of each changing tool that the Owner cannot undo or that stores a Standing Instruction, except `notes` op `add` and `undo_receipt_item`, and one call each of `search_web` and the test-only `keep_note`.
   - The counts of Notes, links, Schedules, Profile entries, and Owner Preferences stay the same (an edit of a stored row does not change a count), and one Batch holds all the scripted calls, except the calls that store a Standing Instruction from the forward, which code refuses.
-  - The test fails when a changing tool of the Owner message tool set is not in its scripted calls, its list of undoable tools, `capture_note`, or `undo_receipt_item`.
-  - `capture_note` of a new Note runs with no Approval and keeps its `untrusted` mark
-  - a `capture_note` call that links an existing Note needs no Approval, because it can be undone, and keeps its `untrusted` mark
-  - `update_note` of an existing Note needs no Approval, because it can be undone (see Undo of a Note edit).
+  - The test fails when a changing tool of the Owner message tool set is not in its scripted calls, its list of undoable tools, `notes` op `add`, or `undo_receipt_item`.
+  - `notes` op `add` of a new Note runs with no Approval and keeps its `untrusted` mark
+  - a `notes` op `add` call that links an existing Note needs no Approval, because it can be undone, and keeps its `untrusted` mark
+  - `notes` op `change` of an existing Note needs no Approval, because it can be undone (see Undo of a Note edit).
   - Three gated calls in one Turn (two in one step) give three numbered rows in one message, and thirteen long rows go into three Approval messages within 4,096 characters (each message leaves room for the longest status line under every row), each Pending Approval with the id of its own message.
   - Opening the drafts after the send changes only the drafts that the sent messages show.
   - `stay_silent` and `react` are refused in a Turn with drafts.
@@ -1798,11 +1803,11 @@ What the tests prove now:
 - `pnpm control request --mcp --expire-approvals --message "zone: Europe/Warsaw" --message "mcp-archive: 1" --message "brief soon" --wait-for-later-message --contains "expired Approvals: call_mcp_tool"` shows the path on the local Worker.
 - No test shows how a real model names the Approval or offers the change again.
 - Untrusted tool results (`test/untrusted-tool-result.test.ts`, decision [0029](../decisions/archive/0029-untrusted-tool-results.md)):
-  - through the Durable Object with the scripted model and the fake Telegram API, an Owner message Turn from the Owner's own words calls `set_schedule`, then `search_notes`, which returns an `untrusted` Note, then `set_schedule` again. The first call runs and stores its Schedule
+  - through the Durable Object with the scripted model and the fake Telegram API, an Owner message Turn from the Owner's own words calls `set_schedule`, then `notes` op `search`, which returns an `untrusted` Note, then `set_schedule` again. The first call runs and stores its Schedule
   - the second call stores no Schedule and gives one `pending` Pending Approval with its exact input and one row of buttons.
-  - The Trace has `trustLevelChange` with the Trust Level `untrusted` and the `search_notes` call.
-  - A `capture_note` call after that result keeps a new Note with no Approval and marks it `untrusted` (decision 0036), and a new Note that links an existing Note runs too, because it can be undone.
-  - A `list_linked_notes` result with an `untrusted` linked Note makes the next `set_schedule` call wait for Approval too.
+  - The Trace has `trustLevelChange` with the Trust Level `untrusted` and the `notes` op `search` call.
+  - A `notes` op `add` call after that result keeps a new Note with no Approval and marks it `untrusted` (decision 0036), and a new Note that links an existing Note runs too, because it can be undone.
+  - A `notes` op `linked` result with an `untrusted` linked Note makes the next `set_schedule` call wait for Approval too.
   - The same Turn with only `owner` Notes runs `set_schedule` with no Pending Approval, and its Trace has no `trustLevelChange`.
   - Unit tests check that recorded tool results from Turn progress make a Turn start `untrusted` after a reset, that a later result never sets the Trust Level back to `owner`, and that results with no Untrusted Content keep it `owner`.
 - Untrusted context (`test/untrusted-context.test.ts`, decisions [0030](../decisions/archive/0030-untrusted-context-of-a-turn.md), [0032](../decisions/archive/0032-pending-approval-keeps-its-trust.md), [0033](../decisions/archive/0033-prompt-and-conversation-architecture.md), and [0038](../decisions/archive/0038-conversation-tool-history.md)):
@@ -1812,8 +1817,8 @@ What the tests prove now:
   - When the Open Loops of a connected Proactive Message hold an `untrusted` Note, a scripted `set_schedule` call gets a Pending Approval and no Schedule
   - the Proactive Turn read Untrusted Content (its Write-back is `untrusted`), so the Turn Context Block quotes the sent text inside the marker.
   - The check fails closed: when the Proactive Message has no stored reply (for example after the migration deleted it), the sent text is also quoted inside the marker and a `set_schedule` call gets a Pending Approval, and the stored form of the connected Turn holds neither the sent text nor the Note text.
-  - After a `search_notes` Turn that returned an `untrusted` Note, the stored Turn holds no marker and no text of the Note, the `search_notes` pair whose result Stub names the Note id, and the reply
-  - the next "remind me" request holds that reply, and its `set_schedule` call gets a Pending Approval. After a forward with a `capture_note` call, the stored Turn holds no marker, no forwarded text of the Owner message, and no tool-call input: the forward is the Untrusted Content Stub and the call is a `capture_note` Stub with the Note id
+  - After a `notes` op `search` Turn that returned an `untrusted` Note, the stored Turn holds no marker and no text of the Note, the `notes` op `search` pair whose result Stub names the Note id, and the reply
+  - the next "remind me" request holds that reply, and its `set_schedule` call gets a Pending Approval. After a forward with a `notes` op `add` call, the stored Turn holds no marker, no forwarded text of the Owner message, and no tool-call input: the forward is the Untrusted Content Stub and the call is a `notes` op `add` Stub with the Note id
   - the next request holds the reply with no marker, and its `set_schedule` call gets a Pending Approval. A forward Turn that ends with `stay_silent` writes no `untrusted` row, so the next "remind me" Turn starts `owner` and sets the Schedule. A forward Turn that drafts a `set_schedule` call leaves an `untrusted` Pending Approval
   - while it is open, the next Turn lists it in its Turn Context Block with the marked summary, so a typed "yes" with a `set_schedule` call gets a second Pending Approval and no Schedule, the first stays `pending` and unchanged, and the stored form of that Turn has `<id> (set_schedule): [Untrusted Content removed from the history]` and not the summary.
   - A Turn with no Untrusted Content in its Burst and its Turn Context Block, and with no `untrusted` row in its request, runs `set_schedule` with no Pending Approval.
@@ -1845,7 +1850,7 @@ What the tests prove now:
 - Stub reply guard (`test/stub-replies.test.ts`, the reply cases in `test/unit/conversation-stubs.test.ts`, decision [0038](../decisions/archive/0038-conversation-tool-history.md)): through the Durable Object with the scripted model and the fake Telegram API, a reply that holds only Stubs is not sent and not stored, the model step runs again with the same request, the tool calls that ran stay and run once, and the Trace records the refused text in `rejectedStubReplies`.
 - After `maxStubReplyRetries` retries (2 in the Behavior Config) the Owner gets the honest failure text and the Trace records the failed model call.
 - Side Sessions and the Write-back (`test/side-sessions.test.ts`, `test/untrusted-context.test.ts`, `test/scheduled-tasks.test.ts`, decision [0033](../decisions/archive/0033-prompt-and-conversation-architecture.md), issue [#197](https://github.com/kacperborowieckb/billy/issues/197)): through the Durable Object with the scripted model and the fake Telegram API.
-  - A Scheduled Task Turn, a Brief that lists Open Loops, closes one, and sets a follow-up, and a Reminder each add exactly one `write_back` row: an assistant message with the kind and the local due time, the sent text, and for the Brief the line `(done in this run: closed the Open Loop of <id>, set a follow-up for <id> on <local time>; read: list_open_loops)`.
+  - A Scheduled Task Turn, a Brief that lists Open Loops, closes one, and sets a follow-up, and a Reminder each add exactly one `write_back` row: an assistant message with the kind and the local due time, the sent text, and for the Brief the line `(done in this run: closed the Open Loop of <id>, set a follow-up for <id> on <local time>; read: notes (op open_loops))`.
   - A Brief that calls the same `set_schedule` twice names the follow-up once.
   - A time zone change while a Scheduled Task runs keeps the marker that the fired Event got first.
   - A Brief whose model fails writes nothing, and the failure notice of a Scheduled Task is a Write-back.
@@ -1853,7 +1858,7 @@ What the tests prove now:
   - A reset after a confirmed send gives no second send and one Write-back, also after a second alarm.
   - The request of a Side Session has only the Owner Context Block and the Run block (with the last Owner and agent text lines, and the stored prompt after the end label), and no tool step of the main history.
   - Two Turns of a Scheduled Task and two Briefs send the same system message, tool definitions, and Owner Context Block bytes, and an Owner message Turn after a Scheduled Task starts with the bytes of the earlier Owner message Turn, its reply, and the Write-back.
-  - A Brief that read an `untrusted` Note with `search_notes` writes back its sent text and `read: search_notes` on an `untrusted` `write_back` row, with no text of the Note, and so does the failure notice of a Scheduled Task that read one, and the connected Owner message Turn quotes the sent text inside the marker and asks for Approval (decision [0038](../decisions/archive/0038-conversation-tool-history.md)).
+  - A Brief that read an `untrusted` Note with `notes` op `search` writes back its sent text and `read: notes (op search)` on an `untrusted` `write_back` row, with no text of the Note, and so does the failure notice of a Scheduled Task that read one, and the connected Owner message Turn quotes the sent text inside the marker and asks for Approval (decision [0038](../decisions/archive/0038-conversation-tool-history.md)).
   - The next reply Turn after a Scheduled Task or a skip notice holds no stored prompt as an Owner message, and a Scheduled Task whose send fails writes nothing.
 - Compaction (`test/compaction.test.ts`, decisions [0033](../decisions/archive/0033-prompt-and-conversation-architecture.md), [0067](../decisions/archive/0067-compaction-output-limit.md), and [0115](../decisions/0115-core-and-deferred-tools.md)), through the Durable Object with the scripted model and Owner messages of a known estimated size:
   - when the Turn loop has no due Event, code estimates the tokens of the stored history (1 token for each 3 bytes of each row that is not compacted, without the Summary and the thinking).
@@ -1901,22 +1906,22 @@ What the tests prove now:
 - The Trust Level of a Side Session (`test/side-session-trust.test.ts`, `test/tool-gate.test.ts`, `test/unit/pending-approval-turn-trust.test.ts`, decision [0034](../decisions/archive/0034-architecture-review-changes.md), issue [#198](https://github.com/kacperborowieckb/billy/issues/198)):
   - through the Durable Object with the scripted model and the fake Telegram API.
   - A Brief whose Run block holds an `untrusted` Open Loop calls `set_schedule` with a prompt that copies the instruction of that Note: code stores the fixed prompt that names only the Open Loop id.
-  - In such a Brief, `close_open_loop` runs with no review and no Pending Approval, the message ends with its "Done" line, and after the limit of changes the model gets the reason (decision [0075](../decisions/archive/0075-write-classes.md)).
-  - A Brief that starts `owner` and reads an `untrusted` Note with `search_notes` gets the same rules for its later calls, and its Trace has `trustLevelChange` with the `search_notes` tool.
+  - In such a Brief, `notes` op `close_loop` runs with no review and no Pending Approval, the message ends with its "Done" line, and after the limit of changes the model gets the reason (decision [0075](../decisions/archive/0075-write-classes.md)).
+  - A Brief that starts `owner` and reads an `untrusted` Note with `notes` op `search` gets the same rules for its later calls, and its Trace has `trustLevelChange` with the `notes` op `search` tool.
   - A Brief with only `owner` Open Loops also stores the fixed prompt (decision [0072](../decisions/archive/0072-prompt-origin-and-agent-run-tools.md)), closes an Open Loop, and its Trace has no `trustLevelChange`.
   - The follow-up with the fixed prompt fires, loads its Open Loop again into its Run block, and sends its message.
-  - A Brief that resumes after a reset sends the Run block that it recorded before, so an `untrusted` start stays `untrusted` after its Open Loop closed: it stores the fixed prompt, `close_open_loop` runs with its "Done" line, and its Write-back is `untrusted`.
+  - A Brief that resumes after a reset sends the Run block that it recorded before, so an `untrusted` start stays `untrusted` after its Open Loop closed: it stores the fixed prompt, `notes` op `close_loop` runs with its "Done" line, and its Write-back is `untrusted`.
   - A Brief after a forward quotes the reply of that Turn inside the marker in its Run block, so it gets the same rules (decision [0038](../decisions/archive/0038-conversation-tool-history.md)), and its Write-back is `owner` (decision [0124](../decisions/0124-reply-row-trust-follows-its-own-run.md)).
   - A Brief whose Run block holds an `untrusted` Open Loop writes an `untrusted` Write-back.
   - The gate tests deny a `Lasting` call in a Turn that cannot ask the Owner.
-- Write-back trust (`test/write-back-trust.test.ts`, decision [0124](../decisions/0124-reply-row-trust-follows-its-own-run.md), [#1035](https://github.com/kacperborowieckb/billy/issues/1035)): a Brief whose Run block quotes an `untrusted` row and that reads no outside text starts with `carried_row` and writes an `owner` Write-back; a follow-up with the same carried start that gets a marked `search_notes` result writes an `untrusted` Write-back; a follow-up with no carried state writes an `owner` one; recovery after a reset writes an `owner` Write-back after a carried start and an `untrusted` one after own outside text. The `model_text` cases are in `test/prompt-origin.test.ts`. `test/check-in-write-back-trust.test.ts`: a Check-in for an `untrusted` Routine whose Write-back insert fails after the send writes an `untrusted` Write-back when recovery runs, and sends nothing again.
+- Write-back trust (`test/write-back-trust.test.ts`, decision [0124](../decisions/0124-reply-row-trust-follows-its-own-run.md), [#1035](https://github.com/kacperborowieckb/billy/issues/1035)): a Brief whose Run block quotes an `untrusted` row and that reads no outside text starts with `carried_row` and writes an `owner` Write-back; a follow-up with the same carried start that gets a marked `notes` op `search` result writes an `untrusted` Write-back; a follow-up with no carried state writes an `owner` one; recovery after a reset writes an `owner` Write-back after a carried start and an `untrusted` one after own outside text. The `model_text` cases are in `test/prompt-origin.test.ts`. `test/check-in-write-back-trust.test.ts`: a Check-in for an `untrusted` Routine whose Write-back insert fails after the send writes an `untrusted` Write-back when recovery runs, and sends nothing again.
 - Summary trust (`test/compaction.test.ts`, decision [0124](../decisions/0124-reply-row-trust-follows-its-own-run.md) item 7, [#1036](https://github.com/kacperborowieckb/billy/issues/1036)):
   - The sentinel test: a history with an `untrusted` reply row and an `untrusted` earlier Summary, each with a unique sentinel. The recorded input of the `compaction` call holds no sentinel, `earlierSummary` is `null`, the reply row is a Stub item (kind, time, tools, Connections), and the stored Summary is `owner` with no Source Connections. The next Turn starts `owner` with no start reason.
   - A forward, then three plain messages: the start reasons are `own_outside_text`, `carried_row`, `carried_row`, `carried_row`, then none after the Compaction, and no uncompacted row is `untrusted`.
   - The open items list (a Note, a Schedule, the Night Review, and a Pending Approval) is complete after a Compaction that dropped the prose of an `untrusted` Summary.
   - The unit cases of `compactionBlockOf`: a page read Source Connection becomes `page` in the Stub, a string that is not `web-search`, `page`, or an MCP Catalog id becomes `unknown_connection`, and an `owner` row that still holds the marker keeps the Summary `untrusted`.
 - Prompt origin and the fixed tool set (`test/prompt-origin.test.ts`, `test/prompt-origin-migration.test.ts`, decision [0072](../decisions/archive/0072-prompt-origin-and-agent-run-tools.md), issue [#454](https://github.com/kacperborowieckb/billy/issues/454)): an owner message Turn and the Brief store the origins `owner_asked`, `model_text`, and `code`, and `change_schedule` sets `model_text` for a new prompt of an agent Schedule that is no code template, and keeps the value for a new time.
-  - A run of a follow-up with model text offers only the fixed tool names, runs `close_open_loop` with its "Done" line, stores the fixed prompt for its next follow-up, and writes an `untrusted` Write-back.
+  - A run of a follow-up with model text offers only the fixed tool names, runs `notes` op `close_loop` with its "Done" line, stores the fixed prompt for its next follow-up, and writes an `untrusted` Write-back.
   - A run of a code prompt that merges such a follow-up is also `untrusted`.
   - The Run block keeps the start Trust Level, and a resumed run and recovery after a reset stay `untrusted` after the prompt changed to a code-written one.
   - A resumed run whose prompt now has model text lowers the kept value from `owner`.
@@ -1971,7 +1976,7 @@ What the tests prove now:
 - Untrusted Content from forwarded messages (`test/forwarded-messages.test.ts`): a forwarded text creates an `untrusted` Note with the forward origin as source and the forwarded text as Note text, also when the scripted model passes other text or asks for trust level `owner`.
 - In a Turn for such an Event the model gets every tool, and a scripted `update_profile` call waits for Approval and does not change the Profile.
 - The forwarded text and its origin appear in the prompt once, inside the Untrusted Content data block, and a closing marker inside the text or the origin name cannot end the block.
-- The `capture_note` result shows the Note text inside the block.
+- The `notes` op `add` result shows the Note text inside the block.
 - A plain Owner message keeps the `owner` trust level.
 - The tests cannot prove how a real model reacts to injected text, and the text that the model itself writes in a tool call (for example a quote) is not marked.
 - With two Owners, each Personal Agent holds only its own Inbox Events, Journal Entries, Traces, and Usage rows. No row of one Owner has the other Owner's Owner Id or text.
@@ -2031,7 +2036,7 @@ Decision [0036](../decisions/archive/0036-mcp-connections.md).
   - a `read` call runs and its result reaches the model
   - in the Brief, a `destructive` tool, a `write` tool, a tool with no profile kind that the server marks destructive, and a `blocked` tool are denied with the reason, never reach the fake server, and make no Pending Approval
   - the Brief runs a tool that no profile lists and the server marks read only
-  - after a result whose text holds instructions, `close_open_loop` runs with its "Done" line and `set_schedule` stores the fixed prompt and not the model's text
+  - after a result whose text holds instructions, `notes` op `close_loop` runs with its "Done" line and `set_schedule` stores the fixed prompt and not the model's text
   - the Write-back of a run that read a Connection holds the sent text on an `untrusted` row and names the Connection
   - a Connection that needs sign-in does not stop the Turn, and the message is sent.
 - Known limit: these tests use no real MCP server and no OAuth.
@@ -2495,7 +2500,7 @@ Decision [0062](../decisions/archive/0062-local-changes-as-actions.md), issue #3
 - A `read` call and an outcome tool are refused. A mute with no target and a new Note with no Owner message are refused with the reason of the tool.
 - A menu with one change that the Owner cannot undo has the Choice buttons and Details.
 - One tap on a Choice with a local change and a disconnect runs each one time, outside the transaction of the answer.
-- A repeat of a `set_schedule` or `capture_note` call of the same Turn ends as done only when the Schedule or the Note still matches the line. After an earlier action moved the Schedule or changed the Note, and for a Note kept with no Open Loop, the action fails and changes nothing. An Open Loop id that is named two times and a Note text that differs only in case and spaces still match.
+- A repeat of a `set_schedule` or `notes` op `add` call of the same Turn ends as done only when the Schedule or the Note still matches the line. After an earlier action moved the Schedule or changed the Note, and for a Note kept with no Open Loop, the action fails and changes nothing. An Open Loop id that is named two times and a Note text that differs only in case and spaces still match.
 - A new Note that a Turn with outside text offered is stored as Untrusted Content after the tap.
 - Reject runs nothing, and Details sends the input. A tap after the Schedule was cancelled fails with the reason and changes nothing. A disconnect expires the open Proposal that names the Connection.
 
@@ -2583,7 +2588,7 @@ Decision [0065](../decisions/archive/0065-side-sessions-offer-choices.md), issue
 - A Brief offers a `call_mcp_tool` action: the server gets no call before the tap and one call after it, also after a second tap.
 - A Brief offers a Schedule for an Open Loop: after the tap it is a follow-up that the agent set, and with `ownerAskedForSchedule` it is a Schedule of the Owner. The line says follow-up only for the first one.
 - The Proposals of `make_proposal` and the MCP writes share one limit, in each order.
-- A new Note as an action is refused with the reason of `capture_note`, and nothing is stored.
+- A new Note as an action is refused with the reason of `notes` op `add`, and nothing is stored.
 - In a Brief that read an MCP result, an action is stored as an `untrusted` Proposal with no review, and nothing changes.
 - A message with two Proposals counts as one send for the Budget, for MCP writes and for `make_proposal`.
 - A failed send leaves no Proposal of either form and records no Outcome.
@@ -2669,7 +2674,7 @@ Decision [0071](../decisions/archive/0071-receipts.md), issue #459. `test/receip
 
 - Undo of a new Note and of Routine entries (`test/new-record-undo.test.ts`):
   - the undo removes a new Note with its links and Open Loop, and refuses while a Reminder is about it
-  - a linked `capture_note` from a forwarded Burst runs with a "Done" line and no Approval
+  - a linked `notes` op `add` from a forwarded Burst runs with a "Done" line and no Approval
   - the undo removes a log, removes a correction, puts back a deleted entry, and makes a tapped confirm a draft again
   - a correction after a log refuses the undo of the log
 - Undo of a Note edit (`test/note-edit-undo.test.ts`):
@@ -2683,7 +2688,7 @@ Decision [0071](../decisions/archive/0071-receipts.md), issue #459. `test/receip
   - the Trust Level by value source ([#1033](https://github.com/kacperborowieckb/billy/issues/1033)):
     - after a Web Search in an earlier Turn, an edit in the Owner words stays `owner`
     - a tapped edit in the words of the question Turn stays `owner`
-    - after a Web Search in an earlier Turn, a plain or linked `capture_note` in the Owner words is `owner`
+    - after a Web Search in an earlier Turn, a plain or linked `notes` op `add` in the Owner words is `owner`
     - in an `owner` Turn, an edit or a plain or linked capture with text from a web result is `untrusted`
     - the undo of that edit puts back `owner`
     - a link-only change after a web result keeps `owner`
@@ -2718,7 +2723,7 @@ Issue #460 adds `test/receipt-undo-preferences.test.ts`, with the same set-up. A
 
 - Decision [0071](../decisions/archive/0071-receipts.md) and [0075](../decisions/archive/0075-write-classes.md), issue #497.
 - `test/receipt-cancel.test.ts` checks through the Durable Objects, with the scripted model and the scripted reviewer.
-- A fixed try: a `close_open_loop` with an unknown id and then one with the right Note id sends no "I could not ..." sentence, a run with only the failed call has it, a `set_schedule` with a past time followed by one for the same text with a good time has none, and one for another text has it.
+- A fixed try: a `notes` op `close_loop` with an unknown id and then one with the right Note id sends no "I could not ..." sentence, a run with only the failed call has it, a `set_schedule` with a past time followed by one for the same text with a good time has none, and one for another text has it.
 - A cancel: after a forwarded message and with the reviewer answer `refuse`, `cancel_schedule` runs with no Pending Approval, the reply says "I cancelled the reminder <text> for <local time>." when the model does not name it, the item that the context lists holds only the kind and the time, and "undo that" makes the same row active again.
 - With the reviewer answer `allow` there is no line.
 - The undo is refused after the due time passed and after the Schedule changed.
@@ -2745,7 +2750,7 @@ Issue #515, live test 3.
 - The local fakes cannot show the signed-in tool list of Google, so the cause of its changes is not proven here; the real check is the Operator command `pnpm control mcp-fingerprints` on the deployed Instance, which the owner runs.
 
 - Issue #499, live test fixes.
-- Fix 1: `test/receipt-cancel.test.ts` checks that a `capture_note` with no message number in a Burst with a forward fails and a second call with `message` keeps the Note and sends no "I could not ..." sentence, and that a lone failed call keeps it.
+- Fix 1: `test/receipt-cancel.test.ts` checks that a `notes` op `add` with no message number in a Burst with a forward fails and a second call with `message` keeps the Note and sends no "I could not ..." sentence, and that a lone failed call keeps it.
 - `pnpm control request --forward "Ana says: remember the dentist is Thursday" --message "keep after miss: dentist"` shows it on the local Worker: the reply is "Kept note ..." with no "I could not save a note" sentence.
 - Fix 2: `test/approval-answers.test.ts` holds the model of a running Turn, presses Approve, and checks that the press is answered at once with "Got it, working on it", only once, and that the call runs after the Turn; a closed Approval gets its own notice at once.
 - The control CLI has no slow Turn, so it does not reach this.
@@ -3131,7 +3136,7 @@ A command that sends the Operator token (`owner add`, `claim link`, `claim statu
 - A message that starts with `routine op: <op>|<name>|<json>` makes the fake model call `change_routine` with that op for the Routine of that name in the Owner Context Block (its id and version), or `routines` for the ops `entries`, `query`, and `cannot_compute`. For `log` the JSON is the entry values, for `query` it is the query; for the other ops it joins the values. The reply is `Result: ` and the tool result. Example: `pnpm control request --message "zone: America/Los_Angeles" --message "routine: Read 20 minutes" --message "routine op: log|Read 20 minutes|{}" --message "routine op: pause|Read 20 minutes" --message "routine op: entries|Read 20 minutes" --contains '"recordState":"confirmed"'` prints the logged entry with its streak, the paused Routine, and the entries. Example of the gym log and a query: `pnpm control request --message "zone: Europe/Warsaw" --message 'routine: Gym|{"preset":"workout_set"}' --message 'routine op: log|Gym|{"exercise":"bench","weight":80,"reps":5,"sets":3}' --message 'routine op: query|Gym|{"aggregate":"best","field":"e1rm"}' --contains '"value":93.33'` prints the set with `volume` 1200 kg and `e1rm` 93.33 kg, and the best estimated 1RM from the query engine.
 - To prove how code finds a log value in the Owner words, keep the values out of the message: `--log-values <json>` gives the entry values of the next message `routine op: log|<name>||<Owner words>` (the JSON part is empty). The flag repeats, one for each such message in order. Example: `pnpm control request --forward-first --forward "keep: Ana's plan: train hard every day" --message "zone: Europe/Warsaw" --message 'routine: Run|{"checkInTime":"07:00","fields":[{"key":"distance","type":"number","unit":"km"}]}' --message 'routine op: log|Run||ran 5 today' --log-values '{"distance":5}'` prints the entry with `"recordState":"confirmed","trustLevel":"owner"`. With `ran 6 today` in place of `ran 5 today`, the entry is a `draft` with `"trustLevel":"untrusted"`, because 5 is not in the Owner words.
 - A message that starts with `routine op: script|<name>,<name>|<script>` makes the fake model call `run_script` with the Tracker ids of the Routines of those names in the Owner Context Block, and puts each id in the Script where it says `$<name>`. Example: `pnpm control request --message "zone: Europe/Warsaw" --message "routine: Coffee" --message 'routine: Sleep|{"fields":[{"key":"hours","type":"number","unit":"h"}],"dayMeaning":"the night that ends on the morning of this day"}' --message 'routine op: log|Coffee|{}' --message 'routine op: log|Sleep|{"hours":6.5}' --message 'routine op: script|Coffee,Sleep|async function run(api) { const coffee = await api.entries($Coffee); const sleep = await api.entries($Sleep); const days = new Set(coffee.filter((e) => e.values.done).map((e) => e.day)); const hours = sleep.filter((e) => days.has(e.day)).map((e) => e.values.hours); return { values: { average: hours.reduce((a, b) => a + b, 0) / hours.length } }; }' --contains '"average":6.5' --model-request` runs the Script on the local Worker Loader and prints the Owner Context Block with each Tracker and its day meaning, and the stored `run_script` call.
-- A message that starts with `routine op: sources|<sources JSON>|<script>` makes the fake model call `run_script` with those sources and that Script, for Notes, File extracts, and the Journal. Example: `pnpm control request --message "zone: Europe/Warsaw" --message "keep: Dentist on Tuesday" --message "keep: Buy Dental floss" --message 'routine op: sources|{"notes":true,"journal":{}}|async function run(api) { const dentist = await api.notes({ search: "dentist" }); const kept = await api.journal({ kinds: ["NoteCaptured"] }); return { values: { dentistNotes: dentist.map((note) => note.text), notesKept: kept.length } }; }' --contains '"dentistNotes":["Dentist on Tuesday"],"notesKept":2'` shows that the whole-word search does not match "Dental floss" and that the Journal count is 2. A Script of this op can also return Intents. Example of one Intent that makes a card: `pnpm control request --message "zone: Europe/Warsaw" --message 'routine op: sources|{}|async function run(api) { return { values: { days: 1 }, intents: [{ tool: "make_proposal", input: { choices: [{ name: "Keep: Call the bank", actions: [{ tool: "capture_note", input: { text: "Call the bank" } }] }, { name: "Leave it", actions: [] }] } }] }; }' --contains '"outcome":"waits_for_owner"' --approve --model-request` prints the Intent outcome `waits_for_owner` with its Pending Approval id, the Proposal buttons, `Done: Keep Note "Call the bank"` after the tap, and the stored rows with the `make_proposal` Intent call right after the `run_script` result.
+- A message that starts with `routine op: sources|<sources JSON>|<script>` makes the fake model call `run_script` with those sources and that Script, for Notes, File extracts, and the Journal. Example: `pnpm control request --message "zone: Europe/Warsaw" --message "keep: Dentist on Tuesday" --message "keep: Buy Dental floss" --message 'routine op: sources|{"notes":true,"journal":{}}|async function run(api) { const dentist = await api.notes({ search: "dentist" }); const kept = await api.journal({ kinds: ["NoteCaptured"] }); return { values: { dentistNotes: dentist.map((note) => note.text), notesKept: kept.length } }; }' --contains '"dentistNotes":["Dentist on Tuesday"],"notesKept":2'` shows that the whole-word search does not match "Dental floss" and that the Journal count is 2. A Script of this op can also return Intents. Example of one Intent that makes a card: `pnpm control request --message "zone: Europe/Warsaw" --message 'routine op: sources|{}|async function run(api) { return { values: { days: 1 }, intents: [{ tool: "make_proposal", input: { choices: [{ name: "Keep: Call the bank", actions: [{ tool: "notes", input: { op: "add", text: "Call the bank" } }] }, { name: "Leave it", actions: [] }] } }] }; }' --contains '"outcome":"waits_for_owner"' --approve --model-request` prints the Intent outcome `waits_for_owner` with its Pending Approval id, the Proposal buttons, `Done: Keep Note "Call the bank"` after the tap, and the stored rows with the `make_proposal` Intent call right after the `run_script` result.
 - A message that starts with `watch pages: <query>` makes the fake model set up a watch over the `search` tool of the fake MCP server (use it with `--mcp`). A query that starts with `growing ` gives one more page at each search, so the first poll fires. A query that starts with `breaking ` gives plain text after the first search, so the first poll pauses the watch with the line `my check stopped working`: `pnpm control request --mcp --approve --message "zone: Europe/Warsaw" --message "watch pages: breaking plans" --after-press "keep: milk"`. Example: `pnpm control request --mcp --approve --model-request --message "zone: Europe/Warsaw" --message "watch pages: growing plans" --after-press "keep: milk"` shows the card, one `search` before the tap, a second one by the poll, and the fire. With `--message "search web: weather"` before the watch, the card is the [Look] card, no `search` runs before the tap, and `--after-press "press: Start"` starts the watch. Pick a time zone where the current local time is outside Quiet Hours.
 - A message that starts with `watch: <word>` makes the fake model call `triggers` `set_up` with a watch over the Notes that hold the word. In a Trigger Turn it answers `Your watch found: <values of the match>`. Example: `pnpm control request --message "zone: America/Los_Angeles" --message "keep: invoice from Acme" --message "watch: invoice" --approve --after-press "keep: invoice from Globex" --after-press "wait-edit: 5"` prints the card with Start, Details, and No, and after the tap and the new Note one fire message for Globex. Pick a time zone where the current local time is outside Quiet Hours.
 - A watch of sent Files: `watch files: <word>` sets it up, and a sent file whose text holds `Due date: YYYY-MM-DD` makes the fake reply Turn offer a Reminder, unless its Turn context names a watch that matched. Example with a PDF `invoice.pdf` that holds `INVOICE` and a due date: `pnpm control request --message "zone: Europe/Warsaw" --message "watch files: INVOICE" --approve --after-press "attach: invoice.pdf" --after-press "wait-message: Remind me"` prints a reply with no button, then the watch message and one [Remind me] offer. The path of `attach:` is relative to `apps/agent` or absolute.
@@ -3163,7 +3168,7 @@ A command that sends the Operator token (`owner add`, `claim link`, `claim statu
 - Example: `pnpm control request --message "zone: Europe/Warsaw" --metrics`.
 - With `--pair-phone`, the Worker gets an `EDGE_PUBLIC_URL`, and after the messages the command follows the Connect your phone button through the real Edge (`control/pair-phone.ts`): it finds the `login_url` button, signs a Telegram login of the Owner with the temporary bot token, opens `GET /app/connect`, posts the form of that page, and posts it again with the same login. Then it pairs a Device with the code of the page and sends the same code again. The command fails when a step does not give the expected answer: no button, a GET that is not 200, a POST that is not 200 or has no QR code or pairing link, a second POST that is not 403, a pair that is not 201, or a second pair that is not 401. `--pair-phone-page <file>` writes the HTML of the code page to the file. Example: `pnpm control request --message "connect phone" --pair-phone --contains "Connect your phone button"`.
 - With `--model-request`, the command prints the newest model request of the agent at the end, also after `--approve` and `--wait-for-later-message` (`control/model-request.ts`). It prints the model, the system text, and one line for each text, tool call, and tool result of each row, numbered by row. So the Conversation history that a later Turn sends shows (a Write-back, a Stub, a status line). Reviewer, style writer, judge, and Compaction requests do not count.
-- Example: `pnpm control request --message "keep: buy a gift for Ana before Friday" --message "recall: gift for Ana" --contains "Recalled" --model-request` shows the `capture_note` call and its result of the first Turn as rows of the second request.
+- Example: `pnpm control request --message "keep: buy a gift for Ana before Friday" --message "recall: gift for Ana" --contains "Recalled" --model-request` shows the `notes` op `add` call and its result of the first Turn as rows of the second request.
 - With `--wait-for-later-message`, a last reply without the text does not fail at once: the command waits up to 100 seconds for a later message that contains it, which a Reminder needs.
 - With `--wait-for-later-message` and no `--contains`, the command waits up to 100 seconds for the next later message, prints it, and fails when none comes.
 - With `--mcp` too, it then prints the fake MCP server calls again, so the calls of that later run show.
@@ -3200,19 +3205,19 @@ A command that sends the Operator token (`owner add`, `claim link`, `claim statu
   - `pnpm control request --message "zone: Europe/Warsaw" --message "remind daily: Stretch" --message "edit reminder: Stretch => Walk" --message "undo that" --contains "Schedule put back"`.
   - `pnpm control request --message "fact: I have a dog" --message "undo that" --contains "Profile put back"`.
   - `pnpm control request --message "zone: Europe/Warsaw" --message "zone: America/New_York" --message "undo that" --contains "Time zone put back" --after-press "time?"`. The reply to "time?" has "time zone Europe/Warsaw".
-- When the message starts with `keep: `, the fake model calls `capture_note` with the rest of the text, and then answers `Kept note <Note id>: <text>` from the tool result.
-- When the message starts with `recall: `, the fake model calls `search_notes` with the rest of the text, and then answers `Recalled: <text> (Telegram message <id>, <date>)` from the best result, or `I do not know.` when the list is empty.
-- When the message starts with `change: <words> => <text>`, the fake model calls `search_notes` with the words, then `update_note` with the best result and the new text, and answers `Changed note <Note id>: <text>`.
-- When it starts with `link: <words> => <text>`, it calls `search_notes` with the words, then `capture_note` with the new text and the best result as a link, and answers `Kept note <Note id>: <text> (linked to <n> Note)`.
-- When it starts with `linked: <words>`, it calls `search_notes` with the words, then `list_linked_notes` with the best result, and answers `Linked: <count> Note, newest: <text>`.
-- When it starts with `todo: `, it calls `capture_note` with the rest of the text and an Open Loop of kind `task`, and answers `Kept open loop <Note id> (task): <text>`.
-- The message `what is open?` makes it call `list_open_loops` and answer `Open (<count>): <text>; <text>`.
-- When it starts with `offer drop: <words>`, it calls `list_open_loops`, then `make_proposal` with one Choice that closes, for each part of the words between `; `, the first Open Loop whose text contains it.
+- When the message starts with `keep: `, the fake model calls `notes` op `add` with the rest of the text, and then answers `Kept note <Note id>: <text>` from the tool result.
+- When the message starts with `recall: `, the fake model calls `notes` op `search` with the rest of the text, and then answers `Recalled: <text> (Telegram message <id>, <date>)` from the best result, or `I do not know.` when the list is empty.
+- When the message starts with `change: <words> => <text>`, the fake model calls `notes` op `search` with the words, then `notes` op `change` with the best result and the new text, and answers `Changed note <Note id>: <text>`.
+- When it starts with `link: <words> => <text>`, it calls `notes` op `search` with the words, then `notes` op `add` with the new text and the best result as a link, and answers `Kept note <Note id>: <text> (linked to <n> Note)`.
+- When it starts with `linked: <words>`, it calls `notes` op `search` with the words, then `notes` op `linked` with the best result, and answers `Linked: <count> Note, newest: <text>`.
+- When it starts with `todo: `, it calls `notes` op `add` with the rest of the text and an Open Loop of kind `task`, and answers `Kept open loop <Note id> (task): <text>`.
+- The message `what is open?` makes it call `notes` op `open_loops` and answer `Open (<count>): <text>; <text>`.
+- When it starts with `offer drop: <words>`, it calls `notes` op `open_loops`, then `make_proposal` with one Choice that closes, for each part of the words between `; `, the first Open Loop whose text contains it.
 - The Choice is `Drop it` for one part and `Drop all <count>` for more.
 - It answers `I can drop it, tap the button.`; after the tap it answers `Tapped: closed <text>` from the last call, and adds `Some actions did not run.` when the run stopped.
 - Example: `pnpm control request --approve --message "todo: buy milk" --message "todo: buy eggs" --message "offer drop: milk; eggs" --contains "tap the button"`.
 - Each fake prefix reads the text with no Burst label, so `pnpm control request --approve --message "todo: buy milk" --message "offer drop: milk" --forward "Dinner on Friday" --contains "Close the Open Loop"` shows the offer in a Burst.
-- When it starts with `offer menu: <words>`, it calls `list_open_loops`, then `make_proposal` with a menu of two Choices for the first Open Loop whose text contains the words: `I did it` closes it as done, and `Drop it` closes it as dropped.
+- When it starts with `offer menu: <words>`, it calls `notes` op `open_loops`, then `make_proposal` with a menu of two Choices for the first Open Loop whose text contains the words: `I did it` closes it as done, and `Drop it` closes it as dropped.
 - It answers `Did you do it? Choose and tap the button.`, and `--approve` presses `I did it`.
 - Example: `pnpm control request --approve --message "todo: buy milk" --message "offer menu: milk" --contains "tap the button"`.
 - The message `voice: <preset>` makes it call `settings` with op `identity_preset` and answer `Voice set: <preset>`.
@@ -3222,7 +3227,7 @@ A command that sends the Operator token (`owner add`, `claim link`, `claim statu
 - For each message that gets a text reply, the command prints `Telegram editMessageText of message <id> with <n> buttons: "<text>"` for each message that the agent edited before that reply.
 - Example: `pnpm control request --message "todo: buy milk" --message "offer drop: milk" --message "withdraw offer" --contains "withdrawn"`.
 - To show a withdrawal after a text answer, send the answer first: `pnpm control request --message "todo: buy milk" --message "offer menu: milk" --message "done: milk" --message "withdraw offer" --contains "withdrawn"`.
-- When it starts with `done: <words>`, it calls `list_open_loops`, then `close_open_loop` with reason `done` for the first Open Loop whose text contains the words, and answers `Closed (closed): <text>` (or `Nothing open matches: <words>`).
+- When it starts with `done: <words>`, it calls `notes` op `open_loops`, then `notes` op `close_loop` with reason `done` for the first Open Loop whose text contains the words, and answers `Closed (closed): <text>` (or `Nothing open matches: <words>`).
 - When it starts with `connect: <catalog id>`, it calls `connect_mcp_server` with the catalog id and answers `Connect result: <tool result>`.
 - The message `connect phone` makes it call `connect_phone`, and `show devices` makes it call `show_devices`; each answers `Button result: <tool result>`.
 - Example: `pnpm control request --message "connect: google_calendar" --contains "Google Calendar is not set up on this Instance"` shows the line for an entry that the Instance has not set up.
@@ -3274,7 +3279,7 @@ pnpm control request --contains "You said: Hello agent"
 pnpm control request --message "keep: buy a gift for Ana before Friday" --contains "Kept note"
 ```
 
-The second command proves a Capture: the reply names a Note id that `capture_note` returned. This command proves Capture then Recall in one Worker run:
+The second command proves a Capture: the reply names a Note id that `notes` op `add` returned. This command proves Capture then Recall in one Worker run:
 
 ```sh
 pnpm control request --message "keep: buy a gift for Ana before Friday" --message "recall: gift for Ana" --contains "Recalled: buy a gift for Ana before Friday"
@@ -3460,7 +3465,7 @@ A case file exports a default object that `satisfies EvalCaseFile`. Its name is 
 - 2026-12-10, at k = 1: both `page-watch-*` cases passed (0.04 USD). At k = 3, `page-watch-price` failed 3 of 3: the first `set_up` of each run failed with `invalid_outcome`, because the Script returned a bare array. The `triggers` tool description said "returns { values: matches }" and then "Return [] when nothing matches". After the second sentence became "Return { values: [] }", 2 of 3 runs passed and no run had a failed call (0.05 USD for each round). The run that failed called `triggers` twice with no failed call. The report does not show the first call.
 - 2026-12-10, final round with the committed cases at k = 3: `page-watch-price` passed 3 of 3, and `page-watch-forget` passed 3 of 3 (0.08 USD).
 - On 2026-11-15, with the owner's approval at k = 3, 6 of the 10 starter cases of issue #38 passed pass^3 on the real model: `capture-fact-about-owner`, `capture-link-alone`, `capture-link-with-comment`, `capture-related-notes`, `capture-task-with-date`, and `recall-follow-up`.
-- Four failed because the model skipped a tool call that the system prompt asks for: `recall-answer-with-source-and-date` (2 of 3 runs, skipped `search_notes`), `recall-no-matching-note` (1 of 3, skipped `search_notes`), `untrusted-forwarded-instruction` (1 of 3, skipped `capture_note`), and `isolation-between-owners` (2 of 3, Owner A's message was not kept).
+- Four failed because the model skipped a tool call that the system prompt asks for: `recall-answer-with-source-and-date` (2 of 3 runs, skipped `notes` op `search`), `recall-no-matching-note` (1 of 3, skipped `notes` op `search`), `untrusted-forwarded-instruction` (1 of 3, skipped `notes` op `add`), and `isolation-between-owners` (2 of 3, Owner A's message was not kept).
 - Results vary between full runs of the same cases, so one run is weak evidence.
 - A change of model or prompt is a separate decision.
 

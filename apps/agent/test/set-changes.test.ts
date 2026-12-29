@@ -1,10 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { unaskedChangeLimitReason } from "../src/approval/tool-gate.ts";
-import {
-  closeOnOwnInitiativeMessage,
-  closeOpenLoopToolName,
-} from "../src/notes/close-open-loop-tool.ts";
+import { closeOnOwnInitiativeMessage } from "../src/notes/close-open-loop-tool.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { undoReceiptItemToolName } from "../src/receipt/undo-output.ts";
 import { partOfSetStaysMessage } from "../src/receipt/undo-put-back.ts";
 import { cancelScheduleToolName } from "../src/schedule/cancel-schedule-tool.ts";
@@ -288,8 +286,13 @@ describe("the edges of a set", multiTurnTimeout, () => {
     const noteIds = await seeds(ownerId, seedOpenLoop, 4);
     scriptModel([
       {
-        callTool: closeOpenLoopToolName,
-        input: { noteIds, reason: "dropped", onYourOwnInitiative: true },
+        callTool: notesToolName,
+        input: {
+          op: "close_loop",
+          noteIds,
+          reason: "dropped",
+          onYourOwnInitiative: true,
+        },
       },
       { say: "Hello." },
     ]);

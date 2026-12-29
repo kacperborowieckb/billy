@@ -10,8 +10,8 @@ import { forgetPreviewToolName } from "../src/forget/forget-preview-tool.ts";
 import { Journal } from "../src/journal/journal.ts";
 import { noteRecordsOf } from "../src/notes/note-records.ts";
 import type { NoteReplacement } from "../src/notes/note-state.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { Notes } from "../src/notes/notes.ts";
-import { updateNoteToolName } from "../src/notes/update-note-tool.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { AgentStorage } from "../src/personal-agent/agent-storage.ts";
 import personalAgentMigrations from "../src/personal-agent/migrations/migrations.js";
@@ -696,8 +696,8 @@ describe("the undo tool", () => {
     };
     scriptModel([
       {
-        callTool: updateNoteToolName,
-        input: { noteId: older, text: "Parcel code is 1112" },
+        callTool: notesToolName,
+        input: { op: "change", noteId: older, text: "Parcel code is 1112" },
       },
       { say: "Changed." },
     ]);

@@ -17,6 +17,17 @@ The rule for each run of Billy, decided in [decision 0133](../decisions/0133-any
 - **A narrower declaration.** A tool can have a second declaration with the same name. The first one that the run permits is used. The job of a goal gets a `finish_job` with an answer for the goal, and each other job gets the general one. A job gets `change_routine` with only `log` and `triggers` with only `set_up` and `list`.
 - **To add a tool**, write one declaration. It reaches each run that its facts permit. `test/run-tools.test.ts` fails for a tool with no declaration and for a tool that code puts into a run by hand, and it prints the table of runs and tools.
 
+### Joined tools
+
+A joined tool is one tool for one object, with [Operations](../../CONTEXT.md). The input field `op` names the Operation. `notes` is the first one ([decision 0177](../decisions/0177-one-tool-for-each-object-with-operations.md)).
+
+- **An Operation declares all rules.** Each Operation has its own Tool facts and is a whole tool in code (`OperationDeclaration`): input, call class, Owner tap, deciding values, undo, and Receipt. `toolOfCall` gives the Operation of a call, and the gate, the Receipts, and the cards read the rules there.
+- **What a run sees.** `toolsOfRun` gives the joined tool with the Operations that the Run facts permit, or no tool when they permit none. The description has one line for each of these Operations, and the input has only their fields. The Map of Billy Lab shows the Operations of each run and the reason for each absent one.
+- **A wrong call.** An `op` that the run does not have, or a field that the Operation does not take, changes nothing. The refusal names the possible ops or fields.
+- **Names.** The model and the Trace skeleton see `notes (op add)`, and the Operator metrics have `notes.add`.
+- **A call of a gone tool** from before a joined tool changes nothing. The card, the button, or the message of the Stored Script says that it does not work any more.
+- **To add a joined tool**, write its names and ops, add them to `ops-of-tools.ts`, write one `JoinedToolDeclaration` with a hint for each Operation, add it to `everyTool`, and write its table in `test/operations`. `test/operations.test.ts` reads each table there. It fails for an Operation with no row, for a run that has other Operations than the table, and for another call class, Owner tap, or gate decision. When two Operations take the same field, use one definition for both, so that the input holds it once.
+
 ## Start
 
 - **One start function.** `startJob` (`background-job/start-job.ts`) starts each job of `owner_message`, `schedule`, `trigger`, and `goal_plan` ([0133](../decisions/0133-any-wake-starts-the-one-job-engine-and-tools-come-from-facts.md) section 2). It gets the subject (the Burst, the page of an Update, the Schedule, the watch, or the Goal Plan), the data, and the trust facts. It is the only place that checks the consent, the pause, the Budget, and the places, and it takes the goal text from the subject. The rest of this section, up to [Jobs of a Scheduled Task and of a watch](#jobs-of-a-scheduled-task-and-of-a-watch), is about the start in the chat.
@@ -163,13 +174,13 @@ A job of a Scheduled Task or of a goal that meets its [Budget](schedules-and-pro
 ## Job Turn
 
 - **Tool set.** The facts `runFacts.job` give:
-  - Recall and queries: `search_notes`, `list_linked_notes`, `list_open_loops`, `find_files`, `read_file`, and `run_script`.
+  - Recall and queries: `notes` (op `search`, `linked`, and `open_loops`), `find_files`, `read_file`, and `run_script`.
   - Outside reads: `search_web`, `read_page`, `find_mcp_tools`, and `call_mcp_tool`. A `read_page` call of a URL that is not a Found URL, after outside text, is denied, not asked ([MCP Connections](mcp-connections.md#page-read)).
   - The browser: `run_browser_task` looks something up on a public site with steps ([Browser](browser.md#the-browser-task)). A Stop of the job also ends a running or waiting Browser Task. The system text of a Job Turn tells the model to take what to look for from the words of the Owner, to call the browser first, and to search the Notes only when those words point to a Note: after a read of text that can be private, the browser does not run in that job ([Browser](browser.md#the-browser-task)). It also tells the model to correct a refused goal or URL in the same step.
   - A search for a job that read private text: `start_part` ([Parts](#parts)).
   - Files: `read_file_pages` and `save_job_file`.
   - The rest of a long approved read: `read_approved_result`, only when the input of the step leaves a part out ([Approved reads](#approved-reads)).
-  - The change tools ([Changes of records](#changes-of-records)): `set_schedule` (a Reminder; a Scheduled Task stores a Standing Instruction, so the gate refuses it), `capture_note`, `close_open_loop`, `change_routine` with only `log`, and `triggers` with only `set_up` and `list`.
+  - The change tools ([Changes of records](#changes-of-records)): `set_schedule` (a Reminder; a Scheduled Task stores a Standing Instruction, so the gate refuses it), `notes` op `add`, `notes` op `close_loop`, `change_routine` with only `log`, and `triggers` with only `set_up` and `list`.
   - Three outcome tools: `keep_working` (the new notepad), `wait_until` ([The Wait](#the-wait)), and `finish_job` (the result, in the language of the Owner's words in the goal). When a step ends with text and no outcome tool, code asks the model one time, in the same step, for the outcome call, so the results of the step are not lost. A step that still ends with no outcome tool fails and is retried. A stopped step gets no such request.
   - An outcome tool does not end the step when the input of another call of the same model step was invalid. The model gets the refusal, corrects the call, and calls the outcome tool again, so a Finding is not lost from the Work Log. Only an invalid input holds the end back: after another refusal, the step ends. At the limit of model steps (`jobTurnMaxToolSteps`), the outcome tool ends the step, so the result of the job is not lost. A [Part](#parts) follows the same rule for its `finish_part`.
   - For a job of a Scheduled Task, a watch, or a goal: `log_work` and `read_work_log` ([Work Log](work-log.md)).

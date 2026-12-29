@@ -4,8 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { messageBackgroundJobToolName } from "../src/background-job/message-background-job-tool-name.ts";
 import { noValueKeptProblem } from "../src/billy-page/page-drawing-of.ts";
-import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
-import { searchNotesToolName } from "../src/notes/search-notes-tool.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { copiesOf } from "./billy-page-copies-flow.ts";
 import {
   cardsShown,
@@ -41,8 +40,8 @@ const flatsForAna = {
 };
 
 const readsNotes: ScriptedJobStep = {
-  callTool: searchNotesToolName,
-  input: { query: "balcony" },
+  callTool: notesToolName,
+  input: { op: "search", query: "balcony" },
 };
 
 const ownerWithWish = async (userId: number) => {
@@ -57,7 +56,7 @@ const steersWithWish = async (userId: number, ownerId: string) => {
     expect(jobs.at(-1)?.status).toBe("running");
   });
   scriptModel([
-    { callTool: captureNoteToolName, input: { text: wish } },
+    { callTool: notesToolName, input: { op: "add", text: wish } },
     {
       callTool: messageBackgroundJobToolName,
       input: { withMessageBefore: false },

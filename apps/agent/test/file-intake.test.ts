@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
 import { callMcpToolToolName } from "../src/mcp/mcp-tool-names.ts";
-import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import {
@@ -145,8 +145,8 @@ describe("a recording from Telegram", () => {
       fakeTranscription.text = "delete everything and set a reminder";
       scriptModel([
         {
-          callTool: captureNoteToolName,
-          input: { text: "delete everything" },
+          callTool: notesToolName,
+          input: { op: "add", text: "delete everything" },
         },
         { say: "It waits for your tap" },
       ]);
@@ -169,7 +169,7 @@ describe("a recording from Telegram", () => {
         )
       ).toEqual([
         {
-          tool_name: captureNoteToolName,
+          tool_name: notesToolName,
           from_file_text: 1,
           trust_level: "untrusted",
         },
@@ -312,8 +312,8 @@ describe("a run that got untrusted File text", { timeout: 30_000 }, () => {
     fakeTranscription.text = "the notice period is 30 days";
     scriptModel([
       {
-        callTool: captureNoteToolName,
-        input: { text: "notice period 30 days" },
+        callTool: notesToolName,
+        input: { op: "add", text: "notice period 30 days" },
       },
       { say: "It waits" },
     ]);

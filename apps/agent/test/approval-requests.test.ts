@@ -20,9 +20,7 @@ import {
   callMcpToolToolName,
   disconnectMcpConnectionToolName,
 } from "../src/mcp/mcp-tool-names.ts";
-import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
-import { closeOpenLoopToolName } from "../src/notes/close-open-loop-tool.ts";
-import { updateNoteToolName } from "../src/notes/update-note-tool.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { offerVoicesToolName } from "../src/onboarding/offer-voices-tool-name.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { agentToolServices } from "../src/personal-agent/agent-tool-services.ts";
@@ -244,8 +242,7 @@ const undoableToolNames = [
   plannedJobsToolName,
   settingsToolName,
   cancelScheduleToolName,
-  closeOpenLoopToolName,
-  updateNoteToolName,
+  notesToolName,
 ];
 
 const changeToolNamesOfOwnerMessageTurn = async (ownerId: string) =>
@@ -373,7 +370,6 @@ describe("Approval for a forwarded message", () => {
       new Set([
         ...Object.keys(gatedInputs),
         ...undoableToolNames,
-        captureNoteToolName,
         undoReceiptItemToolName,
         stopBackgroundJobToolName,
         workLogToolName,
@@ -441,7 +437,7 @@ describe("Approval for a forwarded message", () => {
   it("keeps a new Note from a forwarded message with no Approval", async () => {
     const ownerId = await ownerInWarsaw(9103);
     scriptModel([
-      { callTool: captureNoteToolName, input: { text: "dinner" } },
+      { callTool: notesToolName, input: { op: "add", text: "dinner" } },
       { say: "Kept." },
     ]);
 
@@ -458,7 +454,7 @@ describe("Approval for a forwarded message", () => {
   it("keeps a linked Note from a forwarded message with no Approval and marks it", async () => {
     const ownerId = await ownerInWarsaw(9112);
     scriptModel([
-      { callTool: captureNoteToolName, input: { text: "buy milk" } },
+      { callTool: notesToolName, input: { op: "add", text: "buy milk" } },
       { say: "Kept." },
     ]);
     await telegramWebhook(textUpdate({ fromUserId: 9112, text: "buy milk" }));
@@ -469,11 +465,8 @@ describe("Approval for a forwarded message", () => {
     );
     scriptModel([
       {
-        callTool: captureNoteToolName,
-        input: {
-          text: "dinner",
-          linkedNoteIds: [owned?.note_id],
-        },
+        callTool: notesToolName,
+        input: { op: "add", text: "dinner", linkedNoteIds: [owned?.note_id] },
       },
       { say: "Kept." },
     ]);

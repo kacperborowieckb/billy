@@ -14,6 +14,7 @@ import { mcpCatalogFor } from "../src/mcp/mcp-catalog-for-env.ts";
 import { mcpHubClient } from "../src/mcp/mcp-hub-client.ts";
 import { agentTool, ToolFailed } from "../src/model-gateway/agent-tool.ts";
 import type { AgentTool, AgentTools } from "../src/model-gateway/agent-tool.ts";
+import { withEachOperation } from "../src/model-gateway/joined-tool.ts";
 import { modelSecretsOf } from "../src/model-gateway/model-access.ts";
 import {
   ModelAttemptTimeout,
@@ -150,10 +151,16 @@ const fakeTools: AgentTools = {
 
 const withFakeOwnerTap = (name: string, tool: AgentTool): AgentTool => {
   if (fakeLastingTools.has(name)) {
-    return { ...tool, callClassOf: () => "Lasting" };
+    return withEachOperation(tool, (operation) => ({
+      ...operation,
+      callClassOf: () => "Lasting",
+    }));
   }
   return fakeUntappedTools.has(name)
-    ? { ...tool, ownerTapOf: () => "InTheRun" }
+    ? withEachOperation(tool, (operation) => ({
+        ...operation,
+        ownerTapOf: () => "InTheRun",
+      }))
     : tool;
 };
 

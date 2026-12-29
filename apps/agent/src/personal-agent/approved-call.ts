@@ -6,19 +6,16 @@ import { approvalPathLog } from "../approval/approval-log.ts";
 import {
   holdsStoredActions,
   showsCodeCard,
-  toolNamesOf,
 } from "../approval/pending-approval.ts";
 import type {
   ApprovedToolCall,
   PendingApproval,
 } from "../approval/pending-approval.ts";
 import { PendingApprovals } from "../approval/pending-approvals.ts";
+import { actionsOfOffer } from "../approval/proposal.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { failureReasonOf } from "../mcp/mcp-failure.ts";
-import {
-  toolNamed,
-  unexpectedToolFailureMessage,
-} from "../model-gateway/agent-tool.ts";
+import { unexpectedToolFailureMessage } from "../model-gateway/agent-tool.ts";
 import type {
   AgentTools,
   AnsweredServerQuestion,
@@ -26,6 +23,7 @@ import type {
 } from "../model-gateway/agent-tool.ts";
 import { runTappedCall } from "../model-gateway/call-runner.ts";
 import { genericFailureReasonForOwner } from "../model-gateway/tool-failed.ts";
+import { toolOfCall } from "../model-gateway/tool-of-call.ts";
 import { listedCallsOfApproved } from "../receipt/listed-calls.ts";
 import { factsOfApprovedCall } from "../run-tools/facts-of-run.ts";
 import { runFacts } from "../run-tools/run-facts.ts";
@@ -45,7 +43,8 @@ export interface ApprovalAnswerSettings {
 
 export const turnGoneReason = "The Turn of this Approval is no longer stored";
 
-export const toolGoneReason = "The tool of this Approval no longer exists";
+export const toolGoneReason =
+  "it is from before an update of Billy and does not work any more, so nothing was changed";
 
 const failedRun = (reason: string): ApprovalRunOutcome => ({
   result: "failed",
@@ -126,14 +125,18 @@ export const hasExternalEffect = Effect.fnUntraced(function* hasExternalEffect(
     return false;
   }
   if (!holdsStoredActions(approval)) {
-    const tool = toolNamed(turnTools.value, approval.toolName);
+    const tool = toolOfCall(turnTools.value, {
+      toolName: approval.toolName,
+      input: approval.frozenInput,
+    });
     return tool === undefined
       ? false
       : yield* tool.hasExternalEffectOf(approval.frozenInput);
   }
-  return toolNamesOf(approval).some(
-    (toolName) =>
-      toolNamed(turnTools.value, toolName)?.hasExternalEffect === true
+  return actionsOfOffer(approval.proposal).some(
+    ({ toolName, frozenInput }) =>
+      toolOfCall(turnTools.value, { toolName, input: frozenInput })
+        ?.hasExternalEffect === true
   );
 });
 
@@ -198,7 +201,7 @@ export const runApprovedCall = Effect.fnUntraced(function* runApprovedCall(
     yield* couldNotStart("turn_gone");
     return failedRun(turnGoneReason);
   }
-  const tool = toolNamed(turnTools.value, toolName);
+  const tool = toolOfCall(turnTools.value, { toolName, input: frozenInput });
   if (tool === undefined) {
     yield* couldNotStart("tool_gone");
     return failedRun(toolGoneReason);

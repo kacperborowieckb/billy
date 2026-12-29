@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { JournalRecord } from "../src/journal/journal.ts";
 import { Journal } from "../src/journal/journal.ts";
-import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { Conversation } from "../src/personal-agent/conversation.ts";
 import { Inbox } from "../src/personal-agent/inbox.ts";
@@ -169,7 +169,7 @@ describe("One outcome for each Event: a reaction", () => {
   it("reacts with an allowed emoji on the Owner message, sends no text, and shows no typing after the reaction", async () => {
     fakeTelegram.delaySendsBy(4 * testTypingRepeatMillis);
     scriptModel([
-      { callTool: captureNoteToolName, input: { text: "buy milk" } },
+      { callTool: notesToolName, input: { op: "add", text: "buy milk" } },
       reactWith("✍"),
     ]);
 
@@ -358,7 +358,7 @@ describe("One outcome for each Event: a reaction", () => {
 
   it("sends the default reaction when a Turn that changed Owner data ends with no outcome after a refused silence", async () => {
     scriptModel([
-      { callTool: captureNoteToolName, input: { text: "buy milk" } },
+      { callTool: notesToolName, input: { op: "add", text: "buy milk" } },
       { callTool: staySilentToolName, input: {} },
       { say: "" },
     ]);
@@ -389,7 +389,7 @@ describe("One outcome for each Event: a reaction", () => {
   it("does not react when a changing tool call failed and the model ends with no text", async () => {
     fakeTool.failWith = "The store is down";
     scriptModel([
-      { callTool: captureNoteToolName, input: { text: "buy milk" } },
+      { callTool: notesToolName, input: { op: "add", text: "buy milk" } },
       { callTool: fakeTool.name, input: { word: "milk" } },
       { say: "" },
     ]);

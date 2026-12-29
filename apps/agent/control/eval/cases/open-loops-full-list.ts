@@ -11,7 +11,12 @@ export default {
     { text: "what's open?" },
   ],
   checks: [
-    { check: "tool_calls", tool: "list_open_loops", min: 1 },
+    {
+      check: "tool_calls",
+      tool: "notes",
+      inputIncludes: ['"op":"open_loops"'],
+      min: 1,
+    },
     { check: "note_count", equals: 3 },
     {
       check: "reply_judged",

@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { makeProposalToolName } from "../src/approval/proposal-tool-names.ts";
-import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
 import { untrustedContentOpening } from "../src/notes/note.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { codeStatusOpening } from "../src/personal-agent/code-status-text.ts";
 import { undoReceiptItemToolName } from "../src/receipt/undo-output.ts";
 import { changeRoutineToolName } from "../src/routine/routine-tool-names.ts";
@@ -56,8 +56,8 @@ const withUntrustedHistory = async (userId: number) => {
   const ownerId = await ownerInWarsaw(userId);
   await forward(userId, "Ana's plan: train hard every day", [
     {
-      callTool: captureNoteToolName,
-      input: { text: "Ana's plan: train hard every day" },
+      callTool: notesToolName,
+      input: { op: "add", text: "Ana's plan: train hard every day" },
     },
     { say: "Kept Ana's plan." },
   ]);

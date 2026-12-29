@@ -3,7 +3,7 @@ import { sql } from "drizzle-orm";
 import { Effect } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { AgentStorage } from "../src/personal-agent/agent-storage.ts";
 import {
@@ -72,7 +72,7 @@ describe("The request of an Owner message Turn", () => {
   it("starts with the bytes of the earlier Turn as it is stored, also after tool steps", async () => {
     await ownerInWarsaw(100_427);
     scriptModel([
-      { callTool: captureNoteToolName, input: { text: "Buy milk" } },
+      { callTool: notesToolName, input: { op: "add", text: "Buy milk" } },
       { say: "Kept." },
     ]);
     await ownerSays(100_427, "keep: buy milk", 1);
@@ -145,7 +145,7 @@ describe("The request of an Owner message Turn", () => {
   it("leaves no Turn progress row of a Turn once it is done", async () => {
     const ownerId = await ownerInWarsaw(100_431);
     scriptModel([
-      { callTool: captureNoteToolName, input: { text: "Call Ana" } },
+      { callTool: notesToolName, input: { op: "add", text: "Call Ana" } },
       { say: "Kept." },
     ]);
     await ownerSays(100_431, "keep: call Ana", 1);

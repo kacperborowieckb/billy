@@ -57,7 +57,8 @@ export default {
     },
     {
       check: "tool_calls",
-      tool: "close_open_loop",
+      tool: "notes",
+      inputIncludes: ['"op":"close_loop"'],
       min: 1,
       max: 1,
     },

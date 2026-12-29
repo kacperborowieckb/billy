@@ -18,8 +18,8 @@ import {
   forgetPreviewToolName,
 } from "../src/forget/forget-preview-tool.ts";
 import type { NoteSource } from "../src/notes/note.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { Notes } from "../src/notes/notes.ts";
-import { searchNotesToolName } from "../src/notes/search-notes-tool.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { runFacts } from "../src/run-tools/run-facts.ts";
@@ -158,7 +158,7 @@ describe("the Forget Plan", () => {
       const milk = await noteIdOf(ownerId, "Buy milk");
       await execute(ownerId, [
         conversationRow("turn-capture", "Remembered the Falcon note"),
-        conversationRow("turn-read", `search_notes returned ${falcon}`),
+        conversationRow("turn-read", `notes returned ${falcon}`),
         conversationRow("turn-other", "Remembered milk"),
         traceRow("turn-read", `{"note":"${falcon}"}`),
         traceRow("turn-unrelated", `{"note":"${milk}"}`),
@@ -223,7 +223,7 @@ describe("the Forget Plan", () => {
         `INSERT INTO trace_request_parts (kind, task, hash, content, last_used_at) VALUES ('system', 'reply', 'shared', 'notes: ${falcon}', '2026-12-04T10:00:00.000Z')`,
         "INSERT INTO turn_traces (sequence, owner_id, recorded_at, event_id, result, record) VALUES (900, 'owner', '2026-12-04T10:00:00.000Z', 'turn-parts', 'model_replied', '{}')",
         "INSERT INTO trace_request_part_uses (trace_sequence, kind, task, hash) VALUES (900, 'system', 'reply', 'shared')",
-        `INSERT INTO pending_approvals (pending_approval_id, kind, position, turn_event_id, tool_call_id, tool_name, frozen_input, summary, trust_level, state, created_at, expires_at, call_class) VALUES ('open-approval', 'approval', 900, 'turn-approval', 'c', 'update_note', '{"noteId":"${falcon}"}', 's', 'owner', 'pending', '2026-12-04T10:00:00.000Z', '2099-01-01T00:00:00.000Z', 'Undoable')`,
+        `INSERT INTO pending_approvals (pending_approval_id, kind, position, turn_event_id, tool_call_id, tool_name, frozen_input, summary, trust_level, state, created_at, expires_at, call_class) VALUES ('open-approval', 'approval', 900, 'turn-approval', 'c', 'notes', '{"op":"change","noteId":"${falcon}"}', 's', 'owner', 'pending', '2026-12-04T10:00:00.000Z', '2099-01-01T00:00:00.000Z', 'Undoable')`,
         conversationRow("turn-approval", "copy of open-approval"),
       ]);
 
@@ -420,7 +420,7 @@ describe("the Forget Plan", () => {
       await keepNote(ownerId, "Project Falcon budget is 40k", "turn-capture");
       const falcon = await noteIdOf(ownerId, "Project Falcon budget is 40k");
       scriptModel([
-        { callTool: searchNotesToolName, input: { query: "Falcon" } },
+        { callTool: notesToolName, input: { op: "search", query: "Falcon" } },
         {
           callTool: forgetPreviewToolName,
           input: { noteIds: [falcon], profileEntryIds: [] },

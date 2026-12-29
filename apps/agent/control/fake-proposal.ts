@@ -1,6 +1,7 @@
 import { Option, Schema } from "effect";
 
 import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 
 export const fakeProposalPrefix = "propose page: ";
 
@@ -57,8 +58,9 @@ export const fakeNoteProposalMessage = (
           id: "call-note-proposal-search",
           type: "function",
           function: {
-            name: "search_notes",
+            name: notesToolName,
             arguments: JSON.stringify({
+              op: "search",
               query: prompt.slice(fakeNoteProposalPrefix.length),
             }),
           },
