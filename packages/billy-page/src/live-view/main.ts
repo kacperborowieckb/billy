@@ -21,9 +21,10 @@ const restMillis = 1000;
 
 const refusedStatuses: ReadonlySet<number> = new Set([400, 401, 403, 404]);
 
+const openingText = "Opening the view…";
 const liveText = "Live";
 const lostText = "Connection lost. I connect again…";
-const silentPageText = "The page gives no new picture now. This one is old.";
+const silentPageText = "The page gives no new picture now.";
 const noBrowserText = "No page is open";
 const endedText = "Ended";
 const closedText = "Closed";
@@ -33,8 +34,10 @@ const sendingNote = "The form is on its way. Stop cannot take it back.";
 const notStoppedNote = "I could not stop it. Try again.";
 
 let seenPictureId: string | undefined;
-let stopButton: Parameters<typeof showStop>[0] = "ready";
+let stopControl: "hidden" | "ready" | "waiting" = "ready";
 let stopNote = "";
+let isSending = false;
+let isClosed = false;
 let oldTimer: ReturnType<typeof setTimeout> | undefined;
 let textWhenOld = lostText;
 
@@ -50,81 +53,85 @@ const untilVisible = async () => {
   await shown;
 };
 
-const showOld = () => showState("old", textWhenOld);
+const showOld = () => {
+  clearTimeout(oldTimer);
+  oldTimer = undefined;
+  showState("old", textWhenOld);
+};
 
-const confirmLive = () => {
+const startOldTimer = () => {
   clearTimeout(oldTimer);
   textWhenOld = lostText;
   oldTimer = setTimeout(showOld, oldAfterMillis);
-  showState("live", liveText);
-};
-
-const showFooter = (isSending: boolean) => {
-  showNote(isSending && stopNote === "" ? sendingNote : stopNote);
-  showStop(stopButton);
 };
 
 const showLostConnection = () => {
-  clearTimeout(oldTimer);
   textWhenOld = lostText;
   showOld();
 };
 
+const showFooter = () => {
+  const warning = isSending && stopControl !== "hidden" ? sendingNote : "";
+  showNote(`${warning} ${stopNote}`.trim());
+  showStop(isClosed ? "hidden" : stopControl);
+};
+
 const showWithoutPicture = (
-  state: "ended" | "no_browser",
+  state: "ended" | "no_browser" | "opening",
   stateText: string,
   words: string
 ) => {
-  clearTimeout(oldTimer);
   seenPictureId = undefined;
   showState(state, stateText);
   showWords(words);
 };
 
-const show = async (view: LiveView) => {
-  switch (view._tag) {
-    case "Live": {
-      showFooter(view.isSending);
-      if (view.picture === undefined) {
-        textWhenOld = silentPageText;
-        if (!hasPicture()) {
-          showLine(view.line);
-        }
-        await rest();
-        return;
-      }
-      await showPicture(view.picture);
-      seenPictureId = view.picture.pictureId;
-      showLine(view.line);
-      confirmLive();
-      return;
-    }
-    case "NoBrowser": {
-      showFooter(view.isSending);
-      showWithoutPicture("no_browser", noBrowserText, view.text);
-      await rest();
-      return;
-    }
-    case "Ended": {
-      showFooter(false);
-      showStop("hidden");
-      showWithoutPicture("ended", endedText, view.text);
-      return;
-    }
-    default: {
-      view satisfies never;
-    }
+const close = (stateText: string, words: string) => {
+  clearTimeout(oldTimer);
+  isClosed = true;
+  isSending = false;
+  showFooter();
+  showWithoutPicture("ended", stateText, words);
+};
+
+const showMissingPicture = (line: string) => {
+  textWhenOld = silentPageText;
+  if (!hasPicture()) {
+    showWithoutPicture("opening", openingText, "");
   }
+  showLine(line);
+  if (oldTimer === undefined) {
+    showOld();
+  }
+};
+
+const show = async (view: LiveView) => {
+  if (view._tag === "Ended") {
+    close(endedText, view.text);
+    return;
+  }
+  ({ isSending } = view);
+  showFooter();
+  if (view._tag === "NoBrowser") {
+    startOldTimer();
+    showWithoutPicture("no_browser", noBrowserText, view.text);
+    await rest();
+    return;
+  }
+  if (view.picture === undefined) {
+    showMissingPicture(view.line);
+    await rest();
+    return;
+  }
+  await showPicture(view.picture);
+  seenPictureId = view.picture.pictureId;
+  showLine(view.line);
+  startOldTimer();
+  showState("live", liveText);
 };
 
 const isRefused = (error: unknown) =>
   error instanceof ViewRefusedError && refusedStatuses.has(error.status);
-
-const closeRefused = () => {
-  showStop("hidden");
-  showNote("");
-  showWithoutPicture("ended", closedText, refusedWords);
-};
 
 const goesOnAfterNext = async () => {
   try {
@@ -133,7 +140,7 @@ const goesOnAfterNext = async () => {
     return view._tag !== "Ended";
   } catch (error) {
     if (isRefused(error)) {
-      closeRefused();
+      close(closedText, refusedWords);
       return false;
     }
     showLostConnection();
@@ -153,22 +160,20 @@ const watch = async () => {
   }
 };
 
-const changeStop = (next: typeof stopButton) => {
-  stopButton = next;
-  showStop(stopButton);
+const changeStop = (control: typeof stopControl, note = "") => {
+  stopControl = control;
+  stopNote = note;
+  showFooter();
 };
 
 const stop = async () => {
   changeStop("waiting");
   try {
     const { text } = await stopWork();
-    stopNote = text;
-    changeStop("hidden");
+    changeStop("hidden", text);
   } catch {
-    stopNote = notStoppedNote;
-    changeStop("ready");
+    changeStop("ready", isClosed ? "" : notStoppedNote);
   }
-  showNote(stopNote);
 };
 
 const open = () => {
@@ -180,6 +185,7 @@ const open = () => {
   tellTelegram("web_app_expand");
   tellTelegram("web_app_setup_swipe_behavior", { allow_vertical_swipe: false });
   onStop(stop);
+  startOldTimer();
   void watch();
 };
 

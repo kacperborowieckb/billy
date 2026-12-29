@@ -519,7 +519,8 @@
         "owner-code takes the code of a site out of a message of the Owner before it is stored (code-in-message) and enters it on the page that stays open (code-page, enter-code).",
         "code-wait holds that page and ends each question one time (decision 0164).",
         "BackgroundJobs.formCodes keeps the question with no code in it.",
-        "droppedFormTextOf is the message of a job that ends with only a withdrawn form or with a ready form that nobody told."
+        "droppedFormTextOf is the message of a job that ends with only a withdrawn form or with a ready form that nobody told.",
+        "send-phase names the phase of a send (filling in or sending) for the live view."
       ],
       "roots": ["apps/agent/src/form-send"],
       "docs": [
@@ -528,7 +529,8 @@
         "docs/decisions/0162-words-withdraw-a-form-card-before-the-job-looks-again.md",
         "docs/decisions/0163-one-errand-keeps-its-page-and-its-path.md",
         "docs/decisions/0164-the-code-of-the-owner-never-reaches-a-model.md",
-        "docs/decisions/0165-a-form-of-own-work-becomes-an-errand-of-the-owner.md"
+        "docs/decisions/0165-a-form-of-own-work-becomes-an-errand-of-the-owner.md",
+        "docs/decisions/0171-the-live-view-of-a-browser-task.md"
       ]
     },
     {
@@ -1770,7 +1772,8 @@
         "taken-pictures gives each picture of a job and its Parts a number (background_job_pictures).",
         "job-message-items turns the result of finish_job (texts, pictures with a comment, albums) into the items of one message, which job-messages sends one by one and resumes after the last sent item.",
         "send_pictures queues pictures while the job runs.",
-        "current-screen takes a new picture of the open browser of a job with one line about the step, for the button Show me (offer id b<job id>) and the chat tool show_current_screen.",
+        "current-screen takes a new picture of the open browser of a job with one line about the step, for the button Show me of the app and of an earlier message (offer id b<job id>) and the chat tool show_current_screen.",
+        "In Telegram, a new button Show me opens the live view when the Instance has a public address (decision 0171).",
         "list_background_jobs is a Read tool of the Owner message Turn that lists the running jobs of the Owner, with whether each waits for a tap; BackgroundJobs.start refuses a chat job when maxRunningBackgroundJobs (3) chat jobs run, parked jobs included. A job of a Scheduled Task, a watch, or a goal does not count.",
         "Code bounds each job by the job limits of the Behavior Config (jobCostCapUsd, jobMaxJobTurns, jobTimeLimitMillis), counted from the use at the last Keep going; at a limit the job pauses and sends one keep_going message with the buttons Keep going (offer id k<job id>) and Stop, and keepBackgroundJobGoing gives one more allowance of the same size and wakes the Workflow. A wait for the Owner or for a cost reset uses no job time.",
         "stopEveryJob stops each job of a removed Owner, deleteEveryJob deletes each Workflow instance and fails when one stays, and no job sends a message while the access of the Owner is ended."
@@ -1793,7 +1796,8 @@
         "docs/decisions/0131-the-browser-closes-for-private-text-not-for-text-with-no-source.md",
         "docs/decisions/0151-a-job-gets-the-results-of-earlier-jobs-and-a-web-result-keeps-its-sources.md",
         "docs/decisions/0135-the-work-log-and-the-wait.md",
-        "docs/decisions/0145-an-undo-in-the-owners-own-words-needs-no-tap.md"
+        "docs/decisions/0145-an-undo-in-the-owners-own-words-needs-no-tap.md",
+        "docs/decisions/0171-the-live-view-of-a-browser-task.md"
       ]
     },
     {
@@ -2292,13 +2296,13 @@
         "watchJob gives the view of a job (Live with the line and the newest picture, NoBrowser, or Ended), stopWatchedJob stops it as the other stops do, and LiveViewPort is the way of the Edge to both.",
         "pictureInView gives the line and the picture for any open page.",
         "The trial Worker uses it too.",
-        "The Edge routes /live/open, /live/watch, and /live/stop show a job only to its Owner.",
+        "The Edge route /live/open gives everybody the same page with no data, and /live/watch and /live/stop answer only the Owner of the job.",
         "watch-pass signs the proof of an open view for one Telegram account and one job, for 10 minutes.",
         "mini-app-owner finds the active Owner of a Mini App request, telegram-shell gives a document with no data, json-body reads a request, and hmac signs with a key of the bot token.",
         "The routes of Billy Pages use them too.",
         "undoKeyboardOf makes the button Show me open the view when the Instance has a public address.",
         "pnpm control live-view opens the view of a job as the Owner, and pnpm control request --live-view does it for the first job of a local Worker.",
-        "Both print the lines and the numbers of the pictures, and record the page at phone width.",
+        "Both print the lines and the numbers of the pictures, and with --live-view-out they also record the page at phone width.",
         "It keeps no picture and logs none."
       ],
       "roots": [

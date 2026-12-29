@@ -298,6 +298,63 @@ describe("the live view", () => {
     await view.close();
   });
 
+  it("says that the connection is lost 5 seconds after the last answer with no browser", async () => {
+    const view = await openView({
+      _tag: "NoBrowser",
+      text: "I work on the flats.",
+      isSending: false,
+    });
+    await view.stateIs("no_browser");
+    view.answerWith("hang");
+    await view.page
+      .getByText("Connection lost. I connect again…")
+      .waitFor({ timeout: 6000 });
+    await view.close();
+  });
+
+  it("shows the step and says so when no first picture comes", async () => {
+    const view = await openView({
+      _tag: "NoBrowser",
+      text: "I work on the flats.",
+      isSending: false,
+    });
+    await view.stateIs("no_browser");
+    view.answerWith({ _tag: "Live", line: "I click.", isSending: false });
+    await view.page.getByText("I click.").waitFor();
+    assert.equal(
+      await view.page.getByText("I work on the flats.").isVisible(),
+      false
+    );
+    await view.page
+      .getByText("The page gives no new picture now.")
+      .waitFor({ timeout: 6000 });
+    await view.close();
+  });
+
+  it("keeps the warning of a form on its way after a Stop that failed, and shows no Stop after the end", async () => {
+    const view = await openView({
+      ...liveWith(0),
+      isSending: true,
+    } as LiveView);
+    await view.stateIs("live");
+    view.failStop();
+    await view.page.locator("#stop").tap();
+    await view.page
+      .getByText(
+        "The form is on its way. Stop cannot take it back. I could not stop it. Try again."
+      )
+      .waitFor();
+    const held = view.holdStop();
+    await view.page.locator("#stop").tap();
+    view.answerWith({ _tag: "Ended", text: "This work ended." });
+    await view.stateIs("ended");
+    held.resolve(undefined);
+    await view.page.waitForTimeout(200);
+    assert.equal(await view.page.locator("#stop").isVisible(), false);
+    assert.equal(await view.page.locator("#note").textContent(), "");
+    await view.close();
+  });
+
   it("does not look live when no answer comes, or no new picture", async () => {
     const view = await openView(liveWith(0));
     await view.stateIs("live");
@@ -311,7 +368,7 @@ describe("the live view", () => {
     await silent.stateIs("old");
     assert.equal(
       await silent.page.locator("#state").textContent(),
-      "The page gives no new picture now. This one is old."
+      "The page gives no new picture now."
     );
     await silent.close();
   });
