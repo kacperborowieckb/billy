@@ -4,6 +4,7 @@ import nodePath from "node:path";
 
 import { afterEach, beforeEach, expect, it } from "vitest";
 
+import type { FakeBillyBehavior } from "./fake-billy.ts";
 import { createFakeWorld } from "./setup-in-fake-world.ts";
 
 const instance = "billy-one";
@@ -18,7 +19,7 @@ afterEach(() => {
   rmSync(folder, { recursive: true, force: true });
 });
 
-const setUpWith = async (chrome: "cut" | "failed" | "ready") => {
+const setUpWith = async (chrome: NonNullable<FakeBillyBehavior["chrome"]>) => {
   const world = createFakeWorld({ billy: { chrome } });
   return { world, ...(await world.setUp({ folder })) };
 };
@@ -43,6 +44,20 @@ it("asks again when the connection is cut while Chrome is prepared", async () =>
 
   expect(failure).toBeUndefined();
   expect(output).toContain("Billy has his own Chrome.");
+});
+
+it("asks again when the new address does not answer the Chrome step yet", async () => {
+  const { failure, output } = await setUpWith("not-found-first");
+
+  expect(failure).toBeUndefined();
+  expect(output).toContain("Billy has his own Chrome.");
+});
+
+it("says why when the Chrome step stays at 404", async () => {
+  const { failure } = await setUpWith("not-found");
+
+  expect(failure).toContain("Billy did not make his Chrome ready (404).");
+  expect(failure).toContain("Billy himself works.");
 });
 
 it("says that Billy works when Chrome is not ready", async () => {
