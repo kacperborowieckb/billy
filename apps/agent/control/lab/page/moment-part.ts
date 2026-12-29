@@ -27,6 +27,8 @@ export const partMarkTexts: Readonly<Record<PartMark, string>> = {
     "Copy: the Trace keeps no hash of this part, so the Lab cannot check that it is exact.",
   thinking_left_out:
     "Not exact: this run is from before 2026-12-11, and its request had the thinking of earlier runs. It is left out here.",
+  file_left_out:
+    "Not exact: a file or a picture was in this part. The Trace keeps only its type, size, and hash.",
 };
 
 const sectionTitles: Readonly<Record<MessageSection, string>> = {
@@ -89,8 +91,14 @@ export const isExactMoment = ({ system, toolDefinitions, messages }: Moment) =>
   );
 
 export const momentElement = (moment: Moment) => {
-  const { system, toolDefinitions, messages, modelId, reasoningEffort } =
-    moment;
+  const {
+    system,
+    toolDefinitions,
+    messages,
+    modelId,
+    reasoningEffort,
+    maxOutputTokens,
+  } = moment;
   return element(
     "section",
     {},
@@ -105,7 +113,7 @@ export const momentElement = (moment: Moment) => {
     element(
       "p",
       {},
-      `Model ${modelId}, reasoning effort ${reasoningEffort ?? "not kept"}`
+      `Model ${modelId}, reasoning effort ${reasoningEffort ?? "not kept"}${maxOutputTokens === undefined ? "" : `, at most ${maxOutputTokens} output tokens`}`
     ),
     (system.content === null ? unfolded : folded)(
       `System text: ${system.content === null ? "not shown" : countText(system.content.length, "character")}${system.marks.length === 0 ? "" : " (marked)"}`,

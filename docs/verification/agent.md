@@ -726,6 +726,7 @@ A Trace is a row of `turn_traces` in the Personal Agent SQLite.
 - `trace_request_part_uses` links each Trace to the three versions that it uses, and a delete of the Trace deletes its links (a foreign key with `ON DELETE CASCADE`).
 - A Job Turn and a Part have no Owner Context Block version and no Conversation range: their full messages are the tail.
 - `trace_step_responses` holds what the model wrote in each step, with a hash. The request of a later step is the first request and the responses before it. `test/lab-jobs.test.ts` checks it with a Forget, a Contact Detail, and a secret.
+- `model_call_traces` holds each helper model call (decision [0176](../decisions/0176-helper-model-calls-keep-their-own-traces.md)). `test/model-call-traces.test.ts` checks a Forget of what a Night Review, a Compaction, and Auto-review read, a Forget during a call, a Contact Detail, a secret, a Browser Task, the retention, a table that cannot be written, a stopped call, and the links of a Night Review in the Lab.
 - `replayTurn` (`src/tracing/trace-replay.ts`) builds the exact request from the stored versions and the Conversation rows of the range, also compacted ones, and checks each part against its hash.
 - Replay gives the rows the form that the request had: the opening of a card status, the Stub of a removed input, and no thinking of earlier Turns. The request of a job keeps the thinking of its earlier steps.
 - `test/request-comparison/request-comparison.test.ts` ([#1334](https://github.com/kacperborowieckb/billy/issues/1334)) compares each request that the fake provider got with the one that the stored Trace gives again:
@@ -734,6 +735,7 @@ A Trace is a row of `turn_traces` in the Personal Agent SQLite.
   - A known gap that is closed fails the check until its name is removed, so the list only becomes shorter. To close one, make `storedRequestsOf` give the request, and remove the name.
   - The test prints the equal requests and each known gap with its reason: `pnpm exec vitest run --reporter=default test/request-comparison`.
   - A later step whose only difference is a removed web result passes only when an equal request of the same kind exists.
+  - A Browser Task, and a request with a file, pass when each text around a removed text is equal and the file has the same hash. The report names these marks.
   - One changed byte in each kind of stored part gives a named problem.
 - A part that is missing or changed is reported (`PartsDiffer` with the part and `missing` or `changed`) and is never replaced by the current one.
 - A Conversation row that no longer decodes is a changed part, and a tail that the Redactor changed is a changed `tail`.

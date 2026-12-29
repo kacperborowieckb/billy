@@ -167,6 +167,7 @@ import m0165 from "./20261228182109_first_look/migration.sql";
 import m0166 from "./20261228194033_reminder_local_time_zone/migration.sql";
 import m0167 from "./20261229094846_picture_site_text/migration.sql";
 import m0168 from "./20261229121015_soft_switch/migration.sql";
+import m0169 from "./20261229124614_nervous_master_mold/migration.sql";
 
 export default {
   migrations: {
@@ -339,5 +340,6 @@ export default {
     "20261228194033_reminder_local_time_zone": m0166,
     "20261229094846_picture_site_text": m0167,
     "20261229121015_soft_switch": m0168,
+    "20261229124614_nervous_master_mold": m0169,
   },
 };

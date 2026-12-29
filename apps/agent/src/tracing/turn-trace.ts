@@ -16,11 +16,11 @@ import {
   proactiveHoldReasons,
   turnResults,
 } from "../personal-agent/storage-values.ts";
-import { withChangedPlainText, withChangedText } from "../schema-text.ts";
+import { withChangedText } from "../schema-text.ts";
 import { modelTraceFields } from "./model-trace-fields.ts";
 import { OfferedToolsSchema } from "./offered-tools.ts";
 import type { StepResponse } from "./step-response.ts";
-import { storeRequestParts } from "./trace-request-parts.ts";
+import { maskedPartOf, storeRequestParts } from "./trace-request-parts.ts";
 import { storeStepResponses } from "./trace-step-responses.ts";
 import type { RequestPart } from "./traced-request.ts";
 
@@ -291,14 +291,6 @@ const maskedBodyOf = (
 ) =>
   mask === undefined ? body : withChangedText(TraceBodySchema.ast, body, mask);
 
-const maskedPartOf = (part: RequestPart, mask: TextMask): RequestPart => ({
-  ...part,
-  content:
-    part.kind === "system"
-      ? mask(part.content)
-      : JSON.stringify(withChangedPlainText(JSON.parse(part.content), mask)),
-});
-
 const decodeBody = Schema.decodeUnknownSync(BodyJsonSchema);
 
 const toStoredTrace = (
@@ -358,10 +350,7 @@ const makeTurnTraces = (ownerId: OwnerId) =>
             sequence === undefined
               ? Effect.die("The Trace insert returned no sequence")
               : storeRequestParts(database, {
-                  parts:
-                    mask === undefined
-                      ? requestParts
-                      : requestParts.map((part) => maskedPartOf(part, mask)),
+                  parts: requestParts.map((part) => maskedPartOf(part, mask)),
                   traceSequence: sequence,
                   usedAt: recordedAt,
                 }).pipe(

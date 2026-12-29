@@ -1,4 +1,5 @@
 import { wrapLanguageModel } from "ai";
+import { Effect, Schema } from "effect";
 
 import {
   browserTaskSystemText,
@@ -9,6 +10,7 @@ import type {
   ModelTask,
   ResolvedRoute,
 } from "../../src/model-gateway/model-provider.ts";
+import { leftOutFileMarkOf } from "../../src/tracing/left-out-files.ts";
 import { requestBytesOf } from "./request-bytes.ts";
 import type { ProviderCall } from "./request-bytes.ts";
 import type { SentRequest } from "./request-comparison.ts";
@@ -75,11 +77,47 @@ export const recordedModel = (
       })
     : model;
 
-const sentRequestOf = (
+const bytesOfBase64 = Schema.decodeSync(Schema.Uint8ArrayFromBase64);
+
+type SentUserPart = Extract<
+  ProviderCall["prompt"][number],
+  { readonly role: "user" }
+>["content"][number];
+
+const partWithFileMark = async (part: SentUserPart): Promise<SentUserPart> =>
+  part.type === "file" && part.data.type === "data"
+    ? {
+        type: "text",
+        text: await Effect.runPromise(
+          leftOutFileMarkOf(
+            part.mediaType,
+            typeof part.data.data === "string"
+              ? bytesOfBase64(part.data.data)
+              : part.data.data
+          )
+        ),
+      }
+    : part;
+
+const withFileMarks = async (call: ProviderCall): Promise<ProviderCall> => ({
+  ...call,
+  prompt: await Promise.all(
+    call.prompt.map(async (message) =>
+      message.role === "user"
+        ? {
+            ...message,
+            content: await Promise.all(message.content.map(partWithFileMark)),
+          }
+        : message
+    )
+  ),
+});
+
+const sentRequestOf = async (
   { task, call }: RecordedCall,
   index: number,
   calls: readonly RecordedCall[]
-): SentRequest => ({
+): Promise<SentRequest> => ({
   task,
   kind: kindOf(task, call),
   step: calls
@@ -87,7 +125,7 @@ const sentRequestOf = (
     .some((earlier) => isLaterStepOf({ task, call }, earlier))
     ? "later"
     : "first",
-  bytes: requestBytesOf(call),
+  bytes: requestBytesOf(await withFileMarks(call)),
 });
 
 export const requestsSentDuring = async <Result>(
@@ -98,7 +136,7 @@ export const requestsSentDuring = async <Result>(
   try {
     return {
       result: await work(),
-      sent: recorder.calls.map(sentRequestOf),
+      sent: await Promise.all(recorder.calls.map(sentRequestOf)),
     };
   } finally {
     recorder.isOn = false;

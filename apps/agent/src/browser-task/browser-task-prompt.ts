@@ -3,6 +3,7 @@ import type { ModelMessage } from "ai";
 import type { BrowserElement, BrowserLook } from "../browser/browser-look.ts";
 import { markUntrustedContent } from "../notes/note.ts";
 import type { FormErrand } from "../prepared-form/prepare-form.ts";
+import { removedFromTrace } from "../tracing/read-tool-trace.ts";
 import { namesWithNumbers, pageViewOf } from "./page-view.ts";
 
 const untrustedRule =
@@ -132,38 +133,86 @@ const goalLinesOf = ({
   ...(form?.text === undefined ? [] : [ownTextLine]),
 ];
 
-export const browserTaskMessage = (
+interface SiteTexts {
+  readonly history: string | undefined;
+  readonly shown: string | undefined;
+  readonly page: string | undefined;
+}
+
+const messageWith = (
   task: BrowserTaskGoal,
-  view: BrowserTaskView,
-  maxCharacters: number
+  { history, shown, page }: SiteTexts,
+  screenshot: BrowserLook["screenshot"]
 ): ModelMessage => {
-  const { look, history, shown } = view;
   const text = [
     ...goalLinesOf(task),
     "",
     "Your steps so far:",
-    history.length === 0 ? "None." : markUntrustedContent(history.join("\n")),
-    ...(shown.length === 0
+    history === undefined ? "None." : markUntrustedContent(history),
+    ...(shown === undefined
       ? []
       : [
           "",
           "Pages that the person already has as pictures:",
-          markUntrustedContent(shown.join("\n")),
+          markUntrustedContent(shown),
         ]),
     "",
     "The page as it is now:",
-    look === undefined
+    page === undefined
       ? "No page is open. Open the page where the answer probably is."
-      : markUntrustedContent(pageTextOf(look, view, maxCharacters)),
+      : markUntrustedContent(page),
   ].join("\n");
   return {
     role: "user",
     content:
-      look?.screenshot === undefined
+      screenshot === undefined
         ? text
         : [
             { type: "text", text },
-            { type: "file", data: look.screenshot, mediaType: "image/jpeg" },
+            { type: "file", data: screenshot, mediaType: "image/jpeg" },
           ],
   };
 };
+
+const linesOrNothing = (lines: readonly string[]) =>
+  lines.length === 0 ? undefined : lines.join("\n");
+
+export const browserTaskMessage = (
+  task: BrowserTaskGoal,
+  view: BrowserTaskView,
+  maxCharacters: number
+) =>
+  messageWith(
+    task,
+    {
+      history: linesOrNothing(view.history),
+      shown: linesOrNothing(view.shown),
+      page:
+        view.look === undefined
+          ? undefined
+          : pageTextOf(view.look, view, maxCharacters),
+    },
+    view.look?.screenshot
+  );
+
+const removedWhen = (isThere: boolean) =>
+  isThere ? removedFromTrace : undefined;
+
+export const tracedBrowserTaskMessage = (
+  task: BrowserTaskGoal,
+  { history, shown, look }: BrowserTaskView
+) =>
+  messageWith(
+    {
+      ...task,
+      goal: removedFromTrace,
+      startUrl: removedWhen(task.startUrl !== undefined),
+      lastPlan: removedWhen(lastPlanLinesOf(task.lastPlan).length > 0),
+    },
+    {
+      history: removedWhen(history.length > 0),
+      shown: removedWhen(shown.length > 0),
+      page: removedWhen(look !== undefined),
+    },
+    look?.screenshot
+  );

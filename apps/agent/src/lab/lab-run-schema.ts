@@ -22,7 +22,7 @@ import {
 export const LabRunSchema = Schema.Struct({
   id: Schema.String,
   recordedAt: Schema.String,
-  eventId: Schema.String,
+  eventId: Schema.NullOr(Schema.String),
   kind: Schema.String,
   outcome: Schema.Literals(labOutcomes),
   reason: Schema.NullOr(Schema.String),
@@ -49,6 +49,8 @@ export const MomentSchema = Schema.Struct({
   step: Schema.Int,
   modelId: Schema.String,
   reasoningEffort: Schema.NullOr(Schema.String),
+  maxOutputTokens: Schema.optionalKey(Schema.Number),
+  messagesReadOnce: Schema.optionalKey(Schema.Literal(true)),
   system: Schema.Struct(partFieldsOf(Schema.String)),
   toolDefinitions: Schema.Struct(
     partFieldsOf(Schema.Array(ToolDefinitionSchema))
@@ -66,6 +68,7 @@ export type Moment = typeof MomentSchema.Type;
 const RunRequestSchema = Schema.Union([
   Schema.Struct({ state: Schema.Literal("kept"), moment: MomentSchema }),
   Schema.Struct({ state: Schema.Literal("not_kept") }),
+  Schema.Struct({ state: Schema.Literal("in_helper_calls") }),
   Schema.Struct({ state: Schema.Literal("no_model_call") }),
 ]);
 
@@ -131,6 +134,7 @@ export const OpenedLabRunSchema = Schema.Struct({
     })
   ),
   jobs: Schema.Array(LabJobSchema),
+  sameEvent: Schema.Array(LabRunLinkSchema),
   request: RunRequestSchema,
   steps: Schema.Array(LabStepSchema),
   usage: Schema.NullOr(TraceUsageSchema),

@@ -15,12 +15,12 @@ import {
 import type { PartCheck, ReplayedParts } from "../tracing/trace-replay.ts";
 import { storedStepResponsesOf } from "../tracing/trace-step-responses.ts";
 import type { StoredTurnTrace, TurnTrace } from "../tracing/turn-trace.ts";
-import type { Moment, RunRequest } from "./lab-run-schema.ts";
+import type { LabRunLink, Moment, RunRequest } from "./lab-run-schema.ts";
 import type { PartMark } from "./lab-values.ts";
 
 type ModelTrace = Extract<TurnTrace, { readonly request: unknown }>;
 
-type StepResponsePart = MarkedPart<readonly ModelMessage[]>;
+export type StepResponsePart = MarkedPart<readonly ModelMessage[]>;
 
 interface MarkedPart<Content> {
   readonly content: Content | null;
@@ -37,12 +37,12 @@ const holdsRemovalMark = (content: unknown) =>
 const holdsUncleanText = (content: unknown, cleanText: TextMask) =>
   textsOf(withChangedPlainText(content, cleanText)) !== textsOf(content);
 
-const partWithNoContent = (mark: PartMark) => ({
+export const partWithNoContent = (mark: PartMark) => ({
   content: null,
   marks: [mark],
 });
 
-const markedPartOf = <Content>(
+export const markedPartOf = <Content>(
   check: PartCheck<Content>,
   cleanText: TextMask
 ): MarkedPart<Content> => {
@@ -170,12 +170,19 @@ const firstMomentOf = Effect.fnUntraced(function* firstMomentOf(
   } satisfies Moment;
 });
 
-const tasksWithUnkeptRequests: ReadonlySet<TurnTrace["task"]> = new Set([
+const tasksWithHelperCalls: ReadonlySet<TurnTrace["task"]> = new Set([
   "night_review",
 ]);
 
+export const requestInHelperCalls = (
+  modelCalls: readonly LabRunLink[]
+): RunRequest => ({
+  state: modelCalls.length === 0 ? "not_kept" : "in_helper_calls",
+});
+
 export const runRequestOf = (
   { trace, recordedAt }: StoredTurnTrace,
+  modelCalls: readonly LabRunLink[],
   cleanText: TextMask
 ) => {
   if ("request" in trace) {
@@ -183,11 +190,11 @@ export const runRequestOf = (
       Effect.map((moment): RunRequest => ({ state: "kept", moment }))
     );
   }
-  return Effect.succeed<RunRequest>({
-    state: tasksWithUnkeptRequests.has(trace.task)
-      ? "not_kept"
-      : "no_model_call",
-  });
+  return Effect.succeed<RunRequest>(
+    tasksWithHelperCalls.has(trace.task)
+      ? requestInHelperCalls(modelCalls)
+      : { state: "no_model_call" }
+  );
 };
 
 export const stepResponsesOf = Effect.fnUntraced(function* stepResponsesOf(

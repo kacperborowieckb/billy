@@ -1,14 +1,16 @@
 import { Context, Effect, Layer } from "effect";
 
+import { ModelCallKeeper } from "../model-gateway/model-call-keeper.ts";
 import { ModelProvider } from "../model-gateway/model-provider.ts";
 import type { Usage } from "../model-gateway/usage-ledger.ts";
-import { documentExtractionOf } from "./document-extractor.ts";
+import { keptDocumentExtractionOf } from "./document-extractor.ts";
 import type { ExtractionFailed } from "./extraction-failed.ts";
 import type { ReceivedFileKind } from "./file.ts";
 import { transcriptionOf } from "./voice-extractor.ts";
 import type { Transcribe } from "./voice-extractor.ts";
 
 export interface ExtractionInput {
+  readonly eventId: string;
   readonly kind: ReceivedFileKind;
   readonly bytes: Uint8Array;
   readonly mediaType: string;
@@ -33,11 +35,19 @@ export class FileExtractor extends Context.Service<
   static readonly layer = (transcribe: Transcribe) =>
     Layer.effect(
       FileExtractor,
-      Effect.map(ModelProvider, (provider) => ({
-        extract: (input: ExtractionInput) =>
-          input.kind === "voice"
-            ? transcriptionOf(transcribe, input)
-            : documentExtractionOf(provider.route("file_extract"), input),
-      }))
+      Effect.gen(function* fileExtractorEffect() {
+        const provider = yield* ModelProvider;
+        const keepModelCall = yield* ModelCallKeeper;
+        return {
+          extract: (input: ExtractionInput) =>
+            input.kind === "voice"
+              ? transcriptionOf(transcribe, input)
+              : keptDocumentExtractionOf(
+                  provider.route("file_extract"),
+                  input,
+                  keepModelCall
+                ),
+        };
+      })
     );
 }

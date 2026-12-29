@@ -1,6 +1,15 @@
 import { isStepCount, ToolLoopAgent, wrapLanguageModel } from "ai";
 import type { LanguageModelUsage, ModelMessage } from "ai";
-import { Clock, Context, Effect, Layer, Schedule } from "effect";
+import {
+  Cause,
+  Clock,
+  Context,
+  Effect,
+  Exit,
+  Layer,
+  Option,
+  Schedule,
+} from "effect";
 
 import {
   aiSdkToolsOf,
@@ -11,6 +20,8 @@ import {
 import type { RunHostEffect } from "./ai-sdk-calls.ts";
 import { messagesReadOnce } from "./messages-read-once.ts";
 import { ModelCallFailed } from "./model-call-failed.ts";
+import { ModelCallKeeper } from "./model-call-keeper.ts";
+import type { SentModelCall, TracedForm } from "./model-call-keeper.ts";
 import {
   ModelAttempts,
   ModelAttemptTimeout,
@@ -40,6 +51,7 @@ import type {
 } from "./model-step.ts";
 import { ModelUnavailable } from "./model-unavailable.ts";
 import { StepLimitReached } from "./step-limit-reached.ts";
+import { toolDefinitionOfDeclaration } from "./tool-definitions.ts";
 import { noToolHost } from "./tool-host.ts";
 import type { StepEnd, ToolDeclaration, ToolHost } from "./tool-host.ts";
 import { sumUsage, UsageLedger } from "./usage-ledger.ts";
@@ -55,6 +67,8 @@ export interface ModelRequest {
   readonly deadlineAtMillis?: number;
   readonly maxOutputTokens?: number;
   readonly messagesReadOnce?: boolean;
+  readonly isTracedByCaller?: true;
+  readonly tracedForm?: TracedForm;
 }
 
 export interface ModelReply {
@@ -76,6 +90,12 @@ interface ModelCallObserver {
   readonly millisLeftInTurn: () => number | undefined;
   readonly onCallStarted: () => void;
   readonly onCallFailed: (cause: unknown) => void;
+}
+
+interface CallProgress {
+  readonly finishedSteps: ModelStep[];
+  declarations: readonly ToolDeclaration[];
+  firstSentAtMillis: number | undefined;
 }
 
 interface AgentRun {
@@ -209,10 +229,31 @@ const replyOf = (
   steps,
 });
 
+const callEndOf = (
+  exit: Exit.Exit<ModelReply, unknown>
+): Pick<SentModelCall, "end" | "failureKind"> => {
+  if (Exit.isSuccess(exit)) {
+    return { end: "answered" };
+  }
+  if (Cause.hasInterruptsOnly(exit.cause)) {
+    return { end: "stopped" };
+  }
+  const error = Option.getOrUndefined(Cause.findErrorOption(exit.cause));
+  if (error instanceof StepLimitReached) {
+    return { end: "step_limit" };
+  }
+  return {
+    end: "failed",
+    failureKind:
+      error instanceof ModelUnavailable ? error.errorKind.kind : undefined,
+  };
+};
+
 const makeModelGateway = Effect.gen(function* makeModelGatewayEffect() {
   const provider = yield* ModelProvider;
   const ledger = yield* UsageLedger;
   const attempts = yield* ModelAttempts;
+  const keepModelCall = yield* ModelCallKeeper;
   const attemptTimeoutMillis = yield* ModelAttemptTimeout;
   const firstRetryDelayMillis = yield* ModelRetryDelay;
 
@@ -227,7 +268,7 @@ const makeModelGateway = Effect.gen(function* makeModelGatewayEffect() {
       { discard: true }
     );
 
-  const generate = (request: ModelRequest) =>
+  const generateWith = (request: ModelRequest, progress: CallProgress) =>
     Effect.gen(function* generateEffect() {
       const route = provider.route(request.task);
       const { modelId } = route.model;
@@ -235,6 +276,7 @@ const makeModelGateway = Effect.gen(function* makeModelGatewayEffect() {
       const runPromise = Effect.runPromiseWith(yield* Effect.context<never>());
       const host = request.toolHost ?? noToolHost;
       const declarations = yield* host.declarations;
+      progress.declarations = declarations;
       let stepEnd: Promise<StepEnd> = Promise.resolve({ stopsTurn: false });
       const clock = yield* Clock.Clock;
       let callStartedAt = clock.currentTimeMillisUnsafe();
@@ -258,13 +300,14 @@ const makeModelGateway = Effect.gen(function* makeModelGatewayEffect() {
           onCallStarted: () => {
             failedCall = undefined;
             callStartedAt = clock.currentTimeMillisUnsafe();
+            progress.firstSentAtMillis ??= callStartedAt;
           },
           onCallFailed: (cause) => {
             failedCall = modelCallErrorKindOf(cause);
           },
         },
       });
-      const finishedSteps: ModelStep[] = [];
+      const { finishedSteps } = progress;
 
       const { result, stopsTurn } = yield* Effect.tryPromise({
         try: async (abortSignal) => {
@@ -324,6 +367,42 @@ const makeModelGateway = Effect.gen(function* makeModelGatewayEffect() {
             ? undefined
             : textTokensApartFromReasoningOf(lastStep.usage),
       } satisfies ModelReply;
+    });
+
+  const keepWhenSent = Effect.fnUntraced(function* keepWhenSent(
+    request: ModelRequest,
+    { finishedSteps, declarations, firstSentAtMillis }: CallProgress,
+    exit: Exit.Exit<ModelReply, unknown>
+  ) {
+    if (firstSentAtMillis === undefined) {
+      return;
+    }
+    const { model, reasoningEffort } = provider.route(request.task);
+    yield* keepModelCall({
+      ...request,
+      toolDefinitions: declarations.map(toolDefinitionOfDeclaration),
+      modelId: model.modelId,
+      reasoningEffort,
+      startedAtMillis: firstSentAtMillis,
+      endedAtMillis: yield* Clock.currentTimeMillis,
+      ...callEndOf(exit),
+      steps: finishedSteps,
+    });
+  });
+
+  const generate = (request: ModelRequest) =>
+    Effect.suspend(() => {
+      const progress: CallProgress = {
+        finishedSteps: [],
+        declarations: [],
+        firstSentAtMillis: undefined,
+      };
+      const generated = generateWith(request, progress);
+      return request.isTracedByCaller === true
+        ? generated
+        : generated.pipe(
+            Effect.onExit((exit) => keepWhenSent(request, progress, exit))
+          );
     });
 
   const modelIdOf = (task: ModelTask) => provider.route(task).model.modelId;

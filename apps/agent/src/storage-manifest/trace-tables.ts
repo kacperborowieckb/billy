@@ -39,4 +39,12 @@ export const traceTables: readonly StorageEntry[] = [
     forget: deleteRows("messages", "event_id"),
     export: exportNone("What the model wrote in each step of a Trace"),
   }),
+  tableEntry("personal-agent", "model_call_traces", {
+    scope: perOwnerObject,
+    content: ownerContent("content"),
+    forget: deleteRows("event_id"),
+    export: exportNone(
+      "A debug record of a helper model call that retention removes after 30 days"
+    ),
+  }),
 ];

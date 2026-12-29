@@ -37,7 +37,6 @@ Before this record, the only way to see what a changed prompt or tool does was a
 
 - A try shows only what the model does first. It does not show what the model does after a tool result.
 - The estimate of the input tokens is one token for three bytes. The real cost shows after the try.
-- A Moment does not hold the output limit of a Compaction, or the images and pages that a request shows only one time. A try of these kinds can differ from the real request.
 - A Forget does not reach a kept Moment. The Operator deletes it in the Lab.
 - A try with the real model works only on the model path `ai-gateway`.
 

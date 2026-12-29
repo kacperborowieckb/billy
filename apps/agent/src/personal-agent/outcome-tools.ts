@@ -184,6 +184,7 @@ export const generateWithOutcomeTools = Effect.fnUntraced(
           ...request,
           toolHost,
           eventId,
+          isTracedByCaller: true,
           messages: [
             ...request.messages,
             ...earlier.flatMap((step) => step.responseMessages),

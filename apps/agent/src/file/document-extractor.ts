@@ -1,6 +1,11 @@
 import { generateText } from "ai";
-import { Duration, Effect } from "effect";
+import type { UserModelMessage } from "ai";
+import { Cause, Clock, Duration, Effect, Exit } from "effect";
 
+import type {
+  KeepModelCall,
+  SentModelCall,
+} from "../model-gateway/model-call-keeper.ts";
 import { costUsdOf } from "../model-gateway/model-prices.ts";
 import type { ResolvedRoute } from "../model-gateway/model-provider.ts";
 import type { Usage } from "../model-gateway/usage-ledger.ts";
@@ -21,9 +26,16 @@ const unknownUsage: Usage = {
 
 const completeFinishReasons: ReadonlySet<string> = new Set(["stop", "length"]);
 
-export const documentExtractionOf = (
+const documentMessagesOf = ({
+  bytes,
+  mediaType,
+}: ExtractionInput): readonly UserModelMessage[] => [
+  { role: "user", content: [{ type: "file", data: bytes, mediaType }] },
+];
+
+const documentExtractionOf = (
   { model, prices }: ResolvedRoute,
-  { bytes, mediaType }: ExtractionInput
+  input: ExtractionInput
 ): Effect.Effect<Extraction, ExtractionFailed> => {
   const { modelId } = model;
   const failedWith = (usage: Usage) => (cause: unknown) =>
@@ -32,12 +44,7 @@ export const documentExtractionOf = (
     generateText({
       model,
       instructions: documentExtractionInstructions,
-      messages: [
-        {
-          role: "user",
-          content: [{ type: "file", data: bytes, mediaType }],
-        },
-      ],
+      messages: [...documentMessagesOf(input)],
       maxRetries: extractionRetries,
       abortSignal,
     })
@@ -62,3 +69,57 @@ export const documentExtractionOf = (
     })
   );
 };
+
+const callEndOf = (
+  exit: Exit.Exit<Extraction, ExtractionFailed>,
+  startedAtMillis: number
+): Pick<SentModelCall, "end" | "steps"> => {
+  if (Exit.isFailure(exit)) {
+    return {
+      end: Cause.hasInterruptsOnly(exit.cause) ? "stopped" : "failed",
+      steps: [],
+    };
+  }
+  const { text, usage } = exit.value;
+  return {
+    end: "answered",
+    steps: [
+      {
+        usage,
+        calledAtMillis: startedAtMillis,
+        toolCalls: [],
+        responseMessages: [
+          { role: "assistant", content: [{ type: "text", text }] },
+        ],
+      },
+    ],
+  };
+};
+
+export const keptDocumentExtractionOf = Effect.fnUntraced(
+  function* keptDocumentExtractionOf(
+    route: ResolvedRoute,
+    input: ExtractionInput,
+    keepModelCall: KeepModelCall
+  ) {
+    const startedAtMillis = yield* Clock.currentTimeMillis;
+    return yield* documentExtractionOf(route, input).pipe(
+      Effect.onExit(
+        Effect.fnUntraced(function* keepExtraction(exit) {
+          yield* keepModelCall({
+            task: "file_extract",
+            eventId: input.eventId,
+            system: documentExtractionInstructions,
+            messages: documentMessagesOf(input),
+            toolDefinitions: [],
+            modelId: route.model.modelId,
+            reasoningEffort: route.reasoningEffort,
+            startedAtMillis,
+            endedAtMillis: yield* Clock.currentTimeMillis,
+            ...callEndOf(exit, startedAtMillis),
+          });
+        })
+      )
+    );
+  }
+);

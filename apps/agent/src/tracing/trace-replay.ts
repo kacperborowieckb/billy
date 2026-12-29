@@ -21,7 +21,7 @@ import type {
 import { withCurrentCalls } from "../settings/earlier-setting-calls.ts";
 import { sha256Hex } from "../sha256-hex.ts";
 import { withCallCopies } from "./step-response.ts";
-import type { CallTexts } from "./step-response.ts";
+import type { CallTexts, StepResponse } from "./step-response.ts";
 import { traceRequestParts } from "./trace-storage-schema.ts";
 import type { traceStepResponses } from "./trace-storage-schema.ts";
 import { messagesHashOf } from "./traced-request.ts";
@@ -190,6 +190,12 @@ const decodeMessages = Schema.decodeUnknownOption(
   Schema.fromJsonString(Schema.Array(ModelMessageSchema))
 );
 
+export const checkedResponseOf = (
+  { messages, hash }: StepResponse,
+  toolCalls: readonly CallTexts[]
+) =>
+  checkedMessages("step_response", withCallCopies(messages, toolCalls), hash);
+
 export const replayedResponseOf = Effect.fnUntraced(
   function* replayedResponseOf(
     row: typeof traceStepResponses.$inferSelect | undefined,
@@ -207,10 +213,9 @@ export const replayedResponseOf = Effect.fnUntraced(
     const messages = decodeMessages(row.messages);
     return Option.isNone(messages)
       ? problemWith<readonly ModelMessage[]>("step_response", "changed")
-      : yield* checkedMessages(
-          "step_response",
-          withCallCopies(messages.value, toolCalls),
-          row.hash
+      : yield* checkedResponseOf(
+          { messages: messages.value, hash: row.hash },
+          toolCalls
         );
   }
 );

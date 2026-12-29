@@ -25,6 +25,7 @@ import type { ModelAccess } from "../model-gateway/model-access.ts";
 import { ModelGateway } from "../model-gateway/model-gateway.ts";
 import type { OwnerId } from "../owner-id.ts";
 import { bindingPageReader } from "../page-read/binding-page-reader.ts";
+import { modelCallKeeperLayer } from "../tracing/model-call-traces.ts";
 import { OperatorMetrics } from "../tracing/operator-metrics.ts";
 import { Redactor } from "../tracing/redactor.ts";
 import { bindingWebSearch } from "../web-search/binding-web-search.ts";
@@ -111,21 +112,25 @@ export const liveModelGateway = ({ modelAccess }: TurnEnv, ownerId: OwnerId) =>
 
 export const liveTurnServices = (env: Env, ownerId: OwnerId) =>
   Layer.unwrap(
-    Effect.map(decodeTurnEnv(env), (config) =>
-      Layer.mergeAll(
+    Effect.map(decodeTurnEnv(env), (config) => {
+      const redactor = Redactor.layer([
+        ...channelSecretsOf(config.common, env),
+        ...modelSecretsOf(env),
+        env.OPERATOR_TOKEN,
+      ]);
+      const keeper = modelCallKeeperLayer.pipe(Layer.provide(redactor));
+      return Layer.mergeAll(
         OperatorMetrics.layer(env.OPERATOR_METRICS),
-        Redactor.layer([
-          ...channelSecretsOf(config.common, env),
-          ...modelSecretsOf(env),
-          env.OPERATOR_TOKEN,
-        ]),
+        redactor,
         liveChannels(config.common, env),
         modelReviewerLayer.pipe(
-          Layer.provideMerge(liveModelGateway(config, ownerId))
+          Layer.provideMerge(liveModelGateway(config, ownerId)),
+          Layer.provide(keeper)
         ),
         mcpHubClient(env.MCP_HUB, ownerId),
         FileExtractor.layer(workersAiTranscribe(() => env.AI)).pipe(
-          Layer.provide(modelProviderOf(config.modelAccess, ownerId))
+          Layer.provide(modelProviderOf(config.modelAccess, ownerId)),
+          Layer.provide(keeper)
         ),
         liveWebSearch(env, config.webSearch),
         bindingPageReader(env.BROWSER),
@@ -139,6 +144,6 @@ export const liveTurnServices = (env: Env, ownerId: OwnerId) =>
           env,
           ownerId
         )
-      )
-    )
+      );
+    })
   );

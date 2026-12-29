@@ -26,6 +26,7 @@ import type { OwnerId } from "../src/owner-id.ts";
 import { PersonalAgent as LivePersonalAgent } from "../src/personal-agent/personal-agent.ts";
 import type { TurnServices } from "../src/personal-agent/turn-services-type.ts";
 import { changing } from "../src/receipt/tool-change.ts";
+import { modelCallKeeperLayer } from "../src/tracing/model-call-traces.ts";
 import { OperatorMetrics } from "../src/tracing/operator-metrics.ts";
 import { Redactor } from "../src/tracing/redactor.ts";
 import { testAiGatewayToken } from "./ai-gateway-token.ts";
@@ -72,18 +73,22 @@ export { McpHub } from "./test-mcp-hub.ts";
 export { BackgroundJob } from "./test-background-job.ts";
 export { ToolHostRelay } from "./rpc-tool-placement.ts";
 
+const redactorOfTests = Redactor.layer([
+  env.TELEGRAM_BOT_TOKEN,
+  ...modelSecretsOf({
+    AI_GATEWAY_TOKEN: testAiGatewayToken,
+    ANTHROPIC_API_KEY: testAnthropicApiKey,
+  }),
+  env.TELEGRAM_WEBHOOK_SECRET,
+  env.OPERATOR_TOKEN,
+]);
+
+const keeperOfTests = modelCallKeeperLayer.pipe(Layer.provide(redactorOfTests));
+
 export const fakeTurnServicesOf = (ownerId: OwnerId): TurnServices =>
   Layer.mergeAll(
     OperatorMetrics.layer(fakeMetrics.dataset),
-    Redactor.layer([
-      env.TELEGRAM_BOT_TOKEN,
-      ...modelSecretsOf({
-        AI_GATEWAY_TOKEN: testAiGatewayToken,
-        ANTHROPIC_API_KEY: testAnthropicApiKey,
-      }),
-      env.TELEGRAM_WEBHOOK_SECRET,
-      env.OPERATOR_TOKEN,
-    ]),
+    redactorOfTests,
     fakeChannels(),
     modelReviewerLayer.pipe(
       Layer.provideMerge(ModelGateway.layer),
@@ -94,7 +99,8 @@ export const fakeTurnServicesOf = (ownerId: OwnerId): TurnServices =>
         )
       ),
       Layer.provide(Layer.succeed(ModelRetryDelay, 1)),
-      Layer.provide(fakeModelProvider)
+      Layer.provide(fakeModelProvider),
+      Layer.provide(keeperOfTests)
     ),
     fakeOwnerBrowserLayer(env.BROWSER_EXCLUDED_SITES),
     mcpHubClient(env.MCP_HUB, ownerId),
@@ -106,7 +112,7 @@ export const fakeTurnServicesOf = (ownerId: OwnerId): TurnServices =>
             text: fakeTranscription.text,
             transcription_info: { duration: 60 },
           });
-    }).pipe(Layer.provide(fakeModelProvider)),
+    }).pipe(Layer.provide(fakeModelProvider), Layer.provide(keeperOfTests)),
     fakeWebSearchLayer,
     fakePageReaderLayer,
     fakePagePicturesLayer,
