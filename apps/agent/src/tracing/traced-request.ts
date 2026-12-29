@@ -6,10 +6,8 @@ import {
   ModelMessageJsonSchema,
   ModelMessageSchema,
 } from "../model-gateway/model-message-schema.ts";
-import {
-  ToolDefinitionsJsonSchema,
-  toolDefinitionsOf,
-} from "../model-gateway/tool-definitions.ts";
+import { ToolDefinitionsJsonSchema } from "../model-gateway/tool-definition-schema.ts";
+import { toolDefinitionsOf } from "../model-gateway/tool-definitions.ts";
 import type {
   ConversationRowKind,
   ModelTurnTask,

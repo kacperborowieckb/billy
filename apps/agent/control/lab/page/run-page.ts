@@ -1,0 +1,174 @@
+import type {
+  LabStep,
+  LabToolCall,
+  OpenedLabRun,
+  RunRequest,
+} from "../../../src/lab/lab-run-schema.ts";
+import type {
+  LabGateDecision,
+  OwnerResult,
+  StepMark,
+} from "../../../src/lab/lab-values.ts";
+import {
+  costText,
+  element,
+  folded,
+  localTime,
+  markLine,
+  paragraph,
+  readableJson,
+  textBlock,
+  wordsOf,
+} from "./dom.ts";
+import { readFromLab } from "./lab-api.ts";
+import { momentElement } from "./moment-part.ts";
+
+const stepMarkTexts: Readonly<Record<StepMark, string>> = {
+  request_not_exact:
+    "The request of this step is not kept in full. It was the request of step 1 and then the steps above, with the text that the model wrote between them.",
+  step_text_not_kept:
+    "Not kept: the text and the thinking that the model wrote in this step.",
+};
+
+const gateTexts: Readonly<Record<LabGateDecision, string>> = {
+  ran: "Ran",
+  waits_for_owner: "Waited for the Owner",
+  refused: "Refused",
+  not_reached: "No decision",
+};
+
+const ownerResultTexts: Readonly<Record<OwnerResult, string>> = {
+  sent: "The Owner got this:",
+  not_sent: "This did not reach the Owner, or code could not confirm it:",
+  nothing: "This run sent nothing to the Owner.",
+};
+
+const usageText = ({
+  inputTokens,
+  cachedInputTokens,
+  outputTokens,
+  costUsd,
+}: LabStep["usage"]) =>
+  `${inputTokens ?? "?"} input tokens (${cachedInputTokens ?? "?"} cached), ${outputTokens ?? "?"} output tokens, ${costText(costUsd)}`;
+
+const toolCallElement = (call: LabToolCall) => {
+  const { decision, reason, callClass, valueSources } = call.gate;
+  return element(
+    "div",
+    {},
+    element(
+      "h3",
+      {},
+      `Tool call: ${call.name}${call.failed ? " (failed)" : ""}`
+    ),
+    paragraph(
+      `Gate: ${gateTexts[decision]}. ${reason} Call class: ${callClass ?? "not kept"}.`
+    ),
+    ...valueSources.map(({ argument, role, source }) =>
+      paragraph(`Value ${argument} (${role}): ${wordsOf(source)}`, "quiet")
+    ),
+    paragraph("Input", "quiet"),
+    textBlock(readableJson(call.input)),
+    paragraph("Result", "quiet"),
+    textBlock(readableJson(call.output)),
+    ...(call.scriptRun === null
+      ? []
+      : [folded("Script run", textBlock(readableJson(call.scriptRun)))])
+  );
+};
+
+const requestElement = (request: RunRequest) => {
+  switch (request.state) {
+    case "kept": {
+      return momentElement(request.moment);
+    }
+    case "not_kept": {
+      return markLine(
+        "Not kept: this kind of run leaves no request of its model calls."
+      );
+    }
+    default: {
+      return paragraph("Code did this run with no model call.", "quiet");
+    }
+  }
+};
+
+const stepElement = (step: LabStep, request: RunRequest) =>
+  element(
+    "section",
+    { className: "step" },
+    element("h2", {}, `Model step ${step.step}`),
+    ...(step.step === 1 ? [requestElement(request)] : []),
+    ...step.marks.map((mark) => markLine(stepMarkTexts[mark])),
+    paragraph(usageText(step.usage), "quiet"),
+    ...(step.toolCalls.length === 0
+      ? [paragraph("No tool call.", "quiet")]
+      : step.toolCalls.map(toolCallElement))
+  );
+
+const ownerGotElements = ({
+  result,
+  text,
+  emoji,
+}: OpenedLabRun["ownerGot"]) => [
+  paragraph(ownerResultTexts[result]),
+  ...(emoji === null ? [] : [paragraph(`Reaction: ${emoji}`)]),
+  ...(text === null || text === "" ? [] : [textBlock(text)]),
+];
+
+const runElement = (opened: OpenedLabRun) => {
+  const { run, steps, request, usage, modelLatencyMillis } = opened;
+  return element(
+    "article",
+    {},
+    element("p", {}, element("a", { href: "#/runs" }, "All runs")),
+    element("h1", {}, `${wordsOf(run.kind)}: ${wordsOf(run.outcome)}`),
+    paragraph(`${localTime(run.recordedAt)}, ${run.id}, Event ${run.eventId}`),
+    ...(run.reason === null ? [] : [paragraph(`Reason: ${run.reason}`)]),
+    ...(usage === null
+      ? []
+      : [
+          paragraph(
+            `Whole run: ${usageText(usage)}, ${((modelLatencyMillis ?? 0) / 1000).toFixed(1)} s`
+          ),
+        ]),
+    element("h2", {}, "What started it"),
+    paragraph(opened.startedBy),
+    ...opened.wakes.map(({ subjectKind, subjectId, reason }) =>
+      paragraph(`${wordsOf(subjectKind)} ${subjectId}: ${reason}`)
+    ),
+    ...(steps.length === 0 ? [requestElement(request)] : []),
+    ...steps.map((step) => stepElement(step, request)),
+    ...(opened.error === null
+      ? []
+      : [element("h2", {}, "Error"), textBlock(opened.error)]),
+    ...(opened.modelText === null
+      ? []
+      : [
+          element("h2", {}, "Last text of the model"),
+          opened.modelText === ""
+            ? paragraph("The model wrote no text.", "quiet")
+            : textBlock(opened.modelText),
+        ]),
+    element("h2", {}, "What the Owner got"),
+    ...ownerGotElements(opened.ownerGot),
+    element("h2", {}, "Records"),
+    folded(
+      `Details of the Trace: ${opened.details.length}`,
+      ...opened.details.flatMap(({ name, value }) => [
+        paragraph(name, "quiet"),
+        textBlock(readableJson(value)),
+      ])
+    ),
+    folded(
+      `Journal Entries of the Event: ${opened.journal.length}`,
+      ...opened.journal.flatMap(({ recordedAt, kind, fields }) => [
+        paragraph(`${localTime(recordedAt)} ${kind}`, "quiet"),
+        textBlock(readableJson(fields)),
+      ])
+    )
+  );
+};
+
+export const openRunPage = async (runId: string) =>
+  runElement(await readFromLab<OpenedLabRun>("/api/run", { run: runId }));

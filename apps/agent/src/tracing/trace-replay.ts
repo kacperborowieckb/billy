@@ -3,8 +3,8 @@ import { and, eq } from "drizzle-orm";
 import { Effect, Option, Schema } from "effect";
 
 import { ModelMessageJsonSchema } from "../model-gateway/model-message-schema.ts";
-import { ToolDefinitionsJsonSchema } from "../model-gateway/tool-definitions.ts";
-import type { ToolDefinition } from "../model-gateway/tool-definitions.ts";
+import { ToolDefinitionsJsonSchema } from "../model-gateway/tool-definition-schema.ts";
+import type { ToolDefinition } from "../model-gateway/tool-definition-schema.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { codeStatusMessageOf } from "../personal-agent/approval-status-row.ts";
 import { Conversation } from "../personal-agent/conversation.ts";
@@ -50,9 +50,21 @@ export type TurnReplay =
       readonly problems: readonly ReplayProblem[];
     };
 
-type PartCheck<Value> =
+export type PartCheck<Value> =
   | { readonly _tag: "Found"; readonly value: Value }
-  | { readonly _tag: "Problem"; readonly problem: ReplayProblem };
+  | {
+      readonly _tag: "Problem";
+      readonly problem: ReplayProblem;
+      readonly changedCopy: Option.Option<Value>;
+    };
+
+export interface ReplayedParts {
+  readonly system: PartCheck<string>;
+  readonly toolDefinitions: PartCheck<readonly ToolDefinition[]>;
+  readonly ownerContext: PartCheck<ModelMessage>;
+  readonly conversationRows: PartCheck<readonly ModelMessage[]>;
+  readonly tail: PartCheck<readonly ModelMessage[]>;
+}
 
 const found = <Value>(value: Value): PartCheck<Value> => ({
   _tag: "Found",
@@ -61,8 +73,13 @@ const found = <Value>(value: Value): PartCheck<Value> => ({
 
 const problemWith = <Value>(
   part: ReplayedPart,
-  reason: ReplayProblem["reason"]
-): PartCheck<Value> => ({ _tag: "Problem", problem: { part, reason } });
+  reason: ReplayProblem["reason"],
+  changedCopy: Option.Option<Value> = Option.none()
+): PartCheck<Value> => ({
+  _tag: "Problem",
+  problem: { part, reason },
+  changedCopy,
+});
 
 const decodeToolDefinitions = Schema.decodeUnknownOption(
   ToolDefinitionsJsonSchema
@@ -96,7 +113,7 @@ const checkedPart = Effect.fnUntraced(function* checkedPart<Value>(
   }
   const decoded = decode(row.content);
   if ((yield* sha256Hex(row.content)) !== hash || Option.isNone(decoded)) {
-    return problemWith<Value>(part.kind, "changed");
+    return problemWith(part.kind, "changed", decoded);
   }
   return found(decoded.value);
 });
@@ -149,7 +166,7 @@ const checkedRows = Effect.fnUntraced(function* checkedRows(
   return problemWith<readonly ModelMessage[]>("conversation_rows", "changed");
 });
 
-const replayPointedRequest = Effect.fnUntraced(function* replayPointedRequest(
+export const replayedPartsOf = Effect.fnUntraced(function* replayedPartsOf(
   task: ModelTurnTask,
   request: PointedRequest
 ) {
@@ -168,16 +185,32 @@ const replayPointedRequest = Effect.fnUntraced(function* replayPointedRequest(
     request.ownerContextHash,
     decodeMessage
   );
-  const rows = yield* checkedRows(request.conversationRows);
+  const conversationRows = yield* checkedRows(request.conversationRows);
   const tail =
     (yield* messagesHashOf(request.tail)) === request.tailHash
       ? found(request.tail)
-      : problemWith<readonly ModelMessage[]>("tail", "changed");
+      : problemWith("tail", "changed", Option.some(request.tail));
+  return {
+    system,
+    toolDefinitions,
+    ownerContext,
+    conversationRows,
+    tail,
+  } satisfies ReplayedParts;
+});
+
+const replayPointedRequest = Effect.fnUntraced(function* replayPointedRequest(
+  task: ModelTurnTask,
+  request: PointedRequest
+) {
+  const parts: ReplayedParts = yield* replayedPartsOf(task, request);
+  const { system, toolDefinitions, ownerContext, conversationRows, tail } =
+    parts;
   if (
     system._tag === "Found" &&
     toolDefinitions._tag === "Found" &&
     ownerContext._tag === "Found" &&
-    rows._tag === "Found" &&
+    conversationRows._tag === "Found" &&
     tail._tag === "Found"
   ) {
     return {
@@ -187,16 +220,23 @@ const replayPointedRequest = Effect.fnUntraced(function* replayPointedRequest(
         toolDefinitions: toolDefinitions.value,
         messages: [
           ownerContext.value,
-          ...historyWithoutReasoning([...rows.value, ...tail.value]),
+          ...historyWithoutReasoning([
+            ...conversationRows.value,
+            ...tail.value,
+          ]),
         ],
       },
     } satisfies TurnReplay;
   }
   return {
     _tag: "PartsDiffer",
-    problems: [system, toolDefinitions, ownerContext, rows, tail].flatMap(
-      (check) => (check._tag === "Problem" ? [check.problem] : [])
-    ),
+    problems: [
+      system,
+      toolDefinitions,
+      ownerContext,
+      conversationRows,
+      tail,
+    ].flatMap((check) => (check._tag === "Problem" ? [check.problem] : [])),
   } satisfies TurnReplay;
 });
 

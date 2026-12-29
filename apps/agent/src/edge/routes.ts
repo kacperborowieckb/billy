@@ -1,3 +1,5 @@
+import { labEdgeRoutes } from "./lab-edge-routes.ts";
+
 export const edgeRoutes = [
   {
     method: "POST",
@@ -240,6 +242,7 @@ export const edgeRoutes = [
     purpose:
       "Reads one Turn Trace of one Owner as a Trace skeleton (query ownerId and trace). It gives the Turn kind, the result, the model id, the failure kind, and each step with its tool calls. For a Job Turn it also gives the job id, what started the job, and the ids of its parent. Each value is a stored id, a name that the Turn offered, a name of a reviewed profile, or a fixed code. It also lists the MCP calls of the Journal with their call class. It holds no text of the Owner, no input value, no result, and no text of a service.",
   },
+  ...labEdgeRoutes,
   {
     method: "GET",
     path: "/operator/cost-limits",

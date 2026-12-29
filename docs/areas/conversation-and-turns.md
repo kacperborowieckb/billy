@@ -238,6 +238,17 @@ The cap on the model cost of one Owner for all Turns. The reasons are in [decisi
 - The route never gives text of the Owner, an input value, a result, a text of a service, or a failure text.
 - For an input that does not decode, the skeleton names the field and the problem, `missing` or `invalid`, when the input schema that the Turn offered has that field. Else it shows `unknown`.
 
+### Billy Lab
+
+`pnpm control lab` opens Billy Lab on this machine, for a local Instance or, with `--url`, for a deployed one ([decision 0173](../decisions/0173-the-operator-reads-the-content-of-their-own-runs-in-billy-lab.md)).
+
+- The view Runs lists the runs of one Owner, newest first, 50 at a time: each Trace, and each wake that left no Trace. Each run has a kind, an outcome, the reason of the outcome, its tools, and its cost. The filters for kind, outcome, and tool look at the loaded runs.
+- An open run shows what started it, the first [Moment](../../CONTEXT.md), each step with its tool calls, inputs, results, gate decisions, tokens, and cost, the last text of the model, what the Owner got, and the Journal Entries.
+- A part that is missing, changed, removed by a Forget, or not kept has a mark. The Lab never puts the current text in its place.
+- The routes `GET /operator/lab/runs` and `GET /operator/lab/run` give the content. They only read, mask secrets and Contact Details, and refuse an Owner who joined with an Invite.
+- The page never gets a token. The command listens only on the local address and answers only its own page. It writes no content to disk.
+- A view of the Lab is one `LabView` in `control/lab/page` and one route list in `control/lab`.
+
 ## Request layout and the prefix cache
 
 ### The rule

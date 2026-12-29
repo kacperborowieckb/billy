@@ -7,9 +7,14 @@ import { Effect } from "effect";
 
 type UpgradeListener = (request: IncomingMessage, socket: Duplex) => void;
 
+interface LocalServerOptions {
+  readonly onUpgrade?: UpgradeListener;
+  readonly port?: number;
+}
+
 export const startLocalServer = (
   listener: RequestListener,
-  onUpgrade?: UpgradeListener
+  { onUpgrade, port = 0 }: LocalServerOptions = {}
 ) =>
   Effect.map(
     Effect.acquireRelease(
@@ -23,7 +28,7 @@ export const startLocalServer = (
             onUpgrade(request, socket);
           });
         }
-        server.listen(0, "127.0.0.1");
+        server.listen(port, "127.0.0.1");
         await once(server, "listening");
         return { server, upgraded };
       }),

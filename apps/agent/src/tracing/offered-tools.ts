@@ -1,7 +1,7 @@
 import { Option, Schema } from "effect";
 
 import { deferredMarkOf } from "../model-gateway/deferred-mark.ts";
-import type { ToolDefinition } from "../model-gateway/tool-definitions.ts";
+import type { ToolDefinition } from "../model-gateway/tool-definition-schema.ts";
 
 export const OfferedToolsSchema = Schema.Array(
   Schema.Struct({
