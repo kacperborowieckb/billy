@@ -260,7 +260,10 @@ describe("A Background Job with Files", { timeout: 60_000 }, () => {
     await agent.setCostLimit("daily", 0);
     release();
 
-    await waitFor(() => expect(jobToolResults()).toContain(costLimitMessage));
+    await waitFor(() =>
+      expect(sentTexts()).toEqual([startReply, "I could not read it."])
+    );
+    expect(jobToolResults()).toContain(costLimitMessage);
     expect(fakeExtractorModel.doGenerateCalls).toEqual([]);
   });
 
