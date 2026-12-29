@@ -43,9 +43,9 @@ export const factsOfJob = {
   goal_plan: runFacts.goalResearch,
 } as const satisfies Record<JobOrigin, RunFacts>;
 
-export const factsOfRunningJob = (
+const factsOfErrand = (
   { origin, startContext }: Pick<BackgroundJob, "origin" | "startContext">,
-  { isFormErrand }: { readonly isFormErrand: boolean }
+  isFormErrand: boolean
 ): RunFacts => {
   if (origin !== "goal_plan") {
     return factsOfJob[origin];
@@ -60,6 +60,14 @@ export const factsOfRunningJob = (
     ? runFacts.goalDraft
     : runFacts.goalResearch;
 };
+
+export const factsOfRunningJob = (
+  job: Pick<BackgroundJob, "origin" | "startContext">,
+  {
+    isFormErrand,
+    leavesOutResults,
+  }: { readonly isFormErrand: boolean; readonly leavesOutResults: boolean }
+): RunFacts => ({ ...factsOfErrand(job, isFormErrand), leavesOutResults });
 
 export const factsOfPart = (origin: JobOrigin): RunFacts => ({
   ...runFacts.part,

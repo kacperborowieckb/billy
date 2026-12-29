@@ -7,10 +7,13 @@ import {
 import type { PendingApproval } from "../approval/pending-approval.ts";
 import { PendingApprovals } from "../approval/pending-approvals.ts";
 import { ProposalActionRuns } from "../approval/proposal-action-runs.ts";
+import { actionCallIdOf } from "../approval/proposal.ts";
 import type { ShownActionState } from "../approval/proposal.ts";
 import { offerFormToolName } from "../form-send/form-tool-names.ts";
 import { startPartToolName } from "../job-part/part-values.ts";
 import type { PendingApprovalState } from "../personal-agent/storage-values.ts";
+import { approvedReadOf } from "./approved-reads.ts";
+import type { ApprovedRead, ListedRead } from "./approved-reads.ts";
 import { jobTurnEventIdOf } from "./job-turn-event-id.ts";
 
 export const jobCallOutcomes = [
@@ -34,6 +37,7 @@ export interface JobCall {
   readonly outcome: JobCallOutcome;
   readonly startsPart: boolean;
   readonly sendsForm: boolean;
+  readonly approvedRead?: ApprovedRead | undefined;
 }
 
 const outcomeOfApprovalState: Readonly<
@@ -78,7 +82,17 @@ const callsOfApproval = Effect.fnUntraced(function* callsOfApproval(
             : outcomeOfApprovalState[approval.state],
         startsPart,
         sendsForm: false,
-      },
+        approvedRead:
+          approval.state === "executed"
+            ? approvedReadOf({
+                toolCallId: approval.pendingApprovalId,
+                toolName: approval.toolName,
+                input: approval.frozenInput,
+                callClass: approval.callClass,
+                storedResult: approval.result,
+              })
+            : undefined,
+      } satisfies JobCall,
     ];
   }
   const selected = selectedChoiceOf(approval);
@@ -86,9 +100,11 @@ const callsOfApproval = Effect.fnUntraced(function* callsOfApproval(
     selected === undefined || selected.actions.length === 0
       ? approval.proposal.choices[0]
       : selected;
-  const run = yield* (yield* ProposalActionRuns).endedRunOf(approval);
+  const actionRuns = yield* ProposalActionRuns;
+  const run = yield* actionRuns.endedRunOf(approval);
+  const results = yield* actionRuns.resultsOf(approval.pendingApprovalId);
   return (offered?.actions ?? []).map(
-    ({ summary, toolName }, actionIndex): JobCall => ({
+    ({ summary, toolName, frozenInput, callClass }, actionIndex): JobCall => ({
       stepNumber,
       summary,
       startsPart: false,
@@ -97,6 +113,19 @@ const callsOfApproval = Effect.fnUntraced(function* callsOfApproval(
         run?.actionStates[actionIndex] === undefined
           ? outcomeOfApprovalState[approval.state]
           : outcomeOfActionState[run.actionStates[actionIndex]],
+      approvedRead:
+        run?.actionStates[actionIndex] === "executed"
+          ? approvedReadOf({
+              toolCallId: actionCallIdOf(
+                approval.pendingApprovalId,
+                actionIndex
+              ),
+              toolName,
+              input: frozenInput,
+              callClass,
+              storedResult: results.get(actionIndex),
+            })
+          : undefined,
     })
   );
 });
@@ -125,6 +154,13 @@ export const callsOfJob = Effect.fnUntraced(function* callsOfJob(
   );
   return calls.flat();
 });
+
+export const approvedReadsIn = (
+  calls: readonly JobCall[]
+): readonly ListedRead[] =>
+  calls.flatMap(({ approvedRead, stepNumber, summary }) =>
+    approvedRead === undefined ? [] : [{ ...approvedRead, stepNumber, summary }]
+  );
 
 export const waitsForOwner = (calls: readonly JobCall[]) =>
   calls.some(({ outcome }) => outcome === "waits for the Owner");

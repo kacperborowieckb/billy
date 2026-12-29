@@ -7,7 +7,7 @@ import type { Outbox } from "../approval/outbox.ts";
 import { PendingApprovals } from "../approval/pending-approvals.ts";
 import type { DraftApproval } from "../approval/pending-approvals.ts";
 import type { ProposalActionRuns } from "../approval/proposal-action-runs.ts";
-import { turnStartGiven, turnTrustGiven } from "../approval/turn-trust.ts";
+import { turnStartGiven } from "../approval/turn-trust.ts";
 import { unaskedChangesOf } from "../approval/unasked-changes.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import type { BillyPages } from "../billy-page/billy-pages.ts";
@@ -42,19 +42,20 @@ import { toolsOfRun } from "../run-tools/tools-of-run.ts";
 import type { Redactor } from "../tracing/redactor.ts";
 import type { TurnTraces } from "../tracing/turn-trace.ts";
 import { webSearchOffRulesFor } from "../web-search/web-search-off-rule.ts";
-import { mergedRecordIds } from "../work-log/records-read.ts";
 import { WorkLog } from "../work-log/work-log.ts";
+import { leavesOutPartsOfReads } from "./approved-reads.ts";
 import { BackgroundJobs } from "./background-jobs.ts";
 import type { BackgroundJob } from "./background-jobs.ts";
 import { stopsWithoutSubject } from "./end-due-waits.ts";
 import { waitsForBudget } from "./job-budget-wait.ts";
+import { approvedReadsIn, callsOfJob } from "./job-call-outcomes.ts";
 import { onceForEachCall } from "./job-card-asking.ts";
 import { isForgotten } from "./job-forgotten.ts";
 import { jobMoneyCheckOf, pausedAtJobLimit } from "./job-limits.ts";
 import { waitsAfterStep } from "./job-owner-wait.ts";
 import { keepJobTurnReceipt } from "./job-receipt.ts";
 import { wordsAndFormsOf } from "./job-steering.ts";
-import { jobTrustOf, jobTurnTrustSourceOf } from "./job-trust.ts";
+import { jobTurnTrustOf, jobTurnTrustSourceOf } from "./job-trust.ts";
 import { committedEnd } from "./job-turn-commit.ts";
 import {
   ownerWordsOfJob,
@@ -81,6 +82,7 @@ import type { TracedJobTurn } from "./job-turn-trace.ts";
 import { workLogOfJobTurn } from "./job-turn-work-log.ts";
 import { waitLinesOf } from "./job-wait-context.ts";
 import { waitThatEndedBefore } from "./job-wait.ts";
+import { keepingJobTrust } from "./keep-job-trust.ts";
 import { pageResearchOfJob } from "./page-research-of-job.ts";
 
 interface OpenJobTurn extends TracedJobTurn {
@@ -180,7 +182,12 @@ export const openJobTurn = Effect.fnUntraced(function* openJobTurn({
   }
   const { words, forms } = yield* wordsAndFormsOf(jobs, jobId);
   const isFormErrand = isFormErrandOfOwner(forms, words.texts);
-  const facts = factsOfRunningJob(job, { isFormErrand });
+  const calls = yield* callsOfJob(jobId, stepNumber - 1);
+  const approvedReads = approvedReadsIn(calls);
+  const facts = factsOfRunningJob(job, {
+    isFormErrand,
+    leavesOutResults: leavesOutPartsOfReads(approvedReads, behavior),
+  });
   const hold = yield* runHoldOf(facts.startedBy);
   const eventId = jobTurnEventIdOf(jobId, stepNumber);
   const deadlineAtMillis =
@@ -198,6 +205,7 @@ export const openJobTurn = Effect.fnUntraced(function* openJobTurn({
   const { ownerContext, jobContext } = yield* jobTurnMessages(behavior, {
     job: steeredJob,
     stepNumber,
+    calls,
     workLog: logOfTurn.section,
     partLines: [...parts.lines, ...parts.pictureLines],
     formLines: formLinesOf(forms),
@@ -212,7 +220,7 @@ export const openJobTurn = Effect.fnUntraced(function* openJobTurn({
     jobContext,
   });
   const earlierSteps = yield* (yield* TurnProgress).completedFor(eventId);
-  const trust = turnTrustGiven(trustSource, earlierSteps);
+  const trust = jobTurnTrustOf(trustSource, earlierSteps, approvedReads);
   const ledger = yield* UsageLedger;
   const isJobRunning = jobs.isRunning(jobId).pipe(Effect.orDie);
   const services = {
@@ -266,6 +274,7 @@ export const openJobTurn = Effect.fnUntraced(function* openJobTurn({
         trustLevel: () => trust.current(),
         ownerWords: ownerWordsOfJob(steeredJob),
         newestWords: words.newest,
+        approvedReads,
         isJobRunning,
         isJobMoneySpent: yield* jobMoneyCheckOf(jobId, behavior),
         onMessageWaits,
@@ -273,16 +282,12 @@ export const openJobTurn = Effect.fnUntraced(function* openJobTurn({
       },
     },
   });
-  const keepTrust = workLog.recordIdsReadIn(eventId).pipe(
-    Effect.flatMap((recordIds) =>
-      jobs.raiseTrust(
-        jobId,
-        jobTrustOf(trust),
-        mergedRecordIds(logOfTurn.entryIds, recordIds)
-      )
-    ),
-    Effect.orDie
-  );
+  const keepTrust = yield* keepingJobTrust({
+    jobId,
+    eventId,
+    trust,
+    logEntryIds: logOfTurn.entryIds,
+  });
   const draftingContext =
     yield* Effect.context<
       Effect.Services<ReturnType<ReturnType<typeof ownerAskingOf>>>

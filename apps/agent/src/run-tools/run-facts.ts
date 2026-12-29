@@ -68,6 +68,7 @@ export interface RunFacts {
   readonly forGoal?: true;
   readonly sendsPictures?: boolean;
   readonly preparesForms?: boolean;
+  readonly leavesOutResults?: boolean;
   readonly steps?: StepLoop;
 }
 

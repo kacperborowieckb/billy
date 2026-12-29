@@ -40,9 +40,11 @@ const setScheduleToolName = "set_schedule";
 const captureNoteToolName = "capture_note";
 const finishJobToolName = "finish_job";
 const keepWorkingToolName = "keep_working";
+const searchWebToolName = "search_web";
 const waitUntilToolName = "wait_until";
 const waitOverText = "The wait of this job is over";
 const notepadLabel = "Job notepad:";
+const approvedReadsLabel = "Results of the reads that the Owner approved.";
 
 const fakeJobModes = [
   "remind",
@@ -58,6 +60,7 @@ const fakeJobModes = [
   "part",
   "page",
   "log",
+  "search",
 ] as const;
 
 type FakeJobMode = (typeof fakeJobModes)[number];
@@ -274,6 +277,22 @@ const waitJobTurnMessage = (jobContext: string, text: string) =>
         until: "2099-01-01T09:00",
       });
 
+const searchJobTurnMessage = (
+  jobContext: string,
+  query: string,
+  results: readonly string[]
+) => {
+  const [, found] = jobContext.split(approvedReadsLabel);
+  if (found !== undefined) {
+    return callOf(1, finishJobToolName, {
+      result: `The search gave: ${/"url": "(?<url>[^"]+)"/u.exec(found)?.groups?.["url"] ?? "nothing"}`,
+    });
+  }
+  return results.length === 0
+    ? callOf(1, searchWebToolName, { query })
+    : callOf(2, keepWorkingToolName, { notepad: "The search waits." });
+};
+
 const fakeJobTurnMessage = (messages: Messages) => {
   const jobContext = jobContextOf(messages) ?? "";
   if (jobContext.includes(fakeJobWatchPrefix)) {
@@ -301,6 +320,9 @@ const fakeJobTurnMessage = (messages: Messages) => {
   }
   if (mode === "log") {
     return logJobTurnMessage(fileWords, results);
+  }
+  if (mode === "search") {
+    return searchJobTurnMessage(jobContext, fileWords, results);
   }
   if (mode === "wait") {
     return waitJobTurnMessage(jobContext, fileWords);

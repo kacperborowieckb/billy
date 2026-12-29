@@ -124,7 +124,31 @@ const makeProposalActionRuns = Effect.gen(
       } satisfies ProposalRun;
     });
 
-    return { start, startedIndexOf, settle, settleUnstarted, endedRunOf };
+    const resultsOf = (pendingApprovalId: string) =>
+      database
+        .select({
+          actionIndex: proposalActionRuns.actionIndex,
+          result: proposalActionRuns.result,
+        })
+        .from(proposalActionRuns)
+        .where(eq(proposalActionRuns.pendingApprovalId, pendingApprovalId))
+        .pipe(
+          Effect.map(
+            (rows): ReadonlyMap<number, string | null> =>
+              new Map(
+                rows.map(({ actionIndex, result }) => [actionIndex, result])
+              )
+          )
+        );
+
+    return {
+      resultsOf,
+      start,
+      startedIndexOf,
+      settle,
+      settleUnstarted,
+      endedRunOf,
+    };
   }
 );
 

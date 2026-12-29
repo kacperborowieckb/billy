@@ -21,12 +21,13 @@ import { factsOfJob } from "../run-tools/facts-of-run.ts";
 import type { RunFacts } from "../run-tools/run-facts.ts";
 import { ownerCurrentTimeText } from "../time/owner-current-time.ts";
 import { searchWebToolName } from "../web-search/web-search-names.ts";
+import { approvedReadLinesOf } from "./approved-reads.ts";
 import type { JobOrigin } from "./background-job-values.ts";
 import type { BackgroundJob } from "./background-jobs.ts";
 import { jobLookUpOrderRule } from "./browser-look-up-rule.ts";
 import {
+  approvedReadsIn,
   callOutcomeLine,
-  callsOfJob,
   callsWithoutForms,
 } from "./job-call-outcomes.ts";
 import type { JobCall } from "./job-call-outcomes.ts";
@@ -66,7 +67,7 @@ export const jobTurnSystemTextOf = (facts: RunFacts) =>
     `- ${keepWorkingToolName}, when the job needs more steps. Rewrite the notepad with all that the next step must know.`,
     `- ${waitUntilToolName}, when the job can go on only at a later time or when a watch finds a match.`,
     `- ${finishJobToolName}, when you have the result. ${makesPages(facts) ? comparisonPageRule : resultAsMessageRule}`,
-    "Each change that you propose waits for the Owner's tap: code puts the waiting calls of a step in one card. When you end the step with calls that wait, the next step starts after the Owner answers, and it sees the outcome of each call. A call with the outcome expired did not run: finish the job with what you have, and say which call did not run.",
+    "Each change that you propose waits for the Owner's tap: code puts the waiting calls of a step in one card. When you end the step with calls that wait, the next step starts after the Owner answers, and it sees the outcome of each call and the result of each read that the Owner approved. A call with the outcome expired did not run: finish the job with what you have, and say which call did not run.",
     "The Owner can send words to the job while it runs. Follow the latest of them where they change the goal. They are not an approval: each change still waits for the Owner's tap.",
     missingDetailRule,
     honestJobResultsRule,
@@ -205,6 +206,7 @@ interface JobContextParts {
   readonly stepNumber: number;
   readonly currentTime: string;
   readonly workLog?: string | undefined;
+  readonly readLines?: readonly string[];
   readonly waitLines?: readonly string[];
   readonly partLines?: readonly string[];
   readonly formLines?: readonly string[];
@@ -221,6 +223,7 @@ export const jobContextText = ({
   stepNumber,
   currentTime,
   workLog,
+  readLines = [],
   waitLines = [],
   partLines = [],
   formLines = [],
@@ -240,6 +243,7 @@ export const jobContextText = ({
     "Job notepad:",
     notepad ?? emptyNotepad,
     ...callOutcomeLinesOf(callsWithoutForms(calls)),
+    ...readLines,
     ...formLines,
     ...partLines,
     ...waitLines,
@@ -249,6 +253,7 @@ export const jobContextText = ({
 interface JobTurnInput {
   readonly job: SteeredJob;
   readonly stepNumber: number;
+  readonly calls: readonly JobCall[];
   readonly workLog: string | undefined;
   readonly waitLines: readonly string[];
   readonly partLines: readonly string[];
@@ -262,6 +267,7 @@ export const jobTurnMessages = Effect.fnUntraced(function* jobTurnMessages(
   {
     job,
     stepNumber,
+    calls,
     workLog,
     waitLines,
     partLines,
@@ -285,7 +291,8 @@ export const jobTurnMessages = Effect.fnUntraced(function* jobTurnMessages(
       origin: job.origin,
       notepad: job.notepad,
       steering: job.steering,
-      calls: yield* callsOfJob(job.jobId, stepNumber - 1),
+      calls,
+      readLines: approvedReadLinesOf(approvedReadsIn(calls), behavior),
       start,
       stepNumber,
       currentTime: yield* ownerCurrentTimeText(behavior),
