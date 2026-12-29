@@ -247,6 +247,10 @@ The cap on the model cost of one Owner for all Turns. The reasons are in [decisi
 - A part that is missing, changed, removed by a Forget, or not kept has a mark. The Lab never puts the current text in its place.
 - The routes `GET /operator/lab/runs` and `GET /operator/lab/run` give the content. They only read, mask secrets and Contact Details, and refuse an Owner who joined with an Invite.
 - The page never gets a token. The command listens only on the local address and answers only its own page. It writes no content to disk.
+- The view Map lists each kind of model call that the code has, by [Model Task](../../CONTEXT.md). A kind shows what starts it, its system text, its tools with description, input fields, call class, and estimated tokens, which tools load on demand, and the reason for each tool that it does not have.
+- The Map comes from the code of the checkout, not from an Instance: `labMapOf` calls the functions that build a real request, with state that throws when a tool text reads a value that the Map does not know. It uses the default behavior, the web search and the model routes of `wrangler.jsonc`, and a chat in Telegram. It needs no Worker, no network, and no Owner. When no run can be opened, the command still opens the Map.
+- The Map starts a new process for each load, so a reload of the page shows a changed prompt.
+- `src/model-calls` declares the kinds of model call. A new tool of a run needs no entry. A new Model Task or a new kind of run with no entry fails a test, and a new Model Task also fails the type check.
 - A view of the Lab is one `LabView` in `control/lab/page` and one route list in `control/lab`.
 
 ## Request layout and the prefix cache

@@ -2194,6 +2194,7 @@
         "A Moment is one model request with a mark on each part that is not the exact sent one. runRequestOf builds it from a stored Trace.",
         "The Operator routes refuse an Owner who joined with an Invite.",
         "The control command lab serves the page and holds the token. labListener answers only its own page.",
+        "labMapOf gives the Map: the system text and the tools of each kind of model call, from the functions that build a real request, with the reason for each absent tool. mapCoverageProblemsOf names each Model Task and kind of run that it does not cover.",
         "A new view is one LabView in control/lab/page and one LabRoutes list in control/lab."
       ],
       "roots": [
@@ -2206,6 +2207,15 @@
         "docs/decisions/0173-the-operator-reads-the-content-of-their-own-runs-in-billy-lab.md",
         "docs/areas/conversation-and-turns.md"
       ]
+    },
+    {
+      "id": "model-calls",
+      "purpose": [
+        "The kinds of model call, by Model Task: what starts each one, its Run facts, and the functions that make its system text and its tools.",
+        "modelCalls has an entry for each Model Task; the type checker refuses a new one with no entry. A kind holds no prompt text of its own: it calls what the real request calls, such as replyToolsOf, replyInstructionsOf, jobTurnSystemOf, and partSystemOf."
+      ],
+      "roots": ["apps/agent/src/model-calls"],
+      "docs": ["docs/areas/conversation-and-turns.md"]
     },
     {
       "id": "own-work",

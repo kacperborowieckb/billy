@@ -938,10 +938,11 @@ The Operator adds the Owner with `POST /operator/owners`. This route needs `Auth
 
 - `test/lab-runs.test.ts` goes through the Edge: the refusals (no token, a wrong token, an Owner with an Invite), the outcomes and reasons of the list, a wake with no Trace, one open run with its Moment and tool call, and the marks for a changed part, a part that a Forget removed, a secret, and thinking that is left out.
 - `test/request-comparison` reads the stored request through the route of an open run, so the Moment that the Lab shows is the one that is compared with the sent request.
-- `control/lab/lab-server.test.ts` sends requests with a foreign origin, a foreign host name, and no page header, and looks for the token in the answers.
+- `test/request-comparison` also compares the system text and the tool definitions of each sent request with the Map. `test/lab-map.test.ts` adds a tool, a model call, and a Model Task only in the test, and checks that the Map shows or reports them.
+- `control/lab/map-routes.test.ts` reads the Map as the page does, with no Worker, and `control/lab/lab-server.test.ts` sends requests with a foreign origin, a foreign host name, and no page header, and looks for the token in the answers.
 - The page has its own TypeScript project (`control/lab/page/tsconfig.json`) with the browser types. `pnpm typecheck` checks it.
 
-See it with made-up data: run `pnpm control dev`, add an Owner with `pnpm control owner add --telegram-user <id>`, send some Telegram updates, and run `pnpm control lab`.
+See it with made-up data: run `pnpm control dev`, add an Owner with `pnpm control owner add --telegram-user <id>`, send some Telegram updates, and run `pnpm control lab`. The Map needs no Worker: run `pnpm control lab` alone and open Map. After a change of a prompt, reload the page.
 
 ## Find why a Turn failed
 

@@ -1,10 +1,12 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
+import { labMapOf } from "../../src/lab/lab-map.ts";
 import { modelTasks } from "../../src/personal-agent/storage-values.ts";
 import { useFakeClock } from "../fake-clock.ts";
 import { resetFakes } from "../fakes.ts";
 import { execute, waitForReplies } from "../forget-test-agent.ts";
 import { addOwner, telegramWebhook, textUpdate } from "../telegram-requests.ts";
+import { comparisonWithMap, mapStateOfTests } from "./compared-map.ts";
 import { knownGaps, tasksOutsideBilly } from "./known-gaps.ts";
 import {
   runsAtRealTime,
@@ -17,7 +19,7 @@ import {
   coverageProblemsOf,
   coverageReportOf,
 } from "./request-comparison.ts";
-import type { ComparedRequest } from "./request-comparison.ts";
+import type { ComparedRequest, SentRequest } from "./request-comparison.ts";
 import { requestsSentDuring } from "./sent-requests.ts";
 import { storedRequestsOf } from "./stored-requests.ts";
 
@@ -25,9 +27,12 @@ const slow = { timeout: 60_000 };
 
 const compared: ComparedRequest[] = [];
 
+const sentRequests: SentRequest[] = [];
+
 const comparesRun = async (runsForOwner: () => Promise<string>) => {
   const { result: ownerId, sent } = await requestsSentDuring(runsForOwner);
   expect(sent).not.toEqual([]);
+  sentRequests.push(...sent);
   compared.push(...comparedRequestsOf(sent, await storedRequestsOf(ownerId)));
 };
 
@@ -63,6 +68,23 @@ describe("The sent requests and the stored ones", slow, () => {
     console.info(coverageReportOf(coverage));
 
     expect(coverageProblemsOf(coverage)).toEqual([]);
+  });
+
+  it("have the system text and the tools of the Map of Billy Lab", async () => {
+    const tasks = await labMapOf(await mapStateOfTests());
+    const tasksOfBilly = tasks.filter(
+      ({ outsideBilly }) => outsideBilly === null
+    );
+
+    expect(new Set(sentRequests.map(({ task }) => task))).toEqual(
+      new Set(tasksOfBilly.map(({ task }) => task))
+    );
+    const { sentButNotInMap, equalKinds, kindsNotSent } =
+      await comparisonWithMap(tasks, sentRequests);
+    console.info(
+      `Kinds of the Map equal to a sent request: ${equalKinds.join(", ")}\nKinds that no run here sent: ${kindsNotSent.join(", ")}`
+    );
+    expect(sentButNotInMap).toEqual([]);
   });
 });
 

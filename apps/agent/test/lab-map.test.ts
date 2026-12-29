@@ -1,0 +1,140 @@
+import { Effect, Schema } from "effect";
+import { describe, expect, it } from "vitest";
+
+import { labMapOf, mapCoverageProblemsOf } from "../src/lab/lab-map.ts";
+import { modelCalls } from "../src/model-calls/model-calls.ts";
+import {
+  agentTool,
+  effectInputSchema,
+} from "../src/model-gateway/agent-tool.ts";
+import { modelTasks } from "../src/personal-agent/storage-values.ts";
+import type { ToolDeclaration } from "../src/run-tools/tool-declaration.ts";
+import { everyTool } from "../src/run-tools/tools-of-run.ts";
+import { shippedMapState } from "./shipped-map-state.ts";
+
+const newToolName = "tool_of_a_test";
+
+const newTool: ToolDeclaration = {
+  name: newToolName,
+  facts: { reads: [], changes: ["pages"] },
+  make: () =>
+    agentTool({
+      description: "A tool of a test.",
+      inputSchema: effectInputSchema(Schema.Struct({ word: Schema.String })),
+      callClass: "Read",
+      execute: () => Effect.succeed({}),
+    }),
+};
+
+const callNamed = async (
+  name: string,
+  ...options: Parameters<typeof labMapOf>
+) => {
+  const tasks = await labMapOf(...options);
+  const call = tasks
+    .flatMap(({ calls }) => calls)
+    .find((kind) => kind.name === name);
+  if (call === undefined) {
+    throw new Error(`The Map has no ${name}`);
+  }
+  return call;
+};
+
+describe("The Map of Billy Lab", () => {
+  it("covers each Model Task and each kind of run", () => {
+    expect(mapCoverageProblemsOf({ tasks: modelTasks })).toEqual([]);
+  });
+
+  it("reports a Model Task and a kind of run that it does not cover", () => {
+    expect(
+      mapCoverageProblemsOf({
+        tasks: [...modelTasks, "task_of_a_test"],
+        runKinds: ["runOfATest"],
+      })
+    ).toEqual([
+      "The Map does not cover the Model Task task_of_a_test",
+      "The Map does not cover the kind of run runOfATest",
+    ]);
+  });
+
+  it("shows a new tool where the facts permit it, and the reason where not", async () => {
+    const declarations = [...everyTool, newTool];
+    const reply = await callNamed("Chat reply", shippedMapState, {
+      declarations,
+    });
+    const task = await callNamed("Scheduled Task", shippedMapState, {
+      declarations,
+    });
+
+    expect(
+      reply.tools.find(({ definition }) => definition.name === newToolName)
+    ).toMatchObject({
+      definition: {
+        description: "A tool of a test.",
+        inputSchema: { properties: { word: { type: "string" } } },
+        deferred: true,
+      },
+      callClass: "Read",
+      callClassDependsOnInput: false,
+    });
+    expect(task.absentTools).toContainEqual({
+      name: newToolName,
+      reason: "the run does not change pages",
+    });
+  });
+
+  it("shows a new kind of model call", async () => {
+    const call = await callNamed("Call of a test", shippedMapState, {
+      calls: {
+        ...modelCalls,
+        task_of_a_test: [
+          {
+            name: "Call of a test",
+            startedBy: "A test.",
+            systemOf: () => "The text of a test.",
+          },
+        ],
+      },
+    });
+
+    expect(call).toMatchObject({ system: "The text of a test.", tools: [] });
+  });
+
+  it("says why the state leaves out a tool that the facts permit", async () => {
+    const reply = await callNamed("Chat reply", {
+      ...shippedMapState,
+      webSearchIsOn: false,
+      channel: { ...shippedMapState.channel, showsOwnerProofLinks: false },
+    });
+
+    expect(reply.absentTools).toEqual(
+      expect.arrayContaining([
+        {
+          name: "search_web",
+          reason: "code leaves it out when web search is off",
+        },
+        {
+          name: "connect_phone",
+          reason: "code leaves it out when the Channel cannot show its button",
+        },
+        {
+          name: "end_onboarding",
+          reason: "code leaves it out when the onboarding is not open",
+        },
+      ])
+    );
+    expect(reply.system).toContain("Web search is off here");
+  });
+
+  it("names a reason for each absent tool", async () => {
+    const tasks = await labMapOf(shippedMapState);
+    const reasons = tasks
+      .flatMap(({ calls }) => calls)
+      .flatMap(({ absentTools }) => absentTools)
+      .map(({ reason }) => reason);
+
+    expect(reasons).not.toContain(
+      "code leaves it out here and declares no reason"
+    );
+  });
+});

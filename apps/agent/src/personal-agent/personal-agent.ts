@@ -77,13 +77,14 @@ import {
 } from "./press-acknowledgement.ts";
 import { receiveInAgent } from "./receive-in-agent.ts";
 import type { StoreConfirmation } from "./receive-in-agent.ts";
+import { unshapedTools } from "./reply-request.ts";
 import { alarmCallback, alarmOptions, moveSdkAlarm } from "./sdk-alarm.ts";
 import type { McpConnectionState } from "./storage-values.ts";
 import { tendApprovals } from "./tend-approvals.ts";
 import { TimeZonePort } from "./time-zone-port.ts";
 import type { TurnServices } from "./turn-services-type.ts";
 import { liveTurnServices } from "./turn-services.ts";
-import { takeTurn, unshapedTools } from "./turn.ts";
+import { takeTurn } from "./turn.ts";
 
 export type { StoreConfirmation } from "./receive-in-agent.ts";
 

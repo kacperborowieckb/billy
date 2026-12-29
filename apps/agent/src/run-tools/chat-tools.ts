@@ -84,6 +84,7 @@ export const ownerTools: readonly ToolDeclaration[] = [
       changes: ["chat signals"],
       needsOwner: "wrote a message",
     },
+    leftOutWhen: "the onboarding is not open",
     make: ({ services, eventId }) => endOnboardingTool(services, eventId),
   },
   {
