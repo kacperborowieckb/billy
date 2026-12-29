@@ -89,6 +89,7 @@ export type BrowserTaskEnd =
       readonly outcome: "blocked";
       readonly page: SeenPage;
       readonly reason: BrowserTaskBlockReason;
+      readonly holdsNoSiteText?: true;
       readonly ready?: readonly FormFact[];
     }
   | {
@@ -111,6 +112,9 @@ export type BrowserTaskEnd =
 export type BrowserTaskResult = BrowserTaskEnd & {
   readonly steps: readonly BrowserStepKind[];
 };
+
+export const mayHoldSiteText = (result: BrowserTaskResult) =>
+  result.outcome !== "blocked" || result.holdsNoSiteText !== true;
 
 const kindsOfSteps: Readonly<Record<BrowserStep["_tag"], BrowserStepKind>> = {
   Open: "open",

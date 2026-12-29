@@ -301,7 +301,13 @@ const fakeJobTurnMessage = (messages: Messages) => {
   const { mode, fileWords, formText, sentFileId } = fakeJobPlanOf(jobContext);
   const results = toolResultsOf(messages);
   if (mode === "browse") {
-    return fakeBrowseJobMessage(fileWords, results[0]);
+    return fakeBrowseJobMessage(
+      {
+        page: fileWords,
+        ...(formText === undefined ? {} : { query: formText }),
+      },
+      results
+    );
   }
   if (mode === "show") {
     return fakeShowJobMessage(fileWords, results[0]);

@@ -165,6 +165,7 @@ import m0163 from "./20261228173510_slippery_spot/migration.sql";
 import m0164 from "./20261228173514_identity_voices/migration.sql";
 import m0165 from "./20261228182109_first_look/migration.sql";
 import m0166 from "./20261228194033_reminder_local_time_zone/migration.sql";
+import m0167 from "./20261229094846_picture_site_text/migration.sql";
 
 export default {
   migrations: {
@@ -335,5 +336,6 @@ export default {
     "20261228173514_identity_voices": m0164,
     "20261228182109_first_look": m0165,
     "20261228194033_reminder_local_time_zone": m0166,
+    "20261229094846_picture_site_text": m0167,
   },
 };

@@ -1,4 +1,5 @@
 import type { TakenPicture } from "../background-job/taken-pictures.ts";
+import { shownCaptionOf } from "../background-job/taken-pictures.ts";
 import {
   completeFormDetailsToolName,
   offerFormToolName,
@@ -10,6 +11,7 @@ import {
   blockReasonTexts,
   commitReasonTexts,
   failureReasonTexts,
+  mayHoldSiteText,
 } from "./browser-task-result.ts";
 import type { BrowserTaskResult } from "./browser-task-result.ts";
 
@@ -88,6 +90,9 @@ const noticeFor = (
     : formNotice(form.number);
 };
 
+const pageTextOf = (result: BrowserTaskResult, text: string) =>
+  mayHoldSiteText(result) ? markUntrustedContent(text) : text;
+
 export const browserTaskOutputOf = (
   result: BrowserTaskResult,
   pictures: readonly TakenPicture[],
@@ -97,7 +102,7 @@ export const browserTaskOutputOf = (
   ...("reason" in result ? { reason: result.reason } : {}),
   ...(result.page === undefined
     ? {}
-    : { url: markUntrustedContent(result.page.url) }),
+    : { url: pageTextOf(result, result.page.url) }),
   ...(result.outcome === "found"
     ? {
         ...(result.answer === undefined
@@ -115,9 +120,9 @@ export const browserTaskOutputOf = (
   ...(pictures.length === 0
     ? {}
     : {
-        pictures: pictures.map(({ pictureNumber, caption }) => ({
-          picture: pictureNumber,
-          caption: markUntrustedContent(caption),
+        pictures: pictures.map((picture) => ({
+          picture: picture.pictureNumber,
+          caption: shownCaptionOf(picture),
         })),
       }),
   ...formOutputOf(result),

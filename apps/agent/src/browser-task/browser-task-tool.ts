@@ -19,6 +19,7 @@ import { attemptTimeoutMillis } from "../model-gateway/model-call-policy.ts";
 import type { ModelGateway } from "../model-gateway/model-gateway.ts";
 import type { RecordToolCost } from "../model-gateway/usage-ledger.ts";
 import { unmarkUntrustedContent } from "../notes/note.ts";
+import type { TrustLevel } from "../notes/note.ts";
 import { pageDestinationOf } from "../page-read/page-read-names.ts";
 import { pageAddressOf, pageHostOf } from "../page-read/page-url.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
@@ -42,6 +43,7 @@ import {
 import type { BrowserTaskOutput } from "./browser-task-output.ts";
 import type { BrowserTaskGoal } from "./browser-task-prompt.ts";
 import type { BrowserTaskQueue } from "./browser-task-queue.ts";
+import { mayHoldSiteText } from "./browser-task-result.ts";
 import type { BrowserTaskResult } from "./browser-task-result.ts";
 import { withChangeOfOwner, withFormToChange } from "./form-to-change.ts";
 import { noHeldPage, showsFormOf } from "./held-page.ts";
@@ -98,6 +100,7 @@ export interface BrowserTaskScope {
   readonly deadlineAtMillis: number;
   readonly ownerWords: string;
   readonly newestWords: NewestWords;
+  readonly trustLevel: () => TrustLevel;
   readonly isJobRunning: Effect.Effect<boolean>;
   readonly isJobMoneySpent: Effect.Effect<boolean>;
   readonly onMessageWaits: () => void;
@@ -203,6 +206,7 @@ const reachedMoneyLimitOf = Effect.fnUntraced(function* reachedMoneyLimitOf(
 
 interface PageToKeep extends PagePicture {
   readonly caption: string;
+  readonly holdsSiteText: boolean;
 }
 
 const keptPicturesOf = (
@@ -220,7 +224,7 @@ const keptPicturesOf = (
   });
 
   const keep = Effect.fnUntraced(
-    function* keep({ url, screenshot, caption }: PageToKeep) {
+    function* keep({ url, screenshot, caption, holdsSiteText }: PageToKeep) {
       const kept = yield* pictures.keep({
         jobId,
         takenInEventId: eventId,
@@ -228,6 +232,7 @@ const keptPicturesOf = (
         name: `Screenshot of ${pageHostOf(url)}`,
         url,
         caption,
+        holdsSiteText,
         bytes: screenshot,
       });
       if (Option.isNone(kept)) {
@@ -261,6 +266,7 @@ const keptPicturesOf = (
           url: result.page.url,
           screenshot: result.page.screenshot,
           caption: ownerCaptionOf(result),
+          holdsSiteText: mayHoldSiteText(result),
         });
 
   return { taken, keep, keepEnd };
@@ -346,6 +352,8 @@ export const browserTaskTool = (
         const result = yield* runBrowserTask({
           task,
           knownUrls: knownUrlsOf(input),
+          startsWithSiteText:
+            change !== undefined || scope.trustLevel() === "untrusted",
           limits: {
             maxMovesWithNothingNew: behavior.browserTaskMaxMovesWithNothingNew,
             deadlineAtMillis,
@@ -379,7 +387,11 @@ export const browserTaskTool = (
               }),
           },
           showPage: (page) =>
-            kept.keep({ ...page, caption: `${page.comment}\n${page.url}` }),
+            kept.keep({
+              ...page,
+              caption: `${page.comment}\n${page.url}`,
+              holdsSiteText: true,
+            }),
           nextMove: nextMoveFromModel({
             modelGateway,
             eventId: scope.eventId,

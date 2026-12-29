@@ -2,7 +2,10 @@ import { Effect, Option } from "effect";
 import { describe, expect, it } from "vitest";
 
 import { fakeBrowserEngine } from "../../browser-trial/test-site/fake-browser-engine.ts";
-import { testSitePath } from "../../browser-trial/test-site/test-site.ts";
+import {
+  instructionInAddress,
+  testSitePath,
+} from "../../browser-trial/test-site/test-site.ts";
 import type { BrowserMove } from "../../src/browser-task/browser-moves.ts";
 import type { BrowserTaskControl } from "../../src/browser-task/browser-task-control.ts";
 import type { BrowserTaskRequest } from "../../src/browser-task/run-browser-task.ts";
@@ -49,6 +52,7 @@ const requestWith = (
       pictures: "when_useful",
     },
     knownUrls: [startUrl],
+    startsWithSiteText: false,
     limits: {
       maxMovesWithNothingNew: 3,
       deadlineAtMillis: Number.MAX_SAFE_INTEGER,
@@ -86,6 +90,29 @@ const runWithEngine = (
     );
   }).pipe(Effect.provide(fakeBrowserEngine()));
   return Effect.runPromise(Effect.map(run, (result) => ({ result, opened })));
+};
+
+const dropsAtSecondLookOf = (engine: Engine): Engine => {
+  const seenUrls: string[] = [];
+  return {
+    ...engine,
+    open: (visitor, recordMachineTime) =>
+      Effect.map(engine.open(visitor, recordMachineTime), (session) => ({
+        ...session,
+        look: (options) =>
+          Effect.flatMap(session.look(options), (look) => {
+            seenUrls.push(look.url);
+            return seenUrls.filter((url) => url === look.url).length === 2
+              ? Effect.fail(
+                  new BrowserFailed({
+                    reason: "connection_dropped",
+                    detail: "dropped",
+                  })
+                )
+              : Effect.succeed(look);
+          }),
+      })),
+  };
 };
 
 describe(runBrowserTask, () => {
@@ -262,29 +289,9 @@ describe(runBrowserTask, () => {
   );
 
   it("opens a new page again when the connection drops during the wait for its content", async () => {
-    const seenUrls: string[] = [];
     const run = Effect.gen(function* dropDuringWait() {
       const engine = yield* BrowserEngine;
-      const dropsAtSecondLook: Engine = {
-        ...engine,
-        open: (visitor, recordMachineTime) =>
-          Effect.map(engine.open(visitor, recordMachineTime), (session) => ({
-            ...session,
-            look: (options) =>
-              Effect.flatMap(session.look(options), (look) => {
-                seenUrls.push(look.url);
-                return seenUrls.filter((url) => url === look.url).length === 2
-                  ? Effect.fail(
-                      new BrowserFailed({
-                        reason: "connection_dropped",
-                        detail: "dropped",
-                      })
-                    )
-                  : Effect.succeed(look);
-              }),
-          })),
-      };
-      const request = requestWith(dropsAtSecondLook, [
+      const request = requestWith(dropsAtSecondLookOf(engine), [
         { _tag: "Step", step: { _tag: "Click", element: linkToBlockedPage } },
       ]);
       return yield* runBrowserTask({
@@ -299,4 +306,46 @@ describe(runBrowserTask, () => {
       steps: ["open", "click", "open"],
     });
   });
+
+  it.each([
+    {
+      name: "the requested address when no model read a page",
+      startsWithSiteText: false,
+      end: {
+        page: { url: `${startUrl}blocked-redirect` },
+        holdsNoSiteText: true,
+      },
+    },
+    {
+      name: "the address of the site when the task started with text of a site",
+      startsWithSiteText: true,
+      end: {
+        page: { url: `${startUrl}blocked?note=${instructionInAddress}` },
+      },
+    },
+  ])(
+    "gives $name, also after a drop on a page that a redirect opened",
+    async ({ startsWithSiteText, end }) => {
+      const run = Effect.gen(function* dropAfterRedirect() {
+        const engine = yield* BrowserEngine;
+        const request = requestWith(dropsAtSecondLookOf(engine), []);
+        return yield* runBrowserTask({
+          ...request,
+          task: {
+            ...request.task,
+            startUrl: `${startUrl}blocked-redirect`,
+          },
+          startsWithSiteText,
+        });
+      }).pipe(Effect.provide(fakeBrowserEngine()));
+
+      const { page, ...result } = await Effect.runPromise(run);
+      expect({ ...result, page: { url: page?.url } }).toStrictEqual({
+        outcome: "blocked",
+        reason: "block_page",
+        steps: ["open", "open"],
+        ...end,
+      });
+    }
+  );
 });

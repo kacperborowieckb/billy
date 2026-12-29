@@ -5,6 +5,7 @@ import { BackgroundJobs } from "../background-job/background-jobs.ts";
 import type { BackgroundJob } from "../background-job/background-jobs.ts";
 import { raisedTrust } from "../background-job/job-trust.ts";
 import type { JobTrust } from "../background-job/job-trust.ts";
+import { shownCaptionOf } from "../background-job/taken-pictures.ts";
 import type { TakenPicture } from "../background-job/taken-pictures.ts";
 import { runBrowserTaskToolName } from "../browser-task/browser-task-names.ts";
 import { markUntrustedContent } from "../notes/note.ts";
@@ -75,16 +76,13 @@ const partLinesOf = (
         ),
       ];
 
-const pictureLineOf = ({ pictureNumber, caption, isSent }: TakenPicture) =>
-  `Picture ${pictureNumber}${isSent ? ", which the Owner has" : ""}: ${caption}`;
+const pictureLineOf = (picture: TakenPicture) =>
+  `Picture ${picture.pictureNumber}${picture.isSent ? ", which the Owner has" : ""}: ${shownCaptionOf(picture)}`;
 
 const pictureLinesOf = (pictures: readonly TakenPicture[]) =>
   pictures.length === 0
     ? []
-    : [
-        "Pictures that this job took:",
-        markUntrustedContent(pictures.map(pictureLineOf).join("\n")),
-      ];
+    : ["Pictures that this job took:", ...pictures.map(pictureLineOf)];
 
 const picturesOutsideRunningParts = (
   pictures: readonly TakenPicture[],
@@ -124,7 +122,10 @@ export const partsForStep = Effect.fnUntraced(function* partsForStep(
     partsOfJob
   );
   const pictureLines = pictureLinesOf(shown);
-  if (results.length === 0 && shown.length === 0) {
+  if (
+    results.length === 0 &&
+    !shown.some(({ holdsSiteText }) => holdsSiteText)
+  ) {
     return { lines, pictureLines, links, trust: job.trust };
   }
   const read = trustOfResults(results);

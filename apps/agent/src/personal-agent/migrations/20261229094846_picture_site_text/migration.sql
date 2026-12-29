@@ -1,0 +1,1 @@
+ALTER TABLE `background_job_pictures` ADD `holds_site_text` integer DEFAULT true NOT NULL;

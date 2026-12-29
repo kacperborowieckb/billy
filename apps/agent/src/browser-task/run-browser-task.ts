@@ -18,7 +18,12 @@ import type {
   BrowserTaskControl,
   BrowserTaskNotStarted,
 } from "./browser-task-control.ts";
-import { blockedEnd, failedEnd, pageOf } from "./browser-task-end.ts";
+import {
+  blockedEnd,
+  failedEnd,
+  pageOf,
+  withoutSiteTextWhenUnread,
+} from "./browser-task-end.ts";
 import type {
   BrowserTaskGoal,
   BrowserTaskView,
@@ -59,6 +64,7 @@ export interface BrowserTaskLimits {
 export interface BrowserTaskRequest {
   readonly task: BrowserTaskGoal;
   readonly knownUrls: readonly string[];
+  readonly startsWithSiteText: boolean;
   readonly limits: BrowserTaskLimits;
   readonly engine: BrowserEngine["Service"];
   readonly control: BrowserTaskControl;
@@ -216,6 +222,7 @@ const runMoves = Effect.fnUntraced(function* runMoves(
       state.history.push(hint);
     }
     state.progress.startMove();
+    state.mayKnowSiteText ||= state.steps.length > 0;
     const move = yield* nextMove({
       look: state.look,
       appeared: state.appeared,
@@ -369,13 +376,19 @@ export const runBrowserTask = (
   Effect.gen(function* runBrowserTaskEffect() {
     const { task, limits, engine } = request;
     const { startUrl } = task;
+    const state = newTaskState(request);
     if (
       startUrl !== undefined &&
       isOnExcludedSite(startUrl, engine.excludedSites)
     ) {
-      return { ...blockedEnd("excluded_site", { url: startUrl }), steps: [] };
+      return {
+        ...withoutSiteTextWhenUnread(
+          blockedEnd("excluded_site", { url: startUrl }),
+          state
+        ),
+        steps: [],
+      };
     }
-    const state = newTaskState(request);
     const end = yield* Effect.gen(function* browseInTurn() {
       const held = yield* taskTurn(request.control, limits.deadlineAtMillis);
       return yield* browseFrom(held, state, request).pipe(
@@ -399,5 +412,8 @@ export const runBrowserTask = (
         )
       )
     );
-    return { ...withPreparedForms(end, state), steps: state.steps };
+    return {
+      ...withPreparedForms(withoutSiteTextWhenUnread(end, state), state),
+      steps: state.steps,
+    };
   });

@@ -122,6 +122,7 @@ const errand = async (
           form,
         },
         knownUrls: [startUrl],
+        startsWithSiteText: false,
         limits: {
           maxMovesWithNothingNew: 3,
           deadlineAtMillis: Number.MAX_SAFE_INTEGER,

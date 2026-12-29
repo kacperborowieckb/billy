@@ -32,6 +32,8 @@ export interface TaskState {
   look: BrowserLook | undefined;
   appeared: BrowserTaskView["appeared"];
   address: string | undefined;
+  requestedAddress: string | undefined;
+  mayKnowSiteText: boolean;
   isUnreachable: boolean;
   stoppedSend: StoppedSend | undefined;
   path: readonly SavedStep[];
@@ -51,9 +53,10 @@ export const newTaskState = ({
   knownUrls,
   limits,
   showPage,
+  startsWithSiteText,
 }: Pick<
   BrowserTaskRequest,
-  "task" | "knownUrls" | "limits" | "showPage"
+  "task" | "knownUrls" | "limits" | "showPage" | "startsWithSiteText"
 >): TaskState => ({
   openRule: openRuleOf(knownUrls),
   latePageWaitMillis: limits.latePageWaitMillis,
@@ -70,6 +73,8 @@ export const newTaskState = ({
   look: undefined,
   appeared: [],
   address: task.startUrl,
+  requestedAddress: task.startUrl,
+  mayKnowSiteText: startsWithSiteText,
   isUnreachable: false,
   stoppedSend: undefined,
   path: [],

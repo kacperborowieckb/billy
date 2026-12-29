@@ -193,6 +193,9 @@ export const runNotedStep = Effect.fnUntraced(function* runNotedStep(
   if (note !== undefined) {
     state.history.push(`your note: ${note}`);
   }
+  if (step._tag === "Open") {
+    state.requestedAddress = step.url;
+  }
   if (show !== undefined) {
     const picturesBefore = state.shown.lines.length;
     yield* showPageNow(state, show).pipe(
