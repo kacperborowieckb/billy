@@ -17,8 +17,9 @@ description: How to observe a change in the running Billy agent. Use when you pr
 - **Send a file with `attach: <path>`.** A `--message "attach: <path>|<caption>"` reaches the agent as a Telegram file message, so a change of File intake needs no new harness. Ask about it later with `file: <words>`.
 - **Prove the Mobile Channel through the device socket.** `request` drives Telegram only. For a change that the app sees, run `pnpm control device chat`: it pairs a Device, sends the texts over the device socket as the app does, and prints the answer from the Display transcript. Add `--approve` for an Approval press and `--send-twice` for a resend with one client message id. With `--url` and `--owner` it uses a running Instance; a local `pnpm control dev` is one with fakes, so it costs nothing. A Channel function belongs in the Channel contract suite (`test/channel-contract.test.ts`), so prove that both adapters pass it.
 - **Routes change the map.** After a route change, run `pnpm control map` and commit the Feature Map; `pnpm verify` fails on drift.
-- **Production stays the owner's.** Some control commands are protected actions ([decision 0037](../../../docs/decisions/0037-agent-merge-and-automations.md)). Before you run one, get explicit approval from the repository owner for that command. A command is protected when it does one of these:
+- **Production stays the repository owner's.** Some control commands are protected actions ([decision 0037](../../../docs/decisions/0037-agent-merge-and-automations.md)). Before you run one, get explicit approval from the repository owner for that command. A command is protected when it does one of these:
   - It changes a deployed Instance or the Cloudflare account.
+  - It deletes or destroys real data, not temporary test data.
   - It spends money, for example with a real model or Browser Run.
   - It sends an external message.
 
