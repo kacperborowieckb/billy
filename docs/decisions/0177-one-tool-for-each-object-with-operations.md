@@ -14,12 +14,30 @@ It changes these records:
 
 ## Decision
 
-1. **One tool for each object of the Owner.** A **joined tool** has a short text and its **Operations**. The input field `op` names the Operation. The first one is `notes`. The spec has the list of the others.
+1. **One tool for each object of the Owner.** A **joined tool** has a short text and its **Operations**. The input field `op` names the Operation. There are 11, in [the old names](#the-old-names). The other 31 tools that the model can see keep their names.
 2. **An Operation is a whole tool declaration.** It has its own Tool facts, call class, Owner tap, deciding values, undo, and Receipt rules. The gate, the Receipts, and the Traces ask the Operation of the call and never the joined tool. So an Operation asks the Owner exactly when its old tool asked.
 3. **Each run sees only the Operations that its facts permit.** The text, the input, and the line of the tool in the abilities list name no other one.
 4. **One shared way.** `joinedTool` picks the Operation for each joined tool. A joined tool brings its text, its ability group, its Operations with their hints, and its line in `ops-of-tools.ts`. The shared way does not change.
 5. **The input is flat, and code checks it.** The input has `op` and the fields of all Operations of the run. A field that the Operation does not take, or an Operation that the run does not have, changes nothing. The refusal names what is possible.
 6. **A call of a gone tool is not translated.** It changes nothing, it does not break the Turn, and code tells the Owner that it does not work any more. This holds for a stored call that waits for a tap, for a button of a Proposal, and for an Intent of a Stored Script. The translation of the five setting tools from before `settings` stays.
+
+## The old names
+
+Earlier decision records keep the old names. This table gives the Operation that does the work now.
+
+| Joined tool | Old tool: `op` |
+| --- | --- |
+| `notes` | `search_notes`: `search`. `list_open_loops`: `open_loops`. `list_linked_notes`: `linked`. `capture_note`: `add`. `update_note`: `change`. `close_open_loop`: `close_loop` |
+| `schedules` | `list_schedules`: `list`. `set_schedule`: `set`. `change_schedule`: `change`. `cancel_schedule`: `cancel` |
+| `files` | `find_files`: `find`. `read_file`: `read`. `read_file_pages`: `read_pages`. `save_job_file`: `save` |
+| `background_jobs` | `list_background_jobs`: `list`. `message_background_job`: `message`. `stop_background_job`: `stop`. `show_current_screen`: `show_screen` |
+| `work_log` | `work_log`: `list`, `correct`, `delete`. `read_work_log`: `read`. `log_work`: `add` |
+| `routines` | `routines`: `list`, `describe`, `entries`, `query`, `cannot_compute`. `change_routine`: `set_up`, `log`, `correct`, `delete_entry`, `confirm`, `change`, `pause`, `hold`, `resume`, `coaching` |
+| `goals` | `goal_plan`: `list`, `start`, `change`, `pause`, `continue`, `end`. `planned_jobs`: `list`, `plan_job`, `change_job`, `stop_job` |
+| `changes` | `list_changes`: `list`. `undo_receipt_item`: `undo` |
+| `grants` | `list_grants`: `list`. `ask_for_grant`: `ask` |
+| `connections` | `connect_mcp_server`: `connect`. `disconnect_mcp_connection`: `disconnect` |
+| `devices` | `connect_phone`: `connect`. `show_devices`: `show` |
 
 ## Reasons
 

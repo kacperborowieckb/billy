@@ -944,7 +944,7 @@ The Operator adds the Owner with `POST /operator/owners`. This route needs `Auth
 - `test/lab-runs.test.ts` goes through the Edge: the refusals (no token, a wrong token, an Owner with an Invite), the outcomes and reasons of the list, a wake with no Trace, one open run with its Moment and tool call, and the marks for a changed part, a part that a Forget removed, a secret, and thinking that is left out.
 - `test/lab-jobs.test.ts` checks the links between a wake, its job, the Job Turns, and the Parts, and the step text after a Forget.
 - `test/request-comparison` reads the stored request through the route of an open run, so the Moment that the Lab shows is the one that is compared with the sent request.
-- `test/request-comparison` also compares the system text and the tool definitions of each sent request with the Map. `test/lab-map.test.ts` adds a tool, a model call, and a Model Task only in the test, and checks that the Map shows or reports them. It also checks the Operations of `notes` in a reply and in a Scheduled Task, with the reason for each absent one.
+- `test/request-comparison` also compares the system text and the tool definitions of each sent request with the Map. `test/lab-map.test.ts` adds a tool, a model call, and a Model Task only in the test, and checks that the Map shows or reports them. It also checks the Operations of `notes` in a reply and in a Scheduled Task, with the reason for each absent one. It holds the fixed list of the 42 tools that the model can see over all kinds of runs, without the browser moves and the answer of the page look, and the list of the 10 Core tools. The Map of a normal Job Turn has no `read_approved_result`, so the test adds a Job Turn whose input leaves out a part of an approved result.
 - `control/lab/map-routes.test.ts` reads the Map as the page does, with no Worker, and `control/lab/lab-server.test.ts` sends requests with a foreign origin, a foreign host name, and no page header, and looks for the token in the answers.
 - `control/lab/try/try-routes.test.ts` sends a try through the routes of the Lab to a gateway that records each request: exactly the changes of the Variant go to the model, a picked tool that changes or sends runs nothing, nothing starts without a plan, a stop ends the runs that did not start, and a kept Moment opens after a restart and is not seen by Git. `test/lab-map.test.ts` checks that the system text names the group of each tool on demand, because a try reads the groups from there.
 - The page has its own TypeScript project (`control/lab/page/tsconfig.json`) with the browser types. `pnpm typecheck` checks it.
@@ -1451,7 +1451,7 @@ What the tests prove now:
   - The model can call a Deferred tool with no load, from the system text alone. The undo line names each input of `changes` op `undo`. The Forget rule names each input of `forget_preview`, and the required input `op` of `triggers`. The test compares the lines of these tools with their schemas: `update_profile`, `files` op `read`, `read_page`, `changes` op `undo`, and `withdraw_proposal`. `test/capabilities.test.ts` checks the input name in the line of `connections` op `connect`. Each line of `settings` names its op and the inputs of a change.
 - Joined tools ([decision 0177](../decisions/0177-one-tool-for-each-object-with-operations.md)):
   - `test/operations.test.ts` reads one table for each joined tool from `test/operations`. For each kind of run it compares the Operations with the table. For each Operation, in an `owner` and an `untrusted` run, it compares the call class, the Owner tap, and the gate decision. It fails for an Operation with no row, for a text with a name of an old tool, and for a line that does not name exactly the fields of its Operation. It also calls each tool in each run with each absent Operation and with a field of another Operation, and expects the refusal that names what is possible. `test/unit/trust-of-joined-reads.test.ts` has a row for each Operation of `files` and `work_log`, with the private marks, the sources, and the Found URLs of its old tool.
-  - `test/joined-tool.test.ts` has a joined tool that exists only in the test. It checks the text, the flat input, the refusal of a wrong field and of an absent Operation, and the Map.
+  - `test/joined-tool.test.ts` has a joined tool that exists only in the test. It checks the text, the flat input, the hints, the refusal of a wrong field and of an absent Operation, and the Map.
   - `test/calls-of-gone-tools.test.ts` writes a card, a button, and a call in the history with the name of an old tool. The tap changes nothing, and the message says that it does not work any more. `test/stored-scripts.test.ts` does the same for an Intent of a Stored Script.
   - `test/restart.test.ts` has a search and an add of `notes` in one Turn with a restart: the search counts as `Read`, the add as `Undoable`, and the add runs once.
 - Records from before the tool `settings` (#985): `test/unit/earlier-setting-calls.test.ts` maps each of the five old tools in a card, a Proposal, a Batch, the history, and a load. With rows that a test writes back in the old form, `test/earlier-settings.test.ts` shows and runs an open card and replays a Trace, `test/identity-preset.test.ts` finds an old offer and runs its button, `test/restart.test.ts` continues a Turn, and `test/code-mode-intents.test.ts` runs an Intent.
@@ -3561,7 +3561,7 @@ On 2026-12-24, with `main` b76cbae1 and `anthropic/claude-haiku-5.5` for all tas
 | Step | Time | What happened |
 | --- | --- | --- |
 | Deploy 1 | 09:20:52 | Version `499b127c`, in place of version `ae763a5e` |
-| Goal | 09:23 | `goal_plan` started it with no card |
+| Goal | 09:23 | A call of the goal tool of that time started it with no card |
 | Planned Job | 09:27:01 | Reason `job_started`, Trace with `started by: goal_plan`. The card of its plan was there because the message did not name the goal |
 | Part | 09:27:08 | The job read the Note and asked: `Search the web: board game cafe Ghent Patershol`. No web call ran before the tap. After the tap at 09:29:38, the Part searched and read one page |
 | Wait | 09:30:06 | Two Findings, both marked new. The Job Turn ended with `JobWaits`, and its instance was `Completed` |
@@ -3581,7 +3581,7 @@ On 2026-12-24, with `main` b76cbae1 and `anthropic/claude-haiku-5.5` for all tas
 **Notes about the model**, not faults of the path:
 
 - It did the search in the chat before it started the goal.
-- Its first `work_log` op `add` or `planned_jobs` call often had an invalid input, and it corrected most of them.
+- Its first call to add to the Work Log or to plan a job often had an invalid input, and it corrected most of them.
 - After the Wait, code refused its `finish_job` three times, so the first job ended with nothing useful. The Finding stayed.
 - Two more second jobs, at 13:12 and 13:17, ended with a result and logged no Finding. The first one ended in the same step as a refused `work_log` op `add` ([#1161](https://github.com/kacperborowieckb/billy/issues/1161)), and the second one did not call it.
 - It chose a wrong web address as the Finding key.

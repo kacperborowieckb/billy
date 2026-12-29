@@ -1041,7 +1041,7 @@
         "agentToolServices collects the services that the tools of both kinds of Turn need.",
         "A tool with a call class that is not a fixed Read also declares change: the words of the change that a call makes, with the inputs that only read, or a function of the input that gives nothing for a read (decision 0071). A tool with more than one kind of change gives wordsOf, the words for an input.",
         "A tool also declares for an input whether the call stores a Standing Instruction (storesStandingInstruction, which gives the stored texts, default no, decision 0075), and it can give the result that an output of a change gives (changeResultOf, decision 0071).",
-        "Each tool of the main Conversation, also an outcome tool, declares its ability: a group, a one-line hint, and core when it is a Core tool (tool-ability in model-gateway, decision 0115); abilitiesListOf writes the abilities list of the system text from these declarations."
+        "Each tool of the main Conversation, also an outcome tool, declares its ability: a group, a one-line hint, and core when it is a Core tool (tool-ability in model-gateway, decision 0115); in a joined tool, each Operation declares its own hint (decision 0177); abilitiesListOf writes the abilities list of the system text from these declarations."
       ],
       "roots": [
         "apps/agent/src/personal-agent/recorded-tool.ts",

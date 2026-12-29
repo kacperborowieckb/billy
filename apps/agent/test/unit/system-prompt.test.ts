@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { defaultBehaviorConfig } from "../../src/behavior/behavior-config.ts";
 import { noTools } from "../../src/model-gateway/agent-tool.ts";
+import { notesWith } from "../../src/notes/notes-tool-names.ts";
 import { honestResultsRule } from "../../src/personal-agent/honest-results-rule.ts";
 import { mainConversationInstructions } from "../../src/personal-agent/main-conversation-instructions.ts";
 import {
@@ -203,6 +204,7 @@ describe("the Identity Preset in the Owner Context Block", () => {
     ]) {
       expect(prompt).toContain(rule);
     }
-    expect(prompt).not.toContain("Keep it with the capture tool");
+    expect(prompt).toContain(`Keep a forward with ${notesWith("add")}`);
+    expect(prompt).not.toContain("capture tool");
   });
 });
