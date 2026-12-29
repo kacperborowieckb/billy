@@ -1,7 +1,9 @@
 import { Effect, Option, Schema } from "effect";
 
 import { resultSources } from "../approval/result-sources.ts";
+import { startBackgroundJobToolName } from "../background-job/start-background-job-tool-name.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
+import { runBrowserTaskToolName } from "../browser-task/browser-task-names.ts";
 import type { Journal } from "../journal/journal.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import { readResultOfData } from "../model-gateway/script-read.ts";
@@ -32,6 +34,8 @@ import type { ShownPageRequest } from "./shown-page-text.ts";
 
 export const pageReadFailedMessage =
   "The page could not be read. Tell the Owner that the page could not be read, and never answer as if you had read it.";
+
+export const pageReadBlockedMessage = `The site showed a check or a block page in place of the page, so the page was not read. Another read now gives the same screen. A browser sometimes gets the page, but do not promise it. If you have ${runBrowserTaskToolName}, look at the page with it. If you do not have it but have ${startBackgroundJobToolName}, a Background Job can use the browser. If you have neither, tell the Owner that the site did not let you read the page. Never answer as if you had read it.`;
 
 const ReadPageInput = Schema.Struct({
   url: PageUrl.pipe(
@@ -89,7 +93,15 @@ export interface ReadPageToolServices extends Omit<
   >;
 }
 
-const pageReadFailed = new ToolFailed({ message: pageReadFailedMessage });
+const pageReadFailureOf = (
+  outcome: Exclude<PageReadOutcome, { readonly _tag: "Read" }>
+) =>
+  new ToolFailed({
+    message:
+      outcome._tag === "Failed" && outcome.reason === "blocked"
+        ? pageReadBlockedMessage
+        : pageReadFailedMessage,
+  });
 
 const scriptPageReadOf = (
   outcome: PageReadOutcome,
@@ -185,7 +197,7 @@ export const readPageTool = (
                     find,
                   })
                 )
-              : Effect.fail(pageReadFailed)
+              : Effect.fail(pageReadFailureOf(outcome))
           )
         ),
     }

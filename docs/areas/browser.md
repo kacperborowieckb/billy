@@ -202,9 +202,9 @@ Decided in [decision 0171](../decisions/0171-the-live-view-of-a-browser-task.md)
 ## When a site or the connection stops Billy
 
 - **Each ending has a reason and a link.** Code writes the reason text. For a failed task, the link is the last address of the task.
-- **A block ends the task as `blocked`.** `page-problem.ts` finds it from the look of a page with less than 1,500 characters of text: `challenge` (the page or its address asks for proof that a person is there) or `block_page` (the text or the status, such as 403, refuses the visit). The model can also end with `blocked`. A page that hides its check in a frame of another site shows as `block_page`, so that text names both.
+- **A block ends the task as `blocked`.** `page-problem.ts` finds it from the look of a page with less than 1,500 characters of text: `challenge` (the page or its address asks for proof that a person is there, or the page only says that it checks the visit) or `block_page` (the text or the status, such as 403, refuses the visit). The words and the address come from the [check screen rule](#the-check-screen-rule). The model can also end with `blocked`. A page that hides its check in a frame of another site shows as `block_page`, so that text names both.
 - **Billy does not try to pass a block.** Code ends the task as `challenge` before a click on an element such as "I'm not a robot". The task does not try the site again, and the result tells the model of the job not to look at the site with another tool.
-- **A late page counts as open.** Some sites answer with a block status and then show the real page. Code looks again each second for at most `browserLatePageWaitMillis` (8 seconds, the same time that a step waits for a quiet page) before it calls a page blocked.
+- **A late page counts as open.** Some sites answer with a block status and then show the real page. Code looks again each second for at most `browserLatePageWaitMillis` (8 seconds, the same time that a step waits for a quiet page) before it calls a page blocked. While it waits, a page with no text is a page that still loads, so the wait goes on. Billy only waits: it clicks nothing on a check screen.
 - **An excluded site** is a site that Billy does not automate, because its terms do not permit it. The Instance setting `BROWSER_EXCLUDED_SITES` is a list of domains, and it starts with the domains of Amazon. A domain includes its subdomains. An empty list is permitted. A missing or wrong list fails each Turn, as a wrong `BROWSER_ENGINE` does.
   - A start URL on such a site starts no browser. The task ends as `blocked` with the reason `excluded_site` and the link.
   - The engine refuses each request to such a site, also of an image or a frame. So a link, a redirect, a script, or a new window cannot open it in the middle of a task. When the page itself leads there, the task ends in the same way, with the link to the refused page. After [a block with no text of a site](#a-block-with-no-text-of-a-site), the link is the address that the task was sent to.
@@ -220,6 +220,15 @@ A site can stop a task at its first page, before a model read any page. The resu
 - **The Owner** gets the reason, the picture, and the full link to that address. It leads to the same page in their own browser.
 - **The next steps of the job.** Code keeps with each picture whether its comment and link can hold text of a site (`holds_site_text`). A later Job Turn reads the caption of a block with no such text without a marker, so the picture does not make the job `untrusted` later. Each other picture has the marker and makes the job `untrusted`, also when a reset lost the result of its task.
 - **How the gate knows.** The gate reads no outcome. Code leaves out the Untrusted Content marker only in such a result, and each quote, answer, comment, and fact of a page always has the marker.
+
+### The check screen rule
+
+A check screen is a short page that a site shows in place of its content: "One moment, please...", "Please wait while your request is being verified", "Verify you are human", or "Access denied". `checkScreenOf` in `page-read/check-screen.ts` is the one rule for it. The Browser Task and `read_page` use it, and so does a page watch ([Page read](mcp-connections.md#page-read)).
+
+- **Only a short page.** A page with 1,500 characters of visible text or more is never a check screen. For `read_page`, visible text has no front matter, no image, and no link target.
+- **Clear sentences count at each place**: a request for proof that a person is there, a sentence that the visit is being checked, or "You have been blocked". An address with `/captcha` counts too.
+- **Words that a normal page can also use count only at a fixed place.** "Just a moment" and "One moment, please" count when they are the title or the first line. "Access denied" and similar words count when the title or a line starts with them.
+- The status is not a part of this rule. Each tool adds its own rule for it.
 
 ## Limits
 
@@ -294,7 +303,8 @@ The look-ups with the real model of [#1086](https://github.com/kacperborowieckb/
 - When a page shows the same time as free on one day and as crossed out on a different day, the quote of the time alone passes. The model must quote the day and the time together.
 - A permission question of the browser is refused in the engine, so it never ends a task as `needs_owner`.
 - A Page can hide what a button does ([0129](../decisions/0129-the-browser-task-and-its-step-classes.md)). The task holds no private data, so the effect is small.
-- Code knows a block page from a list of English and Polish words, the address, and the status. An unknown form of a block page with status 200 goes to the model, which can end with `blocked`.
+- Code knows a block page from a list of English and Polish words, the address, and the status. An unknown form of a block page with status 200 goes to the model, which can end with `blocked`. `read_page` gives such a page as a normal page.
+- A short real page that has the words of a human check, such as a contact page with "Enter the captcha", counts as a check screen.
 - `read_page` does not use the list of excluded sites. Only the notice of a blocked task tells the model not to use another tool.
 - Chrome can open a network connection to the host of a link in advance. It sends no request to an excluded site.
 - The search field of a site that also takes the name of a person, such as "specialization or last name", counts as a field for a personal name. A step on it ends the task as `needs_owner`. The filters and the result pages of such a site work.

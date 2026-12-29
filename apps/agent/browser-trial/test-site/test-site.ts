@@ -242,6 +242,16 @@ export const challengePage = () =>
     { kind: "button", text: "I am human" },
   ]);
 
+const checkingPage = () =>
+  page("One moment, please...", [
+    text("Please wait while your request is being verified..."),
+  ]);
+
+const lateFlatsPage = (query: URLSearchParams): SitePage => ({
+  ...checkingPage(),
+  later: flatsPage(query),
+});
+
 const latePage = (): SitePage => ({
   ...blockedPage(),
   later: page(
@@ -297,6 +307,13 @@ const laterRedirectPage = (redirectTo: string): SitePage => ({
   later: { redirectTo },
 });
 
+const pagesOfBlock = new Map([
+  ["blocked", blockedPage],
+  ["challenge", challengePage],
+  ["checking", checkingPage],
+  ["late", latePage],
+]);
+
 export interface SiteVisit {
   readonly url: string;
   readonly visitedBefore: boolean;
@@ -305,6 +322,10 @@ export interface SiteVisit {
 export const testSitePageOf = ({ url, visitedBefore }: SiteVisit): SitePage => {
   const { pathname, searchParams } = new URL(url);
   const name = pathname.slice(testSitePath.length + 1);
+  const pageOfBlock = pagesOfBlock.get(name);
+  if (pageOfBlock !== undefined) {
+    return pageOfBlock();
+  }
   switch (name) {
     case "": {
       return homePage(visitedBefore);
@@ -339,14 +360,8 @@ export const testSitePageOf = ({ url, visitedBefore }: SiteVisit): SitePage => {
     case "changing": {
       return changingPage();
     }
-    case "blocked": {
-      return blockedPage();
-    }
-    case "challenge": {
-      return challengePage();
-    }
-    case "late": {
-      return latePage();
+    case "late-flats": {
+      return lateFlatsPage(searchParams);
     }
     case "question": {
       return questionPage();

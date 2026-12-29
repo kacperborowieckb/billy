@@ -123,6 +123,60 @@ describe("the page read binding", () => {
     }
   );
 
+  const checkSentence = "Please wait while your request is being verified...";
+  const visitCheck = `# One moment, please...\n\n${checkSentence}`;
+
+  it.each([
+    ["One moment, please...", visitCheck],
+    ["shop.example", checkSentence],
+    ["Access Denied", "You do not have permission."],
+    ["shop.example", "Verify you are human by completing the action below."],
+  ])(
+    "gives blocked for a check screen with status 200 and the title %s",
+    async (title, markdown) => {
+      expect(
+        await readThrough(markdownAnswer(markdown, { status: 200, title }))
+      ).toEqual({ reason: "blocked", browserMillis: 2500 });
+    }
+  );
+
+  it("knows a check screen behind long link targets, images, and front matter", async () => {
+    const long = "a".repeat(2000);
+    const markdown = `---\ntitle: x\nimage: ${long}\n---\n![logo](data:${long})\n\n${visitCheck}\n\n[Help](https://shop.example/${long})`;
+
+    expect(
+      await readThrough(markdownAnswer(markdown, { status: 200 }))
+    ).toEqual({ reason: "blocked", browserMillis: 2500 });
+  });
+
+  it("keeps rate_limited for HTTP 429 with a refusal text", async () => {
+    expect(
+      await readThrough(
+        markdownAnswer("Access denied. Too many visits.", { status: 429 })
+      )
+    ).toEqual({ reason: "rate_limited", browserMillis: 2500 });
+  });
+
+  it.each([
+    [
+      "a long page with the same words",
+      `${visitCheck}\n\n${"Text of the page. ".repeat(100)}`,
+    ],
+    ["a short normal page", "# Ferry\n\nFirst ferry at 9."],
+    [
+      "a short page that only mentions the words",
+      "# Help\n\nIf you see “Access denied” or “Just a moment...”, call us. One moment, please, and we answer.",
+    ],
+  ])("reads %s", async (_name, markdown) => {
+    expect(
+      await readThrough(
+        markdownAnswer(markdown, { status: 200, title: "Ferry" })
+      )
+    ).toEqual({
+      page: { markdown, finalUrl: pageUrl, browserMillis: 2500 },
+    });
+  });
+
   it.each([
     {
       name: "no binding",

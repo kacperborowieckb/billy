@@ -156,7 +156,8 @@ export const blockReasonTexts: Readonly<
 > = {
   block_page:
     "The site showed a block page or a check for people in place of its content.",
-  challenge: "The site asks for proof that a person is there.",
+  challenge:
+    "The site checks if a person is there before it shows its content.",
   excluded_site: "The terms of this site do not permit automated visits.",
 };
 

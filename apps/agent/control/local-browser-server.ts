@@ -12,6 +12,7 @@ import type { LocalBrowserRunOptions } from "@repo/billy-page/bench/local-browse
 import { Effect } from "effect";
 
 import { readBody, sendJson } from "./fake-http.ts";
+import { fakePageMarkdownAnswerOf } from "./fake-page-markdown.ts";
 
 const picturesFolderVariable = "LOCAL_BROWSER_PICTURES";
 
@@ -35,6 +36,22 @@ const pictureKeeper = () => {
   };
 };
 
+const sendPageMarkdown = async (
+  request: IncomingMessage,
+  response: ServerResponse
+) => {
+  const { url } = (await readBody(request)) as { readonly url: string };
+  const answer = fakePageMarkdownAnswerOf(url);
+  if (answer === undefined) {
+    sendJson(response, 501, {
+      success: false,
+      error: "The local browser reads only the test site",
+    });
+    return;
+  }
+  sendJson(response, 200, answer);
+};
+
 export const startLocalBrowser = Effect.fnUntraced(
   function* startLocalBrowser() {
     const browser = yield* Effect.acquireRelease(
@@ -47,6 +64,10 @@ export const startLocalBrowser = Effect.fnUntraced(
       response: ServerResponse
     ) => {
       const action = (request.url ?? "").slice(1);
+      if (action === "markdown") {
+        await sendPageMarkdown(request, response);
+        return;
+      }
       if (!isLocalBrowserRunAction(action)) {
         sendJson(response, 501, {
           success: false,
