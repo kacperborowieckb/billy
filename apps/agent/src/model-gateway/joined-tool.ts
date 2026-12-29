@@ -108,6 +108,9 @@ const descriptionOf = ({ about, operations }: JoinedOperations) =>
     ),
   ].join("\n");
 
+const hintOf = (operations: readonly AgentTool[]) =>
+  operations.flatMap(({ ability }) => ability?.hint ?? []).join(" ");
+
 export const joinedTool = (joined: JoinedOperations): AgentTool => {
   const operations = Object.values(joined.operations);
   const operationOf = (input: unknown) =>
@@ -115,7 +118,7 @@ export const joinedTool = (joined: JoinedOperations): AgentTool => {
   return {
     joined,
     description: descriptionOf(joined),
-    ability: joined.ability,
+    ability: { ...joined.ability, hint: hintOf(operations) },
     inputJsonSchema: () => flatInputSchemaOf(joined.operations),
     validateInput: async (input) => {
       const refusal = await inputRefusalOf(joined, input);
@@ -201,11 +204,20 @@ export const joinedTool = (joined: JoinedOperations): AgentTool => {
   };
 };
 
+const rejoined = (
+  { deferred }: AgentTool,
+  joined: JoinedOperations,
+  operations: readonly (readonly [string, AgentTool])[]
+): AgentTool => ({
+  ...joinedTool({ ...joined, operations: Object.fromEntries(operations) }),
+  ...(deferred === undefined ? {} : { deferred }),
+});
+
 export const withSomeOperations = (
   tool: AgentTool,
   changed: (operation: AgentTool) => AgentTool | undefined
 ): AgentTool | undefined => {
-  const { joined, deferred } = tool;
+  const { joined } = tool;
   if (joined === undefined) {
     return changed(tool);
   }
@@ -217,16 +229,19 @@ export const withSomeOperations = (
   );
   return operations.length === 0
     ? undefined
-    : {
-        ...joinedTool({
-          ...joined,
-          operations: Object.fromEntries(operations),
-        }),
-        ...(deferred === undefined ? {} : { deferred }),
-      };
+    : rejoined(tool, joined, operations);
 };
 
 export const withEachOperation = (
   tool: AgentTool,
   changed: (operation: AgentTool) => AgentTool
-): AgentTool => withSomeOperations(tool, changed) ?? tool;
+): AgentTool =>
+  tool.joined === undefined
+    ? changed(tool)
+    : rejoined(
+        tool,
+        tool.joined,
+        Object.entries(tool.joined.operations).map(
+          ([op, operation]) => [op, changed(operation)] as const
+        )
+      );

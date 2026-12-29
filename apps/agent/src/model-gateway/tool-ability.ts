@@ -29,6 +29,8 @@ export interface ToolAbility {
   readonly core?: true;
 }
 
+export type JoinedAbility = Omit<ToolAbility, "hint">;
+
 export const abilityOf = ({
   ability,
 }: {

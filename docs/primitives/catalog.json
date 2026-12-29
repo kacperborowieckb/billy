@@ -465,7 +465,8 @@
         "docs/areas/receipts-and-undo.md",
         "docs/decisions/0094-routines-trackers-and-coaching.md",
         "docs/decisions/0106-file-intake.md",
-        "docs/decisions/0114-night-review.md"
+        "docs/decisions/0114-night-review.md",
+        "docs/decisions/0177-one-tool-for-each-object-with-operations.md"
       ]
     },
     {
@@ -812,7 +813,8 @@
         "docs/areas/background-jobs.md",
         "docs/decisions/0114-night-review.md",
         "docs/decisions/0115-core-and-deferred-tools.md",
-        "docs/decisions/0153-a-second-model-path-with-an-anthropic-key.md"
+        "docs/decisions/0153-a-second-model-path-with-an-anthropic-key.md",
+        "docs/decisions/0177-one-tool-for-each-object-with-operations.md"
       ]
     },
     {
@@ -2115,7 +2117,8 @@
       "roots": ["apps/agent/src/run-tools"],
       "docs": [
         "docs/decisions/0133-any-wake-starts-the-one-job-engine-and-tools-come-from-facts.md",
-        "docs/areas/background-jobs.md"
+        "docs/areas/background-jobs.md",
+        "docs/decisions/0177-one-tool-for-each-object-with-operations.md"
       ]
     },
     {

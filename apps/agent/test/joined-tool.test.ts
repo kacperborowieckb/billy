@@ -25,10 +25,11 @@ const boxId = Schema.String.pipe(
 const boxesOfATest: JoinedToolDeclaration = {
   name: boxes,
   about: "Look at boxes and paint them.",
-  ability: { group: "Notes", hint: "Look at boxes and paint them." },
+  ability: { group: "Notes" },
   operations: [
     {
       op: "look",
+      hint: "See one box.",
       facts: { reads: ["Notes"], changes: [] },
       make: () =>
         agentTool({
@@ -46,6 +47,7 @@ const boxesOfATest: JoinedToolDeclaration = {
     },
     {
       op: "paint",
+      hint: "Paint one box.",
       facts: { reads: ["Notes"], changes: ["Open Loops"] },
       make: () =>
         agentTool({
@@ -114,6 +116,8 @@ describe("A joined tool with only its Operations and its text", () => {
       required: ["op"],
       additionalProperties: false,
     });
+    expect(tool.ability?.hint).toBe("See one box. Paint one box.");
+    expect(inScheduledTask.ability?.hint).toBe("See one box.");
     expect(inScheduledTask.description).not.toContain("paint {");
     expect(await inScheduledTask.inputJsonSchema()).toMatchObject({
       properties: { op: { enum: ["look"] } },

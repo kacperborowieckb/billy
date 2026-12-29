@@ -15,8 +15,8 @@ It changes these records:
 
 1. **One tool for each object of the Owner.** A **joined tool** has a short text and its **Operations**. The input field `op` names the Operation. The first one is `notes`. The spec has the list of the others.
 2. **An Operation is a whole tool declaration.** It has its own Tool facts, call class, Owner tap, deciding values, undo, and Receipt rules. The gate, the Receipts, and the Traces ask the Operation of the call and never the joined tool. So an Operation asks the Owner exactly when its old tool asked.
-3. **Each run sees only the Operations that its facts permit.** The text and the input of the tool name no other one.
-4. **One shared way.** `joinedTool` picks the Operation for each joined tool. A joined tool brings its Operations and its text, and nothing else.
+3. **Each run sees only the Operations that its facts permit.** The text, the input, and the line of the tool in the abilities list name no other one.
+4. **One shared way.** `joinedTool` picks the Operation for each joined tool. A joined tool brings its text, its ability group, its Operations with their hints, and its line in `ops-of-tools.ts`. The shared way does not change.
 5. **The input is flat, and code checks it.** The input has `op` and the fields of all Operations of the run. A field that the Operation does not take, or an Operation that the run does not have, changes nothing. The refusal names what is possible.
 6. **A call of a gone tool is not translated.** It changes nothing, it does not break the Turn, and code tells the Owner that it does not work any more. This holds for a stored call that waits for a tap, for a button of a Proposal, and for an Intent of a Stored Script. The translation of the five setting tools from before `settings` stays.
 

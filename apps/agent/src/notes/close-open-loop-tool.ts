@@ -1,7 +1,6 @@
 import { Cause, Effect, Option, Schema } from "effect";
 
 import { targetArguments, valueArgument } from "../approval/deciding-values.ts";
-import { distinctIdsOf, namesSeveral } from "../approval/distinct-ids.ts";
 import { openLoopRecordKey } from "../approval/record-keys.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
@@ -72,11 +71,9 @@ const CloseOpenLoopInput = Schema.Struct({
 
 type CloseOpenLoopCall = typeof CloseOpenLoopInput.Type;
 
-const idsOfCall = ({ noteIds }: CloseOpenLoopCall) =>
-  distinctIdsOf(undefined, noteIds);
+const idsOfCall = ({ noteIds }: CloseOpenLoopCall) => [...new Set(noteIds)];
 
-const closesSeveral = ({ noteIds }: CloseOpenLoopCall) =>
-  namesSeveral(undefined, noteIds);
+const closesSeveral = (call: CloseOpenLoopCall) => idsOfCall(call).length > 1;
 
 const severalOpenLoops = "several";
 

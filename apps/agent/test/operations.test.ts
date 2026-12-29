@@ -4,6 +4,7 @@ import { gateDecisionOf } from "../src/approval/tool-gate.ts";
 import { labMapOf } from "../src/lab/lab-map.ts";
 import type { AgentTool } from "../src/model-gateway/agent-tool.ts";
 import { opsOfTools } from "../src/run-tools/ops-of-tools.ts";
+import { isJoined } from "../src/run-tools/tool-declaration.ts";
 import { everyTool } from "../src/run-tools/tools-of-run.ts";
 import { everyToolSet } from "./every-tool-set.ts";
 import { cellsOf, takesCall } from "./operation-table.ts";
@@ -11,7 +12,7 @@ import { operationTables } from "./operation-tables.ts";
 import { shippedMapState } from "./shipped-map-state.ts";
 
 const joinedDeclarations = everyTool.flatMap((declared) =>
-  "operations" in declared ? [declared] : []
+  isJoined(declared) ? [declared] : []
 );
 
 const opsOf = (tool: AgentTool | undefined) =>

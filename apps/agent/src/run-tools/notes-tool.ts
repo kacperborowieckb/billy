@@ -24,30 +24,33 @@ export const notesTool: JoinedToolDeclaration<NoteOp> = {
     "Keep, find, and change the Owner's Notes: facts, tasks, texts, and links. A Note that is something to do or to come back to has an Open Loop. Take each Note id from an earlier result.",
   ability: {
     group: "Notes",
-    hint: "Keep, find, link, and change Notes, and open, list, and close their Open Loops.",
     core: true,
   },
   operations: [
     {
       op: "search",
+      hint: "Find what the Owner kept or told you before.",
       facts: { reads: ["Notes"], changes: [] },
       offerable: true,
       make: (run) => searchNotesTool(noteServicesOf(run), run.eventId),
     },
     {
       op: "open_loops",
+      hint: "List what is open, left to do, or due, with the due ones first.",
       facts: { reads: ["Notes"], changes: [] },
       offerable: true,
       make: (run) => listOpenLoopsTool(noteServicesOf(run), run.eventId),
     },
     {
       op: "linked",
+      hint: "See the Notes that are linked to a Note.",
       facts: { reads: ["Notes"], changes: [] },
       offerable: true,
       make: (run) => listLinkedNotesTool(noteServicesOf(run), run.eventId),
     },
     {
       op: "add",
+      hint: "Keep a note, a task, a text, or a link.",
       facts: { reads: ["Notes"], changes: ["new Notes"] },
       offerable: true,
       make: (run) =>
@@ -55,6 +58,7 @@ export const notesTool: JoinedToolDeclaration<NoteOp> = {
     },
     {
       op: "change",
+      hint: "Change a Note, link it to other Notes, or open or move its Open Loop.",
       facts: {
         reads: ["Notes"],
         changes: ["kept Notes", "Open Loops"],
@@ -70,6 +74,7 @@ export const notesTool: JoinedToolDeclaration<NoteOp> = {
     },
     {
       op: "close_loop",
+      hint: "Close Open Loops as done, dropped, or replaced.",
       facts: { reads: ["Notes"], changes: ["Open Loops"] },
       offerable: true,
       make: (run) =>

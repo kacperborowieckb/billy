@@ -92,7 +92,7 @@ The rules of the Channel seam ([0092](../decisions/0092-mobile-channel.md)). One
 ### The abilities list
 
 - The system text has one list of abilities. Code writes it from the tools of the run (`abilitiesListOf`): the ability groups, and in each group one line for each tool with its name and a short hint.
-- Each tool of the main Conversation declares its `ability`: the group, the hint, and `core: true` when it is a Core tool. A tool with no `core` is a Deferred tool ([decision 0115](../decisions/0115-core-and-deferred-tools.md)). A test fails when a tool of the main Conversation has no group or hint.
+- Each tool of the main Conversation declares its `ability`: the group, the hint, and `core: true` when it is a Core tool. A tool with no `core` is a Deferred tool ([decision 0115](../decisions/0115-core-and-deferred-tools.md)). A test fails when a tool of the main Conversation has no group or hint. In a joined tool, each Operation has its own hint, and the line has the hints of the Operations of the run.
 - With `load_tools` in the run, the list opens with the load rule: which tools the model can call at once, how to load another one, and to look in the list and load the tool before it says that it cannot do something. A run with no `load_tools` has no such text.
 - A run lists only the tools that it has, so a Side Session has a shorter list.
 - The rules of the abilities come after the list, under "Rules for your abilities:".

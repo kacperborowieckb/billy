@@ -63,7 +63,7 @@ import type { InputStored } from "./stored-input.ts";
 import { targetReportOf } from "./target-report.ts";
 import type { TargetReport } from "./target-report.ts";
 import { abilityOf } from "./tool-ability.ts";
-import type { ToolAbility } from "./tool-ability.ts";
+import type { JoinedAbility, ToolAbility } from "./tool-ability.ts";
 import type { ToolApproval } from "./tool-approval-declaration.ts";
 import type { ApprovedCall, ToolCall } from "./tool-call.ts";
 import { ToolFailed, unexpectedToolFailureMessage } from "./tool-failed.ts";
@@ -96,7 +96,7 @@ export interface ModelCallRun {
 export interface JoinedOperations {
   readonly name: string;
   readonly about: string;
-  readonly ability: ToolAbility;
+  readonly ability: JoinedAbility;
   readonly operations: AgentTools;
 }
 

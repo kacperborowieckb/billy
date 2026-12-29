@@ -16,7 +16,7 @@ import { estimatedTokensOf } from "../model-gateway/estimated-tokens.ts";
 import { toolDefinitionsOf } from "../model-gateway/tool-definitions.ts";
 import { runFacts } from "../run-tools/run-facts.ts";
 import type { RunFacts } from "../run-tools/run-facts.ts";
-import { waysOf } from "../run-tools/tool-declaration.ts";
+import { isJoined, waysOf } from "../run-tools/tool-declaration.ts";
 import type {
   DeclaredTool,
   DeclaredWork,
@@ -67,7 +67,7 @@ const absentOperationsOf = (
   tool: AgentTool | undefined,
   facts: RunFacts
 ): readonly LabMapAbsentOperation[] => {
-  if (!("operations" in declared)) {
+  if (!isJoined(declared)) {
     return [];
   }
   return [...new Set(declared.operations.map(({ op }) => op))]

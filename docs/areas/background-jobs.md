@@ -26,7 +26,7 @@ A joined tool is one tool for one object, with [Operations](../../CONTEXT.md). T
 - **A wrong call.** An `op` that the run does not have, or a field that the Operation does not take, changes nothing. The refusal names the possible ops or fields.
 - **Names.** The model and the Trace skeleton see `notes (op add)`, and the Operator metrics have `notes.add`.
 - **A call of a gone tool** from before a joined tool changes nothing. The card, the button, or the message of the Stored Script says that it does not work any more.
-- **To add a joined tool**, write its names and ops, add them to `ops-of-tools.ts`, write one `JoinedToolDeclaration`, add it to `everyTool`, and write its table in `test/operations`. `test/operations.test.ts` reads each table there. It fails for an Operation with no row, for a run that has other Operations than the table, and for another call class, Owner tap, or gate decision. When two Operations take the same field, use one definition for both, so that the input holds it once.
+- **To add a joined tool**, write its names and ops, add them to `ops-of-tools.ts`, write one `JoinedToolDeclaration` with a hint for each Operation, add it to `everyTool`, and write its table in `test/operations`. `test/operations.test.ts` reads each table there. It fails for an Operation with no row, for a run that has other Operations than the table, and for another call class, Owner tap, or gate decision. When two Operations take the same field, use one definition for both, so that the input holds it once.
 
 ## Start
 

@@ -21,7 +21,7 @@ import {
 } from "./record-tools.ts";
 import { runFacts } from "./run-facts.ts";
 import type { RunFacts } from "./run-facts.ts";
-import { waysOf } from "./tool-declaration.ts";
+import { isJoined, waysOf } from "./tool-declaration.ts";
 import type {
   DeclaredTool,
   JoinedToolDeclaration,
@@ -78,9 +78,11 @@ const joinedToolOf = (
   const permitted = firstOfEach(
     operations.filter((operation) => isPermitted(operation, run.facts)),
     ({ op }) => op
-  ).flatMap(({ op, make }) => {
+  ).flatMap(({ op, hint, make }) => {
     const tool = make(run, beside);
-    return tool === undefined ? [] : [[op, tool] as const];
+    return tool === undefined
+      ? []
+      : [[op, { ...tool, ability: { ...joined.ability, hint } }] as const];
   });
   return permitted.length === 0
     ? undefined
@@ -91,7 +93,7 @@ const offerableOf = (
   declarations: readonly DeclaredTool[]
 ): readonly DeclaredTool[] =>
   declarations.flatMap((declared): readonly DeclaredTool[] => {
-    if (!("operations" in declared)) {
+    if (!isJoined(declared)) {
       return declared.offerable === true ? [declared] : [];
     }
     return [
@@ -124,10 +126,9 @@ export const toolsOfRun = (
   );
   const tools: AgentTools = Object.fromEntries(
     permitted.flatMap((declared) => {
-      const tool =
-        "operations" in declared
-          ? joinedToolOf(declared, run, beside)
-          : declared.make(run, beside);
+      const tool = isJoined(declared)
+        ? joinedToolOf(declared, run, beside)
+        : declared.make(run, beside);
       return tool === undefined ? [] : [[declared.name, tool]];
     })
   );
