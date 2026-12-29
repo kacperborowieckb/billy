@@ -20,8 +20,8 @@ import {
 } from "../src/personal-agent/job-press.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
+import { schedulesToolName } from "../src/schedule/schedules-tool-names.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
-import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
 import { earlierVersionSent } from "./earlier-undo-message.ts";
 import {
   holdJobModel,
@@ -154,8 +154,9 @@ const startJobInChat = (telegramUserId: number, text: string) => {
 
 const reminder = (text: string) =>
   ({
-    callTool: setScheduleToolName,
+    callTool: schedulesToolName,
     input: {
+      op: "set",
       action: { _tag: "SendText", text },
       localDueTime: "2031-03-02T09:00",
     },

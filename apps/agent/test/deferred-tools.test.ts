@@ -22,7 +22,6 @@ import { systemPrompt } from "../src/personal-agent/system-prompt.ts";
 import { undoItemsRule } from "../src/personal-agent/undo-items-section.ts";
 import { updateProfileToolName } from "../src/profile/update-profile-tool.ts";
 import { undoReceiptItemToolName } from "../src/receipt/undo-output.ts";
-import { cancelScheduleToolName } from "../src/schedule/cancel-schedule-tool.ts";
 import {
   settingOps,
   settingsToolName,
@@ -197,7 +196,7 @@ describe("The Deferred tools of the main Conversation", () => {
     );
 
     expect(alwaysLoaded.map(({ name }) => name)).toContain(loadToolsToolName);
-    expect(alwaysLoaded).toHaveLength(13);
+    expect(alwaysLoaded).toHaveLength(12);
     expect(estimatedTokensOf(JSON.stringify(alwaysLoaded))).toBeLessThan(
       alwaysLoadedTokenLimit
     );
@@ -281,18 +280,6 @@ describe("The Deferred tools of the main Conversation", () => {
     );
     expect(mainSystemText()).toContain(
       `call ${updateProfileToolName} with action remove and the entry id from the Profile as entryId, or several as entryIds.`
-    );
-  });
-
-  it("have each input of cancel_schedule named in the system text, because the model can call it with no load", async () => {
-    const schema = await offered[cancelScheduleToolName]?.inputJsonSchema();
-
-    expect(Object.keys(schema?.properties ?? {}).toSorted()).toStrictEqual([
-      "scheduleId",
-      "scheduleIds",
-    ]);
-    expect(mainSystemText()).toContain(
-      `call ${cancelScheduleToolName} with its id from list_schedules as scheduleId, or several as scheduleIds.`
     );
   });
 
@@ -397,17 +384,21 @@ describe("The Deferred tools of the main Conversation", () => {
 
   it("load once for each tool, name a Core tool as available, and give the groups for a word with no match", () => {
     expect(
-      toolsToLoad(offered, ["change_schedule", " schedules", "przypomnienie"])
+      toolsToLoad(offered, [
+        "list_grants",
+        " permissions",
+        "schedules",
+        "przypomnienie",
+      ])
     ).toStrictEqual({
       loaded: [
-        { tool: "change_schedule", by: "name" },
-        { tool: "cancel_schedule", by: "group" },
+        { tool: "list_grants", by: "name" },
+        { tool: "ask_for_grant", by: "group" },
       ],
-      alreadyAvailable: ["set_schedule", "list_schedules"],
+      alreadyAvailable: ["schedules"],
       noMatchCount: 1,
       groups: [
         "Files",
-        "Schedules",
         "Routines",
         "Goals",
         "Watches",

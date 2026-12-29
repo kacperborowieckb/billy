@@ -13,8 +13,8 @@ import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
 import { dailyBriefOf } from "../src/schedule/brief.ts";
+import { schedulesToolName } from "../src/schedule/schedules-tool-names.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
-import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
 import { settingsToolName } from "../src/settings/settings-names.ts";
 import { instantOfLocalDueTime } from "../src/time/local-due-time.ts";
 import { localClockOf } from "../src/time/local-time.ts";
@@ -408,15 +408,17 @@ describe("The time zone of the connection that opens the Connect page", () => {
       ).slice(0, 16);
       scriptModel([
         {
-          callTool: setScheduleToolName,
+          callTool: schedulesToolName,
           input: {
+            op: "set",
             action: { _tag: "SendText", text: "Call mum" },
             localDueTime: `${inTwoDays}T18:00`,
           },
         },
         {
-          callTool: setScheduleToolName,
+          callTool: schedulesToolName,
           input: {
+            op: "set",
             action: { _tag: "SendText", text: "Take the cake out" },
             localDueTime: inTwoHours,
             fromNow: true,

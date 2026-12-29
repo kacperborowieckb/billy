@@ -8,7 +8,10 @@ import {
 } from "../src/notes/notes-tool-names.ts";
 import { Notes } from "../src/notes/notes.ts";
 import { updateProfileToolName } from "../src/profile/update-profile-tool.ts";
-import { cancelScheduleToolName } from "../src/schedule/cancel-schedule-tool.ts";
+import {
+  schedulesOperationKey,
+  schedulesToolName,
+} from "../src/schedule/schedules-tool-names.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
 import { workLogToolName } from "../src/work-log/work-log-tool-names.ts";
 import { keepsProfileFact } from "./job-part-flow.ts";
@@ -99,15 +102,15 @@ export const recordSets: readonly RecordSet[] = [
   },
   {
     name: "a cancel of Reminders",
-    tool: cancelScheduleToolName,
+    tool: schedulesOperationKey("cancel"),
     seed: seedReminder,
     several: (scheduleIds) => ({
-      callTool: cancelScheduleToolName,
-      input: { scheduleIds },
+      callTool: schedulesToolName,
+      input: { op: "cancel", scheduleIds },
     }),
     one: (scheduleId) => ({
-      callTool: cancelScheduleToolName,
-      input: { scheduleId },
+      callTool: schedulesToolName,
+      input: { op: "cancel", scheduleId },
     }),
     shownSql:
       "SELECT schedule_id AS id FROM schedules WHERE state = 'active' AND action = 'send_text'",

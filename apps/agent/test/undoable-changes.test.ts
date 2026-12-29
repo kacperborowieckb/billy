@@ -25,7 +25,10 @@ import {
   reactToolName,
 } from "../src/personal-agent/react-tool.ts";
 import { updateProfileToolName } from "../src/profile/update-profile-tool.ts";
-import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
+import {
+  schedulesOperationKey,
+  schedulesToolName,
+} from "../src/schedule/schedules-tool-names.ts";
 import { settingsToolName } from "../src/settings/settings-names.ts";
 import { advanceUntil, advanceWhile, useFakeClock } from "./fake-clock.ts";
 import {
@@ -217,8 +220,9 @@ describe(
               input: { op: "identity_preset", preset: "witty" },
             },
             {
-              tool: setScheduleToolName,
+              tool: schedulesToolName,
               input: {
+                op: "set",
                 action: { _tag: "RunPrompt", prompt: forwardedInstruction },
                 localDueTime: "2099-01-01T09:00",
               },
@@ -276,7 +280,7 @@ describe(
           ["undoable_change", `${settingsToolName}.message_budget`],
           ["undoable_change", `${settingsToolName}.quiet_hours`],
           ["change_limit", `${settingsToolName}.identity_preset`],
-          ["outside_instruction", setScheduleToolName],
+          ["outside_instruction", schedulesOperationKey("set")],
           ["outside_instruction", updateProfileToolName],
         ].toSorted()
       );
@@ -293,8 +297,9 @@ describe(
         {
           callTools: [
             {
-              tool: setScheduleToolName,
+              tool: schedulesToolName,
               input: {
+                op: "set",
                 action: { _tag: "RunPrompt", prompt: forwardedInstruction },
                 localDueTime: "2099-01-01T09:00",
               },
@@ -507,8 +512,9 @@ describe(
         {
           callTools: [
             {
-              tool: setScheduleToolName,
+              tool: schedulesToolName,
               input: {
+                op: "set",
                 action: { _tag: "SendText", text: env.TELEGRAM_BOT_TOKEN },
                 localDueTime: "2099-01-01T09:00",
               },

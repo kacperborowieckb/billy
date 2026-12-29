@@ -8,7 +8,7 @@ Issue [#1351](https://github.com/kacperborowieckb/billy/issues/1351), of spec [#
 
 It changes these records:
 
-- [0115](0115-core-and-deferred-tools.md), the list of Core tools: `notes` takes the place of `capture_note`, `search_notes`, `close_open_loop`, and `list_open_loops`. The Operations of `update_note` and `list_linked_notes`, which were Deferred tools, are in it and are always loaded. There are 11 Core tools.
+- [0115](0115-core-and-deferred-tools.md), the list of Core tools: `notes` takes the place of `capture_note`, `search_notes`, `close_open_loop`, and `list_open_loops`. The Operations of `update_note` and `list_linked_notes`, which were Deferred tools, are in it and are always loaded. `schedules` takes the place of `set_schedule` and `list_schedules` ([#1352](https://github.com/kacperborowieckb/billy/issues/1352)). The Operations of `change_schedule` and `cancel_schedule`, which were Deferred tools, are in it and are always loaded. There are 10 Core tools.
 - [0101](0101-one-call-class.md), "A tool declares it": in a joined tool, each Operation declares its own call class.
 
 ## Decision

@@ -129,12 +129,11 @@ describe("The abilities list", () => {
       "end_onboarding",
       "find_mcp_tools",
       "learn_style",
-      "list_schedules",
       "make_proposal",
       "notes",
       "react",
+      "schedules",
       "search_web",
-      "set_schedule",
       "start_background_job",
       "stay_silent",
     ]);
@@ -154,9 +153,7 @@ describe("The abilities list", () => {
         .map(([name, { ability }]) => `- ${name}: ${ability?.hint}`)
         .toSorted()
     );
-    expect(systemPromptOfFirstCall()).toContain(
-      "\nSchedules:\n- set_schedule: "
-    );
+    expect(systemPromptOfFirstCall()).toContain("\nSchedules:\n- schedules: ");
   });
 });
 

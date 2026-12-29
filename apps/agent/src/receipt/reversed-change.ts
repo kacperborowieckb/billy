@@ -16,7 +16,7 @@ import { plannedJobsToolName } from "../planned-job/planned-job-values.ts";
 import { entryChangeKindOf } from "../routine/entry-state.ts";
 import type { EntryChange } from "../routine/entry-state.ts";
 import { changeRoutineToolName } from "../routine/routine-tool-names.ts";
-import { changeScheduleToolName } from "../schedule/change-schedule-tool.ts";
+import { schedulesOperationKey } from "../schedule/schedules-tool-names.ts";
 import { meteredSettingOf } from "../settings/settings-names.ts";
 import { learnStyleToolName } from "../style-writer/learn-style-tool-name.ts";
 import { TimeZoneNameSchema } from "../time/time-zone.ts";
@@ -229,12 +229,12 @@ const pageDeleteWordsOf = (
 
 const fixedChangeWords = {
   CancelSchedule: {
-    tool: "set_schedule",
+    tool: schedulesOperationKey("set"),
     change: "A Schedule was set",
     undo: "cancel the Schedule that was set",
   },
   RestoreScheduleEdit: {
-    tool: changeScheduleToolName,
+    tool: schedulesOperationKey("change"),
     change: "A Schedule was changed",
     undo: "put the Schedule back as it was before the change",
   },

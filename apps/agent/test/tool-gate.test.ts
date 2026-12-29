@@ -39,6 +39,7 @@ import {
 import type { UndoInverse } from "../src/receipt/undo-inverse.ts";
 import { routineOps } from "../src/routine/change-routine-input.ts";
 import type { RoutineOp } from "../src/routine/change-routine-input.ts";
+import { schedulesToolName } from "../src/schedule/schedules-tool-names.ts";
 import { everyToolSet } from "./every-tool-set.ts";
 import { takesCall } from "./operation-table.ts";
 import { operationTables } from "./operation-tables.ts";
@@ -617,7 +618,8 @@ describe("The gate by the kind of a write", () => {
         noteIds: ["a"],
         reason: "done",
       }),
-      reminder: classOf("set_schedule", {
+      reminder: classOf(schedulesToolName, {
+        op: "set",
         action: { _tag: "SendText", text: "Pay Ana" },
         ...due,
       }),
@@ -630,13 +632,22 @@ describe("The gate by the kind of a write", () => {
       }),
       budget: classOf("settings", { op: "message_budget", sends: 2 }),
       preset: classOf("settings", { op: "identity_preset", preset: "witty" }),
-      prompt: classOf("set_schedule", { action: runPrompt, ...due }),
-      newPrompt: classOf("change_schedule", {
+      prompt: classOf(schedulesToolName, {
+        op: "set",
+        action: runPrompt,
+        ...due,
+      }),
+      newPrompt: classOf(schedulesToolName, {
+        op: "change",
         scheduleId: "a",
         action: runPrompt,
       }),
-      newTime: classOf("change_schedule", { scheduleId: "a", ...due }),
-      cancel: classOf("cancel_schedule", { scheduleId: "a" }),
+      newTime: classOf(schedulesToolName, {
+        op: "change",
+        scheduleId: "a",
+        ...due,
+      }),
+      cancel: classOf(schedulesToolName, { op: "cancel", scheduleId: "a" }),
       noteEdit: classOf(notesToolName, {
         op: "change",
         noteId: "a",
@@ -710,8 +721,6 @@ const routineReversals: Readonly<Record<RoutineOp, UndoInverse["_tag"]>> = {
   coaching: "RestoreCoaching",
 };
 
-const dueTime = { localDueTime: "2099-01-01T09:00" };
-
 const localChanges: Readonly<Record<string, readonly LocalChange[]>> = {
   offer_form: [{ input: { form: 1 }, reversal: "cannot be undone" }],
   ...Object.fromEntries(
@@ -722,22 +731,6 @@ const localChanges: Readonly<Record<string, readonly LocalChange[]>> = {
       return changes.length === 0 ? [] : [[tool, changes] as const];
     })
   ),
-  set_schedule: [
-    {
-      input: { action: { _tag: "SendText", text: "a" }, ...dueTime },
-      reversal: "CancelSchedule",
-    },
-    {
-      input: { action: { _tag: "RunPrompt", prompt: "a" }, ...dueTime },
-      reversal: "CancelSchedule",
-    },
-  ],
-  change_schedule: [
-    { input: { scheduleId: "a", ...dueTime }, reversal: "RestoreScheduleEdit" },
-  ],
-  cancel_schedule: [
-    { input: { scheduleId: "a" }, reversal: "RestoreSchedule" },
-  ],
   settings: [
     {
       input: { op: "time_zone", timeZone: "Europe/Warsaw" },
@@ -832,7 +825,6 @@ const localChanges: Readonly<Record<string, readonly LocalChange[]>> = {
 
 const readTools = [
   "files",
-  "list_schedules",
   "list_grants",
   "list_changes",
   "start_background_job",

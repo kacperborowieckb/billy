@@ -13,7 +13,7 @@ import {
   changedSinceMessage,
   unknownReceiptItemMessage,
 } from "../src/receipt/undo-receipt-item-tool.ts";
-import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
+import { schedulesToolName } from "../src/schedule/schedules-tool-names.ts";
 import { advanceUntil, useFakeClock } from "./fake-clock.ts";
 import {
   fakeBurstWait,
@@ -104,8 +104,9 @@ const undoOf = (itemId: string) => ({
 });
 
 const reminder = {
-  tool: setScheduleToolName,
+  tool: schedulesToolName,
   input: {
+    op: "set",
     action: { _tag: "SendText", text: "Pay Ana" },
     localDueTime: "2099-01-01T09:00",
   },

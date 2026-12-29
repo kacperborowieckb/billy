@@ -9,7 +9,7 @@ import {
   changedSincePressNotice,
   undonePressNotice,
 } from "../src/personal-agent/undo-press.ts";
-import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
+import { schedulesToolName } from "../src/schedule/schedules-tool-names.ts";
 import { deviceClient, newClientMessageId } from "./device-client.ts";
 import { earlierVersionSent } from "./earlier-undo-message.ts";
 import { fakeApp } from "./fake-app-channel.ts";
@@ -48,8 +48,9 @@ const idleInbox = (ownerId: string) =>
   );
 
 const reminderOf = (text: string) => ({
-  tool: setScheduleToolName,
+  tool: schedulesToolName,
   input: {
+    op: "set",
     action: { _tag: "SendText", text },
     localDueTime: "2099-01-01T09:00",
   },

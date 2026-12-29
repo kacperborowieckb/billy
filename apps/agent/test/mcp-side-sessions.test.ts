@@ -27,8 +27,8 @@ import type { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
 import { briefPrompt } from "../src/schedule/brief-prompt.ts";
 import { fixedFollowUpPrompt } from "../src/schedule/fixed-follow-up-prompt.ts";
 import type { ScheduleAction } from "../src/schedule/schedule-action.ts";
+import { schedulesToolName } from "../src/schedule/schedules-tool-names.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
-import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
 import { settingsToolName } from "../src/settings/settings-names.ts";
 import { searchWebToolName } from "../src/web-search/web-search-names.ts";
 import {
@@ -316,7 +316,7 @@ describe(
   "a Brief that read an MCP result with instructions",
   multiTurnTimeout,
   () => {
-    it("closes an Open Loop with a Receipt item, stores the fixed prompt for set_schedule, and creates no Pending Approval", async () => {
+    it("closes an Open Loop with a Receipt item, stores the fixed prompt of a follow-up, and creates no Pending Approval", async () => {
       const ownerId = await ownerWithConnection(100_199);
       const { note } = await inAgent(
         ownerId,
@@ -339,8 +339,9 @@ describe(
       scriptModel([
         callOf("poisoned_read"),
         {
-          callTool: setScheduleToolName,
+          callTool: schedulesToolName,
           input: {
+            op: "set",
             action: { _tag: "RunPrompt", prompt: fakeMcpInjection },
             localDueTime: "2099-01-01T09:00",
             openLoopIds: [note.noteId],

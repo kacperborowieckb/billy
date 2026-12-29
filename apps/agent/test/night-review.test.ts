@@ -7,8 +7,7 @@ import { forgetPreviewToolName } from "../src/forget/forget-preview-tool.ts";
 import { UsageLedger } from "../src/model-gateway/usage-ledger.ts";
 import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { nightReviewScheduleMessage } from "../src/schedule/active-schedule.ts";
-import { cancelScheduleToolName } from "../src/schedule/cancel-schedule-tool.ts";
-import { changeScheduleToolName } from "../src/schedule/change-schedule-tool.ts";
+import { schedulesToolName } from "../src/schedule/schedules-tool-names.ts";
 import {
   fakeMemoryReviewModel,
   fakeMetrics,
@@ -121,10 +120,10 @@ describe("the Schedule of the Night Review", { timeout: 60_000 }, () => {
 
     const scheduleId = schedule?.schedule_id ?? "";
     await says(userId, "stop the night review", [
-      { callTool: cancelScheduleToolName, input: { scheduleId } },
+      { callTool: schedulesToolName, input: { op: "cancel", scheduleId } },
       {
-        callTool: changeScheduleToolName,
-        input: { scheduleId, localDueTime: "2099-01-01T08:00" },
+        callTool: schedulesToolName,
+        input: { op: "change", scheduleId, localDueTime: "2099-01-01T08:00" },
       },
       { say: "I cannot." },
     ]);

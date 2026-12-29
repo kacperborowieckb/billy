@@ -13,6 +13,7 @@ import type { Burst } from "../personal-agent/burst.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type { WorkCall } from "../personal-agent/recorded-tool.ts";
 import { changing } from "../receipt/tool-change.ts";
+import { schedulesWith } from "../schedule/schedules-tool-names.ts";
 import { recurrenceText } from "../time/local-time-text.ts";
 import { RecurrenceRuleSchema } from "../time/recurrence-rule.ts";
 import { TriggerSourcesSchema } from "../trigger/trigger-sources.ts";
@@ -318,7 +319,7 @@ const targetStateOf = (target: Target) =>
       }
     : undefined;
 
-const description = `Set up repeated work that code runs on a schedule with no AI model, such as "every Sunday at 19:00, move my unfinished tasks to next week". Use it only when the Owner asks for repeated changes in their own words; a repeated message or summary is a Schedule with set_schedule.
+const description = `Set up repeated work that code runs on a schedule with no AI model, such as "every Sunday at 19:00, move my unfinished tasks to next week". Use it only when the Owner asks for repeated changes in their own words; a repeated message or summary is a Schedule with ${schedulesWith("set")}.
 - set_up {label, rhythm, script, tools, sources? or read?}. label: a short name. rhythm: when it runs, for example {"_tag":"Weekly","weekdays":["Sunday"],"time":"19:00"}, as the Owner's local time.
 - read {connection, tool, arguments}: one tool of a connected service that only reads. Code sends exactly this call at each run, so the arguments must stay right for each run: no fixed dates; read a wider set and filter it in the script. Call the same tool once with ${callMcpToolToolName} first to learn the shape of its result. sources: the Owner's records instead (trackerIds, notes: true, fileExtracts: true). Leave out both when the script needs no data.
 - tools: each tool that the script may change, [{connection, tool, bounds?}]. bounds limit the values, by argument name: { values: [...] }, { minimum, maximum }, { name } for a calendar, database, or page by its name, { days: ["Mon", ...], from: "HH:MM", to: "HH:MM" }, or { daysAhead }. Code refuses any other change at each run.

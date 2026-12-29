@@ -11,7 +11,7 @@ import { Notes } from "../src/notes/notes.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
-import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
+import { schedulesToolName } from "../src/schedule/schedules-tool-names.ts";
 import { TurnTraces } from "../src/tracing/turn-trace.ts";
 import { fakeTelegram, fakeTool, resetFakes, scriptModel } from "./fakes.ts";
 import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
@@ -107,8 +107,9 @@ const nextYear = DateTime.getPartUtc(DateTime.nowUnsafe(), "year") + 1;
 
 const setReminder = (text: string) =>
   ({
-    callTool: setScheduleToolName,
+    callTool: schedulesToolName,
     input: {
+      op: "set",
       action: { _tag: "SendText", text },
       localDueTime: `${nextYear}-01-14T09:00`,
     },
@@ -204,7 +205,7 @@ describe("An Owner message Turn that reads an untrusted Note", () => {
 });
 
 describe("An Owner message Turn that reads only owner Notes", () => {
-  it("runs set_schedule as before, and the Trace records no change of the Trust Level", async () => {
+  it("sets a Schedule as before, and the Trace records no change of the Trust Level", async () => {
     const ownerId = await ownerInWarsaw(100_564);
     await keepNote(ownerId, {
       text: "Call Ana about the dinner",

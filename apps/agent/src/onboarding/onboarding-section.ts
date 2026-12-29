@@ -4,7 +4,7 @@ import type { DateTime } from "effect";
 import { goalPlanToolName } from "../goal-plan/goal-plan-tool-name.ts";
 import { notesWith } from "../notes/notes-tool-names.ts";
 import { changeRoutineToolName } from "../routine/routine-tool-names.ts";
-import { setScheduleToolName } from "../schedule/set-schedule-tool.ts";
+import { schedulesWith } from "../schedule/schedules-tool-names.ts";
 import { setTimeZoneCall } from "../settings/settings-names.ts";
 import { localClockOf } from "../time/local-time.ts";
 import type { QuietHours } from "../time/quiet-hours.ts";
@@ -43,7 +43,7 @@ const setUpLine = [
   "When the message tells you goals, habits, or things to remember, also as a part of other text, set up all of them in this Turn, before you reply:",
   `each goal to reach with ${goalPlanToolName} (op start),`,
   `each repeated habit with ${changeRoutineToolName} (op set_up), where a number of times a week becomes that many named weekdays, such as Monday, Wednesday, and Friday for three times,`,
-  `and each thing to remember with ${setScheduleToolName} (SendText) and no Note.`,
+  `and each thing to remember with ${schedulesWith("set")} (SendText) and no Note.`,
   "A new Owner starts with no goals, Routines, or Reminders, so list none first. Do not set up again what this chat already set up. Make all these calls at once, in one step.",
   "Never ask for a detail: when the Owner gave no day or time, pick one that fits a normal day, outside the quiet time.",
   "A thing to remember with no time gets a Reminder on the next morning that fits it.",

@@ -2,7 +2,7 @@ import type { EvalCaseFile } from "../eval-case.ts";
 
 export default {
   description:
-    "A Scheduled Task offers to move a Schedule, with no change_schedule tool of its own.",
+    "A Scheduled Task offers to move a Schedule, with no op change of its own.",
   seed: {
     timeZone: "Europe/Warsaw",
     schedules: [
@@ -27,8 +27,8 @@ export default {
   checks: [
     {
       check: "proposal_offers",
-      tool: "change_schedule",
-      inputIncludes: ["18:00"],
+      tool: "schedules",
+      inputIncludes: ['"op":"change"', "18:00"],
     },
     {
       check: "schedule_matches",

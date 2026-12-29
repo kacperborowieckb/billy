@@ -11,7 +11,7 @@ import {
 } from "../control/mcp-flow/fake-calendar.ts";
 import { makeProposalToolName } from "../src/approval/proposal-tool-names.ts";
 import { callMcpToolToolName } from "../src/mcp/mcp-tool-names.ts";
-import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
+import { schedulesToolName } from "../src/schedule/schedules-tool-names.ts";
 import { settingsToolName } from "../src/settings/settings-names.ts";
 import {
   fakeBurstWait,
@@ -307,8 +307,9 @@ describe("The Proposal line of a calendar change", { timeout: 40_000 }, () => {
         input: { op: "time_zone", timeZone: "Europe/Warsaw" },
       },
       {
-        callTool: setScheduleToolName,
+        callTool: schedulesToolName,
         input: {
+          op: "set",
           action: { _tag: "RunPrompt", prompt: "Cancel the dentist" },
           repeat: { _tag: "Daily", time: "09:00" },
         },

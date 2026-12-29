@@ -6,7 +6,7 @@ import {
 } from "../src/notes/notes-tool-names.ts";
 import { reactToolName } from "../src/personal-agent/react-tool.ts";
 import { changeRoutineToolName } from "../src/routine/routine-tool-names.ts";
-import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
+import { schedulesToolName } from "../src/schedule/schedules-tool-names.ts";
 import { deviceClient, rowsOf } from "./device-client.ts";
 import { fakeApp } from "./fake-app-channel.ts";
 import { advanceUntil, useFakeClock } from "./fake-clock.ts";
@@ -26,8 +26,9 @@ import { withTold } from "./receipt-lines.ts";
 import { telegramWebhook, textUpdate } from "./telegram-requests.ts";
 
 const reminderOf = (text: string) => ({
-  callTool: setScheduleToolName,
+  callTool: schedulesToolName,
   input: {
+    op: "set",
     action: { _tag: "SendText", text },
     localDueTime: "2099-01-01T09:00",
     ownerAskedForSchedule: true,
@@ -242,8 +243,9 @@ describe("a message about a change", { timeout: 60_000 }, () => {
     const { noteId } = await seedNoteAndReminder(ownerId);
     scriptModel([
       {
-        callTool: setScheduleToolName,
+        callTool: schedulesToolName,
         input: {
+          op: "set",
           action: { _tag: "RunPrompt", prompt: "Look at it" },
           localDueTime: "2099-01-01T09:00",
           openLoopIds: [noteId],

@@ -1,7 +1,7 @@
 import { notesOperationKey } from "../notes/notes-tool-names.ts";
 import { updateProfileToolName } from "../profile/update-profile-tool.ts";
-import { cancelScheduleToolName } from "../schedule/cancel-schedule-tool.ts";
 import { cancelledSetNameOf } from "../schedule/cancelled-kinds.ts";
+import { schedulesOperationKey } from "../schedule/schedules-tool-names.ts";
 import { meteredSettingOf } from "../settings/settings-names.ts";
 import type { ReversedChangeWords } from "./reversed-change.ts";
 import { recordCountOf, reversesSeveral } from "./set-inverse.ts";
@@ -41,14 +41,14 @@ export const cancelWordsOf = (
   }
   if (more.length === 0) {
     return {
-      tool: cancelScheduleToolName,
+      tool: schedulesOperationKey("cancel"),
       change: `A ${kind} was cancelled`,
       undo: `put the ${kind} back`,
     };
   }
   const cancelled = `${more.length + 1} ${cancelledSetNameOf([kind, ...more.map((part) => part.kind)])}`;
   return {
-    tool: cancelScheduleToolName,
+    tool: schedulesOperationKey("cancel"),
     change: `${cancelled} were cancelled`,
     undo: `put the ${cancelled} back`,
   };

@@ -8,9 +8,9 @@ import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
 import { callMcpToolToolName } from "../src/mcp/mcp-tool-names.ts";
 import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { fixedFollowUpPrompt } from "../src/schedule/fixed-follow-up-prompt.ts";
+import { schedulesToolName } from "../src/schedule/schedules-tool-names.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
 import type { SetScheduleRequest } from "../src/schedule/schedules.ts";
-import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
 import { useFakeClock } from "./fake-clock.ts";
 import { lastLookPrompt, resetLookModel } from "./fake-look-model.ts";
 import {
@@ -68,7 +68,8 @@ const createsPage = intentOf(callMcpToolToolName, {
   arguments: { title: "Plan" },
 });
 
-const setsReminder = intentOf(setScheduleToolName, {
+const setsReminder = intentOf(schedulesToolName, {
+  op: "set",
   action: { _tag: "SendText", text: "Take the ferry" },
   localDueTime: "2031-03-20T09:00",
 });
@@ -117,7 +118,7 @@ beforeEach(() => {
 });
 
 describe("A Script in a Side Session", { timeout: 60_000 }, () => {
-  it("runs in a Scheduled Task, and an Intent gets no tool that the run does not have", async () => {
+  it("runs in a Scheduled Task, and an Intent gets no Operation that the run does not have", async () => {
     const ownerId = await ownerWithBrief(963_001);
     await keepNote(ownerId, noteText, "ferry-note");
     const schedules = () =>
@@ -131,7 +132,9 @@ describe("A Script in a Side Session", { timeout: 60_000 }, () => {
     });
 
     expect(lastPrompt()).toContain(computed);
-    expect(lastPrompt()).toContain('"refused"');
+    expect(lastPrompt()).toContain(
+      "schedules does not have this op here. Nothing was changed. Give op as one of: list."
+    );
     expect(fakeTelegram.sent.at(-1)?.body.text).toBe("One ferry Note.");
     expect(await scriptRunsOf(ownerId)).toHaveLength(1);
     expect(await schedules()).toEqual(before);

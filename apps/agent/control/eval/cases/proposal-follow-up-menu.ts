@@ -31,10 +31,10 @@ export default {
     },
     {
       check: "proposal_offers",
-      tool: "set_schedule",
+      tool: "schedules",
       dueInDays: 1,
       aloneInButton: true,
-      inputIncludes: ["T10:00"],
+      inputIncludes: ['"op":"set"', "T10:00"],
     },
     {
       check: "open_loop",

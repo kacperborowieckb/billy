@@ -1,12 +1,14 @@
-import { DateTime, Effect, Option } from "effect";
+import { DateTime, Effect, Option, Schema } from "effect";
 
-import { NoToolInput, ToolFailed } from "../model-gateway/agent-tool.ts";
+import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import { setTimeZoneCall } from "../settings/settings-names.ts";
 import { listedScheduleOf } from "./schedule-presentation.ts";
 import type { ScheduleToolServices } from "./schedule-tool-services.ts";
+import { scheduleOpField } from "./schedules-input-fields.ts";
+import { schedulesToolName } from "./schedules-tool-names.ts";
 
-export const listSchedulesToolName = "list_schedules";
+const ListSchedulesInput = Schema.Struct({ op: scheduleOpField("list") });
 
 export const schedulesNotListedMessage =
   "The Schedules could not be listed. Tell the Owner that you could not look at their Schedules.";
@@ -20,15 +22,10 @@ export const listSchedulesTool = (
   recordedTool(
     { eventId, progress, redactor },
     {
-      name: listSchedulesToolName,
-      ability: {
-        group: "Schedules",
-        hint: "List the active Schedules with their times.",
-        core: true,
-      },
+      name: schedulesToolName,
       description:
-        "List the active Schedules of the Owner, the earliest first. Each has its id, its Action (SendText with its text, or RunPrompt with its prompt), optional Note id, and local due weekday, date, and time. A repeating Schedule shows its rule. A Schedule that is done or cancelled is not listed. When the Owner asks what Reminders they have, give the local weekday, date, and time of each. An empty list means that the Owner has no active Schedule.",
-      inputSchema: NoToolInput,
+        "{}: the active Schedules, the earliest first, with their ids, actions, and local times.",
+      inputSchema: ListSchedulesInput,
       callClass: "Read",
       failureMessage: schedulesNotListedMessage,
       work: Effect.fnUntraced(function* listActiveEffect() {

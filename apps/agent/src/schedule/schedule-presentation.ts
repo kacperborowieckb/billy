@@ -3,6 +3,7 @@ import { DateTime } from "effect";
 import { markUntrustedContent } from "../notes/note.ts";
 import { localTimeOf } from "../time/local-time.ts";
 import type { Schedule } from "./schedule.ts";
+import { schedulesWith } from "./schedules-tool-names.ts";
 
 export const scheduleOf = (
   schedule: Schedule,
@@ -48,4 +49,4 @@ export const noActiveScheduleReasonForOwner =
   "The Schedule is already done or cancelled";
 
 export const noActiveScheduleMessage = (...scheduleIds: readonly string[]) =>
-  `${noActiveScheduleStart}${scheduleIds.join(", ")}. It is unknown, or it is already done or cancelled. Nothing was changed. Tell the Owner this, and call list_schedules when you need the ids of the active Schedules.`;
+  `${noActiveScheduleStart}${scheduleIds.join(", ")}. It is unknown, or it is already done or cancelled. Nothing was changed. Tell the Owner this, and call ${schedulesWith("list")} when you need the ids of the active Schedules.`;

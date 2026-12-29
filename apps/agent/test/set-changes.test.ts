@@ -5,7 +5,7 @@ import { closeOnOwnInitiativeMessage } from "../src/notes/close-open-loop-tool.t
 import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { undoReceiptItemToolName } from "../src/receipt/undo-output.ts";
 import { partOfSetStaysMessage } from "../src/receipt/undo-put-back.ts";
-import { cancelScheduleToolName } from "../src/schedule/cancel-schedule-tool.ts";
+import { schedulesToolName } from "../src/schedule/schedules-tool-names.ts";
 import { undoesLast } from "./billy-page-change-flow.ts";
 import { fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
 import {
@@ -241,8 +241,12 @@ describe("the edges of a set", multiTurnTimeout, () => {
     const [first = "", second = ""] = await seeds(ownerId, seedReminder, 2);
     scriptModel([
       {
-        callTool: cancelScheduleToolName,
-        input: { scheduleId: first, scheduleIds: [first, second, second] },
+        callTool: schedulesToolName,
+        input: {
+          op: "cancel",
+          scheduleId: first,
+          scheduleIds: [first, second, second],
+        },
       },
       { say: "I cancelled 2 reminders." },
     ]);
@@ -260,7 +264,10 @@ describe("the edges of a set", multiTurnTimeout, () => {
     const ids = await seeds(ownerId, seedReminder, 3);
     const [passed = "", ...others] = ids;
     scriptModel([
-      { callTool: cancelScheduleToolName, input: { scheduleIds: ids } },
+      {
+        callTool: schedulesToolName,
+        input: { op: "cancel", scheduleIds: ids },
+      },
       { say: "I cancelled 3 reminders." },
     ]);
     await say(userId, "cancel all reminders", fakeTelegram.sent.length);

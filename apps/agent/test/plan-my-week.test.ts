@@ -15,7 +15,7 @@ import { callMcpToolToolName } from "../src/mcp/mcp-tool-names.ts";
 import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { Notes } from "../src/notes/notes.ts";
 import { routinesToolName } from "../src/routine/routine-tool-names.ts";
-import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
+import { schedulesToolName } from "../src/schedule/schedules-tool-names.ts";
 import {
   fakeMcpServer,
   fakeModel,
@@ -116,8 +116,8 @@ const reminderAction = ({
   readonly text: string;
   readonly localDueTime: string;
 }) => ({
-  tool: setScheduleToolName,
-  input: { action: { _tag: "SendText", text }, localDueTime },
+  tool: schedulesToolName,
+  input: { op: "set", action: { _tag: "SendText", text }, localDueTime },
 });
 
 const plannedDueTimes = () => ({
@@ -210,8 +210,9 @@ const weeklyRule = {
 const runWeeklyTask: StartPlan = async (userId, ownerId, steps) => {
   scriptModel([
     {
-      callTool: setScheduleToolName,
+      callTool: schedulesToolName,
       input: {
+        op: "set",
         action: { _tag: "RunPrompt", prompt: request },
         repeat: weeklyRule,
         ownerAskedForSchedule: true,

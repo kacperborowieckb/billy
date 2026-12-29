@@ -17,10 +17,9 @@ import type { Inbox } from "../src/personal-agent/inbox.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { TurnProgress } from "../src/personal-agent/turn-progress.ts";
 import { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
-import { changeScheduleToolName } from "../src/schedule/change-schedule-tool.ts";
+import { schedulesToolName } from "../src/schedule/schedules-tool-names.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
 import type { SetScheduleRequest } from "../src/schedule/schedules.ts";
-import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
 import { localTimeOf } from "../src/time/local-time.ts";
 import { redactedMark } from "../src/tracing/redactor.ts";
 import { TurnTraces } from "../src/tracing/turn-trace.ts";
@@ -206,16 +205,18 @@ describe("the tools of a Scheduled Task Turn", () => {
     expect(names).not.toContain("react");
   });
 
-  it("creates no Schedule when the model asks for set_schedule", async () => {
+  it("creates no Schedule when the model asks for schedules with op set", async () => {
     const ownerId = await ownerInWarsaw(100_451);
     await seedScheduledTask(ownerId);
     scriptModel([
       {
-        callTool: setScheduleToolName,
+        callTool: schedulesToolName,
         input: {
+          op: "set",
           action: { _tag: "RunPrompt", prompt: "Again" },
           localDueTime: "2099-01-01T09:00",
         },
+        refusedInput: true,
       },
       { say: "Done" },
     ]);
@@ -1003,8 +1004,9 @@ describe("the limit of active Scheduled Tasks", () => {
     await seedActiveScheduledTasks(ownerId, maxActiveScheduledTasks);
     scriptModel([
       {
-        callTool: setScheduleToolName,
+        callTool: schedulesToolName,
         input: {
+          op: "set",
           action: { _tag: "RunPrompt", prompt },
           localDueTime: "2099-01-01T09:00",
         },
@@ -1032,8 +1034,9 @@ describe("the limit of active Scheduled Tasks", () => {
     await seedActiveScheduledTasks(ownerId, maxActiveScheduledTasks);
     scriptModel([
       {
-        callTool: setScheduleToolName,
+        callTool: schedulesToolName,
         input: {
+          op: "set",
           action: { _tag: "SendText", text: "Call mom" },
           localDueTime: "2099-01-01T09:00",
         },
@@ -1069,8 +1072,9 @@ describe("the limit of active Scheduled Tasks", () => {
     );
     scriptModel([
       {
-        callTool: changeScheduleToolName,
+        callTool: schedulesToolName,
         input: {
+          op: "change",
           scheduleId: reminder.scheduleId,
           action: { _tag: "RunPrompt", prompt },
         },

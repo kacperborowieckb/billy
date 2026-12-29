@@ -6,7 +6,7 @@ import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { undoReceiptItemToolName } from "../src/receipt/undo-output.ts";
 import { changedSinceMessage } from "../src/receipt/undo-receipt-item-tool.ts";
-import { cancelScheduleToolName } from "../src/schedule/cancel-schedule-tool.ts";
+import { schedulesToolName } from "../src/schedule/schedules-tool-names.ts";
 import { advanceUntil, useFakeClock } from "./fake-clock.ts";
 import {
   fakeBurstWait,
@@ -97,8 +97,8 @@ const closeOf = (noteId: string) => ({
 });
 
 const cancelOf = (scheduleId: string) => ({
-  tool: cancelScheduleToolName,
-  input: { scheduleId },
+  tool: schedulesToolName,
+  input: { op: "cancel", scheduleId },
 });
 
 const undoOf = (itemId: string) => ({

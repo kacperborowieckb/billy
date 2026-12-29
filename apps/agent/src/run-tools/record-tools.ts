@@ -10,59 +10,8 @@ import {
   routinesToolName,
 } from "../routine/routine-tool-names.ts";
 import { routinesTool } from "../routine/routines-tool.ts";
-import {
-  cancelScheduleTool,
-  cancelScheduleToolName,
-} from "../schedule/cancel-schedule-tool.ts";
-import {
-  changeScheduleTool,
-  changeScheduleToolName,
-} from "../schedule/change-schedule-tool.ts";
-import {
-  listSchedulesTool,
-  listSchedulesToolName,
-} from "../schedule/list-schedules-tool.ts";
-import {
-  setScheduleTool,
-  setScheduleToolName,
-} from "../schedule/set-schedule-tool.ts";
-import { routineServicesOf, scheduleServicesOf } from "./run-services.ts";
+import { routineServicesOf } from "./run-services.ts";
 import type { ToolDeclaration } from "./tool-declaration.ts";
-
-export const scheduleTools: readonly ToolDeclaration[] = [
-  {
-    name: setScheduleToolName,
-    facts: { reads: [], changes: ["new Schedules"] },
-    offerable: true,
-    make: (run) => setScheduleTool(scheduleServicesOf(run), run.eventId),
-  },
-  {
-    name: listSchedulesToolName,
-    facts: { reads: ["Schedules"], changes: [] },
-    offerable: true,
-    make: (run) => listSchedulesTool(scheduleServicesOf(run), run.eventId),
-  },
-  {
-    name: changeScheduleToolName,
-    facts: {
-      reads: ["Schedules"],
-      changes: ["kept Schedules"],
-      needsOwner: "in the chat",
-    },
-    offerable: true,
-    make: (run) => changeScheduleTool(scheduleServicesOf(run), run.eventId),
-  },
-  {
-    name: cancelScheduleToolName,
-    facts: {
-      reads: ["Schedules"],
-      changes: ["kept Schedules"],
-      needsOwner: "in the chat",
-    },
-    offerable: true,
-    make: (run) => cancelScheduleTool(scheduleServicesOf(run), run.eventId),
-  },
-];
 
 export const routineTools: readonly ToolDeclaration[] = [
   {

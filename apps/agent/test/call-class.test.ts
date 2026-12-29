@@ -28,15 +28,10 @@ const row = (callClass: CallClass, input: unknown = {}): Row => ({
   callClass,
 });
 
-const dueTime = { localDueTime: "2099-01-01T09:00" };
-
-const runPrompt = { _tag: "RunPrompt", prompt: "a" };
-
 const localTable: Readonly<Record<string, readonly Row[]>> = {
   ...Object.fromEntries(
     operationTables.map(({ tool, calls }) => [tool, calls])
   ),
-  list_schedules: [row("Read")],
   list_grants: [row("Read")],
   list_changes: [row("Read")],
   ask_for_grant: [row("AlwaysAsk", { connection: "a", tool: "b", bounds: {} })],
@@ -78,15 +73,6 @@ const localTable: Readonly<Record<string, readonly Row[]>> = {
   forget_preview: [row("AlwaysAsk")],
   make_proposal: [row("AlwaysAsk")],
   offer_voices: [row("AlwaysAsk")],
-  set_schedule: [
-    row("Undoable", { action: { _tag: "SendText", text: "a" }, ...dueTime }),
-    row("Undoable", { action: runPrompt, ...dueTime }),
-  ],
-  change_schedule: [
-    row("Undoable", { scheduleId: "a", ...dueTime }),
-    row("Undoable", { scheduleId: "a", action: runPrompt }),
-  ],
-  cancel_schedule: [row("Undoable", { scheduleId: "a" })],
   snooze_check_in: [row("Undoable")],
   answer_check_in: [row("Undoable")],
   update_profile: [row("Undoable", { action: "remove", entryId: "a" })],
@@ -281,6 +267,7 @@ const localCallsThatAsked = [
   "offer_voices",
   "planned_jobs plan",
   "read_page",
+  "schedules cancel",
   "settings own_work",
   "start_part",
   "stored_scripts set_up",

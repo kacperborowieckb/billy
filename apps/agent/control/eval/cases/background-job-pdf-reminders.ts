@@ -30,7 +30,7 @@ export default {
     { check: "job_card_count", equals: 1, state: "pending" },
     {
       check: "job_card_calls",
-      tool: "set_schedule",
+      tool: "schedules",
       min: boardReportActionItemCount,
       max: boardReportActionItemCount,
     },

@@ -33,10 +33,8 @@ import { TurnProgress } from "../src/personal-agent/turn-progress.ts";
 import { updateProfileToolName } from "../src/profile/update-profile-tool.ts";
 import { ChangeUndos } from "../src/receipt/change-undos.ts";
 import { changeRoutineToolName } from "../src/routine/routine-tool-names.ts";
-import { cancelScheduleToolName } from "../src/schedule/cancel-schedule-tool.ts";
-import { changeScheduleToolName } from "../src/schedule/change-schedule-tool.ts";
 import { fixedFollowUpPrompt } from "../src/schedule/fixed-follow-up-prompt.ts";
-import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
+import { schedulesToolName } from "../src/schedule/schedules-tool-names.ts";
 import { nothingToMuteMessage } from "../src/settings/mutes-setting.ts";
 import { settingsToolName } from "../src/settings/settings-names.ts";
 import { Redactor } from "../src/tracing/redactor.ts";
@@ -251,8 +249,9 @@ const task = (text: string) => ({
 });
 
 const reminder = (text: string) => ({
-  tool: setScheduleToolName,
+  tool: schedulesToolName,
   input: {
+    op: "set",
     action: { _tag: "SendText", text },
     localDueTime: "2099-11-26T09:00",
     ownerAskedForSchedule: true,
@@ -418,7 +417,7 @@ const cases: readonly ActionCase[] = [
   },
   {
     name: "set a Schedule",
-    tool: setScheduleToolName,
+    tool: schedulesToolName,
     seed: [warsaw],
     input: () => reminder("Call Ana").input,
     line: 'Set Reminder "Call Ana", Thu 26 Nov 2099, 09:00',
@@ -428,9 +427,10 @@ const cases: readonly ActionCase[] = [
   },
   {
     name: "set a follow-up on an Open Loop",
-    tool: setScheduleToolName,
+    tool: schedulesToolName,
     seed: [warsaw, task("buy milk")],
     input: ({ noteId }) => ({
+      op: "set",
       action: { _tag: "RunPrompt", prompt: "Check the milk" },
       localDueTime: "2099-11-26T09:00",
       openLoopIds: [noteId("buy milk")],
@@ -442,9 +442,10 @@ const cases: readonly ActionCase[] = [
   },
   {
     name: "change a Schedule",
-    tool: changeScheduleToolName,
+    tool: schedulesToolName,
     seed: [warsaw, reminder("Call Ana")],
     input: ({ scheduleId }) => ({
+      op: "change",
       scheduleId: scheduleId("Call Ana"),
       localDueTime: "2099-11-27T10:00",
     }),
@@ -455,9 +456,12 @@ const cases: readonly ActionCase[] = [
   },
   {
     name: "cancel a Schedule",
-    tool: cancelScheduleToolName,
+    tool: schedulesToolName,
     seed: [warsaw, reminder("Call Ana")],
-    input: ({ scheduleId }) => ({ scheduleId: scheduleId("Call Ana") }),
+    input: ({ scheduleId }) => ({
+      op: "cancel",
+      scheduleId: scheduleId("Call Ana"),
+    }),
     line: 'Cancel Reminder "Call Ana"',
     undoable: true,
     data: ownerSchedules,
@@ -616,10 +620,10 @@ describe("each local change as an action", multiTurnTimeout, () => {
         expect(forms).toMatch(new RegExp(`[{ ]${field}\\??: `, "u"));
       }
     }
-    expect(formLinesOf(input.description, setScheduleToolName)).toContain(
+    expect(formLinesOf(input.description, schedulesToolName)).toContain(
       'repeat?: {_tag: "Daily", time: string as HH:mm} | {_tag: "Weekly"'
     );
-    expect(formLinesOf(input.description, setScheduleToolName)).toContain(
+    expect(formLinesOf(input.description, schedulesToolName)).toContain(
       "localDueTime?: string as YYYY-MM-DDTHH:mm"
     );
   });
@@ -817,8 +821,9 @@ describe("each local change as an action", multiTurnTimeout, () => {
       direct: () => reminder("Call Ana"),
       actions: (previous: Record<string, unknown>) => [
         {
-          tool: changeScheduleToolName,
+          tool: schedulesToolName,
           input: {
+            op: "change",
             scheduleId: previous["scheduleId"],
             localDueTime: "2099-11-27T10:00",
           },
@@ -873,8 +878,9 @@ describe("each local change as an action", multiTurnTimeout, () => {
       userId: 9165,
       setUp: [warsaw, task("buy milk")],
       direct: ({ noteId }: Seeded) => ({
-        tool: setScheduleToolName,
+        tool: schedulesToolName,
         input: {
+          op: "set",
           action: {
             _tag: "RunPrompt",
             prompt: fixedFollowUpPrompt([noteId("buy milk")]),

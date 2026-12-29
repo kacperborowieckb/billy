@@ -17,7 +17,7 @@ The current rules for what Billy may do without a tap of the Owner. Code marks w
 - The model never sets or sees the class. The Trace and the Trace skeleton record it for each tool call (`callClass`).
 - Local tools:
   - A [joined tool](background-jobs.md#joined-tools) declares a class for each Operation.
-  - `Read`: `notes` (op `search`, `linked`, and `open_loops`), `list_schedules`, `routines`, `stay_silent`, `react`, `withdraw_proposal`, `search_web`, `read_page`, `run_browser_task`, `start_part` with a text that may start, `find_mcp_tools`, `list_changes`, `connect_phone`, `show_devices`, `end_onboarding`, `complete_form_details` (it keeps a detail only as the Profile holds it, and the Form Card shows it), and `billy_pages`. A call of `billy_pages` stores a page that only shows records: it changes no record, reaches nobody but the Owner, and cannot act, and the page keeps the Trust Level of its run and values. Its op `copy` makes a File that only the Owner gets ([Billy Pages](billy-pages.md#make-a-page)). Its input function raises the ops `change` and `delete` to `Undoable` ([Change a page](billy-pages.md#change-a-page)).
+  - `Read`: `notes` (op `search`, `linked`, and `open_loops`), `schedules` op `list`, `routines`, `stay_silent`, `react`, `withdraw_proposal`, `search_web`, `read_page`, `run_browser_task`, `start_part` with a text that may start, `find_mcp_tools`, `list_changes`, `connect_phone`, `show_devices`, `end_onboarding`, `complete_form_details` (it keeps a detail only as the Profile holds it, and the Form Card shows it), and `billy_pages`. A call of `billy_pages` stores a page that only shows records: it changes no record, reaches nobody but the Owner, and cannot act, and the page keeps the Trust Level of its run and values. Its op `copy` makes a File that only the Owner gets ([Billy Pages](billy-pages.md#make-a-page)). Its input function raises the ops `change` and `delete` to `Undoable` ([Change a page](billy-pages.md#change-a-page)).
   - `settings` declares `Read`. Its input function raises each call that gives a value to change to `Undoable`: each call of the ops `time_zone` and `identity_preset`, a call of `quiet_hours` or `message_budget` with a value, the actions `mute` and `undo` of `mutes`, a call of `own_work` with a value, and a call of `brief` with a change.
   - `AlwaysAsk`: `offer_form` ([Browser](browser.md#the-form-card-and-the-send)), a `start_part` call whose text needs a tap ([Background Jobs](background-jobs.md#parts)), `make_proposal`, `forget_preview`, `forget_execute`, `connect_mcp_server`, and `disconnect_mcp_connection`.
   - `Lasting`: `undo_receipt_item` and `stop_background_job`.
@@ -219,8 +219,8 @@ The **Outbox** gives the Owner 20 s to stop a call that a Grant covers (spec [#6
 ### What a tool declares next to the class
 
 - The Owner Summary of a call gets the Trust Level of the run, so a tool can show more to the Owner when the call came from outside text.
-- Each tool declares, for an input, whether the call stores a Standing Instruction, and which texts it stores (`storesStandingInstruction`). The default is no. The model cannot set it. `update_profile` and `learn_style` declare it for each call. `contact_details` declares the value of a `set`, so the same check holds for it, although a Contact Detail is not an instruction. `set_schedule` and `change_schedule` declare it for a call with a `RunPrompt` Action.
-- The **undoable calls**: `notes` (op `add`, `change`, and `close_loop`), `set_schedule`, `change_schedule`, `cancel_schedule`, `update_profile`, `contact_details` (`set` and `delete`), `settings` (each change of a setting; a change of Quiet Hours needs a start and an end), `goal_plan` (each op but `list`), and `change_routine` with `set_up` or `log`. `make_proposal` reads the same declaration for its quick actions ([proposals.md](proposals.md)).
+- Each tool declares, for an input, whether the call stores a Standing Instruction, and which texts it stores (`storesStandingInstruction`). The default is no. The model cannot set it. `update_profile` and `learn_style` declare it for each call. `contact_details` declares the value of a `set`, so the same check holds for it, although a Contact Detail is not an instruction. `schedules` (op `set` and `change`) declares it for a call with a `RunPrompt` Action.
+- The **undoable calls**: `notes` (op `add`, `change`, and `close_loop`), `schedules` (op `set`, `change`, and `cancel`), `update_profile`, `contact_details` (`set` and `delete`), `settings` (each change of a setting; a change of Quiet Hours needs a start and an end), `goal_plan` (each op but `list`), and `change_routine` with `set_up` or `log`. `make_proposal` reads the same declaration for its quick actions ([proposals.md](proposals.md)).
 - A call with an input that the tool cannot read is not undoable.
 - `goal_plan` stores no Standing Instruction, because a [Goal Plan](goals.md) is data. The tool itself refuses a start or a change in a Turn with no Owner words and no tap of the Owner.
 - The other ops of `change_routine` also store an inverse ([receipts-and-undo.md](receipts-and-undo.md)). They are not in this list, because they need the Owner words or a tap.
@@ -232,7 +232,7 @@ The **Outbox** gives the Owner 20 s to stop a call that a Grant covers (spec [#6
 - A Side Session, the reply after a tap, and a Burst with a forward have no Owner words, so such a call is refused there.
 - The match is the text match of Routines: the whole stored text stands in the Owner words, with no regard to case, and begins and ends at a word border.
 - The texts: the `text` of an `update_profile` add and the prompt of a `RunPrompt` Action. A removal from the Profile and `learn_style` store no text of the model, so this rule does not refuse them. A follow-up stores a prompt of code and has its own rules.
-- The fixed reason (denial code `outside_instruction`) tells the model to call again with exactly the words of the Owner when the message holds them, and otherwise to ask the Owner to send the words. The system text asks for the exact words of a fact. The descriptions of `set_schedule` and `change_schedule` ask for the exact words of a prompt.
+- The fixed reason (denial code `outside_instruction`) tells the model to call again with exactly the words of the Owner when the message holds them, and otherwise to ask the Owner to send the words. The system text asks for the exact words of a fact. The descriptions of `schedules` (op `set` and `change`) ask for the exact words of a prompt.
 - A Proposal with the Trust Level `untrusted` follows the same rule: code removes each Choice with such an action ([proposals.md](proposals.md)).
 
 ### Value source
@@ -332,7 +332,7 @@ A tool can say that a call changes several records at once (`changesSeveralRecor
 | --- | --- |
 | `billy_pages` with `delete` | [Pages](billy-pages.md#change-a-page) in `pageIds` |
 | `work_log` with `delete` | [Work Log](work-log.md#in-the-chat) entries in `entryIds` |
-| `cancel_schedule` | Reminders and Scheduled Tasks in `scheduleIds` |
+| `schedules` op `cancel` | Reminders and Scheduled Tasks in `scheduleIds` |
 | `notes` op `close_loop` | Notes with an open Open Loop in `noteIds`, all with the same reason |
 | `update_profile` with `remove` | Profile facts in `entryIds` |
 
@@ -476,7 +476,7 @@ The stored form of an `untrusted` Turn holds tool calls as pairs with Stubs ([co
 - Each other result is a Stub: a result with Untrusted Content, a large result, a failed call, a call with no result, and a call that waits for an Approval or an answer of the Owner. A failure text and an Approval text can repeat words that the model wrote from outside text.
 - The rule depends on the marker. A tool that returns outside text must mark it.
 - A tool whose result holds outside text but must not raise the Trust Level keeps its results as Stubs, with no marker. `settings` with op `mutes` is the one such tool: its result holds Open Loop kind labels, and a marker would make the undo of a kind mute need a tap. `src/personal-agent/tool-call-stubs.ts` names these tools. The commit of a recovered Turn has no tool objects, so the stored form reads the names.
-- `list_schedules` marks the prompt of a Schedule with the Prompt Origin `model_text`.
+- `schedules` op `list` marks the prompt of a Schedule with the Prompt Origin `model_text`.
 
 ## Pending Approvals
 

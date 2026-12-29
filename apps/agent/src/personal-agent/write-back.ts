@@ -18,7 +18,7 @@ import type { Receipt } from "../receipt/receipt.ts";
 import { callKeyOf, callNameOf } from "../run-tools/call-names.ts";
 import { everyBriefScheduleIdOf } from "../schedule/brief.ts";
 import type { Schedule } from "../schedule/schedule.ts";
-import { setScheduleToolName } from "../schedule/set-schedule-tool.ts";
+import { schedulesOperationKey } from "../schedule/schedules-tool-names.ts";
 import { localTimeOf } from "../time/local-time.ts";
 import { ownerTimeZone } from "../time/owner-current-time.ts";
 import type { ScheduleFiredEvent } from "./inbox.ts";
@@ -150,7 +150,7 @@ const closeOpenLoopChangeText = (output: ToolOutput) => {
 
 const changeTextOf = (call: ToolCallPart, output: ToolOutput) => {
   switch (callKeyOf(call)) {
-    case setScheduleToolName: {
+    case schedulesOperationKey("set"): {
       return setScheduleChangeText(output);
     }
     case notesOperationKey("close_loop"): {

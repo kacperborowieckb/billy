@@ -821,7 +821,7 @@ Code writes a point one time. So readers sum `_sample_interval` and do not count
 ### Undo points
 
 - An `undo` data point is written for each `undone` item of a Receipt, with its `receipt_item` point, after the send of its message (decision [0071](../decisions/archive/0071-receipts.md)).
-- It has the layout of the `receipt_item` points: `index1` is the Owner Id, `blob1` is `undo`, `blob2` is `undone`, `blob3` and `blob7` are empty, `blob4` is the tool of the change that was put back (`set_schedule`, `notes.close_loop`, `settings.<op>` such as `settings.quiet_hours`, `learn_style`, `change_schedule`, or `update_profile`; a point from before #985 has the name of the old tool), `blob5` is the Event id of the undo run, and `blob6` is empty.
+- It has the layout of the `receipt_item` points: `index1` is the Owner Id, `blob1` is `undo`, `blob2` is `undone`, `blob3` and `blob7` are empty, `blob4` is the tool of the change that was put back (`schedules.set`, `notes.close_loop`, `settings.<op>` such as `settings.quiet_hours`, `learn_style`, `schedules.change`, or `update_profile`; a point from before #985 has the name of the old tool), `blob5` is the Event id of the undo run, and `blob6` is empty.
 - A reset between the send and the write loses the point.
 - Readers sum `_sample_interval`.
 - `pnpm control doctor` shows the undos for each Owner and week.
@@ -1325,7 +1325,7 @@ What the tests prove now:
   - The wish of the Owner is in the prompt of the next Briefs until they take it back. Code refuses a wish that the Owner did not write.
 - Goal news with no Brief (`test/goal-news-without-brief.test.ts`): a Quiet Look sends the Goal Help that waits once with its buttons, a new plan line of the night, and a goal question. It waits in Quiet Hours, over the send Budget, and for a muted goal. "Less of this" mutes the goal. With the Brief on, the help waits for it.
 - No real-model Eval proves that the model changes the Brief when the Owner asks for a morning summary.
-- When the Brief fires, the scripted model gets a proactive Turn whose Turn Context Block says that the Owner is not present and lists the open Open Loops, with exactly `notes` (op `search`, `linked`, and `open_loops`), `notes` op `close_loop`, `list_schedules`, `set_schedule`, `search_web`, `find_mcp_tools`, `call_mcp_tool`, and `make_proposal`, and one message goes to the Owner Channel Conversation with no message to reply to.
+- When the Brief fires, the scripted model gets a proactive Turn whose Turn Context Block says that the Owner is not present and lists the open Open Loops, with exactly `notes` (op `search`, `linked`, and `open_loops`), `notes` op `close_loop`, `schedules` (op `list` and `set`), `search_web`, `find_mcp_tools`, `call_mcp_tool`, and `make_proposal`, and one message goes to the Owner Channel Conversation with no message to reply to.
 - The test checks that the instructions ask the Brief to point out the events of today that overlap.
 - The test reads the `proactive_messages` row (sent message id, Open Loop ids, no Outcome), the `proactive_message_sent` Trace, the Usage under the Model Task `proactive`, the `proactive_message` metric with the Event id in `blob5`, and the move of the Brief to the next day.
 - An alarm that runs twice gives one send.
@@ -1378,7 +1378,7 @@ What the tests prove now:
   - A mute by kind applies to every Open Loop of that kind.
   - A follow-up for a muted Open Loop makes no model call and sends nothing, writes one `ProactiveMessageFolded` entry also when it runs twice, and the next Brief still names the Open Loop.
   - A follow-up for an unmuted Open Loop is sent.
-  - `set_schedule` refuses a follow-up for a muted Open Loop and stores nothing.
+  - `schedules` op `set` refuses a follow-up for a muted Open Loop and stores nothing.
   - `undo` removes the preference and the next follow-up is sent.
   - An Owner message Turn offers the tool, also for an untrusted Event, where the gate decides each call (see Approval requests below)
   - A proactive Turn does not offer the tool.
@@ -1448,7 +1448,7 @@ What the tests prove now:
   - `test/trace-skeleton.test.ts` and `control/trace.test.ts`: each load by name, group, keyword, or no match, with no word of the request.
   - Control proof: `pnpm control request --message "load tools: settings then quiet hours: 22:30-08:15" --model-request --traces`. The fake gateway refuses a bad reference with HTTP 400, as the provider does.
   - No test shows that a real model loads the right tool. The `ability-*` Eval Cases measure that.
-  - The model can call a Deferred tool with no load, from the system text alone. The undo line names each input of `undo_receipt_item`. The Forget rule names each input of `forget_preview`, and the required input `op` of `triggers`. The test compares the lines of these tools with their schemas: `update_profile`, `files` op `read`, `read_page`, `undo_receipt_item`, `cancel_schedule`, and `withdraw_proposal`. `test/capabilities.test.ts` checks the input name in the line of `connect_mcp_server`. Each line of `settings` names its op and the inputs of a change.
+  - The model can call a Deferred tool with no load, from the system text alone. The undo line names each input of `undo_receipt_item`. The Forget rule names each input of `forget_preview`, and the required input `op` of `triggers`. The test compares the lines of these tools with their schemas: `update_profile`, `files` op `read`, `read_page`, `undo_receipt_item`, and `withdraw_proposal`. `test/capabilities.test.ts` checks the input name in the line of `connect_mcp_server`. Each line of `settings` names its op and the inputs of a change.
 - Joined tools ([decision 0177](../decisions/0177-one-tool-for-each-object-with-operations.md)):
   - `test/operations.test.ts` reads one table for each joined tool from `test/operations`. For each kind of run it compares the Operations with the table. For each Operation, in an `owner` and an `untrusted` run, it compares the call class, the Owner tap, and the gate decision. It fails for an Operation with no row, for a text with a name of an old tool, and for a line that does not name exactly the fields of its Operation. It also calls each tool in each run with each absent Operation and with a field of another Operation, and expects the refusal that names what is possible. `test/unit/trust-of-joined-reads.test.ts` has a row for each Operation of `files` and `work_log`, with the private marks, the sources, and the Found URLs of its old tool.
   - `test/joined-tool.test.ts` has a joined tool that exists only in the test. It checks the text, the flat input, the refusal of a wrong field and of an absent Operation, and the Map.
@@ -1483,11 +1483,11 @@ What the tests prove now:
 - Approve runs the stored `create_page` call once on the fake MCP server, a second press runs nothing, and the reply Turn answers in the main conversation: its request has an earlier message of the main chat and the result of the call, and its Trace records a Trust Level change only when the stored level is `owner`.
 - A Server Question of that approved call keeps the `SideSessionRun` origin, and after the answer code sends the call again.
 - Reminders (`test/schedules.test.ts`, decision [0013](../decisions/archive/0013-schedules-and-time.md)):
-  - with the time zone `Europe/Warsaw`, a scripted `set_schedule` call with the action `SendText` stores one active Schedule at the right UTC instant (09:00 in January is 08:00Z), sets `set_by` to `owner`, appends a `ScheduleSet` Journal Entry, and returns the local weekday, date, and time.
+  - with the time zone `Europe/Warsaw`, a scripted `schedules` op `set` call with the action `SendText` stores one active Schedule at the right UTC instant (09:00 in January is 08:00Z), sets `set_by` to `owner`, appends a `ScheduleSet` Journal Entry, and returns the local weekday, date, and time.
   - A message that keeps a Note and sets a Reminder gives one Note and one Schedule with that Note id.
-  - A `set_schedule` call, then a failed model call, then the same call again creates one Schedule and one `ScheduleSet` entry.
+  - A `schedules` op `set` call, then a failed model call, then the same call again creates one Schedule and one `ScheduleSet` entry.
   - With no time zone, a past due time, or a date that does not exist (February 30), the tool fails with a message for the model and writes no Schedule.
-  - A forwarded (untrusted) message gets the `set_schedule` tool too, and the gate decides each call (see Approval requests below).
+  - A forwarded (untrusted) message gets `schedules` op `set` too, and the gate decides each call (see Approval requests below).
   - The SDK alarm (callback `fireDueSchedules`) is armed at the earliest due instant after a set and after a fire, and none is left when no active Schedule is waiting.
   - When the alarm runs, the Inbox gets a `ScheduleFired` Event, and the Turn sends the saved text to the Owner Channel Conversation with no model call (the fake model has no call), marks the Schedule `done`, writes `ScheduleFired`, `ReplyPlanned`, `SendStarted`, `ReplySent`, and `ScheduleCompleted` Journal Entries, and one Trace with the result `reminder_delivered` and no model fields.
   - Highest risk, exactly once: an alarm that runs twice, also at the same time, gives one `sendMessage`
@@ -1503,11 +1503,11 @@ What the tests prove now:
   - `test/unit/lateness.test.ts` moves the handling time and proves the boundary: exactly the grace period is on time, one millisecond more is late.
   - Known limits: a reset after `SendStarted` and before Telegram confirms follows the existing rule for replies (no second send, the Event fails, the Owner may get no Reminder; a test checks one message and no second send, and decision 0013 records the exception)
   - a failed delivery is not retried (the Inbox key is the Schedule id and the due instant), and the Schedule is completed after it (decision 0018). A reset after `SendStarted` completes the Schedule on the next Turn, and so does a reset after the failure is recorded. A repeating Reminder is covered in its own entry.
-- Scheduled Tasks (`test/scheduled-tasks.test.ts`, decision [0015](../decisions/archive/0015-scheduled-task-turn.md)): a scripted `set_schedule` call with the `RunPrompt` Action stores a `run_prompt` Schedule.
+- Scheduled Tasks (`test/scheduled-tasks.test.ts`, decision [0015](../decisions/archive/0015-scheduled-task-turn.md)): a scripted `schedules` op `set` call with the `RunPrompt` Action stores a `run_prompt` Schedule.
 - A due one-time Scheduled Task sends one message with no reply target and becomes `done`.
 - A Daily one stays `active` with a later due instant.
-- The Model Gateway gets exactly `notes` (op `search`, `linked`, and `open_loops`), `list_schedules`, `search_web`, `find_mcp_tools`, `call_mcp_tool`, and `make_proposal`.
-- A scripted `set_schedule` call in that Turn creates no Schedule.
+- The Model Gateway gets exactly `notes` (op `search`, `linked`, and `open_loops`), `schedules` op `list`, `search_web`, `find_mcp_tools`, `call_mcp_tool`, and `make_proposal`.
+- A scripted `schedules` op `set` call in that Turn creates no Schedule.
 - The next reply Turn has the prompt and the result in its messages.
 - The Turn Context Block of the Turn names the creation time of the Schedule.
 - The Trace has the task `scheduled_task` and the Schedule id.
@@ -1534,9 +1534,9 @@ What the tests prove now:
 - With `TestClock` and the time zone `Europe/Warsaw`, the Budget stays spent until 23:00Z in winter, and then it resets.
 - Midnight UTC does not reset it.
 - The start of a local day follows daylight saving time.
-- `set_schedule` refuses a `RunPrompt` Schedule at `maxActiveScheduledTasks`, with a message for the model, and writes no Schedule.
+- `schedules` op `set` refuses a `RunPrompt` Schedule at `maxActiveScheduledTasks`, with a message for the model, and writes no Schedule.
 - It accepts a `SendText` Schedule at the limit, and a `RunPrompt` Schedule below it.
-- `change_schedule` refuses to change a Reminder into a Scheduled Task at the limit.
+- `schedules` op `change` refuses to change a Reminder into a Scheduled Task at the limit.
 - A reset after `ScheduledTaskSkipped` and before the send sends the skip message once, moves the Schedule on, and writes the missing Trace and metric.
 - A reset between the metric write and the Trace write gives two skip data points with the same Event id.
 - Each metric kind carries its Event id in `blob5`.
@@ -1546,22 +1546,22 @@ What the tests prove now:
 - `EXPLAIN QUERY PLAN` of the Budget query shows the index `model_usage_budget` and no scan.
 - Known limit: the Budget is checked before the first model step only, so one Turn may pass it.
 - Schedule controls (`test/schedule-controls.test.ts`, decisions [0013](../decisions/archive/0013-schedules-and-time.md) and [0014](../decisions/archive/0014-schedule-actions.md)):
-  - `list_schedules` gives the active Schedules earliest first, in the local time of the Owner.
+  - `schedules` op `list` gives the active Schedules earliest first, in the local time of the Owner.
   - Each has its Action: `SendText` and its text, or `RunPrompt` and its prompt.
   - A done or cancelled Schedule is not listed.
-  - `change_schedule` with a new local due time moves the Schedule to the right UTC instant, keeps the text, writes a `ScheduleChanged` Journal Entry, and moves the SDK alarm to the earliest due instant
-  - with a new text it keeps the due time. A Reminder that is changed to a later instant does not fire at the old instant, and one that is changed to a due instant fires at that instant with one `sendMessage`. `cancel_schedule` sets the state to `cancelled`, writes a `ScheduleCancelled` entry, and moves the alarm to the next Reminder or leaves none
+  - `schedules` op `change` with a new local due time moves the Schedule to the right UTC instant, keeps the text, writes a `ScheduleChanged` Journal Entry, and moves the SDK alarm to the earliest due instant
+  - with a new text it keeps the due time. A Reminder that is changed to a later instant does not fire at the old instant, and one that is changed to a due instant fires at that instant with one `sendMessage`. `schedules` op `cancel` sets the state to `cancelled`, writes a `ScheduleCancelled` entry, and moves the alarm to the next Reminder or leaves none
   - a cancelled Reminder never fires, also when its `ScheduleFired` Event was already in the Inbox (the Turn marks the Event done and sends nothing).
   - A change or cancel of an unknown, done, or cancelled id, a new time in the past, a time that does not exist, or a change with no new text and no new time fails with a message for the model and writes no row and no Journal Entry.
-  - A forwarded (untrusted) message gets the three tools too, and `test/schedules.test.ts` proves the same for `set_schedule`
+  - A forwarded (untrusted) message gets the three Operations too, and `test/schedules.test.ts` proves the same for `schedules` op `set`
   - the gate decides each call (see Approval requests below).
   - The four tools replace the former Reminder tools with no alias.
   - The three tools also work on a Scheduled Task.
-  - `change_schedule` with a new prompt makes the next fire use that prompt.
+  - `schedules` op `change` with a new prompt makes the next fire use that prompt.
   - It can change a `SendText` Schedule into `RunPrompt`, and the opposite.
   - The next fire then follows the new Action, and a fire of a `SendText` Schedule makes no model call.
   - A change of the prompt of a Scheduled Task works at `maxActiveScheduledTasks`, because it adds no Scheduled Task.
-  - `cancel_schedule` of a Scheduled Task stops it from firing and makes no model call.
+  - `schedules` op `cancel` of a Scheduled Task stops it from firing and makes no model call.
   - Each change and cancel writes a Journal Entry with the Schedule id.
 - One outcome for each Event (`test/one-outcome.test.ts`, `test/capabilities.test.ts`, `test/proactive-outcomes.test.ts`):
   - an Owner message Turn ends in one outcome, a reply, a reaction (see Reaction outcome below), or silence.
@@ -1659,7 +1659,7 @@ What the tests prove now:
   - the tests use the hold-model fake and set the Quiet Gap to 1.5 seconds (`fakeBurstWait`, also `maxRestarts`).
   - With the model held mid-Turn and a second webhook message stored, releasing the model gives no `sendMessage`, a restart record (an `EventReceived` Entry with a `restart` field) with the covered and new Event ids, a Trace of the dropped answer with the `restart` field, a `superseded` data point, and then, after the Quiet Gap, a second model call with both texts and the restart section in the Turn Context Block, one `sendMessage` in reply to the newest message, both Events `done`, a second Trace without a restart, and the restart count 1 in the last double of the final data point.
   - A `notes` op `add` call that finished before the restart is not repeated: one Note, one `NoteCaptured` Entry, and the restarted model call sees the tool result
-  - the same holds for a `set_schedule` call (one Schedule row). With `burstMaxRestarts` 1, a message that arrives during the restarted Turn does not restart it: the Turn sends to the second message and the third gets its own Turn
+  - the same holds for a `schedules` op `set` call (one Schedule row). With `burstMaxRestarts` 1, a message that arrives during the restarted Turn does not restart it: the Turn sends to the second message and the third gets its own Turn
   - with the default 2, two restarts happen and the third Turn sends.
   - With `burstMaxWaitMillis` passed while the model is held, the Turn sends and the second message gets its own Turn, with no restart record.
   - A message after a confirmed send gets its own Turn.
@@ -1718,7 +1718,7 @@ What the tests prove now:
   - the Brief tests (`test/default-brief.test.ts`) cover a model that fails and a send that Telegram refuses. The saved input of both kinds goes through the Redactor once, and the redaction tests of Scheduled Task prompts pass with no change.
 - Call class and the gate (`test/tool-gate.test.ts`, `test/model-gateway.test.ts`, decisions [0027](../decisions/archive/0027-actions-and-approval.md), [0039](../decisions/archive/0039-auto-review.md), [0040](../decisions/archive/0040-source-connections.md), and [0046](../decisions/archive/0046-annotation-risk-classes.md)):
   - Each tool of three tool sets has its expected call class in `test/call-class.test.ts`: Owner message, proactive, and Scheduled Task. The test reads the Owner message set twice: from the Owner and with a forwarded message. A new tool with no class fails the test.
-  - These tools declare `read`: `notes` (op `search`, `linked`, and `open_loops`), `list_schedules`, `find_mcp_tools`, `call_mcp_tool`, `connect_mcp_server`, `search_web`, `stay_silent`, and `react`.
+  - These tools declare `read`: `notes` (op `search`, `linked`, and `open_loops`), `schedules` op `list`, `find_mcp_tools`, `call_mcp_tool`, `connect_mcp_server`, `search_web`, `stay_silent`, and `react`.
   - `settings` with op `quiet_hours` or `message_budget` is `read` for a call with no value to change (decision [0031](../decisions/archive/0031-gated-tools-resolve-their-input.md)).
   - Every other tool is `change`.
   - An input function raises a class and never lowers it. The input function of `call_mcp_tool` can raise its class.
@@ -1729,7 +1729,7 @@ What the tests prove now:
   - Then the class decides (decision [0102](../decisions/0102-gate-decides-by-value-source.md)). The gate runs a `read` call. It runs an undoable change (see [Undoable changes](#undoable-changes)) and denies a Standing Instruction whose text the Owner words do not hold. It runs a private addition with Owner words, after its Auto-review job when the run read outside text. It sends each other `Lasting` call to Auto-review, and then asks the Owner or denies it. It asks the Owner for a call with the Owner tap `BeforeEveryRun`. It denies a `blocked` call. A type test checks that the gate gets no Trust Level.
   - A change that needs the Owner words checks them, and asks or is denied with none (decision [0103](../decisions/0103-no-tool-exceptions-in-the-gate.md)).
   - A send with an address from a forwarded message gets a card, also when the Owner names the contact (`test/mcp-calendar-approval-lines.test.ts`).
-  - Card tests make `set_schedule` and `change_schedule` `Lasting`, and undo and disconnect tests give those tools an Owner tap in the run, through the test Worker (`shapeOwnerTools`). They check card, undo, and disconnect handling, not the gate.
+  - Card tests make each Operation of `schedules` `Lasting`, and undo and disconnect tests give their tools an Owner tap in the run, through the test Worker (`shapeOwnerTools`). They check card, undo, and disconnect handling, not the gate.
   - Through the Model Gateway with the scripted model, a `blocked` tool, and a `Lasting` tool that its input raises to `Blocked`, never run: the model gets an `execution-denied` tool result with the reason, the step records a failed tool call, and the stored step messages have no native approval parts.
   - A call to a tool declared `blocked` with a wrong-shape input or with input that is not JSON does not run either, and the model gets the same reason.
   - A `Lasting` tool waits for the Owner also in an `owner` Turn, except a private addition.
@@ -1740,7 +1740,7 @@ What the tests prove now:
   - For a recorded failed call from Turn progress, code refuses silence when the class of its tool depends on the input, and allows silence when the tool is `read` for every input.
 - Stored call class (`test/unit/stored-allow-rule-entries.test.ts`, decision [0101](../decisions/0101-one-call-class.md)): a `McpToolCalled` Journal Entry holds the call class of the call.
 - Approval requests (`test/approval-requests.test.ts`, `test/unit/approval-drafts.test.ts`, `test/forwarded-messages.test.ts`, `test/unit/local-time-text.test.ts`, decisions [0027](../decisions/archive/0027-actions-and-approval.md) and [0028](../decisions/archive/0028-approval-requests-in-telegram.md)):
-  - through the Durable Object with the scripted model and the fake Telegram API, a forwarded Burst where the model calls `set_schedule` stores no Schedule.
+  - through the Durable Object with the scripted model and the fake Telegram API, a forwarded Burst where the model calls `schedules` op `set` stores no Schedule.
   - It stores one `pending` Pending Approval with the exact decoded input as frozen input, the code-written summary, and the Channel message id of its Approval message.
   - The Turn sends the reply text, then an Approval message with the summaries and an inline keyboard of one Approve and Reject row for each Pending Approval (`approve:<id>`, `reject:<id>`).
   - The Journal has one `ApprovalPending` entry for each, and the model and the Conversation get the tool result "waits for the Owner's Approval, id X".
@@ -1764,8 +1764,8 @@ What the tests prove now:
   - After a reset before the send, the drafts are deleted and the new answer makes its own.
   - narrow summary mismatches are tracked in #178.
 - Approval answers (`test/approval-answers.test.ts`, decisions [0027](../decisions/archive/0027-actions-and-approval.md) and [0028](../decisions/archive/0028-approval-requests-in-telegram.md)):
-  - through the Edge, the Durable Object, the scripted model, and the fake Telegram API, the Owner forwards a message, the model calls `set_schedule`, and the Owner presses Approve (a `callback_query` with `approve:<id>`).
-  - Then one Owner Schedule exists, the Pending Approval is `executed`, the fake Telegram API gets one `answerCallbackQuery` and one `editMessageText` with the summary, the status line "Approved, done", and no buttons, the Journal has one `ApprovalAnswered`, one `ApprovalRun`, and one `ScheduleSet` entry for the Reminder, the Conversation has the entry "Approval <id> (set_schedule): approved, done", and one model call follows the press: a new `sendMessage` with the model's text and no buttons, stored in full as an `untrusted` reply row.
+  - through the Edge, the Durable Object, the scripted model, and the fake Telegram API, the Owner forwards a message, the model calls `schedules` op `set`, and the Owner presses Approve (a `callback_query` with `approve:<id>`).
+  - Then one Owner Schedule exists, the Pending Approval is `executed`, the fake Telegram API gets one `answerCallbackQuery` and one `editMessageText` with the summary, the status line "Approved, done", and no buttons, the Journal has one `ApprovalAnswered`, one `ApprovalRun`, and one `ScheduleSet` entry for the Reminder, the Conversation has the entry "Approval <id> (schedules (op set)): approved, done", and one model call follows the press: a new `sendMessage` with the model's text and no buttons, stored in full as an `untrusted` reply row.
   - A failed approved call gives the model an error with the reason, never a done result.
   - Reject stores no Schedule and shows "Rejected".
   - A press from another Telegram user, and button data that is not `approve:<id>` or `reject:<id>`, add no Inbox Event.
@@ -1782,13 +1782,13 @@ What the tests prove now:
   - When Telegram refuses the edit, the edit is tried up to three times, 500 ms apart: the test refuses the first edit and sees a second edit with the same text, and with ten refusals sees exactly three.
   - Known limit: the real Telegram app shows the buttons and the edit only on a deployed Instance, and the local control CLI has no press command.
 - Approval reminder (`test/approval-reminder.test.ts`, decision [0100](../decisions/0100-reminder-before-a-card-expires.md)): a 24 h card gets one reminder at 18 h with the same buttons; a press on it runs the call once and edits the card and the reminder; in Quiet Hours the reminder waits for their end, and the expiry edits both messages; an answered, withdrawn, or expired card gets none.
-- Approval expiry (`test/approval-expiry.test.ts`, decision [0027](../decisions/archive/0027-actions-and-approval.md)): through the Edge, the Durable Object, the scripted model, and the fake Telegram API, a forwarded Burst gives a `pending` Pending Approval for `set_schedule`, and the Agents SDK alarm (`fireDueSchedules`) is armed at its reminder instant.
+- Approval expiry (`test/approval-expiry.test.ts`, decision [0027](../decisions/archive/0027-actions-and-approval.md)): through the Edge, the Durable Object, the scripted model, and the fake Telegram API, a forwarded Burst gives a `pending` Pending Approval for `schedules` op `set`, and the Agents SDK alarm (`fireDueSchedules`) is armed at its reminder instant.
 - The test moves the expiry to a fixed past instant (2000-01-01) instead of waiting, resets the Durable Object with `abortAllDurableObjects`, and runs `fireDueSchedules`.
 - Then the row is `expired`, the Journal has one `ApprovalExpired` entry with the Turn Event id, the fake Telegram API gets one `editMessageText` with the summary, the status line "Expired", and no buttons, the last Conversation entry is "Approval for <summary>: expired", no model call and no Trace follow, no Owner Schedule exists, and no alarm is left.
 - A second alarm changes nothing.
 - A press after expiry gets "This expired", stores no Schedule, and adds no `ApprovalAnswered` entry.
-- The fake tool sets its own expiry of one hour: its row expires one hour after its creation, the `set_schedule` row of the same Turn after the default 24 hours, and the alarm is armed at the reminder instant of the Batch.
-- When only the fake tool row is due, the edit shows "Expired" on that row and keeps the buttons of the `set_schedule` row, and the alarm moves to the `set_schedule` expiry.
+- The fake tool sets its own expiry of one hour: its row expires one hour after its creation, the `schedules` op `set` row of the same Turn after the default 24 hours, and the alarm is armed at the reminder instant of the Batch.
+- When only the fake tool row is due, the edit shows "Expired" on that row and keeps the buttons of the `schedules` op `set` row, and the alarm moves to the `schedules` op `set` expiry.
 - A refused first edit of the expired message is retried and the second edit shows "Expired".
 - Known limit: no test resets the Durable Object between the edit and the commit.
 - The Brief after an expired Approval (`test/brief-expired-approvals.test.ts`, decision [0074](../decisions/archive/0074-brief-names-expired-approvals.md)): through the Edge, the Durable Object, and the scripted model, an `owner` and an `untrusted` Approval of the gate expire.
@@ -1803,25 +1803,25 @@ What the tests prove now:
 - `pnpm control request --mcp --expire-approvals --message "zone: Europe/Warsaw" --message "mcp-archive: 1" --message "brief soon" --wait-for-later-message --contains "expired Approvals: call_mcp_tool"` shows the path on the local Worker.
 - No test shows how a real model names the Approval or offers the change again.
 - Untrusted tool results (`test/untrusted-tool-result.test.ts`, decision [0029](../decisions/archive/0029-untrusted-tool-results.md)):
-  - through the Durable Object with the scripted model and the fake Telegram API, an Owner message Turn from the Owner's own words calls `set_schedule`, then `notes` op `search`, which returns an `untrusted` Note, then `set_schedule` again. The first call runs and stores its Schedule
+  - through the Durable Object with the scripted model and the fake Telegram API, an Owner message Turn from the Owner's own words calls `schedules` op `set`, then `notes` op `search`, which returns an `untrusted` Note, then `schedules` op `set` again. The first call runs and stores its Schedule
   - the second call stores no Schedule and gives one `pending` Pending Approval with its exact input and one row of buttons.
   - The Trace has `trustLevelChange` with the Trust Level `untrusted` and the `notes` op `search` call.
   - A `notes` op `add` call after that result keeps a new Note with no Approval and marks it `untrusted` (decision 0036), and a new Note that links an existing Note runs too, because it can be undone.
-  - A `notes` op `linked` result with an `untrusted` linked Note makes the next `set_schedule` call wait for Approval too.
-  - The same Turn with only `owner` Notes runs `set_schedule` with no Pending Approval, and its Trace has no `trustLevelChange`.
+  - A `notes` op `linked` result with an `untrusted` linked Note makes the next `schedules` op `set` call wait for Approval too.
+  - The same Turn with only `owner` Notes runs `schedules` op `set` with no Pending Approval, and its Trace has no `trustLevelChange`.
   - Unit tests check that recorded tool results from Turn progress make a Turn start `untrusted` after a reset, that a later result never sets the Trust Level back to `owner`, and that results with no Untrusted Content keep it `owner`.
 - Untrusted context (`test/untrusted-context.test.ts`, decisions [0030](../decisions/archive/0030-untrusted-context-of-a-turn.md), [0032](../decisions/archive/0032-pending-approval-keeps-its-trust.md), [0033](../decisions/archive/0033-prompt-and-conversation-architecture.md), and [0038](../decisions/archive/0038-conversation-tool-history.md)):
   - through the Durable Object with the scripted model and the fake Telegram API.
   - The Trust Level check reads the Burst, the Turn Context Block, the tool results of the Turn, and the Trust Level column of the stored rows.
   - In these tests each review ends as `ask`, so each change of an `untrusted` Owner message Turn that goes to Auto-review gets a Pending Approval (decision [0039](../decisions/archive/0039-auto-review.md)).
-  - When the Open Loops of a connected Proactive Message hold an `untrusted` Note, a scripted `set_schedule` call gets a Pending Approval and no Schedule
+  - When the Open Loops of a connected Proactive Message hold an `untrusted` Note, a scripted `schedules` op `set` call gets a Pending Approval and no Schedule
   - the Proactive Turn read Untrusted Content (its Write-back is `untrusted`), so the Turn Context Block quotes the sent text inside the marker.
-  - The check fails closed: when the Proactive Message has no stored reply (for example after the migration deleted it), the sent text is also quoted inside the marker and a `set_schedule` call gets a Pending Approval, and the stored form of the connected Turn holds neither the sent text nor the Note text.
+  - The check fails closed: when the Proactive Message has no stored reply (for example after the migration deleted it), the sent text is also quoted inside the marker and a `schedules` op `set` call gets a Pending Approval, and the stored form of the connected Turn holds neither the sent text nor the Note text.
   - After a `notes` op `search` Turn that returned an `untrusted` Note, the stored Turn holds no marker and no text of the Note, the `notes` op `search` pair whose result Stub names the Note id, and the reply
-  - the next "remind me" request holds that reply, and its `set_schedule` call gets a Pending Approval. After a forward with a `notes` op `add` call, the stored Turn holds no marker, no forwarded text of the Owner message, and no tool-call input: the forward is the Untrusted Content Stub and the call is a `notes` op `add` Stub with the Note id
-  - the next request holds the reply with no marker, and its `set_schedule` call gets a Pending Approval. A forward Turn that ends with `stay_silent` writes no `untrusted` row, so the next "remind me" Turn starts `owner` and sets the Schedule. A forward Turn that drafts a `set_schedule` call leaves an `untrusted` Pending Approval
-  - while it is open, the next Turn lists it in its Turn Context Block with the marked summary, so a typed "yes" with a `set_schedule` call gets a second Pending Approval and no Schedule, the first stays `pending` and unchanged, and the stored form of that Turn has `<id> (set_schedule): [Untrusted Content removed from the history]` and not the summary.
-  - A Turn with no Untrusted Content in its Burst and its Turn Context Block, and with no `untrusted` row in its request, runs `set_schedule` with no Pending Approval.
+  - the next "remind me" request holds that reply, and its `schedules` op `set` call gets a Pending Approval. After a forward with a `notes` op `add` call, the stored Turn holds no marker, no forwarded text of the Owner message, and no tool-call input: the forward is the Untrusted Content Stub and the call is a `notes` op `add` Stub with the Note id
+  - the next request holds the reply with no marker, and its `schedules` op `set` call gets a Pending Approval. A forward Turn that ends with `stay_silent` writes no `untrusted` row, so the next "remind me" Turn starts `owner` and sets the Schedule. A forward Turn that drafts a `schedules` op `set` call leaves an `untrusted` Pending Approval
+  - while it is open, the next Turn lists it in its Turn Context Block with the marked summary, so a typed "yes" with a `schedules` op `set` call gets a second Pending Approval and no Schedule, the first stays `pending` and unchanged, and the stored form of that Turn has `<id> (schedules (op set)): [Untrusted Content removed from the history]` and not the summary.
+  - A Turn with no Untrusted Content in its Burst and its Turn Context Block, and with no `untrusted` row in its request, runs `schedules` op `set` with no Pending Approval.
   - `test/unit/pending-approval-turn-trust.test.ts` shows that the flag of an open `untrusted` Pending Approval alone makes `turnTrustGiven` return `untrusted`, that the flag `false` leaves it `owner`, and that the marker in the Burst, in the Turn Context Block, or in an earlier tool result of the Turn makes it `untrusted`, and so does an `untrusted` row in the request.
   - `test/mcp-approval.test.ts` shows the "Yes" case: after a Turn with an MCP read, the next request holds the offer of that Turn and no server text, and a write, which an `owner` Turn runs at once, goes to the reviewer.
   - With an `ask` answer it gives one Pending Approval, and the request of the reviewer does not hold the offer.
@@ -1851,7 +1851,7 @@ What the tests prove now:
 - After `maxStubReplyRetries` retries (2 in the Behavior Config) the Owner gets the honest failure text and the Trace records the failed model call.
 - Side Sessions and the Write-back (`test/side-sessions.test.ts`, `test/untrusted-context.test.ts`, `test/scheduled-tasks.test.ts`, decision [0033](../decisions/archive/0033-prompt-and-conversation-architecture.md), issue [#197](https://github.com/kacperborowieckb/billy/issues/197)): through the Durable Object with the scripted model and the fake Telegram API.
   - A Scheduled Task Turn, a Brief that lists Open Loops, closes one, and sets a follow-up, and a Reminder each add exactly one `write_back` row: an assistant message with the kind and the local due time, the sent text, and for the Brief the line `(done in this run: closed the Open Loop of <id>, set a follow-up for <id> on <local time>; read: notes (op open_loops))`.
-  - A Brief that calls the same `set_schedule` twice names the follow-up once.
+  - A Brief that calls the same `schedules` op `set` twice names the follow-up once.
   - A time zone change while a Scheduled Task runs keeps the marker that the fired Event got first.
   - A Brief whose model fails writes nothing, and the failure notice of a Scheduled Task is a Write-back.
   - The failure notice of a run that read before it failed names the call as read, and so does the Write-back of a Coaching run (`test/coaching.test.ts`).
@@ -1905,7 +1905,7 @@ What the tests prove now:
   - the Summary of `owner` rows is `owner`.
 - The Trust Level of a Side Session (`test/side-session-trust.test.ts`, `test/tool-gate.test.ts`, `test/unit/pending-approval-turn-trust.test.ts`, decision [0034](../decisions/archive/0034-architecture-review-changes.md), issue [#198](https://github.com/kacperborowieckb/billy/issues/198)):
   - through the Durable Object with the scripted model and the fake Telegram API.
-  - A Brief whose Run block holds an `untrusted` Open Loop calls `set_schedule` with a prompt that copies the instruction of that Note: code stores the fixed prompt that names only the Open Loop id.
+  - A Brief whose Run block holds an `untrusted` Open Loop calls `schedules` op `set` with a prompt that copies the instruction of that Note: code stores the fixed prompt that names only the Open Loop id.
   - In such a Brief, `notes` op `close_loop` runs with no review and no Pending Approval, the message ends with its "Done" line, and after the limit of changes the model gets the reason (decision [0075](../decisions/archive/0075-write-classes.md)).
   - A Brief that starts `owner` and reads an `untrusted` Note with `notes` op `search` gets the same rules for its later calls, and its Trace has `trustLevelChange` with the `notes` op `search` tool.
   - A Brief with only `owner` Open Loops also stores the fixed prompt (decision [0072](../decisions/archive/0072-prompt-origin-and-agent-run-tools.md)), closes an Open Loop, and its Trace has no `trustLevelChange`.
@@ -1920,7 +1920,7 @@ What the tests prove now:
   - A forward, then three plain messages: the start reasons are `own_outside_text`, `carried_row`, `carried_row`, `carried_row`, then none after the Compaction, and no uncompacted row is `untrusted`.
   - The open items list (a Note, a Schedule, the Night Review, and a Pending Approval) is complete after a Compaction that dropped the prose of an `untrusted` Summary.
   - The unit cases of `compactionBlockOf`: a page read Source Connection becomes `page` in the Stub, a string that is not `web-search`, `page`, or an MCP Catalog id becomes `unknown_connection`, and an `owner` row that still holds the marker keeps the Summary `untrusted`.
-- Prompt origin and the fixed tool set (`test/prompt-origin.test.ts`, `test/prompt-origin-migration.test.ts`, decision [0072](../decisions/archive/0072-prompt-origin-and-agent-run-tools.md), issue [#454](https://github.com/kacperborowieckb/billy/issues/454)): an owner message Turn and the Brief store the origins `owner_asked`, `model_text`, and `code`, and `change_schedule` sets `model_text` for a new prompt of an agent Schedule that is no code template, and keeps the value for a new time.
+- Prompt origin and the fixed tool set (`test/prompt-origin.test.ts`, `test/prompt-origin-migration.test.ts`, decision [0072](../decisions/archive/0072-prompt-origin-and-agent-run-tools.md), issue [#454](https://github.com/kacperborowieckb/billy/issues/454)): an owner message Turn and the Brief store the origins `owner_asked`, `model_text`, and `code`, and `schedules` op `change` sets `model_text` for a new prompt of an agent Schedule that is no code template, and keeps the value for a new time.
   - A run of a follow-up with model text offers only the fixed tool names, runs `notes` op `close_loop` with its "Done" line, stores the fixed prompt for its next follow-up, and writes an `untrusted` Write-back.
   - A run of a code prompt that merges such a follow-up is also `untrusted`.
   - The Run block keeps the start Trust Level, and a resumed run and recovery after a reset stay `untrusted` after the prompt changed to a code-written one.
@@ -1964,10 +1964,10 @@ What the tests prove now:
 - Repeating Reminders (`test/unit/next-occurrence.test.ts`, `test/repeating-schedules.test.ts`, decision [0013](../decisions/archive/0013-schedules-and-time.md)):
   - the recurrence rule is a Schema-checked tagged union (`Daily`, `Weekly` with weekdays, `Monthly` with a day or `last`, each with a local `HH:mm`), stored as JSON with the time zone of its local time.
   - Table-driven tests of the pure `nextOccurrence(rule, after, timeZone)` check Weekly Monday 09:00 in `Europe/Warsaw` before and after the March and October daylight saving changes, Daily 02:30 in `America/New_York` (03:30 on the spring-forward day, once on the fall-back day, once for a time that happens twice), Monthly `last` on 28, 29, 30, and 31 (also in a leap year), Monthly 31 on the last day of a shorter month, the local weekday near a date line, and the refusal of invalid rules.
-  - `set_schedule` with a `repeat` rule stores the rule, the time zone, and the first due instant, and returns the rule
+  - `schedules` op `set` with a `repeat` rule stores the rule, the time zone, and the first due instant, and returns the rule
   - with both or neither of a local due time and a rule it fails with a message for the model.
-  - `list_schedules` shows the rule and the next local due time.
-  - `change_schedule` turns a one-time Reminder into a repeating one with a rule, and a repeating one into a one-time one with a local due time.
+  - `schedules` op `list` shows the rule and the next local due time.
+  - `schedules` op `change` turns a one-time Reminder into a repeating one with a rule, and a repeating one into a one-time one with a local due time.
   - After a confirmed send, a repeating Schedule stays `active`, gets its next due instant (the next local occurrence after now), writes a `ScheduleRescheduled` Journal Entry and no `ScheduleCompleted`, and the SDK alarm moves to it after the Turn.
   - A Schedule that missed several periods sends one late message (the grace period of decision 0013 applies, with a `ReminderLate` Journal Entry) and moves to the next future instant, not to the next missed one.
   - When the Owner changes the time zone, the active repeating Schedules keep their local time in the new time zone (`ScheduleChanged` entries, new stored time zone, alarm at the earliest due instant), and one-time Schedules keep their instant.
@@ -2036,7 +2036,7 @@ Decision [0036](../decisions/archive/0036-mcp-connections.md).
   - a `read` call runs and its result reaches the model
   - in the Brief, a `destructive` tool, a `write` tool, a tool with no profile kind that the server marks destructive, and a `blocked` tool are denied with the reason, never reach the fake server, and make no Pending Approval
   - the Brief runs a tool that no profile lists and the server marks read only
-  - after a result whose text holds instructions, `notes` op `close_loop` runs with its "Done" line and `set_schedule` stores the fixed prompt and not the model's text
+  - after a result whose text holds instructions, `notes` op `close_loop` runs with its "Done" line and `schedules` op `set` stores the fixed prompt and not the model's text
   - the Write-back of a run that read a Connection holds the sent text on an `untrusted` row and names the Connection
   - a Connection that needs sign-in does not stop the Turn, and the message is sent.
 - Known limit: these tests use no real MCP server and no OAuth.
@@ -2500,7 +2500,7 @@ Decision [0062](../decisions/archive/0062-local-changes-as-actions.md), issue #3
 - A `read` call and an outcome tool are refused. A mute with no target and a new Note with no Owner message are refused with the reason of the tool.
 - A menu with one change that the Owner cannot undo has the Choice buttons and Details.
 - One tap on a Choice with a local change and a disconnect runs each one time, outside the transaction of the answer.
-- A repeat of a `set_schedule` or `notes` op `add` call of the same Turn ends as done only when the Schedule or the Note still matches the line. After an earlier action moved the Schedule or changed the Note, and for a Note kept with no Open Loop, the action fails and changes nothing. An Open Loop id that is named two times and a Note text that differs only in case and spaces still match.
+- A repeat of a `schedules` op `set` or `notes` op `add` call of the same Turn ends as done only when the Schedule or the Note still matches the line. After an earlier action moved the Schedule or changed the Note, and for a Note kept with no Open Loop, the action fails and changes nothing. An Open Loop id that is named two times and a Note text that differs only in case and spaces still match.
 - A new Note that a Turn with outside text offered is stored as Untrusted Content after the tap.
 - Reject runs nothing, and Details sends the input. A tap after the Schedule was cancelled fails with the reason and changes nothing. A disconnect expires the open Proposal that names the Connection.
 
@@ -2723,11 +2723,11 @@ Issue #460 adds `test/receipt-undo-preferences.test.ts`, with the same set-up. A
 
 - Decision [0071](../decisions/archive/0071-receipts.md) and [0075](../decisions/archive/0075-write-classes.md), issue #497.
 - `test/receipt-cancel.test.ts` checks through the Durable Objects, with the scripted model and the scripted reviewer.
-- A fixed try: a `notes` op `close_loop` with an unknown id and then one with the right Note id sends no "I could not ..." sentence, a run with only the failed call has it, a `set_schedule` with a past time followed by one for the same text with a good time has none, and one for another text has it.
-- A cancel: after a forwarded message and with the reviewer answer `refuse`, `cancel_schedule` runs with no Pending Approval, the reply says "I cancelled the reminder <text> for <local time>." when the model does not name it, the item that the context lists holds only the kind and the time, and "undo that" makes the same row active again.
+- A fixed try: a `notes` op `close_loop` with an unknown id and then one with the right Note id sends no "I could not ..." sentence, a run with only the failed call has it, a `schedules` op `set` with a past time followed by one for the same text with a good time has none, and one for another text has it.
+- A cancel: after a forwarded message and with the reviewer answer `refuse`, `schedules` op `cancel` runs with no Pending Approval, the reply says "I cancelled the reminder <text> for <local time>." when the model does not name it, the item that the context lists holds only the kind and the time, and "undo that" makes the same row active again.
 - With the reviewer answer `allow` there is no line.
 - The undo is refused after the due time passed and after the Schedule changed.
-- `test/tool-gate.test.ts` checks that `cancel_schedule` is `Undoable`.
+- `test/tool-gate.test.ts` checks that `schedules` op `cancel` is `Undoable`.
 
 - `pnpm control request --message "zone: Europe/Warsaw" --message "todo: buy a gift for Ana" --message "search web: ferry to Hel" --message "done after wrong id: gift" --contains "Closed (closed): buy a gift for Ana"` shows the fixed try on the local Worker: the fake model closes with an unknown id and then with the right id, and the reply has no "I could not ..." sentence (the reviewer of the local Worker answers `ask`).
 - `--contains` checks only that the success line is present, so read the printed reply for the missing sentence; `test/receipt-cancel.test.ts` checks the exact message.
@@ -3172,12 +3172,12 @@ A command that sends the Operator token (`owner add`, `claim link`, `claim statu
 - With `--wait-for-later-message`, a last reply without the text does not fail at once: the command waits up to 100 seconds for a later message that contains it, which a Reminder needs.
 - With `--wait-for-later-message` and no `--contains`, the command waits up to 100 seconds for the next later message, prints it, and fails when none comes.
 - With `--mcp` too, it then prints the fake MCP server calls again, so the calls of that later run show.
-- When the message starts with `remind: `, the fake model calls `set_schedule` for the next minute of the Owner's local time (taken from the Turn Context Block, so it is 1 to 60 seconds ahead), and answers `Reminder set for <local time> (<zone>)`; send `zone: Europe/Warsaw` first.
+- When the message starts with `remind: `, the fake model calls `schedules` op `set` for the next minute of the Owner's local time (taken from the Turn Context Block, so it is 1 to 60 seconds ahead), and answers `Reminder set for <local time> (<zone>)`; send `zone: Europe/Warsaw` first.
 - When the message starts with `remind later: `, the fake model sets the same Reminder for 2099-01-01 09:00 local time. Use it before a step that reads, changes, or cancels the Reminder: a `remind: ` Reminder can fire before that step when the run crosses a minute boundary.
-- When the message starts with `remind daily: `, the fake model calls `set_schedule` with a `Daily` rule at the next minute of the Owner's local time, so the first send comes within 60 seconds and the Reminder stays active.
+- When the message starts with `remind daily: `, the fake model calls `schedules` op `set` with a `Daily` rule at the next minute of the Owner's local time, so the first send comes within 60 seconds and the Reminder stays active.
 - Example: `pnpm control request --message "zone: Europe/Warsaw" --message "remind daily: water the plants" --contains "water the plants" --wait-for-later-message`.
 - Example: `pnpm control request --message "zone: Europe/Warsaw" --message "remind: buy the gift" --contains "buy the gift" --wait-for-later-message` shows the Reminder in the fake Telegram without a reply target, after the model calls of the two messages and none for the delivery.
-- When the message starts with `task: `, the fake model calls `set_schedule` with the Action `RunPrompt`.
+- When the message starts with `task: `, the fake model calls `schedules` op `set` with the Action `RunPrompt`.
 - The prompt is the rest of the text.
 - The due time is the next minute.
 - `task daily: ` sets a `Daily` rule instead.
@@ -3189,10 +3189,10 @@ A command that sends the Operator token (`owner add`, `claim link`, `claim statu
 - This needs `--mcp`.
 - With `--approve`, after the messages the command presses Approve, or the first Choice of a Proposal, on the newest message with such a button, waits for the edit of that message or for a document, and then until no send, edit, document, or chat action comes for 5 seconds. It prints the edit or `none`, each document sent after the press with its name and text, each message sent after the press or `none`, and the fake MCP server calls before and after the press, each with the name of the pressed button. So a press that sends nothing, such as Reject on a Proposal of a Scheduled Task, succeeds. The command fails when no edit and no document come, or the activity does not stop within 60 seconds. A Details press sends a document and makes no edit, so `--choice Details` shows what the Owner gets.
 - Example: `pnpm control request --message "zone: Europe/Warsaw" --message "task: list my notes" --contains "Scheduled task result: list my notes" --wait-for-later-message`.
-- When the message starts with `cancel reminders: <words>`, the fake model calls `list_schedules`, then one `cancel_schedule` with `scheduleIds` for each Reminder whose text contains the words, and answers `Cancelled Reminders: <count>`.
-- When the message starts with `cancel reminder: <words>`, the fake model calls `list_schedules`, then `cancel_schedule` with the first Reminder whose text contains the words, and answers `Cancelled Reminder: <text>` (or `No Reminder matches: <words>`).
+- When the message starts with `cancel reminders: <words>`, the fake model calls `schedules` op `list`, then one `schedules` op `cancel` with `scheduleIds` for each Reminder whose text contains the words, and answers `Cancelled Reminders: <count>`.
+- When the message starts with `cancel reminder: <words>`, the fake model calls `schedules` op `list`, then `schedules` op `cancel` with the first Reminder whose text contains the words, and answers `Cancelled Reminder: <text>` (or `No Reminder matches: <words>`).
 - Example: `pnpm control request --message "zone: Europe/Warsaw" --message "remind later: buy the gift" --message "cancel reminder: buy the gift" --contains "Cancelled Reminder: buy the gift"`.
-- When the message starts with `edit reminder: <words> => <text>`, the fake model calls `list_schedules`, then `change_schedule` with the new text for the first Reminder whose text contains the words, and answers `Changed Reminder: <text>`.
+- When the message starts with `edit reminder: <words> => <text>`, the fake model calls `schedules` op `list`, then `schedules` op `change` with the new text for the first Reminder whose text contains the words, and answers `Changed Reminder: <text>`.
 - When the message starts with `fact: <text>`, the fake model calls `update_profile` to add the fact, and answers `Kept fact: <text>`.
 - Contact Details ([decision 0159](../decisions/0159-contact-details-are-a-store-of-their-own.md)): `contact: <name>|<value>` makes the fake model set a detail, `my contact details?` reads them, `contact delete: <name>` deletes one, and `forget contact: <name>` calls `forget_preview`. The names are `name`, `email`, `phone`, and `address`.
   - `test/contact-details.test.ts` proves with the scripted model that a detail is stored, changed, deleted, and put back in words, that a forward cannot set one, that no Trace, Journal Entry, or log holds a value, and that a Forget leaves no copy. `test/contact-detail-mask.test.ts` proves the forms of a value that the mask finds. `test/contact-detail-whole.test.ts` proves which phone numbers and email addresses are cut short; no test can prove that a name or a postal address is whole.

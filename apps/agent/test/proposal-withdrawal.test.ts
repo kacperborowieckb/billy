@@ -333,7 +333,7 @@ describe("a withdrawal of a Proposal", multiTurnTimeout, () => {
       name: "an Approval of the gate",
       userId: 8847,
       change:
-        "kind = 'approval', proposal = NULL, tool_name = 'set_schedule', frozen_input = '{}', summary = 'Set'",
+        "kind = 'approval', proposal = NULL, tool_name = 'schedules', frozen_input = '{}', summary = 'Set'",
       bindings: [],
       refusal: "not_an_open_proposal",
       state: "pending",

@@ -5,8 +5,7 @@ import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { changeRoutineToolName } from "../src/routine/routine-tool-names.ts";
-import { cancelScheduleToolName } from "../src/schedule/cancel-schedule-tool.ts";
-import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
+import { schedulesToolName } from "../src/schedule/schedules-tool-names.ts";
 import {
   fakeExtraction,
   fakeExtractorModel,
@@ -129,14 +128,14 @@ describe("a photo or a PDF from Telegram", { timeout: 30_000 }, () => {
     {
       name: "with no caption",
       caption: {},
-      waiting: [cancelScheduleToolName, notesToolName],
+      waiting: [schedulesToolName, notesToolName],
       entries: [{ record_state: "draft" }],
       userId: 9503,
     },
     {
       name: "with a caption of the Owner",
       caption: { caption: "log what this says" },
-      waiting: [cancelScheduleToolName, notesToolName, changeRoutineToolName],
+      waiting: [schedulesToolName, notesToolName, changeRoutineToolName],
       entries: [],
       userId: 9508,
     },
@@ -152,8 +151,9 @@ describe("a photo or a PDF from Telegram", { timeout: 30_000 }, () => {
       const routineId = await routineIdNamed(ownerId, "Run");
       scriptModel([
         {
-          callTool: setScheduleToolName,
+          callTool: schedulesToolName,
           input: {
+            op: "set",
             action: { _tag: "SendText", text: "Water the plants" },
             localDueTime: "2099-01-14T09:00",
           },
@@ -176,8 +176,8 @@ describe("a photo or a PDF from Telegram", { timeout: 30_000 }, () => {
         {
           callTools: [
             {
-              tool: cancelScheduleToolName,
-              input: { scheduleId: reminder?.["schedule_id"] },
+              tool: schedulesToolName,
+              input: { op: "cancel", scheduleId: reminder?.["schedule_id"] },
             },
             {
               tool: notesToolName,

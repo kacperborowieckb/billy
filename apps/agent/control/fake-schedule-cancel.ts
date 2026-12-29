@@ -1,5 +1,7 @@
 import { Option, Schema } from "effect";
 
+import { schedulesToolName } from "../src/schedule/schedules-tool-names.ts";
+
 const fakeCancelReminderPrefix = "cancel reminder: ";
 const fakeCancelRemindersPrefix = "cancel reminders: ";
 export const fakeEditReminderPrefix = "edit reminder: ";
@@ -56,7 +58,9 @@ const toolCall = (id: string, name: string, input: unknown) => ({
   ],
 });
 
-const listCall = toolCall("call-cancel-list-1", "list_schedules", {});
+const listCall = toolCall("call-cancel-list-1", schedulesToolName, {
+  op: "list",
+});
 
 const listedReminders = (toolResult: string, words: string) =>
   Option.match(decodeListed(toolResult), {
@@ -96,7 +100,8 @@ export const fakeEditReminderMessage = (
   return Option.match(listedReminder(toolResult, words), {
     onNone: () => noReminder(words),
     onSome: ({ scheduleId }) =>
-      toolCall("call-edit-1", "change_schedule", {
+      toolCall("call-edit-1", schedulesToolName, {
+        op: "change",
         scheduleId,
         action: { _tag: "SendText", text },
       }),
@@ -121,7 +126,10 @@ export const fakeCancelReminderMessage = (
   return Option.match(listedReminder(toolResult, words), {
     onNone: () => noReminder(words),
     onSome: ({ scheduleId }) =>
-      toolCall("call-cancel-1", "cancel_schedule", { scheduleId }),
+      toolCall("call-cancel-1", schedulesToolName, {
+        op: "cancel",
+        scheduleId,
+      }),
   });
 };
 
@@ -143,7 +151,8 @@ export const fakeCancelRemindersMessage = (
   const reminders = listedReminders(toolResult, words);
   return reminders.length === 0
     ? noReminder(words)
-    : toolCall("call-cancel-set-1", "cancel_schedule", {
+    : toolCall("call-cancel-set-1", schedulesToolName, {
+        op: "cancel",
         scheduleIds: reminders.map(({ scheduleId }) => scheduleId),
       });
 };

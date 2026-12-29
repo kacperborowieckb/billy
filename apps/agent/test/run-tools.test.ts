@@ -193,8 +193,6 @@ describe("The tools of each run", () => {
       "forget_execute",
       "connect_mcp_server",
       "disconnect_mcp_connection",
-      "change_schedule",
-      "cancel_schedule",
       "settings",
       "update_profile",
     ]) {

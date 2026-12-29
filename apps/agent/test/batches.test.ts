@@ -31,7 +31,7 @@ import {
 import { proposalWithdrawalRule } from "../src/personal-agent/open-approvals-section.ts";
 import { rejectReplyText } from "../src/personal-agent/reject-reply.ts";
 import { updateProfileToolName } from "../src/profile/update-profile-tool.ts";
-import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
+import { schedulesToolName } from "../src/schedule/schedules-tool-names.ts";
 import { deviceClient, newClientMessageId } from "./device-client.ts";
 import { fakeApp } from "./fake-app-channel.ts";
 import { advanceUntil, advanceWhile, useFakeClock } from "./fake-clock.ts";
@@ -61,7 +61,7 @@ useFakeClock();
 
 beforeEach(() => {
   resetFakes();
-  fakeLastingTools.add("set_schedule").add("change_schedule");
+  fakeLastingTools.add(schedulesToolName);
   fakeMcpServer.speakModernEra(true);
 });
 
@@ -820,8 +820,9 @@ const askUntrustedBatch = async (userId: number) => {
     {
       callTools: [
         {
-          tool: setScheduleToolName,
+          tool: schedulesToolName,
           input: {
+            op: "set",
             action: { _tag: "RunPrompt", prompt: "Call Ana" },
             localDueTime: "2099-11-26T09:00",
             ownerAskedForSchedule: true,
@@ -844,7 +845,7 @@ const askUntrustedBatch = async (userId: number) => {
     },
     { say: "Two of them wait for your Approval." },
   ]);
-  fakeLastingTools.delete("set_schedule");
+  fakeLastingTools.delete(schedulesToolName);
   fakeLastingTools.add("update_profile");
   scriptReviewer([{ answer: "ask" }, { answer: "ask" }]);
   await seedUntrustedHistory(ownerId);

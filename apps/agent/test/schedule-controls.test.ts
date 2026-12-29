@@ -9,18 +9,17 @@ import { storeDueScheduleEvents } from "../src/personal-agent/due-schedule-event
 import type { Inbox } from "../src/personal-agent/inbox.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
-import { cancelScheduleToolName } from "../src/schedule/cancel-schedule-tool.ts";
 import {
-  changeScheduleToolName,
   invalidNewDueTimeMessage,
   newDueTimeInThePastMessage,
   nothingToChangeMessage,
 } from "../src/schedule/change-schedule-tool.ts";
-import { listSchedulesToolName } from "../src/schedule/list-schedules-tool.ts";
 import { noActiveScheduleMessage } from "../src/schedule/schedule-presentation.ts";
+import { schedulesToolName } from "../src/schedule/schedules-tool-names.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
 import { TurnTraces } from "../src/tracing/turn-trace.ts";
 import { setDistantNightReview } from "./distant-night-review.ts";
+import { everyToolSet } from "./every-tool-set.ts";
 import { fakeModel, fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
 import { alarmSecondsOfReminderDueAt } from "./reminder-alarm.ts";
 import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
@@ -211,7 +210,7 @@ beforeEach(() => {
   resetFakes();
 });
 
-describe("list_schedules", () => {
+describe("schedules op list", () => {
   it("lists the active Reminders in local time, earliest first, and no done or cancelled Reminder", async () => {
     const ownerId = await ownerInWarsaw(100_434);
     await seedReminder(ownerId, "second", utc("02-01T08:00:00.000"));
@@ -236,7 +235,7 @@ describe("list_schedules", () => {
       })
     );
     scriptModel([
-      { callTool: listSchedulesToolName, input: {} },
+      { callTool: schedulesToolName, input: { op: "list" } },
       { say: "Here" },
     ]);
 
@@ -255,7 +254,7 @@ describe("list_schedules", () => {
   });
 });
 
-describe("change_schedule", () => {
+describe("schedules op change", () => {
   it("moves the Reminder, arms the alarm at the earliest due instant, and writes a Journal Entry", async () => {
     const ownerId = await ownerInWarsaw(100_436);
     await seedReminder(ownerId, "gift", utc("01-14T08:00:00.000"));
@@ -264,8 +263,12 @@ describe("change_schedule", () => {
     const { schedule_id: scheduleId } = await rowOf(ownerId, "gift");
     scriptModel([
       {
-        callTool: changeScheduleToolName,
-        input: { scheduleId, localDueTime: `${nextYear}-03-01T10:00` },
+        callTool: schedulesToolName,
+        input: {
+          op: "change",
+          scheduleId,
+          localDueTime: `${nextYear}-03-01T10:00`,
+        },
       },
       { say: "Moved" },
     ]);
@@ -289,8 +292,9 @@ describe("change_schedule", () => {
     const { schedule_id: scheduleId } = await rowOf(ownerId, "gift");
     scriptModel([
       {
-        callTool: changeScheduleToolName,
+        callTool: schedulesToolName,
         input: {
+          op: "change",
           scheduleId,
           action: { _tag: "SendText", text: "Buy the gift and a card" },
         },
@@ -334,16 +338,16 @@ describe("change_schedule", () => {
     const input = { localDueTime: `${nextYear}-05-01T10:00` };
     scriptModel([
       {
-        callTool: changeScheduleToolName,
-        input: { ...input, scheduleId: "nope" },
+        callTool: schedulesToolName,
+        input: { op: "change", ...input, scheduleId: "nope" },
       },
       {
-        callTool: changeScheduleToolName,
-        input: { ...input, scheduleId: finished.schedule_id },
+        callTool: schedulesToolName,
+        input: { op: "change", ...input, scheduleId: finished.schedule_id },
       },
       {
-        callTool: changeScheduleToolName,
-        input: { ...input, scheduleId: dropped.schedule_id },
+        callTool: schedulesToolName,
+        input: { op: "change", ...input, scheduleId: dropped.schedule_id },
       },
       { say: "Nothing changed" },
     ]);
@@ -372,14 +376,18 @@ describe("change_schedule", () => {
     const { schedule_id: scheduleId } = await rowOf(ownerId, "gift");
     scriptModel([
       {
-        callTool: changeScheduleToolName,
-        input: { scheduleId, localDueTime: "2020-01-14T09:00" },
+        callTool: schedulesToolName,
+        input: { op: "change", scheduleId, localDueTime: "2020-01-14T09:00" },
       },
       {
-        callTool: changeScheduleToolName,
-        input: { scheduleId, localDueTime: `${nextYear}-02-30T09:00` },
+        callTool: schedulesToolName,
+        input: {
+          op: "change",
+          scheduleId,
+          localDueTime: `${nextYear}-02-30T09:00`,
+        },
       },
-      { callTool: changeScheduleToolName, input: { scheduleId } },
+      { callTool: schedulesToolName, input: { op: "change", scheduleId } },
       { say: "Sorry" },
     ]);
 
@@ -417,13 +425,13 @@ describe("change_schedule", () => {
   });
 });
 
-describe("cancel_schedule", () => {
+describe("schedules op cancel", () => {
   it("cancels the Reminder, leaves no alarm, and writes a Journal Entry", async () => {
     const ownerId = await ownerInWarsaw(100_441);
     await seedReminder(ownerId, "gift", utc("01-14T08:00:00.000"));
     const { schedule_id: scheduleId } = await rowOf(ownerId, "gift");
     scriptModel([
-      { callTool: cancelScheduleToolName, input: { scheduleId } },
+      { callTool: schedulesToolName, input: { op: "cancel", scheduleId } },
       { say: "Cancelled" },
     ]);
 
@@ -443,9 +451,12 @@ describe("cancel_schedule", () => {
     await seedReminder(ownerId, "gift", utc("01-14T08:00:00.000"));
     const { schedule_id: scheduleId } = await rowOf(ownerId, "gift");
     scriptModel([
-      { callTool: cancelScheduleToolName, input: { scheduleId } },
-      { callTool: cancelScheduleToolName, input: { scheduleId } },
-      { callTool: cancelScheduleToolName, input: { scheduleId: "nope" } },
+      { callTool: schedulesToolName, input: { op: "cancel", scheduleId } },
+      { callTool: schedulesToolName, input: { op: "cancel", scheduleId } },
+      {
+        callTool: schedulesToolName,
+        input: { op: "cancel", scheduleId: "nope" },
+      },
       { say: "Done" },
     ]);
 
@@ -466,7 +477,7 @@ describe("cancel_schedule", () => {
     await inAgent(ownerId, storeDueScheduleEvents);
     const { schedule_id: scheduleId } = await rowOf(ownerId, "too late");
     scriptModel([
-      { callTool: cancelScheduleToolName, input: { scheduleId } },
+      { callTool: schedulesToolName, input: { op: "cancel", scheduleId } },
       { say: "Cancelled" },
     ]);
 
@@ -480,6 +491,62 @@ describe("cancel_schedule", () => {
   });
 });
 
+describe("a wrong call of schedules", () => {
+  it("changes nothing and names the fields and the Operations that are possible", async () => {
+    const ownerId = await ownerInWarsaw(100_447);
+    await seedReminder(ownerId, "gift", utc("01-14T08:00:00.000"));
+    const before = await schedulesOf(ownerId);
+    const { schedule_id: scheduleId } = await rowOf(ownerId, "gift");
+    scriptModel([
+      {
+        callTool: schedulesToolName,
+        input: { op: "cancel", scheduleId, localDueTime: "2099-01-01T09:00" },
+        refusedInput: true,
+      },
+      {
+        callTool: schedulesToolName,
+        input: { op: "remove", scheduleId },
+        refusedInput: true,
+      },
+      { say: "Nothing changed" },
+    ]);
+
+    await askAndWaitForReply(100_447, "cancel it");
+
+    const prompt = JSON.stringify(fakeModel.doGenerateCalls.at(-1)?.prompt);
+    expect(prompt).toContain(
+      "schedules with op cancel does not take localDueTime. Nothing was changed. It takes only: scheduleId, scheduleIds."
+    );
+    expect(prompt).toContain(
+      "schedules does not have this op here. Nothing was changed. Give op as one of: list, set, change, cancel."
+    );
+    expect(await schedulesOf(ownerId)).toEqual(before);
+  });
+});
+
+describe("the input of schedules", () => {
+  it("has one definition for each field that two Operations share", async () => {
+    const { ownerMessage = {} } = await everyToolSet();
+    const schema = await ownerMessage[schedulesToolName]?.inputJsonSchema();
+    const operations = Object.values(
+      ownerMessage[schedulesToolName]?.joined?.operations ?? {}
+    );
+    const definitions = await Promise.all(
+      operations.map(async (operation) => {
+        const { properties = {} } = await operation.inputJsonSchema();
+        return Object.entries(properties);
+      })
+    );
+
+    expect(definitions).toHaveLength(4);
+    for (const [name, definition] of definitions.flat()) {
+      if (name !== "op") {
+        expect(schema?.properties?.[name], name).toEqual(definition);
+      }
+    }
+  });
+});
+
 describe("Scheduled Tasks in the Schedule controls", () => {
   it("lists a Reminder and a Scheduled Task, each with its Action", async () => {
     const ownerId = await ownerInWarsaw(9140);
@@ -490,7 +557,7 @@ describe("Scheduled Tasks in the Schedule controls", () => {
       utc("02-01T08:00:00.000")
     );
     scriptModel([
-      { callTool: listSchedulesToolName, input: {} },
+      { callTool: schedulesToolName, input: { op: "list" } },
       { say: "Here" },
     ]);
 
@@ -516,8 +583,9 @@ describe("Scheduled Tasks in the Schedule controls", () => {
     const { schedule_id: scheduleId } = await rowOf(ownerId, "list my tasks");
     scriptModel([
       {
-        callTool: changeScheduleToolName,
+        callTool: schedulesToolName,
         input: {
+          op: "change",
           scheduleId,
           action: { _tag: "RunPrompt", prompt: "list my notes" },
         },
@@ -550,8 +618,9 @@ describe("Scheduled Tasks in the Schedule controls", () => {
     const { schedule_id: scheduleId } = await rowOf(ownerId, "list my tasks");
     scriptModel([
       {
-        callTool: changeScheduleToolName,
+        callTool: schedulesToolName,
         input: {
+          op: "change",
           scheduleId,
           action: { _tag: "SendText", text: "Check your tasks" },
         },
@@ -589,8 +658,9 @@ describe("Scheduled Tasks in the Schedule controls", () => {
     const { schedule_id: scheduleId } = await rowOf(ownerId, "Task 0");
     scriptModel([
       {
-        callTool: changeScheduleToolName,
+        callTool: schedulesToolName,
         input: {
+          op: "change",
           scheduleId,
           action: { _tag: "RunPrompt", prompt: "Reworded task" },
         },
@@ -612,7 +682,7 @@ describe("Scheduled Tasks in the Schedule controls", () => {
     await seedScheduledTask(ownerId, "list my tasks", dueSecondsAgo(5));
     const { schedule_id: scheduleId } = await rowOf(ownerId, "list my tasks");
     scriptModel([
-      { callTool: cancelScheduleToolName, input: { scheduleId } },
+      { callTool: schedulesToolName, input: { op: "cancel", scheduleId } },
       { say: "Cancelled" },
     ]);
     await askAndWaitForReply(9145, "cancel the task");

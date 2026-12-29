@@ -6,11 +6,7 @@ import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import { changing } from "../receipt/tool-change.ts";
 import { setTimeZoneCall } from "../settings/settings-names.ts";
-import {
-  localDueTimeFormat,
-  LocalDueTimeSchema,
-} from "../time/local-due-time.ts";
-import { RecurrenceRuleSchema } from "../time/recurrence-rule.ts";
+import { localDueTimeFormat } from "../time/local-due-time.ts";
 import {
   activeScheduleOf,
   noActiveScheduleFailure,
@@ -38,9 +34,14 @@ import {
 import { scheduleTargetText, spokenSchedule } from "./schedule-target-label.ts";
 import { scheduleTargetState } from "./schedule-target-state.ts";
 import type { ScheduleToolServices } from "./schedule-tool-services.ts";
-import { fromNowDescription } from "./set-schedule-input.ts";
-
-export const changeScheduleToolName = "change_schedule";
+import {
+  fromNowField,
+  localDueTimeField,
+  repeatField,
+  scheduleIdField,
+  scheduleOpField,
+} from "./schedules-input-fields.ts";
+import { schedulesToolName, schedulesWith } from "./schedules-tool-names.ts";
 
 export const scheduleNotChangedMessage =
   "The Schedule was not changed. Tell the Owner that you could not change it.";
@@ -48,48 +49,22 @@ export const scheduleNotChangedMessage =
 export const nothingToChangeMessage =
   "Neither a new Action, a new local due time, nor a new repeat rule was given, so nothing was changed. Ask the Owner what to change.";
 
-export const newDueAndRepeatGivenMessage = `Both a new local due time and a new repeat rule were given, so the Schedule was not changed. Give only one of them and call ${changeScheduleToolName} again.`;
+export const newDueAndRepeatGivenMessage = `Both a new local due time and a new repeat rule were given, so the Schedule was not changed. Give only one of them and call ${schedulesWith("change")} again.`;
 
 export const noTimeZoneForChangeMessage = `The time zone of the Owner is not known, so the Schedule was not changed. Ask the Owner where they live or for their time zone, call ${setTimeZoneCall}, and then change the Schedule.`;
 
-export const invalidNewDueTimeMessage = `The new due time is not a real local date and time in the form ${localDueTimeFormat}. The Schedule was not changed. Check the date and call ${changeScheduleToolName} again.`;
+export const invalidNewDueTimeMessage = `The new due time is not a real local date and time in the form ${localDueTimeFormat}. The Schedule was not changed. Check the date and call ${schedulesWith("change")} again.`;
 
 export const newDueTimeInThePastMessage =
   "The new due time is in the past, so the Schedule was not changed. Tell the Owner that the time has passed and ask for a time in the future.";
 
 const ChangeScheduleInput = Schema.Struct({
-  scheduleId: Schema.String.pipe(
-    Schema.annotate({
-      description:
-        "The id of the active Schedule to change, from list_schedules or set_schedule.",
-    })
-  ),
-  action: Schema.optionalKey(
-    ScheduleActionInputSchema.pipe(
-      Schema.annotate({
-        description:
-          "The new Action, for example the new text of a SendText Schedule, the new prompt of a RunPrompt Schedule, or the other kind of Action. Leave it out to keep the old Action.",
-      })
-    )
-  ),
-  localDueTime: Schema.optionalKey(
-    LocalDueTimeSchema.pipe(
-      Schema.annotate({
-        description: `The new local date and time of the Owner when the Schedule is due once, as ${localDueTimeFormat} with no time zone or offset. A repeating Schedule becomes a one-time Schedule. Leave it out to keep the old time. Work it out from the current local time that you were given.`,
-      })
-    )
-  ),
-  fromNow: Schema.optionalKey(
-    Schema.Boolean.pipe(Schema.annotate({ description: fromNowDescription }))
-  ),
-  repeat: Schema.optionalKey(
-    RecurrenceRuleSchema.pipe(
-      Schema.annotate({
-        description:
-          "The new repeat rule in the local time of the Owner. A one-time Schedule becomes a repeating Schedule. Leave it out to keep the old time or rule.",
-      })
-    )
-  ),
+  op: scheduleOpField("change"),
+  scheduleId: scheduleIdField,
+  action: Schema.optionalKey(ScheduleActionInputSchema),
+  localDueTime: Schema.optionalKey(localDueTimeField),
+  fromNow: Schema.optionalKey(fromNowField),
+  repeat: Schema.optionalKey(repeatField),
 });
 
 const resolveChange = ({
@@ -158,7 +133,7 @@ export const changeScheduleTool = (
   return recordedTool(
     { eventId, progress, redactor },
     {
-      name: changeScheduleToolName,
+      name: schedulesToolName,
       change: changing("change to a Schedule"),
       callClass: "Undoable",
       undoable: () => true,
@@ -215,12 +190,8 @@ export const changeScheduleTool = (
         ];
         return `Change ${storedScheduleText(schedule)} ${changes.join(", ")}`;
       },
-      ability: {
-        group: "Schedules",
-        hint: "Move or reword a Schedule.",
-      },
       description:
-        "Change the Action, the local due time or the repeat rule, or both the Action and one of those, of an active Schedule of the Owner. The Action can change between SendText and RunPrompt, or keep its kind with new text or a new prompt. Give a new prompt in exactly the words of the Owner's message, because code refuses other words. The Schedule fires at the new time and not at the old time. Fails with a message, and changes nothing, in these cases. No active Schedule has the id. The time zone is not known. The new time is in the past or is not real. The change would make a new Scheduled Task, and the limit of active Scheduled Tasks is reached. Give the Owner the local date, weekday, and time that it returns.",
+        "{scheduleId, and any of action, localDueTime, fromNow, repeat}: change an active Schedule. What you leave out stays as it is. Give a new prompt in exactly the words of the Owner, because code refuses other words.",
       inputSchema: ChangeScheduleInput,
       failureMessage: scheduleNotChangedMessage,
       work: Effect.fnUntraced(function* changeActiveEffect(

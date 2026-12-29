@@ -17,7 +17,7 @@ import { endOnboardingToolName } from "../src/onboarding/end-onboarding-tool.ts"
 import { onboardingQuestion } from "../src/onboarding/onboarding-question.ts";
 import { voiceCard } from "../src/onboarding/voice-card.ts";
 import { changeRoutineToolName } from "../src/routine/routine-tool-names.ts";
-import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
+import { schedulesToolName } from "../src/schedule/schedules-tool-names.ts";
 import { settingsToolName } from "../src/settings/settings-names.ts";
 import { advanceUntil, passTime, useFakeClock } from "./fake-clock.ts";
 import {
@@ -78,8 +78,9 @@ const setUpTimedThings = [
     },
   },
   {
-    tool: setScheduleToolName,
+    tool: schedulesToolName,
     input: {
+      op: "set",
       action: { _tag: "SendText", text: "Call mum" },
       localDueTime: "2099-01-02T09:00",
     },

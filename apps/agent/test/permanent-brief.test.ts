@@ -2,8 +2,7 @@ import { DateTime } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { briefScheduleMessage } from "../src/schedule/active-schedule.ts";
-import { cancelScheduleToolName } from "../src/schedule/cancel-schedule-tool.ts";
-import { changeScheduleToolName } from "../src/schedule/change-schedule-tool.ts";
+import { schedulesToolName } from "../src/schedule/schedules-tool-names.ts";
 import { noExtraBriefInPauseMessage } from "../src/settings/brief-changes.ts";
 import {
   noTimeZoneForBriefMessage,
@@ -91,18 +90,21 @@ describe("the Schedule tools and the Brief", { timeout: 40_000 }, () => {
   it.each([
     {
       userId: 123_001,
-      callTool: changeScheduleToolName,
+      op: "change",
       change: { localDueTime: "2099-01-01T08:00" },
     },
-    { userId: 123_002, callTool: cancelScheduleToolName, change: {} },
+    { userId: 123_002, op: "cancel", change: {} },
   ])(
-    "$callTool changes nothing on the daily Brief and names the setting",
-    async ({ userId, callTool, change }) => {
+    "schedules op $op changes nothing on the daily Brief and names the setting",
+    async ({ userId, op, change }) => {
       const ownerId = await ownerWithBrief(userId);
       const before = await dailyBrief(ownerId);
 
       await says(userId, "send me the brief in 5 minutes", [
-        { callTool, input: { scheduleId: before.schedule_id, ...change } },
+        {
+          callTool: schedulesToolName,
+          input: { op, scheduleId: before.schedule_id, ...change },
+        },
         { say: "Ok." },
       ]);
 

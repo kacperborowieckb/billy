@@ -256,7 +256,7 @@ const channelContract: ChannelContract = {
   sendDocument: async (subject) => {
     const document = {
       filename: "approval-1.txt",
-      text: '{\n  "tool": "set_schedule"\n}',
+      text: '{\n  "tool": "schedules"\n}',
     };
 
     const delivery = await subject.use((channel) =>

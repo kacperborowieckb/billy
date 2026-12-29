@@ -365,7 +365,7 @@ describe("A Background Job with Files", { timeout: 60_000 }, () => {
     ).toEqual([]);
   });
 
-  it("offers the full read tool set and set_schedule, runs an MCP read and an undoable MCP write, and makes a card for an MCP write that cannot be undone", async () => {
+  it("offers the full read tool set and schedules, runs an MCP read and an undoable MCP write, and makes a card for an MCP write that cannot be undone", async () => {
     const ownerId = await ownerWithConnection(9204);
     scriptJobModel([
       mcpCallOf(testMcpCatalogId, "search", { query: "lunch" }),

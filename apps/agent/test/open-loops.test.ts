@@ -719,7 +719,7 @@ describe("Open Loops on Notes", () => {
     const offered = offeredToolsOf(0);
     expect(offered).toEqual(expect.arrayContaining([notesToolName]));
     expect(offered).toContain(notesToolName);
-    expect(offered).toContain("set_schedule");
+    expect(offered).toContain("schedules");
     expect(lastToolResultOf(notesToolName)).toMatchObject({
       type: "json",
       value: {

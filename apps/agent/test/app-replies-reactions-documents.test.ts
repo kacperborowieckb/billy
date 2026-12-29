@@ -76,7 +76,7 @@ const itemWithText = (items: readonly TranscriptItem[], text: string) =>
 const detailsDocument = {
   conversationId: "app",
   filename: "approval-1.txt",
-  text: '{\n  "tool": "set_schedule"\n}',
+  text: '{\n  "tool": "schedules"\n}',
 };
 
 useFakeClock();
@@ -292,7 +292,7 @@ describe("documents in the app", { timeout: 40_000 }, () => {
     expect(shownOf(page.items)).toEqual([
       ["BillyDocument", "app", "approval-1.txt"],
     ]);
-    expect(JSON.stringify(page)).not.toContain("set_schedule");
+    expect(JSON.stringify(page)).not.toContain("schedules");
     const [item] = page.items;
     expect(item?.itemId).toBeDefined();
     expect(await app.readDocument(item?.itemId ?? "")).toEqual({

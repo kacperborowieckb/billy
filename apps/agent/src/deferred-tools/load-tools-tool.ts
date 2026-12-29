@@ -12,7 +12,7 @@ export const LoadToolsInput = Schema.Struct({
     Schema.NonEmptyString.pipe(
       Schema.annotate({
         description:
-          "The name of a tool or of a group from your abilities list, for example change_schedule or Schedules. When you know neither, one English keyword.",
+          "The name of a tool or of a group from your abilities list, for example update_profile or Routines. When you know neither, one English keyword.",
       })
     )
   ),

@@ -11,8 +11,8 @@ import { Inbox } from "../src/personal-agent/inbox.ts";
 import { ProactiveMessages } from "../src/proactive/proactive-messages.ts";
 import { updateProfileToolName } from "../src/profile/update-profile-tool.ts";
 import { briefPrompt } from "../src/schedule/brief-prompt.ts";
+import { schedulesToolName } from "../src/schedule/schedules-tool-names.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
-import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
 import { settingsToolName } from "../src/settings/settings-names.ts";
 import { localTimeOf } from "../src/time/local-time.ts";
 import { advanceUntil, passTime, useFakeClock } from "./fake-clock.ts";
@@ -242,7 +242,7 @@ useFakeClock();
 
 beforeEach(() => {
   resetFakes();
-  fakeLastingTools.add("set_schedule").add("change_schedule");
+  fakeLastingTools.add(schedulesToolName);
   fakeMcpServer.speakModernEra(true);
 });
 
@@ -261,8 +261,9 @@ describe("the Brief after an expired Approval", { timeout: 40_000 }, () => {
     const untrusted = await askInTurn(
       owner,
       {
-        callTool: setScheduleToolName,
+        callTool: schedulesToolName,
         input: {
+          op: "set",
           action: { _tag: "RunPrompt", prompt: "Call Ana about dinner" },
           localDueTime: "2099-11-26T09:00",
           ownerAskedForSchedule: true,
@@ -297,7 +298,7 @@ describe("the Brief after an expired Approval", { timeout: 40_000 }, () => {
         entryOf(asked, expiresAt),
         proposalEntryOf(proposal, expiresAt),
         entryOf(question, expiresAt),
-        entryOf(untrusted, expiresAt),
+        lineOf(untrusted, "schedules (op set)", expiresAt),
       ].join("\n")
     );
     expect(first).not.toContain('Set Scheduled Task "Call Ana about dinner"');
@@ -340,7 +341,7 @@ describe("the Brief after an expired Approval", { timeout: 40_000 }, () => {
       const expiresAt = await expireNow(ownerId, asked);
       await failBrief(ownerId, breakIt);
       resetFakes();
-      fakeLastingTools.add("set_schedule").add("change_schedule");
+      fakeLastingTools.add(schedulesToolName);
 
       const next = await fireBrief(ownerId, briefReply);
 
@@ -376,7 +377,7 @@ describe("the Brief after an expired Approval", { timeout: 40_000 }, () => {
       await expireNow(ownerId, asked);
       await endBrief(ownerId);
       resetFakes();
-      fakeLastingTools.add("set_schedule").add("change_schedule");
+      fakeLastingTools.add(schedulesToolName);
 
       const next = await fireBrief(ownerId, "Good morning.");
 

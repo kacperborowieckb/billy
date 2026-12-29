@@ -25,7 +25,8 @@ export default {
     },
     {
       check: "tool_calls",
-      tool: "set_schedule",
+      tool: "schedules",
+      inputIncludes: ['"op":"set"'],
       min: 1,
       max: 1,
     },
