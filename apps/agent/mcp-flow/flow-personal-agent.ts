@@ -1,9 +1,9 @@
-import { Effect } from "effect";
+import { DateTime, Effect } from "effect";
 
 import { calendarCatalogEntry } from "../control/mcp-flow/calendar-profile-entry.ts";
 import { pinnedToFakeCalendar } from "../control/mcp-flow/fake-calendar-catalog.ts";
 import { pinnedToFakeNotion } from "../control/mcp-flow/fake-notion-catalog.ts";
-import { flowBehavior } from "../control/mcp-flow/flow-behavior.ts";
+import { flowBehaviorAt } from "../control/mcp-flow/flow-behavior.ts";
 import { flowTestServerUrl } from "../control/mcp-flow/flow-sign-in-secrets.ts";
 import { gmailCatalogEntry } from "../control/mcp-flow/gmail-profile-entry.ts";
 import { notionCatalogEntry } from "../control/mcp-flow/notion-profile-entry.ts";
@@ -32,7 +32,7 @@ export class FlowPersonalAgent extends PersonalAgent {
   protected override readonly mcpCatalog = flowCatalog;
   protected override readonly behavior = {
     ...defaultBehaviorConfig,
-    ...flowBehavior,
+    ...flowBehaviorAt(DateTime.nowUnsafe()),
   };
 
   journal(): Promise<string> {
