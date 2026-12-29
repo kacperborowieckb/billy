@@ -1,4 +1,4 @@
-import type { LabStep, Moment } from "./lab-run-schema.ts";
+import type { LabStep, Moment } from "../../../src/lab/lab-run-schema.ts";
 
 export const momentOfStep = (
   first: Moment,

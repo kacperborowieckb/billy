@@ -10,7 +10,6 @@ import type {
   LabGateDecision,
   OwnerResult,
 } from "../../../src/lab/lab-values.ts";
-import { momentOfStep } from "../../../src/lab/moment-of-step.ts";
 import {
   costText,
   element,
@@ -24,6 +23,7 @@ import {
   wordsOf,
 } from "./dom.ts";
 import { readFromLab } from "./lab-api.ts";
+import { momentOfStep } from "./moment-of-step.ts";
 import { marksOf, messageElement, momentElement } from "./moment-part.ts";
 import type { SentMessage } from "./moment-part.ts";
 

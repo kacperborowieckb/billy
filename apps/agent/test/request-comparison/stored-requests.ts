@@ -1,5 +1,5 @@
+import { momentOfStep } from "../../control/lab/page/moment-of-step.ts";
 import type { Moment, OpenedLabRun } from "../../src/lab/lab-run-schema.ts";
-import { momentOfStep } from "../../src/lab/moment-of-step.ts";
 import { labRunsOf, openLabRun } from "../lab-routes.ts";
 import { bytesWhenSentAgain } from "./request-bytes.ts";
 import type { StoredRequest } from "./request-comparison.ts";
