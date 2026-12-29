@@ -18,6 +18,7 @@ import {
   fakeReviewerModel,
   fakeStyleWriterModel,
 } from "./fakes.ts";
+import { recordedModel } from "./request-comparison/sent-requests.ts";
 
 const fakeModelFor = (task: ModelTask) => {
   if (task === "auto_review") {
@@ -55,7 +56,7 @@ export const fakeModelProvider = Layer.succeed(ModelProvider, {
     fakeAnthropicApi.isOn
       ? anthropicApiRouteOf(task)
       : {
-          model: fakeModelFor(task),
+          model: recordedModel(task, fakeModelFor(task)),
           reasoningEffort: "none",
           prices: fakePrices,
           supportsToolReferences: fakeModelRoute.supportsToolReferences,
