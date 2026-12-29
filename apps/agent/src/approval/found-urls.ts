@@ -10,9 +10,14 @@ import type { ToolResultOfTurn } from "./source-connections.ts";
 
 const urlPattern = /https?:\/\/[^\s<>"'`]+/giu;
 
-const onlyClosingPunctuation = /^[.,;:!?)\]}*_]*$/u;
+const closingMark = String.raw`[.,;:!?)\]}*_]`;
 
-const closingPunctuation = /(?<![.,;:!?)\]}*_])[.,;:!?)\]}*_]+$/u;
+const onlyClosingMarks = new RegExp(`^${closingMark}*$`, "u");
+
+const closingMarksAtEnd = new RegExp(
+  `(?<!${closingMark})${closingMark}+$`,
+  "u"
+);
 
 const urlFindingTools: ReadonlySet<string> = new Set([
   searchWebToolName,
@@ -50,15 +55,18 @@ export const foundUrlsOfResults = (
       : [];
   });
 
-const isWholeUnlessPunctuation = (url: string, found: string) =>
-  found.startsWith(url) && onlyClosingPunctuation.test(found.slice(url.length));
+const isEqualUpToClosingMarks = (url: string, found: string) =>
+  found.startsWith(url) && onlyClosingMarks.test(found.slice(url.length));
+
+const addressWithoutClosingMarks = (found: string) =>
+  pageAddressOf(found.replace(closingMarksAtEnd, ""));
 
 export const isFoundAmong = (url: string, foundUrls: readonly string[]) => {
   const address = pageAddressOf(url);
   return foundUrls.some(
     (found) =>
-      isWholeUnlessPunctuation(url, found) ||
-      isWholeUnlessPunctuation(address, pageAddressOf(found)) ||
-      address === pageAddressOf(found.replace(closingPunctuation, ""))
+      isEqualUpToClosingMarks(url, found) ||
+      isEqualUpToClosingMarks(address, pageAddressOf(found)) ||
+      address === addressWithoutClosingMarks(found)
   );
 };
