@@ -9,6 +9,7 @@ import { changeRoutineToolName } from "../src/routine/routine-tool-names.ts";
 import { settingsToolName } from "../src/settings/settings-names.ts";
 import { fakeModel, fakeTelegram, scriptModel } from "./fakes.ts";
 import { agentOf, press, say } from "./mcp-approval-flow.ts";
+import { recordedCard } from "./open-card.ts";
 import { addOwner } from "./telegram-requests.ts";
 
 export const timeZone = "Europe/Warsaw";
@@ -181,15 +182,15 @@ export const tapChoice = async (
   ownerId: string,
   choice: number
 ) => {
-  const approval = await vi.waitFor(async () => {
-    const newest = await checkInApprovalOf(ownerId);
-    expect(newest?.channel_message_id).toEqual(expect.any(String));
-    return newest;
-  });
+  const newest = await checkInApprovalOf(ownerId);
+  const approval = await recordedCard(
+    ownerId,
+    newest?.pending_approval_id ?? ""
+  );
   await press(
     userId,
-    `choose${choice}:${approval?.pending_approval_id ?? ""}`,
-    Number(approval?.channel_message_id)
+    `choose${choice}:${approval.pending_approval_id}`,
+    Number(approval.channel_message_id)
   );
 };
 

@@ -38,6 +38,16 @@ export const openCard = async (ownerId: string, match?: CardMatch) => {
   return card as OpenCard;
 };
 
+export const recordedCard = (ownerId: string, pendingApprovalId: string) =>
+  vi.waitFor(async () => {
+    const rows = await approvalsOf(ownerId);
+    const card = rows.find(
+      (row) => row.pending_approval_id === pendingApprovalId
+    );
+    expect(card?.channel_message_id).toEqual(expect.any(String));
+    return card as OpenCard;
+  });
+
 const ownerOfTelegramUser = async (telegramUserId: number) => {
   const identity = await env.DIRECTORY.prepare(
     "SELECT owner_id FROM channel_identities WHERE channel_identity = ?"
@@ -50,17 +60,13 @@ const ownerOfTelegramUser = async (telegramUserId: number) => {
   return identity.owner_id;
 };
 
-export const sentCardIsOpen = async (
+export const recordedCardOfPress = async (
   telegramUserId: number,
   callbackData = ""
 ) => {
-  const ownerId = await ownerOfTelegramUser(telegramUserId);
-  const [, pendingApprovalId] = callbackData.split(":");
-  await vi.waitFor(async () => {
-    const rows = await approvalsOf(ownerId);
-    expect(
-      rows.find((row) => row.pending_approval_id === pendingApprovalId)
-        ?.channel_message_id
-    ).toEqual(expect.any(String));
-  });
+  const [, pendingApprovalId = ""] = callbackData.split(":");
+  return recordedCard(
+    await ownerOfTelegramUser(telegramUserId),
+    pendingApprovalId
+  );
 };

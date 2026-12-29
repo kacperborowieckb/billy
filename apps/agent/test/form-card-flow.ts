@@ -24,7 +24,7 @@ import { scriptJobModel } from "./fake-job-model.ts";
 import type { ScriptedJobStep } from "./fake-job-model.ts";
 import { fakeOwnerBrowser } from "./fake-owner-browser.ts";
 import { fakeTelegram, fakeTelegramMessageIdAt, scriptModel } from "./fakes.ts";
-import { sentCardIsOpen } from "./open-card.ts";
+import { recordedCardOfPress } from "./open-card.ts";
 import {
   addOwner,
   pressUpdate,
@@ -206,7 +206,10 @@ export const openShownCard = async (
   if (card === undefined) {
     throw new Error("No Form Card was sent");
   }
-  await sentCardIsOpen(card.telegramUserId, card.buttons[0]?.callback_data);
+  await recordedCardOfPress(
+    card.telegramUserId,
+    card.buttons[0]?.callback_data
+  );
   return card;
 };
 

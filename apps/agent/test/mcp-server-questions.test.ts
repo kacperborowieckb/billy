@@ -575,8 +575,9 @@ describe(
       await waitForSentAfter(sentBefore, 2);
 
       const question = await openCard(ownerId, { kind: "server_question" });
-      const [marked] = await approvalsOf(ownerId);
+      const [marked, second] = await approvalsOf(ownerId);
       expect(marked?.state).toBe("asked");
+      expect(second?.pending_approval_id).toBe(question.pending_approval_id);
       expect(question?.["kind"]).toBe("server_question");
       expect(deleteCalls()).toHaveLength(1);
       expect(fakeTelegram.sent.at(-1)?.body.text).toContain(

@@ -201,6 +201,12 @@ describe("Check-ins due together", multiTurnTimeout, () => {
     const proposals = await openCards(ownerId, 2, {
       kind: "choice_proposal",
     });
+    expect(
+      await sqlIn(
+        ownerId,
+        "SELECT kind FROM pending_approvals WHERE kind = 'choice_proposal'"
+      )
+    ).toHaveLength(2);
     const [first, second] = proposals;
     await tapDoneAndWait(userId, first);
     await tapDoneAndWait(userId, second);
