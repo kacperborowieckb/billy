@@ -6,7 +6,7 @@ import { AppState } from "react-native";
 
 import { liveRequestsOf } from "./live-requests";
 import { appLiveScreenOf, openingScreen } from "./live-screen-state";
-import type { AppLiveScreen, PictureLoad } from "./live-screen-state";
+import type { AppLiveScreen, PictureResult } from "./live-screen-state";
 
 const refusedWords = "This view does not open on this iPhone.";
 
@@ -40,9 +40,9 @@ export const useLiveView = (pairing: Pairing, jobId: string) => {
     void watch.current?.stop();
   }, []);
 
-  const endPictureLoad = useCallback((load: PictureLoad) => {
-    appScreen.current?.endPictureLoad(load);
+  const endPictureWait = useCallback((result: PictureResult) => {
+    appScreen.current?.endPictureWait(result);
   }, []);
 
-  return { screen, stop, endPictureLoad };
+  return { screen, stop, endPictureWait };
 };

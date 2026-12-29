@@ -22,10 +22,11 @@ export const Pressable = "Pressable";
 const loadedPicture = { source: { width: 1366, height: 768 } };
 
 export const Image = (props) => {
-  const { source, onLoad, onError } = props;
+  const { source, onLoad, onDisplay, onError } = props;
   useEffect(() => {
     if (phoneState.pictureLoads === "loaded") {
       onLoad?.(loadedPicture);
+      onDisplay?.();
     }
     if (phoneState.pictureLoads === "failed") {
       onError?.({ error: "The picture is broken" });

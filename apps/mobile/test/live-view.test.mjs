@@ -316,7 +316,7 @@ test("a picture from before the background does not show as live after it", asyn
   await shows("Live");
 });
 
-test("the old picture does not look live while the new one loads, or when the load fails", async () => {
+test("the old picture does not look live until the new one is on the screen, or when it fails", async () => {
   await openView(live(1));
   await shows("Live");
   await changeAppState("background");
@@ -324,6 +324,7 @@ test("the old picture does not look live while the new one loads, or when the lo
   billy.view = live(2);
   await changeAppState("active");
   await showsPicture(2);
+  await act(() => picture().onLoad({ source: { width: 1366, height: 768 } }));
   await act(() => wait(100));
   await shows(lostText, 0);
   assert.equal(isPictureOld(), true);

@@ -5,7 +5,7 @@ import { ScrollView } from "react-native";
 import type { LayoutChangeEvent } from "react-native";
 
 import { useColors } from "../theme/theme";
-import type { PictureLoad } from "./live-screen-state";
+import type { PictureResult } from "./live-screen-state";
 
 const largestPictureScale = 2.5;
 const oldOpacity = 0.45;
@@ -32,11 +32,11 @@ const placementOf = (picture: Size, stage: Size) => {
 export const LivePicture = ({
   uri,
   isOld,
-  onLoadEnd,
+  onShown,
 }: {
   uri: string;
   isOld: boolean;
-  onLoadEnd: (load: PictureLoad) => void;
+  onShown: (result: PictureResult) => void;
 }) => {
   const colors = useColors();
   const [stage, setStage] = useState<Size>();
@@ -54,7 +54,6 @@ export const LivePicture = ({
         ? known
         : { width, height }
     );
-    onLoadEnd("loaded");
   };
 
   const placement =
@@ -74,7 +73,8 @@ export const LivePicture = ({
       <Image
         source={{ uri }}
         onLoad={measurePicture}
-        onError={() => onLoadEnd("failed")}
+        onDisplay={() => onShown("shown")}
+        onError={() => onShown("failed")}
         cachePolicy="none"
         allowDownscaling={false}
         contentFit="contain"

@@ -165,7 +165,7 @@ The app shows the [live view](background-jobs.md#the-live-view) of a Background 
 - **The way in.** A tap on Show me under a message opens the screen when the shown button has `watchedJobId`. This is also true for a message that went to Telegram. The button of an earlier message has no such field, and a tap sends `PressUndo`, which brings one picture.
 - **The proof.** Each `POST /live/watch` and `POST /live/stop` has the device authorization. The Edge checks the Device before and after the wait for a picture. A 401 ends the view and takes the picture away. The clear signal of a revoke also closes the screen and opens Connect to Billy.
 - **The zoom** is the zoom of iOS. A new picture changes only the image, so the zoom and the place stay.
-- **In the background.** When the app is not active, the picture is faded and the view says that the connection is lost. When the app comes back, it asks for a new picture and is live only after that picture has loaded on the screen. A picture that fails to load, or does not load in 5 seconds, goes away, and the app asks again.
+- **In the background.** When the app is not active, the picture is faded and the view says that the connection is lost. When the app comes back, it asks for a new picture and is live only after that picture is on the screen. A picture that fails, or is not on the screen in 5 seconds, goes away, and the app asks again.
 - **No copy.** The picture is only in memory. It is in no phone cache, in no file, and in no image cache.
 - **VoiceOver** reads the state and the line as text, the picture as an image with a name, and Stop as a button. The app speaks each change of the state.
 

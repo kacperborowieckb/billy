@@ -106,7 +106,7 @@ export const LiveView = ({
   pairing: Pairing;
   jobId: string;
 }) => {
-  const { screen, stop, endPictureLoad } = useLiveView(pairing, jobId);
+  const { screen, stop, endPictureWait } = useLiveView(pairing, jobId);
   useSpokenChanges(screen);
   return (
     <View style={{ flex: 1 }}>
@@ -117,7 +117,7 @@ export const LiveView = ({
         <LivePicture
           uri={screen.pictureUri}
           isOld={screen.state === "old"}
-          onLoadEnd={endPictureLoad}
+          onShown={endPictureWait}
         />
       )}
       <LiveFooter note={screen.note} stop={screen.stop} onStop={stop} />
