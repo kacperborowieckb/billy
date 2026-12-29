@@ -111,6 +111,7 @@ describe.each(setCases)("$name in one call", multiTurnTimeout, (setCase) => {
     await forwardsInstruction(userId);
 
     const approval = await openCard(ownerId);
+    expect(await approvalsOf(ownerId)).toHaveLength(1);
     expect(await shownIn(ownerId, set)).toEqual(all);
     expect(await countOf(ownerId, "receipt_undos")).toBe(0);
     expect(sentTexts().join("\n")).toContain(set.card(others.length));

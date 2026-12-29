@@ -159,6 +159,7 @@ const approves = async ({ userId, ownerId }: Owner) => {
     async () => expect(await statesOf(ownerId)).not.toContain("pending"),
     longWait
   );
+  await nothingPending(ownerId);
 };
 
 const undoes = async (owner: Owner, itemId: string) => {
