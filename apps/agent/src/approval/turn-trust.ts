@@ -65,6 +65,7 @@ interface TurnStart {
   readonly gotUntrustedFileText: boolean;
   readonly mayHoldPrivateText: boolean;
   readonly knowsPrivateText: boolean;
+  readonly resultsBeforeTurn?: readonly ToolResultOfTurn[] | undefined;
 }
 
 const holdsReadsOfAScript = (results: readonly ToolResultOfTurn[]) =>
@@ -116,6 +117,7 @@ const turnTrust = (
     }
   };
   const earlierResults = toolResultsOf(earlierMessagesOfTurn);
+  readToolResults(start.resultsBeforeTurn ?? []);
   readToolResults(earlierResults);
   if (holdsReadsOfAScript(earlierResults)) {
     sourceConnections = sourceConnections.filter(isOwnAccount);
@@ -192,6 +194,7 @@ export interface TurnTrustSource {
   readonly gotUntrustedFileText?: boolean | undefined;
   readonly mayHoldPrivateText?: boolean | undefined;
   readonly knowsPrivateText?: boolean | undefined;
+  readonly resultsBeforeTurn?: readonly ToolResultOfTurn[] | undefined;
 }
 
 const startTrustLevelOf = ({
@@ -203,13 +206,19 @@ const startTrustLevelOf = ({
   listsFileTextPendingApproval,
   ownerContext,
   gotUntrustedFileText,
+  resultsBeforeTurn,
 }: TurnTrustSource): TrustLevel =>
   trustLevel === "owner" &&
   (historyTrustLevel === "untrusted" ||
     listsUntrustedPendingApproval === true ||
     listsFileTextPendingApproval === true ||
     gotUntrustedFileText === true ||
-    holdsUntrustedContent([inputs, turnContext, ownerContext]))
+    holdsUntrustedContent([
+      inputs,
+      turnContext,
+      ownerContext,
+      resultsBeforeTurn,
+    ]))
     ? "untrusted"
     : trustLevel;
 
@@ -238,7 +247,11 @@ const hasOwnOutsideText = (source: TurnTrustSource) =>
   source.trustLevel === "untrusted" ||
   source.historyOwnTrustLevel === "untrusted" ||
   source.gotUntrustedFileText === true ||
-  holdsUntrustedContent([source.inputs, ownSituationOf(source)]) ||
+  holdsUntrustedContent([
+    source.inputs,
+    ownSituationOf(source),
+    source.resultsBeforeTurn,
+  ]) ||
   holdsUnplacedMarker(source);
 
 const carriedReasonsOf = (
@@ -292,6 +305,7 @@ export const turnTrustGiven = (
         ]),
       mayHoldPrivateText: source.mayHoldPrivateText ?? true,
       knowsPrivateText: source.knowsPrivateText ?? true,
+      resultsBeforeTurn: source.resultsBeforeTurn,
     },
     true,
     earlierMessagesOfTurn

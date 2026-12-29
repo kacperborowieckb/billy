@@ -4,6 +4,7 @@ import type { BrowserTaskToolServices } from "../browser-task/browser-task-tool.
 import type { FileExtractor } from "../file/file-extractor.ts";
 import type { Usage } from "../model-gateway/usage-ledger.ts";
 import type { TrustLevel } from "../notes/note.ts";
+import type { ListedRead } from "./approved-reads.ts";
 import type { NewestWords } from "./job-steering.ts";
 
 export interface JobTurnServices extends Pick<
@@ -24,6 +25,7 @@ export interface JobTurnScope {
   readonly deadlineAtMillis: number;
   readonly ownerWords: string;
   readonly newestWords: NewestWords;
+  readonly approvedReads: readonly ListedRead[];
   readonly trustLevel: () => TrustLevel;
   readonly isJobRunning: Effect.Effect<boolean>;
   readonly isJobMoneySpent: Effect.Effect<boolean>;

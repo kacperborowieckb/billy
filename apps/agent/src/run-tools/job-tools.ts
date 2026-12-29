@@ -13,6 +13,8 @@ import { listBackgroundJobsTool } from "../background-job/list-background-jobs-t
 import { messageBackgroundJobToolName } from "../background-job/message-background-job-tool-name.ts";
 import { messageBackgroundJobTool } from "../background-job/message-background-job-tool.ts";
 import { refusalWithoutNewResult } from "../background-job/pages-of-job.ts";
+import { readApprovedResultToolName } from "../background-job/read-approved-result-tool-name.ts";
+import { readApprovedResultTool } from "../background-job/read-approved-result-tool.ts";
 import {
   saveJobFileTool,
   saveJobFileToolName,
@@ -225,6 +227,20 @@ export const longWorkTools: readonly ToolDeclaration[] = [
 ];
 
 export const stepTools: readonly ToolDeclaration[] = [
+  {
+    name: readApprovedResultToolName,
+    facts: {
+      reads: [],
+      changes: [],
+      steps: "Background Job",
+      needsLeftOutResults: true,
+    },
+    make: (run) =>
+      readApprovedResultTool(
+        { ...run.services, eventId: run.eventId },
+        jobWorkOf(run).scope.approvedReads
+      ),
+  },
   {
     name: sendPicturesToolName,
     facts: {

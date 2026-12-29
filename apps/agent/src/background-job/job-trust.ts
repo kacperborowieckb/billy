@@ -5,6 +5,8 @@ import { mergedSourceConnections } from "../approval/source-connections.ts";
 import type { TurnTrust, TurnTrustSource } from "../approval/turn-trust.ts";
 import { leastTrusted } from "../notes/note.ts";
 import { trustLevels } from "../personal-agent/storage-values.ts";
+import { toolResultsOfReads } from "./approved-reads.ts";
+import type { ApprovedRead } from "./approved-reads.ts";
 
 export const JobTrustSchema = Schema.Struct({
   trustLevel: Schema.Literals(trustLevels),
@@ -31,7 +33,12 @@ export const jobTurnTrustSourceOf = (
   {
     ownerContext,
     jobContext,
-  }: { readonly ownerContext: ModelMessage; readonly jobContext: ModelMessage }
+    approvedReads,
+  }: {
+    readonly ownerContext: ModelMessage;
+    readonly jobContext: ModelMessage;
+    readonly approvedReads: readonly ApprovedRead[];
+  }
 ): TurnTrustSource => ({
   ...trust,
   trustLevel,
@@ -40,6 +47,7 @@ export const jobTurnTrustSourceOf = (
   inputs: [jobContext],
   ownerContext,
   turnContext: "",
+  resultsBeforeTurn: toolResultsOfReads(approvedReads),
 });
 
 export const raisedTrust = (stored: JobTrust, read: JobTrust): JobTrust => ({

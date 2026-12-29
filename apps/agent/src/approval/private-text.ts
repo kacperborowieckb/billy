@@ -4,6 +4,7 @@ import {
   finishJobToolName,
   keepWorkingToolName,
 } from "../background-job/job-turn-tools.ts";
+import { readApprovedResultToolName } from "../background-job/read-approved-result-tool-name.ts";
 import { saveJobFileToolName } from "../background-job/save-job-file-tool.ts";
 import { startBackgroundJobToolName } from "../background-job/start-background-job-tool-name.ts";
 import { waitUntilToolName } from "../background-job/wait-until-tool.ts";
@@ -41,6 +42,7 @@ const toolNamesWithNoStoredText: ReadonlySet<string> = new Set([
   startBackgroundJobToolName,
   startPartToolName,
   saveJobFileToolName,
+  readApprovedResultToolName,
   keepWorkingToolName,
   finishJobToolName,
   waitUntilToolName,
@@ -67,7 +69,9 @@ const holdsNoPrivateText = ({ toolName, input, output }: ToolResultOfTurn) => {
   if (toolName === workLogToolName || toolName === readWorkLogToolName) {
     return isWorkLogWithoutPrivateText(output);
   }
-  return publicWebToolNames.has(toolName);
+  return (
+    publicWebToolNames.has(toolName) || toolName === readApprovedResultToolName
+  );
 };
 
 export const mayHoldPrivateTextOf = (result: ToolResultOfTurn) =>

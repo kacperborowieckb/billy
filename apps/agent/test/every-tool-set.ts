@@ -132,6 +132,7 @@ const longWork = {
       deadlineAtMillis: 0,
       ownerWords: "hello",
       newestWords: { text: "" },
+      approvedReads: [],
       trustLevel: () => "owner" as const,
       isJobRunning: Effect.succeed(true),
       isJobMoneySpent: Effect.succeed(false),

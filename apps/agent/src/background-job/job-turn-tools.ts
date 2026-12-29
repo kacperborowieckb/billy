@@ -86,7 +86,7 @@ export const keepWorkingTool = ({
   jobNotepadMaxCharacters,
 }: Pick<BehaviorConfig, "jobNotepadMaxCharacters">) =>
   outcomeTool({
-    description: `End this step when the job needs more steps. Rewrite the notepad in full: the next step starts from the goal, this notepad, and the outcomes of the calls that waited for the Owner. When calls of this step wait for the Owner's tap, the next step starts after the Owner answers.`,
+    description: `End this step when the job needs more steps. Rewrite the notepad in full: the next step starts from the goal, this notepad, and the outcomes of the calls that waited for the Owner, with the results of the reads that the Owner approved. When calls of this step wait for the Owner's tap, the next step starts after the Owner answers.`,
     inputSchema: effectInputSchema(KeepWorkingInputOf(jobNotepadMaxCharacters)),
   });
 
