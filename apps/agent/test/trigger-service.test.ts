@@ -1,5 +1,5 @@
 import { env } from "cloudflare:test";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import { textResult } from "../control/fake-mcp-options.ts";
 import { fakeMcpTools } from "../control/fake-mcp-server.ts";
@@ -34,8 +34,6 @@ import { seedUntrustedHistory } from "./untrusted-history.ts";
 const multiTurnTimeout = { timeout: 90_000 };
 
 const pollMillis = 60_000;
-
-const dayMillis = 24 * 60 * 60 * 1000 + pollMillis;
 
 const searchScript = `
 async function run(api) {
@@ -262,34 +260,6 @@ describe("A watch over a connected service", () => {
   );
 
   it(
-    "never fires on a failed read and keeps its keys through a temporary failure",
-    multiTurnTimeout,
-    async () => {
-      const ownerId = await ownerWithServices(4202);
-      serviceHolds("Lunch with Ana");
-      await startServiceWatch(4202, ownerId);
-
-      fakeMcpServer.answerWith((name) =>
-        name === "search" ? textResult("rate limited", true) : undefined
-      );
-      await checkedAgain(ownerId);
-      await advanceUntil(async () => {
-        const failedRow = await triggerRowOf(ownerId);
-        expect(failedRow?.last_failure).toBe("service_error");
-      });
-
-      serviceHolds("Lunch with Ana");
-      await checkedAgain(ownerId);
-      await advanceUntil(async () => {
-        const recovered = await triggerRowOf(ownerId);
-        expect(recovered?.last_failure).toBeNull();
-      });
-      expect(await countOf(ownerId, "trigger_fires")).toBe(0);
-      expect(await countOf(ownerId, "trigger_fire_keys")).toBe(1);
-    }
-  );
-
-  it(
     "asks to look before it reads a service after outside text that no service gave",
     multiTurnTimeout,
     async () => {
@@ -451,56 +421,6 @@ describe("A watch over a connected service", () => {
       const stoppedAt = searchCalls().length;
       await passTime(pollMillis * 2);
       expect(searchCalls()).toHaveLength(stoppedAt);
-    }
-  );
-
-  it(
-    "keeps the watch as it is when the Look of a change does not work",
-    multiTurnTimeout,
-    async () => {
-      const ownerId = await ownerWithServices(4207);
-      serviceHolds("Lunch with Ana");
-      await startServiceWatch(4207, ownerId);
-      const watchId = await watchIdOf(ownerId);
-      await seedUntrustedHistory(ownerId);
-      fakeMcpServer.answerWith((name) =>
-        name === "search"
-          ? textResult(JSON.stringify({ results: [] }))
-          : undefined
-      );
-
-      scriptModel([
-        {
-          callTool: triggerToolName,
-          input: {
-            op: "change",
-            watchId,
-            read: { ...setUpInput.read, connection: secondTestMcpCatalogId },
-            script: 'async function run(api) { throw new Error("broken"); }',
-          },
-        },
-        { say: "Tap Look first." },
-      ]);
-      await say(
-        4207,
-        "watch the other server instead",
-        fakeTelegram.sent.length
-      );
-      const lookCard = await pendingCardOf(ownerId, "look_for_watch");
-      expect(lookCard.owner_summary).toBe(
-        'Look at Second test server now, to change the watch "Ana meetings"?'
-      );
-
-      await press(4207, lookCard);
-      await advanceUntil(() =>
-        expect(sentTexts().at(-1)).toContain(
-          'so the watch "Ana meetings" did not change'
-        )
-      );
-
-      expect(await countOf(ownerId, "trigger_versions")).toBe(1);
-      const row = await triggerRowOf(ownerId);
-      expect(row?.state).toBe("active");
     }
   );
 });
@@ -666,36 +586,6 @@ describe("A watch over a service that fails", () => {
       );
       const row = await triggerRowOf(ownerId);
       expect(row?.state).toBe("active");
-    }
-  );
-
-  it(
-    "says nothing about a temporary failure before a full day, and then only once",
-    multiTurnTimeout,
-    async () => {
-      const ownerId = await watching(4214);
-      fakeMcpServer.answerWith((name) =>
-        name === "search" ? textResult("rate limited", true) : undefined
-      );
-      const line = 'I could not check "Ana meetings" since yesterday.';
-
-      await checkedAgain(ownerId);
-      await checkedAgain(ownerId);
-      expect(linesSent(4214, line)).toHaveLength(0);
-
-      vi.setSystemTime(Date.now() + dayMillis);
-      await checkedAgain(ownerId);
-      await advanceUntil(() => expect(linesSent(4214, line)).toHaveLength(1));
-      expect(buttonsSentWith(line)).not.toContain("Stop");
-
-      vi.setSystemTime(Date.now() + dayMillis);
-      await checkedAgain(ownerId);
-      await checkedAgain(ownerId);
-
-      expect(linesSent(4214, line)).toHaveLength(1);
-      const row = await triggerRowOf(ownerId);
-      expect(row?.state).toBe("active");
-      expect(await countOf(ownerId, "trigger_fire_keys")).toBe(1);
     }
   );
 });

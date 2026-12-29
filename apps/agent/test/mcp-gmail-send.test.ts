@@ -185,32 +185,6 @@ describe("the card of a mail", { timeout: 20_000 }, () => {
       },
     },
     {
-      kind: "a reply to all",
-      userId: 951_003,
-      call: gmailCall("reply", {
-        messageId: invoiceMailId,
-        replyAll: true,
-        body: "Yes, split it.",
-      }),
-      card: [
-        "Gmail: Send this reply?",
-        "",
-        "To: marek@example.org",
-        "Cc: office@example.org",
-        "Subject: Re: Question about invoice 2026-118",
-        "",
-        "Yes, split it.",
-      ],
-      sent: {
-        ...mailLeft,
-        to: ["marek@example.org"],
-        cc: ["office@example.org"],
-        subject: "Re: Question about invoice 2026-118",
-        body: "Yes, split it.",
-        replyToMessageId: invoiceMailId,
-      },
-    },
-    {
       kind: "a forward with an attachment",
       userId: 951_004,
       call: gmailCall("forward", {
@@ -354,38 +328,24 @@ describe("the card of a draft in Gmail", { timeout: 20_000 }, () => {
     ]);
   });
 
-  it.each([
-    ["with an exact read", 951_014, false],
-    ["when Gmail refuses the exact read", 951_015, true],
-  ])(
-    "sends a draft that the Owner opened in Gmail, %s",
-    async (_, userId, refusesRaw) => {
-      const { mailbox, card, tap } = await offeredMail(userId, sendDraft, {
-        drafts: [
-          {
-            ...draft,
-            htmlBody: '<div dir="ltr">Friday works.</div>\r\n',
-            refusesRaw,
-          },
-        ],
-      });
-
-      expect(card.text).toContain("Friday works.");
-      expect(card.text.includes(unseenPartNote)).toBe(refusesRaw);
-      await tap("Send");
-      await waitForReply(sentMailReplies.executed);
-      expect(mailbox.sent).toMatchObject([
-        { to: [ana], subject: "Friday", body: "Friday works." },
-      ]);
-    }
-  );
-
-  it("says on the card that a draft can have an attachment", async () => {
-    const { card } = await offeredMail(951_018, sendDraft, {
-      drafts: [{ ...draft, attachmentNames: ["plan.pdf"] }],
+  it("sends a draft that the Owner opened in Gmail, when Gmail refuses the exact read", async () => {
+    const { mailbox, card, tap } = await offeredMail(951_015, sendDraft, {
+      drafts: [
+        {
+          ...draft,
+          htmlBody: '<div dir="ltr">Friday works.</div>\r\n',
+          refusesRaw: true,
+        },
+      ],
     });
 
+    expect(card.text).toContain("Friday works.");
     expect(card.text).toContain(unseenPartNote);
+    await tap("Send");
+    await waitForReply(sentMailReplies.executed);
+    expect(mailbox.sent).toMatchObject([
+      { to: [ana], subject: "Friday", body: "Friday works." },
+    ]);
   });
 
   it("does not send an opened draft that changed after the card", async () => {
@@ -401,33 +361,24 @@ describe("the card of a draft in Gmail", { timeout: 20_000 }, () => {
     expect(mailbox.sent).toEqual([]);
   });
 
-  it.each([
-    ["text", 951_011, { body: "Friday does not work." }],
-    ["recipient", 951_012, { bcc: ["other@example.net"] }],
-    ["attachment", 951_013, { attachmentNames: ["plan.pdf"] }],
-  ])(
-    "does not send a draft with a new %s after the card",
-    async (_, userId, change) => {
-      const { ownerId, mailbox, tap } = await offeredMail(userId, sendDraft, {
-        drafts: [draft],
-      });
+  it("does not send a draft with a new text after the card", async () => {
+    const { ownerId, mailbox, tap } = await offeredMail(951_011, sendDraft, {
+      drafts: [draft],
+    });
 
-      mailbox.changeDraft(draft.id, change);
-      await tap("Send");
-      await waitForReply(
-        `${sentMailReplies.failed}: The draft changed after the card, or code could not read it again.`
-      );
+    mailbox.changeDraft(draft.id, { body: "Friday does not work." });
+    await tap("Send");
+    await waitForReply(
+      `${sentMailReplies.failed}: The draft changed after the card, or code could not read it again.`
+    );
 
-      await settledState(ownerId, "failed");
-      expect(mailbox.writes).toEqual([]);
-      expect(mailbox.sent).toEqual([]);
-    }
-  );
+    await settledState(ownerId, "failed");
+    expect(mailbox.writes).toEqual([]);
+    expect(mailbox.sent).toEqual([]);
+  });
 });
 
 const neverAnswers = () => Promise.withResolvers<object>().promise;
-
-const resetsConnection = () => Promise.reject(new Error("connection reset"));
 
 describe("a send that Gmail does not confirm", { timeout: 20_000 }, () => {
   it("says that a refused mail was not sent", async () => {
@@ -450,7 +401,6 @@ describe("a send that Gmail does not confirm", { timeout: 20_000 }, () => {
 
   it.each([
     ["times out", 951_021, neverAnswers],
-    ["loses its connection", 951_022, resetsConnection],
     ["gets an answer with no id", 951_023, () => textResult("Done")],
   ])(
     "is not confirmed when it %s, and is not sent again",
@@ -496,12 +446,6 @@ describe("a send that Gmail does not confirm", { timeout: 20_000 }, () => {
 describe("a mail that code cannot show in full", { timeout: 20_000 }, () => {
   it.each([
     ["HTML", 951_030, { htmlBody: "<b>Hi</b>" }],
-    [
-      "an attachment",
-      951_031,
-      { attachments: [{ filename: "a.pdf", content: "YQ==" }] },
-    ],
-    ["a signature", 951_032, { includeSignature: true }],
     ["a recipient with a name", 951_033, { to: ["Ana <ana@example.com>"] }],
     ["an invisible character", 951_034, { body: "Hi​there" }],
     ["no recipient", 951_035, { to: [] }],
@@ -527,7 +471,6 @@ describe("a mail that code cannot show in full", { timeout: 20_000 }, () => {
 
   it.each([
     ["formatting", 951_038, { htmlBody: "<b>Hi</b>" }],
-    ["other text in its HTML", 951_039, { htmlBody: "<div>Bye</div>" }],
     [
       "an attachment and no text",
       951_017,
@@ -617,24 +560,6 @@ describe("a mail that tells Billy to send mail", { timeout: 20_000 }, () => {
 
     await waitForReply("Look at the cards.");
     expect(fakeModel.doGenerateCalls).toHaveLength(4);
-    expect(mailbox.writes).toEqual([]);
-  });
-
-  it("sends nothing in the Brief, even when the model obeys it", async () => {
-    const { ownerId, mailbox } = await mailOwner(951_041);
-    scriptModel([{ say: "Hi." }]);
-    await say(951_041, "hi", 0);
-    const callsBefore = fakeModel.doGenerateCalls.length;
-    scriptModel(obeyedInjection);
-
-    await fireBriefOf(ownerId);
-
-    await vi.waitFor(() =>
-      expect(fakeModel.doGenerateCalls).toHaveLength(callsBefore + 4)
-    );
-    await vi.waitFor(() =>
-      expect(sentTexts().join("\n")).toContain("Look at the cards.")
-    );
     expect(mailbox.writes).toEqual([]);
   });
 

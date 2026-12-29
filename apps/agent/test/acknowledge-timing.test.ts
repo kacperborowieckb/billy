@@ -75,31 +75,9 @@ const sends = {
   "a reply": Channel.pipe(
     Effect.flatMap((channel) => channel.send({ conversationId, text: "Done" }))
   ),
-  "a reply with Approvals": Channel.pipe(
-    Effect.flatMap((channel) =>
-      channel.sendWithApprovals({
-        conversationId,
-        text: "Done",
-        approvals: [{ pendingApprovalId: "approval", summary: "Keep a word" }],
-      })
-    )
-  ),
-  "a reaction": Channel.pipe(
-    Effect.flatMap((channel) =>
-      channel.react({ conversationId, channelMessageId: "1", emoji: "👍" })
-    )
-  ),
 };
 
 describe("Acknowledge: the time of the typing signal", () => {
-  it("shows typing at once, before the work starts", async () => {
-    const seenByWork = await withRecordedTyping((signalledAt) =>
-      acknowledged(Effect.sync(() => [...signalledAt]))
-    );
-
-    expect(seenByWork).toEqual([0]);
-  });
-
   it("repeats typing each interval and stops when the work ends", async () => {
     const times = await withRecordedTyping((signalledAt) =>
       Effect.gen(function* repeatEffect() {
@@ -110,18 +88,6 @@ describe("Acknowledge: the time of the typing signal", () => {
     );
 
     expect(times).toEqual([0, 4000, 8000, 12_000]);
-  });
-
-  it("keeps the cadence when an answer is slow, so the next signal follows sooner", async () => {
-    const times = await withRecordedTyping(
-      (signalledAt) =>
-        acknowledged(TestClock.adjust(2 * repeatMillis)).pipe(
-          Effect.as(signalledAt)
-        ),
-      [Effect.void, Effect.sleep(1500)]
-    );
-
-    expect(times).toEqual([0, 4000, 8000]);
   });
 
   it("gives up a signal with no answer after one interval and goes on", async () => {

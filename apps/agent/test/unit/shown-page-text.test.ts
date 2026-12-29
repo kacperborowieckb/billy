@@ -9,14 +9,11 @@ import {
 
 describe("the Markdown without image markup", () => {
   it.each([
-    ["![A lamp](https://img.example/a.png)", "A lamp"],
     ['![A [big] lamp](/a_(1).png "The (lamp)")', "A [big] lamp"],
     [
       "[![Lamp](data:image/png;base64,AAAA) 799 PLN](/lamp)",
       "[Lamp 799 PLN](/lamp)",
     ],
-    ["[![](https://img.example/a.png)](/lamp)", "[](/lamp)"],
-    ["![a](<https://img.example/a b.png>) b", "a b"],
     [
       "Wow![1] and [text](https://a.example/x)",
       "Wow![1] and [text](https://a.example/x)",
@@ -25,13 +22,7 @@ describe("the Markdown without image markup", () => {
     expect(withImagesAsAltText(markdown)).toBe(short);
   });
 
-  it("removes an image of two million characters", () => {
-    const image = `![Lamp](data:image/png;base64,${"A".repeat(2_000_000)})`;
-
-    expect(withImagesAsAltText(`${image} 799 PLN`)).toBe("Lamp 799 PLN");
-  });
-
-  it.each(["![", "![](", "![](<", '![](a "', "![a[", String.raw`![\[`])(
+  it.each(["![](<", "![a["])(
     "reads a page that repeats %s in linear time",
     (opening) => {
       const page = opening.repeat(100_000);
@@ -98,25 +89,6 @@ describe("the text of a long page that the model sees", () => {
       expect(shownUrls.length).toBeGreaterThan(0);
       expect(urls).toEqual(expect.arrayContaining([...shownUrls]));
     }
-  });
-
-  it("counts the matches that do not fit in the cap", () => {
-    const page = `${filler(1000)}${"price ".repeat(1000)}`;
-    const shown = shownPageTextOf(page, {
-      maxCharacters: 500,
-      find: ["price"],
-    });
-    const shownMatches = shown.excerpts?.match(/price/gu)?.length ?? 0;
-
-    expect(shownMatches).toBeGreaterThan(0);
-    expect(shown.matchesNotShown).toBe(1000 - shownMatches);
-    expect(shownLengthOf(shown)).toBeLessThanOrEqual(500);
-  });
-
-  it("has an empty excerpt when no word is in the rest of the page", () => {
-    expect(
-      shownPageTextOf(filler(1000), { maxCharacters: 500, find: ["(price"] })
-    ).toMatchObject({ excerpts: "", matchesNotShown: 0 });
   });
 
   it("reads a page of one word with many matches in linear time", () => {

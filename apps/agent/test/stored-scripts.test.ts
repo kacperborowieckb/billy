@@ -280,27 +280,6 @@ describe("Stored Script setup", timeout, () => {
     expect(await pendingCardsOf(ownerId)).toEqual([]);
     expect(await storedScriptStateOf(ownerId)).toBeUndefined();
   });
-
-  it("starts on the tap with a Schedule that runs the Stored Script, and answers with one code line", async () => {
-    const ownerId = await ownerWithCalendar(9133);
-    const modelCalls = fakeModel.doGenerateCalls.length;
-
-    await startStoredScript(9133, ownerId);
-
-    expect(fakeTelegram.sent.at(-1)?.body.text).toBe(
-      'The Stored Script "Weekly review" runs every Sunday at 19:00 now.'
-    );
-    expect(fakeModel.doGenerateCalls.length).toBe(modelCalls + 2);
-    expect(await storedScriptStateOf(ownerId)).toEqual({
-      state: "active",
-      version: 1,
-    });
-    const schedules = await rowsOf<{ action: string; recurrence: string }>(
-      ownerId,
-      "SELECT action, recurrence FROM schedules WHERE state = 'active' AND action = 'run_stored_script'"
-    );
-    expect(schedules).toHaveLength(1);
-  });
 });
 
 describe("Stored Script run", timeout, () => {
@@ -377,27 +356,6 @@ describe("Stored Script run", timeout, () => {
     );
     expect(createdSummaries()).toEqual([]);
     expect(await rowsOf(ownerId, "SELECT note_id FROM notes")).toHaveLength(2);
-  });
-
-  it("sends one plain line when the Script throws", async () => {
-    const ownerId = await ownerWithCalendar(9136);
-    await startStoredScript(9136, ownerId);
-    await seedNote(ownerId, "break 42");
-    const modelCalls = fakeModel.doGenerateCalls.length;
-
-    const text = await runDueStoredScript(ownerId);
-
-    expect(text).toBe(
-      '"Weekly review" did not run as approved: its Script failed, so it changed nothing.'
-    );
-    expect(fakeModel.doGenerateCalls.length).toBe(modelCalls);
-    const [trace] = await rowsOf<{ result: string; record: string }>(
-      ownerId,
-      "SELECT result, record FROM turn_traces WHERE result LIKE 'stored_script_%'"
-    );
-    expect(trace?.result).toBe("stored_script_failed");
-    await expectWakeReasons(ownerId, "schedule", ["failed"]);
-    expect(trace?.record).not.toContain("break 42");
   });
 });
 

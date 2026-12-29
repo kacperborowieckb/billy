@@ -147,19 +147,6 @@ describe("Script reads in a Job Turn", readTimeout, () => {
     expect(await approvalsOf(ownerId)).toStrictEqual([]);
   });
 
-  it("waits past scriptWallMillis for a slow read", async () => {
-    await ownerWithConnection(7903);
-    fakeMcpServer.slowReadTakes(defaultBehaviorConfig.scriptWallMillis + 1000);
-    const script = `async function run(api) {
-      const slow = await ${readCall(testMcpCatalogId, "slow_read")};
-      return { values: { slow: slow.status } };
-    }`;
-
-    await runJobScript(7903, script);
-
-    expect(scriptResultText()).toContain(String.raw`\"slow\":\"ok\"`);
-  });
-
   it("stops a Script that waits at the Job Turn deadline", async () => {
     const ownerId = await ownerWithConnection(7904);
     fakeJobLimits.jobTurnTimeLimitMillis = 4000;

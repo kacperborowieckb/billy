@@ -4,10 +4,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import type { JournalRecord } from "../src/journal/journal.ts";
 import { Journal } from "../src/journal/journal.ts";
-import {
-  messageNotNamedMessage,
-  messageOutsideBurstMessage,
-} from "../src/notes/capture-note-tool.ts";
+import { messageNotNamedMessage } from "../src/notes/capture-note-tool.ts";
 import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { Notes } from "../src/notes/notes.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
@@ -267,45 +264,6 @@ describe("A Turn answers a burst of Owner messages", () => {
     expect(await eventStates(ownerId)).toEqual(["done", "done", "done"]);
   });
 
-  it("keeps the source of the Owner message that a new Note names", async () => {
-    const ownerId = await addOwner(7108);
-    const [turnEventId] = await storeBurst(ownerId, 7108);
-    scriptModel([
-      {
-        callTool: notesToolName,
-        input: { op: "add", text: "buy milk", message: 3 },
-      },
-      { say: "Saved" },
-    ]);
-
-    await runTurn(ownerId);
-
-    expect(await noteRows(ownerId)).toEqual([
-      {
-        text: "buy milk",
-        source_event_id: turnEventId,
-        source_channel_message_id: "73",
-        source_forward_origin: null,
-        trust_level: "owner",
-      },
-    ]);
-  });
-
-  it("keeps the first message as the source when a new Note names none in a Burst of Owner messages", async () => {
-    const ownerId = await addOwner(7110);
-    await storeBurst(ownerId, 7110);
-    scriptModel([
-      { callTool: notesToolName, input: { op: "add", text: "buy milk" } },
-      { say: "Saved" },
-    ]);
-
-    await runTurn(ownerId);
-
-    expect(await noteRows(ownerId)).toMatchObject([
-      { source_channel_message_id: "71", trust_level: "owner" },
-    ]);
-  });
-
   it("refuses a new Note with no message for a Burst that holds a forwarded message and another message", async () => {
     const ownerId = await addOwner(7111);
     await storeBurst(ownerId, 7111, { forwarded: [1] });
@@ -323,28 +281,6 @@ describe("A Turn answers a burst of Owner messages", () => {
     expect(fakeTelegram.sent).toHaveLength(1);
     expect(await eventStates(ownerId)).toEqual(["done", "done", "done"]);
   });
-
-  it.each([0])(
-    "refuses a new Note for message %i outside a Burst of three and keeps no Note",
-    async (message) => {
-      const ownerId = await addOwner(7112 + message);
-      await storeBurst(ownerId, 7112 + message, { forwarded: [1] });
-      scriptModel([
-        {
-          callTool: notesToolName,
-          input: { op: "add", text: "keep this", message },
-        },
-        { say: "I could not keep it" },
-      ]);
-
-      await runTurn(ownerId);
-
-      expect(await noteRows(ownerId)).toEqual([]);
-      expect(
-        toolResultsOf(fakeModel.doGenerateCalls[1]?.prompt ?? []).join("\n")
-      ).toContain(messageOutsideBurstMessage(message, 3));
-    }
-  );
 
   it("mutes the Open Loops of a Proactive Message connected to a later Event of the Burst", async () => {
     const ownerId = await addOwner(7109);

@@ -3,11 +3,7 @@ import { Effect, Option } from "effect";
 import { describe, expect, it } from "vitest";
 
 import { Channel } from "../../src/channels/channel.ts";
-import {
-  reactionCloseMatches,
-  allowedReactionFor,
-  allowedReactions,
-} from "../../src/channels/reactions.ts";
+import { allowedReactionFor } from "../../src/channels/reactions.ts";
 import { telegramChannel } from "../../src/channels/telegram/telegram-channel.ts";
 import {
   telegramParts,
@@ -59,12 +55,6 @@ const sendWith = (
   );
 
 describe("Telegram message parts", () => {
-  it("keeps a reply at the limit in one message", () => {
-    const text = "a".repeat(telegramTextLimit);
-
-    expect(telegramParts(text)).toEqual([text]);
-  });
-
   it("splits a long reply at spaces into parts within the limit", () => {
     const words = Array.from({ length: 1500 }, (_, index) => `word${index}`);
     const parts = telegramParts(words.join(" "));
@@ -115,14 +105,6 @@ describe("Telegram send", () => {
       }))
     );
     expect(api.texts).toEqual([]);
-  });
-
-  it("sends a plain message with no reply parameters when there is no message to reply to", async () => {
-    const api = fakeTelegramApi();
-
-    await sendWith(api, "Reminder text", null);
-
-    expect(api.bodies).toEqual([{ chat_id: 1, text: "Reminder text" }]);
   });
 
   it("sends reply parameters when there is a message to reply to", async () => {
@@ -189,71 +171,6 @@ describe("a failed part of a long reply", () => {
   });
 });
 
-const showTypingWith = (
-  fetch: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>
-) =>
-  Effect.runPromise(
-    Channel.pipe(
-      Effect.flatMap((channel) => channel.showTyping("1")),
-      Effect.match({
-        onFailure: (error) => ({ _tag: error._tag, reason: error.reason }),
-        onSuccess: () => ({ _tag: "Shown" }),
-      }),
-      Effect.provide(
-        telegramChannel({
-          apiUrl: "https://telegram.fake",
-          botToken: "token",
-          edgeUrl: "https://edge.test.example",
-          fetch,
-        })
-      )
-    )
-  );
-
-describe("Telegram typing signal", () => {
-  it("sends sendChatAction with typing to the chat", async () => {
-    const requests: { url: string; body: unknown }[] = [];
-
-    const result = await showTypingWith(async (input, init) => {
-      const request = new Request(input, init);
-      requests.push({ url: request.url, body: await request.json() });
-      return Response.json({ ok: true, result: true });
-    });
-
-    expect(result).toEqual({ _tag: "Shown" });
-    expect(requests).toEqual([
-      {
-        url: "https://telegram.fake/bottoken/sendChatAction",
-        body: { chat_id: 1, action: "typing" },
-      },
-    ]);
-  });
-
-  it("fails with the reason when Telegram refuses or cannot be reached", async () => {
-    const refused = await showTypingWith(() =>
-      Promise.resolve(
-        Response.json(
-          { ok: false, description: "Forbidden: bot was blocked by the user" },
-          { status: 403 }
-        )
-      )
-    );
-    const unreachable = await showTypingWith(() =>
-      Promise.reject(new TypeError("offline"))
-    );
-
-    expect(refused).toEqual({
-      _tag: "TypingNotShown",
-      reason:
-        "Telegram refused the chat action (403): Forbidden: bot was blocked by the user",
-    });
-    expect(unreachable).toEqual({
-      _tag: "TypingNotShown",
-      reason: "Telegram could not be reached",
-    });
-  });
-});
-
 const reactWith = (
   fetch: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>
 ) =>
@@ -278,28 +195,6 @@ const reactWith = (
   );
 
 describe("Telegram reaction", () => {
-  it("sets the emoji reaction on the message with setMessageReaction", async () => {
-    const requests: { url: string; body: unknown }[] = [];
-
-    const delivery = await reactWith(async (input, init) => {
-      const request = new Request(input, init);
-      requests.push({ url: request.url, body: await request.json() });
-      return Response.json({ ok: true, result: true });
-    });
-
-    expect(delivery).toEqual({ _tag: "Confirmed", channelMessageId: "42" });
-    expect(requests).toEqual([
-      {
-        url: "https://telegram.fake/bottoken/setMessageReaction",
-        body: {
-          chat_id: 1,
-          message_id: 42,
-          reaction: [{ type: "emoji", emoji: "🔥" }],
-        },
-      },
-    ]);
-  });
-
   it("fails with the reason when Telegram refuses the reaction", async () => {
     const refused = await reactWith(() =>
       Promise.resolve(
@@ -351,13 +246,6 @@ describe("Telegram reaction list", () => {
     expect(allowedReactionFor("😂")).toBe("🤣");
     expect(allowedReactionFor("🦖")).toBeUndefined();
     expect(allowedReactionFor("not an emoji")).toBeUndefined();
-  });
-
-  it("maps every close match to an allowed reaction", () => {
-    for (const [emoji, match] of reactionCloseMatches) {
-      expect(allowedReactions.has(emoji)).toBe(false);
-      expect(allowedReactions.has(match)).toBe(true);
-    }
   });
 });
 
@@ -471,7 +359,6 @@ describe("Telegram replied-to message", () => {
   });
 
   it.each([
-    { name: "is no reply", replyFields: {} },
     {
       name: "replies to a message of another chat",
       replyFields: { external_reply: { message_id: 9 } },

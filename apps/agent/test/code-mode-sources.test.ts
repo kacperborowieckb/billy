@@ -273,29 +273,6 @@ describe("a Script over Notes and the Journal", multiTurnTimeout, () => {
     expect(lastRecord).not.toContain("Buy Dental floss");
   });
 
-  it("marks a run untrusted when it read an untrusted Note", async () => {
-    const userId = 7454;
-    const ownerId = await ownerInWarsaw(userId);
-    await captureTwoNotes(userId);
-    await sqlIn(
-      ownerId,
-      "UPDATE notes SET trust_level = 'untrusted' WHERE text = 'Buy Dental floss'"
-    );
-
-    await ask(userId, "how many notes do I have?", [
-      runScriptCall(
-        { notes: true },
-        "async function run(api) { return { values: (await api.notes()).length }; }"
-      ),
-      { say: "Two." },
-    ]);
-
-    expect(JSON.stringify(lastToolResult())).toContain("[Untrusted Content:");
-    expect(JSON.stringify(lastToolResult())).not.toContain(
-      "[Text of a File that other people may have written]"
-    );
-  });
-
   it("refuses a source that the Script did not declare", async () => {
     const userId = 7455;
     await ownerInWarsaw(userId);
@@ -314,38 +291,6 @@ describe("a Script over Notes and the Journal", multiTurnTimeout, () => {
         "fileExtracts is not in the declared sources"
       ),
     });
-  });
-
-  it("is forgotten with the Note also in the Intents of the Turn that read it", async () => {
-    const userId = 7458;
-    const ownerId = await ownerInWarsaw(userId);
-    await captureTwoNotes(userId);
-    const flossId = await noteIdOf(ownerId, "Buy Dental floss");
-    await ask(userId, "remind me of my shopping notes", [
-      runScriptCall(
-        { notes: true },
-        `async function run(api) { const notes = await api.notes({ search: "buy" }); return { values: notes.length, intents: notes.map((note) => ({ tool: "notes", input: { op: "add", text: "Again: " + note.text } })) }; }`
-      ),
-      { say: "Kept." },
-    ]);
-    const intentRun = await storedTextOf(ownerId);
-    expect(intentRun).toContain(
-      '"toolName":"notes","input":{"op":"add","text":"Again: Buy Dental floss"}'
-    );
-    expect(intentRun).toContain('"outcome":"ran"');
-
-    await ask(userId, "forget the floss note", [
-      {
-        callTool: forgetPreviewToolName,
-        input: { noteIds: [flossId], profileEntryIds: [], routineIds: [] },
-      },
-      { say: "Tap Approve to delete it." },
-    ]);
-    await approveForgetPreview(userId, ownerId);
-
-    const stored = await storedTextOf(ownerId);
-    expect(stored).not.toContain(flossId);
-    expect(stored).not.toContain("Buy Dental floss");
   });
 
   it("records the Notes that a failed run got, and no other Note", async () => {

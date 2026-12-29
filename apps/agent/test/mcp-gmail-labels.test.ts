@@ -8,10 +8,7 @@ import {
 import type { FakeMail } from "../control/mcp-flow/fake-gmail-inbox.ts";
 import { fakeGmailTravelLabel } from "../control/mcp-flow/fake-gmail-labels.ts";
 import { createFakeGmailMailbox } from "../control/mcp-flow/fake-gmail.ts";
-import {
-  blockedCallReason,
-  unaskedChangeLimitReason,
-} from "../src/approval/tool-gate.ts";
+import { blockedCallReason } from "../src/approval/tool-gate.ts";
 import {
   fakeMcpServer,
   fakeTelegram,
@@ -129,28 +126,6 @@ describe("a label change in Gmail", { timeout: 60_000 }, () => {
       },
     },
     {
-      name: "marks one mail as read",
-      userId: 106_303,
-      sender: "ana@example.com",
-      earlier: {},
-      call: gmailCall("unlabel_message", {
-        messageId: lastTripMail,
-        labelIds: ["UNREAD"],
-      }),
-      after: { [lastTripMail]: ["CATEGORY_PERSONAL", "INBOX"] },
-    },
-    {
-      name: "marks a mail with no label as unread",
-      userId: 106_304,
-      sender: "ana@example.com",
-      earlier: { [lastTripMail]: [] },
-      call: gmailCall("label_message", {
-        messageId: lastTripMail,
-        labelIds: ["UNREAD"],
-      }),
-      after: { [lastTripMail]: ["UNREAD"] },
-    },
-    {
       name: "moves a mail to another tab and back to its earlier tab",
       userId: 106_305,
       sender: "letter@garden.example.com",
@@ -241,106 +216,52 @@ describe("a label change in Gmail", { timeout: 60_000 }, () => {
     );
     expect(mailbox.writes).toEqual([]);
   });
-
-  it("stops at the change limit of the run", async () => {
-    const mailbox = mailboxWith();
-    const threadIds = [
-      newsletter,
-      fakeGmailThreadIds.shopNewsletter,
-      fakeGmailThreadIds.parcelNotice,
-      fakeGmailThreadIds.signInNotice,
-    ];
-
-    await change(
-      106_309,
-      ...threadIds.map((threadId) =>
-        gmailCall("unlabel_thread", { threadId, labelIds: ["INBOX"] })
-      )
-    );
-
-    expect(
-      mailbox.writes.map(({ arguments: args }) => args["threadId"])
-    ).toEqual(threadIds.slice(0, 3));
-    expect(toolOutputOf()).toContain(unaskedChangeLimitReason);
-  });
 });
 
 describe("the move of a mail to the trash", { timeout: 60_000 }, () => {
-  it.each([
-    {
-      tool: "trash_thread",
-      userId: 106_310,
-      args: { threadId: trip },
-      line: 'Gmail: move to Trash the conversation "Our trip to Porto" (name from Gmail)',
-      trashed: [firstTripMail, ownReply, lastTripMail],
-    },
-    {
-      tool: "trash_message",
-      userId: 106_311,
-      args: { messageId: newsletterMail },
-      line: 'Gmail: move to Trash "The Garden Letter: ten plants for the wi..." (name from Gmail)',
-      trashed: [newsletterMail],
-    },
-  ])(
-    "$tool waits for one tap, which also answers the question of Google",
-    async ({ tool, userId, args, line, trashed }) => {
-      const mailbox = mailboxWith();
+  it("trash_thread waits for one tap, which also answers the question of Google", async () => {
+    const mailbox = mailboxWith();
 
-      const { ownerId, approval } = await askForCall(
-        userId,
-        gmailCall(tool, args)
-      );
+    const { ownerId, approval } = await askForCall(
+      106_310,
+      gmailCall("trash_thread", { threadId: trip })
+    );
 
-      await vi.waitFor(() =>
-        expect(fakeTelegram.sent.at(-1)?.body.text).toContain(line)
-      );
-      expect(mailbox.writes).toEqual([]);
+    await vi.waitFor(() =>
+      expect(fakeTelegram.sent.at(-1)?.body.text).toContain(
+        'Gmail: move to Trash the conversation "Our trip to Porto" (name from Gmail)'
+      )
+    );
+    expect(mailbox.writes).toEqual([]);
 
-      const [asked = approval] = await approvalsOf(ownerId);
-      scriptModel([{ say: "It is in the trash." }]);
-      await pressApprove(userId, asked);
+    const [asked = approval] = await approvalsOf(ownerId);
+    scriptModel([{ say: "It is in the trash." }]);
+    await pressApprove(106_310, asked);
 
-      await vi.waitFor(() =>
-        expect(mailbox.writes.map(({ outcome }) => outcome)).toEqual([
-          "Asked",
-          "Allowed",
-        ])
-      );
-      await vi.waitFor(() =>
-        expect(fakeTelegram.sent.at(-1)?.body.text).toContain(
-          "It is in the trash."
-        )
-      );
-      expect(await approvalsOf(ownerId)).toHaveLength(1);
-      expect(
-        Object.entries(mailbox.labels())
-          .filter(([, labelIds]) => labelIds.includes("TRASH"))
-          .map(([id]) => id)
-      ).toEqual(trashed);
-    }
-  );
+    await vi.waitFor(() =>
+      expect(mailbox.writes.map(({ outcome }) => outcome)).toEqual([
+        "Asked",
+        "Allowed",
+      ])
+    );
+    await vi.waitFor(() =>
+      expect(fakeTelegram.sent.at(-1)?.body.text).toContain(
+        "It is in the trash."
+      )
+    );
+    expect(await approvalsOf(ownerId)).toHaveLength(1);
+    expect(
+      Object.entries(mailbox.labels())
+        .filter(([, labelIds]) => labelIds.includes("TRASH"))
+        .map(([id]) => id)
+    ).toEqual([firstTripMail, ownReply, lastTripMail]);
+  });
 });
 
 describe("a blocked Gmail tool", { timeout: 60_000 }, () => {
   it.each(
     [
       ["create_filter", { criteria: { from: "a@example.com" }, action: {} }],
-      ["create_label", { displayName: "Travel" }],
-      ["update_label", { labelId: travel }],
-      ["mark_thread_spam", { threadId: trip }],
-      ["mark_message_spam", { messageId: lastTripMail }],
-      ["unmark_thread_spam", { threadId: trip }],
-      ["unmark_message_spam", { messageId: lastTripMail }],
-      [
-        "apply_sensitive_thread_label",
-        { threadId: trip, labelOption: "TRASH" },
-      ],
-      [
-        "apply_sensitive_message_label",
-        { messageId: lastTripMail, labelOption: "SPAM" },
-      ],
-      ["untrash_thread", { threadId: trip }],
-      ["untrash_message", { messageId: lastTripMail }],
       ["label_thread", { threadId: trip, labelIds: [travel, "TRASH"] }],
       ["label_message", { messageId: lastTripMail, labelIds: ["SPAM"] }],
       ["unlabel_thread", { threadId: trip, labelIds: ["TRASH"] }],

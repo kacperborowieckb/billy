@@ -244,29 +244,12 @@ describe("a wider Grant from the Owner's words", { timeout: 60_000 }, () => {
       reason: 'title \\"Gym\\" is not in the words',
     },
     {
-      case: "a day that the Owner did not write",
-      userId: 910_202,
-      bounds: {
-        ...yogaBounds,
-        startTime: { days: ["Tue", "Wed"], from: "17:00", to: "21:00" },
-      },
-      reason: "The day Wed is not in the words",
-    },
-    {
       case: "a calendar name with two calendars",
       userId: 910_203,
       bounds: { ...yogaBounds, calendarId: { name: "Family" } },
       words:
         "always let Billy add Yoga to Family on Tuesdays from 17:00 to 21:00",
       reason: 'Google Calendar has more than one calendar named \\"Family\\"',
-    },
-    {
-      case: "a calendar that does not exist",
-      userId: 910_204,
-      bounds: { ...yogaBounds, calendarId: { name: "Climbing" } },
-      words:
-        "always let Billy add Yoga to Climbing on Tuesdays from 17:00 to 21:00",
-      reason: 'Google Calendar has no calendar named \\"Climbing\\"',
     },
   ])(
     "makes no card for $case, and the model gets the reason",

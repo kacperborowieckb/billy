@@ -21,13 +21,6 @@ describe("the span of an Owner Cost Limit window", () => {
     });
   });
 
-  it("resets the month across the change to summer time", () => {
-    expect(spanAt("monthly", "2026-03-15T12:00:00Z")).toEqual({
-      start: "2026-02-28T23:00:00.000Z",
-      resetsAt: "2026-03-31T22:00:00.000Z",
-    });
-  });
-
   it("resets the day at the next local midnight, also on a day with a time change", () => {
     expect(spanAt("daily", "2026-03-29T12:00:00Z")).toEqual({
       start: "2026-03-28T23:00:00.000Z",

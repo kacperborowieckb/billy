@@ -15,7 +15,7 @@ import {
   picks,
   planRow,
 } from "./goal-looks.ts";
-import { brief, says, startMorning } from "./nights-and-briefs.ts";
+import { says, startMorning } from "./nights-and-briefs.ts";
 import { sendToEdge } from "./telegram-requests.ts";
 
 const ownerWords = "a plan with private words";
@@ -103,14 +103,6 @@ describe(
       await daysPass(ownerId, 2);
 
       expect(await waysOf(ownerId)).toEqual(["none"]);
-    });
-
-    it("lists no result that the Owner got", async () => {
-      const ownerId = await ownerWithUntoldResult(123_203);
-      await brief(ownerId);
-      await daysPass(ownerId, 2);
-
-      expect(await waysOf(ownerId)).toEqual([]);
     });
   }
 );

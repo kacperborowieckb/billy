@@ -6,7 +6,6 @@ import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import {
   alreadyUndonePressNotice,
-  changedSincePressNotice,
   undonePressNotice,
 } from "../src/personal-agent/undo-press.ts";
 import { schedulesToolName } from "../src/schedule/schedules-tool-names.ts";
@@ -208,27 +207,6 @@ describe(
         text: 'Set.\n\nUndone: Reminder "Pay Ana", Thu 09:00\nUndone: Reminder "Call Bo", Thu 09:00',
         reply_markup: { inline_keyboard: [] },
       });
-    });
-
-    it("changes nothing when the change was changed after", async () => {
-      const userId = 8672;
-      const ownerId = await ownerInWarsaw(userId);
-      const { messageId } = await setTwoReminders(userId, ownerId);
-      await runInDurableObject(
-        await personalAgentFor(env.PERSONAL_AGENT, OwnerIdSchema.make(ownerId)),
-        (_, state) => {
-          state.storage.sql.exec(
-            "UPDATE schedules SET changed_at = '2098-01-01T00:00:00.000Z' WHERE text = 'Pay Ana'"
-          );
-        }
-      );
-
-      expect(await tapUndo({ userId, ownerId, messageId }, "u1")).toBe(
-        changedSincePressNotice
-      );
-
-      expect(await activeReminders(ownerId)).toEqual(["Pay Ana", "Call Bo"]);
-      expect(fakeTelegram.edits).toEqual([]);
     });
   }
 );

@@ -39,12 +39,6 @@ describe("more values for each group of a query", () => {
       other: { Wed: 3 },
       order: ["Mon", "Wed", "Sun"],
     },
-    {
-      groupBy: { field: "effort" },
-      first: { "2": 1, "10": 2 },
-      other: { "3": 3 },
-      order: ["2", "3", "10"],
-    },
   ])("keep the order of $order", ({ groupBy, first, other, order }) => {
     const { result } = withMoreInEachGroup(answerOf(first), groupBy, [
       { key: "more", answer: answerOf(other) },

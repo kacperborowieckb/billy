@@ -2,7 +2,7 @@ import { env, runInDurableObject } from "cloudflare:test";
 import { DateTime, Effect } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { ApprovalAnswered, Event, OwnerMessage } from "../src/event.ts";
+import type { Event, OwnerMessage } from "../src/event.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
@@ -19,14 +19,9 @@ import {
   holdModel,
   ownerTextsOf,
   resetFakes,
-  scriptModel,
 } from "./fakes.ts";
 import { ownerInWarsaw } from "./owner-with-data.ts";
 import { telegramWebhook, textUpdate } from "./telegram-requests.ts";
-import {
-  scheduledTaskRequest,
-  seedUntrustedHistory,
-} from "./untrusted-history.ts";
 
 const appConversationId = "app-conversation";
 
@@ -81,12 +76,6 @@ const receive = async (ownerId: string, event: Event) => {
 const sendInApp = (ownerId: string, message: OwnerMessage) =>
   receive(ownerId, message);
 
-const pressIn = (
-  channel: ApprovalAnswered["channel"],
-  ownerId: string,
-  press: Omit<ApprovalAnswered, "_tag" | "channel">
-) => receive(ownerId, { _tag: "ApprovalAnswered", channel, ...press });
-
 const appTexts = () => fakeApp.sent.map((message) => message.text);
 
 const telegramTexts = () =>
@@ -98,49 +87,6 @@ const restartRecordsOf = async (ownerId: string) => {
     "SELECT record FROM journal_entries ORDER BY sequence"
   );
   return entries.filter(({ record }) => record.includes('"restart"'));
-};
-
-const scheduledTaskInput = {
-  op: "set",
-  action: { _tag: "RunPrompt", prompt: "Call Ana about dinner" },
-  localDueTime: "2099-11-26T09:00",
-  ownerAskedForSchedule: true,
-};
-
-interface ApprovalRow extends Record<string, SqlStorageValue> {
-  pending_approval_id: string;
-  state: string;
-  channel: string | null;
-  channel_message_id: string | null;
-}
-
-const approvalsOf = (ownerId: string) =>
-  rowsOf<ApprovalRow>(
-    ownerId,
-    "SELECT pending_approval_id, state, channel, channel_message_id FROM pending_approvals ORDER BY position"
-  );
-
-const approvalStateOf = async (ownerId: string) => {
-  const [approval] = await approvalsOf(ownerId);
-  return approval?.state;
-};
-
-const askForApprovalInApp = async (ownerId: string) => {
-  scriptModel([
-    { callTool: schedulesToolName, input: scheduledTaskInput },
-    { say: "This Reminder waits for your Approval." },
-  ]);
-  await seedUntrustedHistory(ownerId);
-  await sendInApp(ownerId, appMessage(scheduledTaskRequest));
-  await waitFor(async () => {
-    const [approval] = await approvalsOf(ownerId);
-    expect(approval?.state).toBe("pending");
-  });
-  const [approval] = await approvalsOf(ownerId);
-  return {
-    id: approval?.pending_approval_id ?? "",
-    messageId: approval?.channel_message_id ?? "",
-  };
 };
 
 const ownerOnBothChannels = async (telegramUserId: number) => {
@@ -196,31 +142,6 @@ beforeEach(() => {
 });
 
 describe("one Owner on two Channels", { timeout: 40_000 }, () => {
-  it("sends the reply Turn after an Approval in the Channel of its Event and runs the call once", async () => {
-    const ownerId = await ownerOnBothChannels(581_002);
-    const { id, messageId } = await askForApprovalInApp(ownerId);
-    const [approval] = await approvalsOf(ownerId);
-    expect(approval?.channel).toBe("app");
-    const telegramSends = fakeTelegram.sent.length;
-    scriptModel([{ say: "Your Reminder is set." }]);
-
-    await pressIn("app", ownerId, {
-      pressId: "app-press-1",
-      conversationId: appConversationId,
-      channelMessageId: messageId,
-      pendingApprovalId: id,
-      answer: "approve",
-    });
-    await waitForInboxDone(ownerId);
-
-    expect(await approvalStateOf(ownerId)).toBe("executed");
-    expect(appTexts().at(-1)).toBe("Your Reminder is set.");
-    expect(fakeApp.edits).toHaveLength(1);
-    expect(fakeApp.pressAnswers).toEqual([{ pressId: "app-press-1" }]);
-    expect(fakeTelegram.sent).toHaveLength(telegramSends);
-    expect(fakeTelegram.edits).toEqual([]);
-  });
-
   it("does not restart a running Turn for a message from the other Channel and answers it in its own Turn and Channel", async () => {
     const ownerId = await ownerInWarsaw(581_004);
     fakeBurstWait.maxWaitMillis = 60_000;

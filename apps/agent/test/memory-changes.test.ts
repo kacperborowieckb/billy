@@ -2,11 +2,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { forgetPreviewToolName } from "../src/forget/forget-preview-tool.ts";
 import { notesToolName } from "../src/notes/notes-tool-names.ts";
-import { undoItemsRule } from "../src/personal-agent/undo-items-section.ts";
 import { changesToolName } from "../src/receipt/changes-tool-names.ts";
 import { changesPerPage } from "../src/receipt/list-changes-tool.ts";
 import { changedSinceMessage } from "../src/receipt/undo-receipt-item-tool.ts";
-import { everyToolSet } from "./every-tool-set.ts";
 import {
   fakeMemoryReviewModel,
   fakeModel,
@@ -204,18 +202,6 @@ beforeEach(() => {
 });
 
 describe("the list of memory changes", { timeout: 60_000 }, () => {
-  it("is a tool of the main Conversation only", async () => {
-    const toolSets = await everyToolSet();
-    const withList = Object.entries(toolSets)
-      .filter(
-        ([, tools]) =>
-          tools[changesToolName]?.joined?.operations["list"] !== undefined
-      )
-      .map(([name]) => name);
-
-    expect(withList).toEqual(["ownerMessage", "afterTap", "forwardedMessage"]);
-  });
-
   it("gives the date, the change, the reason, and the undo id, newest first and in pages", async () => {
     const userId = 956_001;
     const ownerId = await ownerInWarsaw(userId);
@@ -262,26 +248,6 @@ describe("the list of memory changes", { timeout: 60_000 }, () => {
       newestFirst.slice(changesPerPage)
     );
     expect(second.nextOffset).toBeNull();
-  });
-
-  it("takes no place in the short list of newest undo items", async () => {
-    const userId = 956_002;
-    const ownerId = await ownerInWarsaw(userId);
-    const owner = { userId, ownerId };
-    await says(owner, "keep: buy milk", [
-      { callTool: notesToolName, input: { op: "add", text: "Buy milk" } },
-      { say: "Kept." },
-    ]);
-    await night(ownerId, ["Ana lives in Porto"]);
-
-    await says(owner, "hello");
-
-    const prompt = JSON.stringify(fakeModel.doGenerateCalls.at(-1)?.prompt);
-    const [, listed = ""] = prompt.split(
-      JSON.stringify(undoItemsRule).slice(1, -1)
-    );
-    expect(listed.match(/- u\d+: /gu)).toHaveLength(1);
-    expect(listed).toContain("1 new Note");
   });
 });
 

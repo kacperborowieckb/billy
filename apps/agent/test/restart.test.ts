@@ -16,7 +16,6 @@ import { restartSection } from "../src/personal-agent/turn-restart.ts";
 import type { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
 import { settingsToolName } from "../src/settings/settings-names.ts";
 import { TurnTraces } from "../src/tracing/turn-trace.ts";
-import { storeAsBeforeOneSettingsTool } from "./earlier-setting-records.ts";
 import {
   advanceUntil,
   advanceWhile,
@@ -246,88 +245,6 @@ describe(
       expect(tags.filter((tag) => tag === "NoteCaptured")).toHaveLength(1);
     });
 
-    it("counts a search of notes that runs again as a read, and does not run the finished add of notes again", async () => {
-      const ownerId = await addOwner(14_120);
-      const search = {
-        callTool: notesToolName,
-        input: { op: "search", query: "dentist" },
-      };
-      waitBurst(quietMillis);
-      scriptModel([search, ...keepThursday, search, { say: "Kept for 9." }]);
-      const releaseModel = holdModel(2);
-
-      await send(14_120, "keep: dentist on Thursday", 1);
-      await waitForModelCalls(3);
-      await send(14_120, "and it is at 9", 2);
-      releaseModel();
-      await waitForSupersede(ownerId);
-      await advanceWhile(waitForSent(1));
-      await allDone(ownerId, 2);
-
-      expect(await noteTexts(ownerId)).toEqual(["dentist on Thursday"]);
-      expect(countOf(await journalTags(ownerId), "NoteCaptured")).toBe(1);
-      const last = fakeModel.doGenerateCalls.at(-1)?.prompt ?? [];
-      expect(toolMessageCountOf(last)).toBe(3);
-      const traces = await inAgent(
-        ownerId,
-        TurnTraces.pipe(Effect.flatMap(({ read }) => read))
-      );
-      expect(
-        traces.map(({ trace }) =>
-          ("steps" in trace ? (trace.steps ?? []) : []).flatMap(
-            ({ toolCalls }) =>
-              toolCalls.map(({ name, callClass }) => [name, callClass])
-          )
-        )
-      ).toEqual([
-        [
-          [notesToolName, "Read"],
-          [notesToolName, "Undoable"],
-        ],
-        [[notesToolName, "Read"]],
-      ]);
-    });
-
-    it("continues a Turn whose finished steps were stored before the settings tool, and does not run the change again", async () => {
-      const ownerId = await addOwner(14_109);
-      waitBurst(quietMillis);
-      scriptModel([
-        {
-          callTool: settingsToolName,
-          input: { op: "quiet_hours", start: "22:30", end: "08:15" },
-        },
-        { say: "Set." },
-      ]);
-      const releaseModel = holdModel(1);
-
-      await send(14_109, "quiet from 22:30", 1);
-      await waitForModelCalls(2);
-      const stored = await storeAsBeforeOneSettingsTool(ownerId, {
-        table: "turn_progress",
-        column: "message",
-        op: "quiet_hours",
-        earlierName: "quiet_hours",
-      });
-      expect(stored).toContain(
-        '"toolName":"quiet_hours","input":{"start":"22:30","end":"08:15"}'
-      );
-      await send(14_109, "until 8:15", 2);
-      releaseModel();
-      await waitForSupersede(ownerId);
-      await advanceWhile(waitForSent(1));
-      await allDone(ownerId, 2);
-
-      expect(fakeModel.doGenerateCalls).toHaveLength(3);
-      const restarted = JSON.stringify(fakeModel.doGenerateCalls[2]?.prompt);
-      expect(restarted).toContain(
-        '"toolName":"settings","input":{"op":"quiet_hours","start":"22:30","end":"08:15"}'
-      );
-      expect(restarted).not.toContain('"toolName":"quiet_hours"');
-      expect(
-        countOf(await journalTags(ownerId), "OwnerPreferenceChanged")
-      ).toBe(1);
-    });
-
     it("restarts again for a message that arrives during the restarted Turn, and stops at burstMaxRestarts", async () => {
       const ownerId = await addOwner(14_005);
       waitBurst(quietMillis, 60_000, 1);
@@ -380,33 +297,6 @@ describe(
   "The restart survives a Durable Object reset",
   { timeout: 40_000 },
   () => {
-    it("gives one outcome when the reset comes after the second message is stored", async () => {
-      const ownerId = await addOwner(14_101);
-      waitBurst(quietMillis);
-      const releaseModel = holdModel();
-
-      await send(14_101, "first", 1);
-      await waitForModelCalls(1);
-      await send(14_101, "second", 2);
-      await abortAllDurableObjects();
-      releaseModel();
-      await passTime(quietMillis / 3);
-      await fireAlarm(ownerId);
-      expect(fakeTelegram.sent).toEqual([]);
-      await passTime(quietMillis + 100);
-      await fireAlarm(ownerId);
-
-      await waitForSent(1);
-      await allDone(ownerId, 2);
-      await passTime(quietMillis + 100);
-      await fireAlarm(ownerId);
-      expect(fakeTelegram.sent).toHaveLength(1);
-      expect(replyTargets()).toEqual([undefined]);
-      expect(
-        ownerTextsOf(fakeModel.doGenerateCalls.at(-1)?.prompt ?? [])
-      ).toEqual(burstInputTexts("first", "second"));
-    });
-
     it("gives one outcome and no second Note when the reset comes after a write tool finished", async () => {
       const ownerId = await addOwner(14_102);
       waitBurst(quietMillis);

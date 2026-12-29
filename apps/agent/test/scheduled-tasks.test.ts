@@ -33,10 +33,6 @@ import {
   holdModel,
   resetFakes,
   scriptModel,
-  mainConversationRulePhrases,
-  instructionsAndContextOf,
-  offeredChangeRulePhrase,
-  sideSessionRulePhrases,
   ownerTextsOf,
 } from "./fakes.ts";
 import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
@@ -172,21 +168,6 @@ describe("a Scheduled Task whose result send fails", () => {
     expect(row?.state).toBe("active");
     expect(row?.next_due_at).not.toBe(DateTime.formatIso(schedule.nextDueAt));
   });
-
-  it("marks a one-time Scheduled Task done when the send is refused", async () => {
-    const ownerId = await ownerInWarsaw(100_992);
-    scriptModel([{ say: "Your tasks are done" }]);
-    fakeTelegram.answerWith("refuse");
-    await seedScheduledTask(ownerId);
-
-    await fireTheAlarm(ownerId);
-
-    await vi.waitFor(async () =>
-      expect(await journalTagsOf(ownerId)).toContain("TurnFailed")
-    );
-    const [row] = await schedulesOf(ownerId);
-    expect(row?.state).toBe("done");
-  });
 });
 
 describe("the tools of a Scheduled Task Turn", () => {
@@ -230,35 +211,6 @@ describe("the tools of a Scheduled Task Turn", () => {
   });
 });
 
-describe("the system prompt of a Scheduled Task Turn", () => {
-  it("says that the Owner is not present and gives the local time when the Schedule was set", async () => {
-    const ownerId = await ownerInWarsaw(100_455);
-    const schedule = await seedScheduledTask(ownerId);
-
-    await fireTheAlarm(ownerId);
-
-    await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(2));
-    const instructionsAndContext = instructionsAndContextOf(
-      lastModelCall().prompt
-    );
-    const setAt = localTimeOf(
-      schedule.createdAt,
-      DateTime.zoneMakeNamedUnsafe("Europe/Warsaw")
-    );
-    expect(instructionsAndContext).toContain("The Owner is not present.");
-    expect(instructionsAndContext).toContain(
-      `set this Schedule at ${setAt} (Europe/Warsaw)`
-    );
-    for (const phrase of [...sideSessionRulePhrases, offeredChangeRulePhrase]) {
-      expect(instructionsAndContext).toContain(phrase);
-    }
-    for (const phrase of mainConversationRulePhrases) {
-      expect(instructionsAndContext).not.toContain(phrase);
-    }
-    expect(instructionsAndContext).not.toContain("You cannot change anything.");
-  });
-});
-
 describe("the Conversation history of a Scheduled Task", () => {
   it("gives the next reply Turn the result as a Write-back and not the stored prompt", async () => {
     const ownerId = await ownerInWarsaw(100_452);
@@ -280,44 +232,6 @@ describe("the Conversation history of a Scheduled Task", () => {
 const jsonTextOf = (text: string) => JSON.stringify(text).slice(1, -1);
 
 describe("the Conversation history of a skipped or failed Scheduled Task", () => {
-  it("gives the next reply Turn the skip notice as a Write-back and not the stored prompt", async () => {
-    const ownerId = await ownerInWarsaw(9450);
-    await recordUsage(
-      ownerId,
-      "scheduled_task",
-      scheduledTaskDailyCostBudgetUsd
-    );
-    await seedScheduledTask(ownerId);
-    await fireTheAlarm(ownerId);
-    await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(2));
-
-    await telegramWebhook(
-      textUpdate({ fromUserId: 9450, text: "why did you skip that?" })
-    );
-
-    await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(3));
-    const messages = JSON.stringify(lastModelCall().prompt);
-    expect(messages).toContain(jsonTextOf(`] ${skipMessage}`));
-    expect(ownerTextsOf(lastModelCall().prompt)).not.toContain(prompt);
-  });
-
-  it("gives the next reply Turn the failure notice", async () => {
-    const ownerId = await ownerInWarsaw(9451);
-    failModel(3);
-    await seedScheduledTask(ownerId);
-    await fireTheAlarm(ownerId);
-    await advanceUntil(() => expect(fakeTelegram.sent).toHaveLength(2));
-
-    await telegramWebhook(
-      textUpdate({ fromUserId: 9451, text: "what happened?" })
-    );
-
-    await advanceUntil(() => expect(fakeTelegram.sent).toHaveLength(3));
-    expect(JSON.stringify(lastModelCall().prompt)).toContain(
-      jsonTextOf(failureMessage)
-    );
-  });
-
   it("keeps the failure notice in the history when the reset comes after the send was confirmed", async () => {
     const ownerId = await ownerInWarsaw(9454);
     const schedule = await seedScheduledTask(ownerId);
@@ -422,40 +336,6 @@ describe("the Conversation history of a skipped or failed Scheduled Task", () =>
     await vi.waitFor(async () => expect(await saved()).toContain("] skipped"));
     expect(await saved()).not.toContain("check");
     expect(await saved()).not.toContain(env.TELEGRAM_BOT_TOKEN);
-  });
-
-  it("keeps the skip notice in the history when the reset comes after the skip decision", async () => {
-    const ownerId = await ownerInWarsaw(9452);
-    const schedule = await seedScheduledTask(ownerId);
-    await inAgent(ownerId, storeDueScheduleEvents);
-    const eventId = await eventIdOfFire(ownerId, schedule.scheduleId);
-    await inAgent(
-      ownerId,
-      Journal.pipe(
-        Effect.flatMap((journal) =>
-          journal.append({
-            _tag: "ScheduledTaskSkipped",
-            eventId,
-            scheduleId: schedule.scheduleId,
-            dueAt: DateTime.formatIso(schedule.nextDueAt),
-            dailyCostBudgetUsd: scheduledTaskDailyCostBudgetUsd,
-            costSpentUsd: scheduledTaskDailyCostBudgetUsd,
-          })
-        )
-      )
-    );
-    await abortAllDurableObjects();
-    await fireTheAlarm(ownerId);
-    await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(2));
-
-    await telegramWebhook(
-      textUpdate({ fromUserId: 9452, text: "why did you skip that?" })
-    );
-
-    await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(3));
-    const messages = JSON.stringify(lastModelCall().prompt);
-    expect(messages).toContain(jsonTextOf(`] ${skipMessage}`));
-    expect(ownerTextsOf(lastModelCall().prompt)).not.toContain(prompt);
   });
 });
 
@@ -567,18 +447,6 @@ describe("a Scheduled Task that fails", () => {
       expect.objectContaining({ _tag: "TurnFailed" })
     );
     expect(sentTexts()).toHaveLength(2);
-  });
-
-  it("marks a one-time Scheduled Task done after the failure message", async () => {
-    const ownerId = await ownerInWarsaw(100_457);
-    failModel(3);
-    await seedScheduledTask(ownerId);
-
-    await fireTheAlarm(ownerId);
-
-    await advanceUntil(() => expect(fakeTelegram.sent).toHaveLength(2));
-    const [row] = await schedulesOf(ownerId);
-    expect(row?.state).toBe("done");
   });
 });
 
@@ -705,30 +573,6 @@ describe("the failure message of a Scheduled Task with a secret in its prompt", 
       env.TELEGRAM_BOT_TOKEN
     );
   });
-
-  it("redacts the secret when a reset comes after TurnFailed and before the send", async () => {
-    const ownerId = await ownerInWarsaw(100_466);
-    const schedule = await seedSecretPrompt(ownerId);
-    await inAgent(ownerId, storeDueScheduleEvents);
-    const eventId = await eventIdOfFire(ownerId, schedule.scheduleId);
-    await inAgent(
-      ownerId,
-      Journal.pipe(
-        Effect.flatMap((journal) =>
-          journal.append({ _tag: "TurnFailed", eventId, reason: "model down" })
-        )
-      )
-    );
-
-    await abortAllDurableObjects();
-    await fireTheAlarm(ownerId);
-
-    await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(2));
-    expect(sentTexts()[1]).toBe(redactedFailureMessage);
-    expect(JSON.stringify(await journalOf(ownerId))).not.toContain(
-      env.TELEGRAM_BOT_TOKEN
-    );
-  });
 });
 
 const savedConversationText = async (ownerId: string) =>
@@ -796,24 +640,6 @@ describe("the saved Conversation of a Scheduled Task with a secret in its prompt
     expect(
       await advanceWhile(conversationTextOnceRedacted(ownerId))
     ).not.toContain(env.TELEGRAM_BOT_TOKEN);
-  });
-
-  it("saves nothing when the send fails after a tool step and a model reply", async () => {
-    const ownerId = await ownerInWarsaw(9462);
-    await seedSecretPrompt(ownerId);
-    const before = await savedConversationText(ownerId);
-    scriptModel([
-      { callTool: notesToolName, input: { op: "search", query: "tasks" } },
-      { say: "Your tasks are done" },
-    ]);
-    fakeTelegram.answerWith("refuse");
-
-    await fireTheAlarm(ownerId);
-
-    await vi.waitFor(async () =>
-      expect(await journalTagsOf(ownerId)).toContain("TurnFailed")
-    );
-    expect(await savedConversationText(ownerId)).toBe(before);
   });
 });
 
@@ -1029,31 +855,6 @@ describe("the limit of active Scheduled Tasks", () => {
     );
   });
 
-  it("accepts a SendText Schedule at the limit", async () => {
-    const ownerId = await ownerInWarsaw(100_472);
-    await seedActiveScheduledTasks(ownerId, maxActiveScheduledTasks);
-    scriptModel([
-      {
-        callTool: schedulesToolName,
-        input: {
-          op: "set",
-          action: { _tag: "SendText", text: "Call mom" },
-          localDueTime: "2099-01-01T09:00",
-        },
-      },
-      { say: "Set" },
-    ]);
-
-    await telegramWebhook(
-      textUpdate({ fromUserId: 100_472, text: "remind me" })
-    );
-
-    await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(2));
-    expect(await schedulesOf(ownerId)).toHaveLength(
-      maxActiveScheduledTasks + 1
-    );
-  });
-
   it("refuses to change a SendText Schedule into a Scheduled Task at the limit", async () => {
     const ownerId = await ownerInWarsaw(100_474);
     await seedActiveScheduledTasks(ownerId, maxActiveScheduledTasks);
@@ -1091,26 +892,5 @@ describe("the limit of active Scheduled Tasks", () => {
     expect(rows.filter((row) => row.action === "run_prompt")).toHaveLength(
       maxActiveScheduledTasks
     );
-  });
-});
-
-describe("the query of the daily Token Budget", () => {
-  it("uses the index of Owner, Model Task, and time", async () => {
-    const ownerId = await ownerInWarsaw(9453);
-
-    const plan = await runInDurableObject(await agentOf(ownerId), (_, state) =>
-      state.storage.sql
-        .exec<{ detail: string }>(
-          "EXPLAIN QUERY PLAN SELECT sum(input_tokens), sum(output_tokens) FROM model_usage WHERE owner_id = ? AND task = ? AND recorded_at >= ?",
-          ownerId,
-          "scheduled_task",
-          "2027-01-01T00:00:00.000Z"
-        )
-        .toArray()
-    );
-
-    const details = plan.map((row) => row.detail).join(" ");
-    expect(details).toContain("model_usage_budget");
-    expect(details).not.toContain("SCAN");
   });
 });

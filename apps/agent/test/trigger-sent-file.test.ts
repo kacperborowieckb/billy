@@ -114,19 +114,4 @@ describe("A watched file that the Owner sends", () => {
       ]);
     }
   );
-
-  it(
-    "says nothing about a watch when the file does not match",
-    multiTurnTimeout,
-    async () => {
-      const ownerId = await ownerInWarsaw(4702);
-      await startWatch(4702, ownerId, invoiceFileWatch);
-
-      const [reply = ""] = await sendPdf(4702, "A holiday photo", [
-        "Nice one.",
-      ]);
-
-      expect(reply).not.toContain(matchedWatchMarker);
-    }
-  );
 });

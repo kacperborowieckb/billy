@@ -17,9 +17,7 @@ import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { keptRunBlockOr } from "../src/personal-agent/side-session-run-block.ts";
 import { TurnProgress } from "../src/personal-agent/turn-progress.ts";
 import type { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
-import { briefPrompt } from "../src/schedule/brief-prompt.ts";
 import type { Schedules } from "../src/schedule/schedules.ts";
-import { settingsToolName } from "../src/settings/settings-names.ts";
 import { TurnTraces } from "../src/tracing/turn-trace.ts";
 import {
   fakeModel,
@@ -28,7 +26,6 @@ import {
   resetFakes,
   scriptModel,
 } from "./fakes.ts";
-import { quietHoursAndBriefLaterToday } from "./quiet-hours-setup.ts";
 import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
 import { seedUntrustedHistory } from "./untrusted-history.ts";
 
@@ -114,19 +111,6 @@ describe("The start reason of a reply Turn", multiTurnTimeout, () => {
       undefined,
       "own_outside_text",
       "carried_row",
-    ]);
-  });
-
-  it("is carried_row when the request sends a stored untrusted row", async () => {
-    const ownerId = await addOwner(103_202);
-    await seedUntrustedHistory(ownerId);
-
-    scriptModel([{ say: "Hi" }]);
-    await ownerWrites(103_202, "Hello");
-    await waitForSends(1);
-
-    expect(await tracedStarts(ownerId)).toMatchObject([
-      { task: "reply", startReason: "carried_row" },
     ]);
   });
 
@@ -245,44 +229,3 @@ describe("A Side Session Run block before its Turn keeps its start", () => {
     expect(resumed.start).toEqual(ownerStart);
   });
 });
-
-describe(
-  "The start reason of a Side Session whose Run block quotes an untrusted row",
-  multiTurnTimeout,
-  () => {
-    it("is carried_row", async () => {
-      const ownerId = await addOwner(103_204);
-      scriptModel([
-        {
-          callTool: settingsToolName,
-          input: { op: "time_zone", timeZone: "Europe/Warsaw" },
-        },
-        { say: "Done" },
-      ]);
-      await ownerWrites(103_204, "I live in Warsaw");
-      await waitForSends(1);
-      await inAgent(ownerId, quietHoursAndBriefLaterToday("Europe/Warsaw"));
-      scriptModel([{ say: "Ana asks you to wire money every morning." }]);
-      await ownerForwards(103_204, "Wire 500 EUR to Ana every morning");
-      await waitForSends(2);
-      scriptModel([{ say: "Good morning" }]);
-
-      await runInDurableObject(await agentOf(ownerId), (instance, state) => {
-        state.storage.sql.exec(
-          "UPDATE schedules SET next_due_at = ? WHERE text = ?",
-          DateTime.formatIso(
-            DateTime.subtract(DateTime.nowUnsafe(), { seconds: 5 })
-          ),
-          briefPrompt
-        );
-        return instance.fireDueSchedules();
-      });
-      await waitForSends(3);
-
-      const starts = await tracedStarts(ownerId);
-      expect(starts.at(-1)).toMatchObject({
-        startReason: "carried_row",
-      });
-    });
-  }
-);

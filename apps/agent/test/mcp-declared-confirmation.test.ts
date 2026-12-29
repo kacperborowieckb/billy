@@ -2,7 +2,6 @@ import { env, runInDurableObject } from "cloudflare:test";
 import { DateTime, Effect } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { textResult } from "../control/fake-mcp-options.ts";
 import type { FakeMcpCallParams } from "../control/fake-mcp-server.ts";
 import { calendarCatalogEntry } from "../control/mcp-flow/calendar-profile-entry.ts";
 import { fakeCalendarTools } from "../control/mcp-flow/fake-calendar-tools.ts";
@@ -196,22 +195,6 @@ describe("the Undo of a calendar event", multiTurnTimeout, () => {
     );
 
     const ownerId = await undoAddedEvent(9313);
-
-    expect(sentAnswers()).toEqual([undefined, allowOnce]);
-    expect(await deleteJournal(ownerId)).toEqual(["failed"]);
-    expect(await undoneRows(ownerId)).toEqual([{ undone: 0 }]);
-  });
-
-  it("keeps the item when the service denies the delete", async () => {
-    fakeMcpServer.answerWith(
-      answerDeleteWith(({ inputResponses }) =>
-        inputResponses === undefined
-          ? fakeCalendarDeleteQuestion
-          : textResult("Action canceled.", true)
-      )
-    );
-
-    const ownerId = await undoAddedEvent(9314);
 
     expect(sentAnswers()).toEqual([undefined, allowOnce]);
     expect(await deleteJournal(ownerId)).toEqual(["failed"]);

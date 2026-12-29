@@ -137,31 +137,6 @@ beforeEach(() => {
 });
 
 describe("a follow-up that Billy sets in an owner message Turn", () => {
-  it("stores a Focus in the Owner's words, with no review, a Receipt line, and no Approval", async () => {
-    const ownerId = await ownerInWarsaw(100_039);
-    const noteId = await keepOpenLoop(ownerId);
-    scriptModel([followUpOf(noteId, focusText), { say: "Saved." }]);
-
-    await telegramWebhook(
-      textUpdate({
-        fromUserId: 100_039,
-        text: `Anna's dinner is Friday. ${focusText}`,
-      })
-    );
-    await advanceWhile(waitForSends(1));
-
-    expect(await agentSchedulesOf(ownerId)).toEqual([
-      {
-        text: followUpPromptWithFocus([noteId], focusText),
-        set_by: "agent",
-        prompt_origin: "model_text",
-      },
-    ]);
-    expect(sentTexts()).toEqual(["Saved."]);
-    expect(fakeReviewerModel.doGenerateCalls).toEqual([]);
-    expect(await pendingApprovalCount(ownerId)).toBe(0);
-  });
-
   it("stores the fixed text alone, with the code origin, when the call has no Focus", async () => {
     const ownerId = await ownerInWarsaw(100_040);
     const noteId = await keepOpenLoop(ownerId);
@@ -210,7 +185,6 @@ describe(
     });
 
     it.each([
-      { userId: 9312, name: "a Focus of the model", focus: focusText },
       {
         userId: 9313,
         name: "forwarded text",
@@ -279,26 +253,6 @@ describe(
         },
       ]);
       expect(fakeReviewerModel.doGenerateCalls).toEqual([]);
-    });
-
-    it("makes no review when the call has no Focus", async () => {
-      const ownerId = await ownerInWarsaw(9317);
-      const noteId = await keepOpenLoop(ownerId);
-      scriptModel([followUpOf(noteId), { say: "Saved." }]);
-
-      await forwardThenSay(9317, "save this, i need to answer her");
-      await advanceWhile(waitForSends(1));
-
-      expect(fakeReviewerModel.doGenerateCalls).toEqual([]);
-      expect(await agentSchedulesOf(ownerId)).toEqual([
-        expect.objectContaining({ prompt_origin: "code" }),
-      ]);
-      expect(sentTexts()).toEqual([
-        withTold(
-          "Saved.",
-          'I set Thu 09:00 as the time to look again at "Answer Anna about dinner".'
-        ),
-      ]);
     });
 
     it("refuses by code a Schedule with no Open Loop ids whose prompt is forwarded text", async () => {

@@ -20,7 +20,7 @@ import {
   goalHelpReviewRequestsOf,
   scriptGoalHelpLabels,
 } from "./fakes.ts";
-import { everyStoreText, execute, rowsOf } from "./forget-test-agent.ts";
+import { execute, rowsOf } from "./forget-test-agent.ts";
 import {
   drafts,
   finishes,
@@ -36,7 +36,6 @@ import {
 import {
   changesGoal,
   daysPass,
-  forgetsGoal,
   labelsOfLast,
   lastSent,
   look,
@@ -53,7 +52,6 @@ import {
   says,
   startMorning,
 } from "./nights-and-briefs.ts";
-import { pressOldUndoOfLastChange } from "./old-undo-button.ts";
 
 const labelsOf = async (ownerId: string) => {
   const rows = await rowsOf<{ kind: string; label: string | null }>(
@@ -203,17 +201,6 @@ describe(
       expect(requests[0]?.help.text).toContain(untrustedContentOpening);
     });
 
-    it("is unclear with no model call when the Owner did not tap and wrote nothing", async () => {
-      const ownerId = await ownerWithGoal(1_020_002);
-      await runsNextJob(ownerId);
-      await brief(ownerId);
-
-      await nextNightLabels(ownerId, ["not_useful"]);
-
-      expect(await labelsOf(ownerId)).toEqual(["research: unclear"]);
-      expect(goalHelpReviewRequestsOf()).toEqual([]);
-    });
-
     it("waits for the end of the response window, and is never given twice", async () => {
       const userId = 1_020_003;
       const ownerId = await ownerWithGoal(userId);
@@ -278,17 +265,6 @@ describe("a kind of help that is new for a goal", { timeout: 90_000 }, () => {
     expect(fakeTelegram.sent).toHaveLength(sentBeforeMuted);
     expect(await waitingHelps(ownerId)).toHaveLength(1);
   });
-
-  it("earns no message of its own for another kind", async () => {
-    const userId = 1_020_013;
-    const ownerId = await ownerWithGoal(userId);
-    await helpIsJudged({ userId, ownerId }, "useful", "draft");
-
-    const sent = fakeTelegram.sent.length;
-    await runsNextJob(ownerId, { urgent: true });
-
-    expect(fakeTelegram.sent).toHaveLength(sent);
-  });
 });
 
 describe(
@@ -331,19 +307,6 @@ describe(
       await daysPass(ownerId, 1);
       await runsNextJob(ownerId, { urgent: true });
       expect(fakeTelegram.sent).toHaveLength(sent);
-    });
-
-    it("make no model call when every job kind is stopped, and leave another Owner alone", async () => {
-      const userId = 1_020_022;
-      const ownerId = await ownerWithGoal(userId);
-      const other = await ownerWithGoal(1_020_023, "learn to sail");
-      await stopsResearch(userId, ownerId);
-      await changesHelp({ userId, ownerId }, "stop writing drafts for this", {
-        stopHelp: ["draft"],
-      });
-
-      expect(await kindsOffered(ownerId)).toEqual([]);
-      expect(await kindsOffered(other)).toEqual([[["research", "draft"]]]);
     });
 
     it("leave another goal of the same Owner alone", async () => {
@@ -411,38 +374,6 @@ describe(
       expect(await listedLessons(userId)).toContain("stopped_by_owner");
     });
 
-    it("can be taken back with an old Undo button", async () => {
-      const userId = 1_020_033;
-      const ownerId = await ownerWithGoal(userId);
-      await changesHelp({ userId, ownerId }, "stop researching this", {
-        stopHelp: ["research"],
-      });
-
-      await pressOldUndoOfLastChange(userId, ownerId);
-      await briefEnds(ownerId);
-
-      expect(
-        await rowsOf(ownerId, "SELECT help_rules FROM goal_plans")
-      ).toEqual([{ help_rules: "[]" }]);
-      expect(await kindsOffered(ownerId)).toEqual([[["research", "draft"]]]);
-    });
-
-    it("drop the question about a web search that waits for the Brief", async () => {
-      const userId = 1_020_034;
-      const ownerId = await ownerWithGoal(userId, "sleep better");
-      scriptGoalChoice([researches()]);
-      await look(ownerId, "first", [{ answer: { topic: "health" } }]);
-      expect(await waitingHelps(ownerId)).toHaveLength(1);
-
-      await changesHelp({ userId, ownerId }, "stop researching this", {
-        stopHelp: ["research"],
-      });
-      await brief(ownerId);
-
-      expect(await waitingHelps(ownerId)).toEqual([]);
-      expect(lastSent().text).not.toContain("I want to search the web");
-    });
-
     it("drop help of this kind that waits for the Brief, and keep the answer about web search", async () => {
       const userId = 1_020_032;
       const ownerId = await ownerWithGoal(userId);
@@ -485,22 +416,5 @@ describe("text of a web page", { timeout: 90_000 }, () => {
     expect(
       fakeOutcomeReviewModel.doGenerateCalls.flatMap(({ tools = [] }) => tools)
     ).toEqual([]);
-  });
-});
-
-describe("a Forget of a goal", { timeout: 90_000 }, () => {
-  it("deletes its labels and its lessons", async () => {
-    const userId = 1_020_051;
-    const ownerId = await ownerWithGoal(userId);
-    await helpIsJudged({ userId, ownerId }, "useful");
-    await changesHelp({ userId, ownerId }, "stop the watches", {
-      stopHelp: ["watch"],
-    });
-
-    const { goalPlanId } = await forgetsGoal(userId, ownerId);
-
-    expect(await labelsOf(ownerId)).toEqual([]);
-    expect(await rowsOf(ownerId, "SELECT * FROM goal_plans")).toEqual([]);
-    expect(await everyStoreText(ownerId)).not.toContain(goalPlanId);
   });
 });

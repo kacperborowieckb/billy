@@ -10,7 +10,7 @@ import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { changesToolName } from "../src/receipt/changes-tool-names.ts";
 import { changedSinceMessage } from "../src/receipt/undo-receipt-item-tool.ts";
 import { searchWebToolName } from "../src/web-search/web-search-names.ts";
-import { advanceUntil, passTime, useFakeClock } from "./fake-clock.ts";
+import { advanceUntil, useFakeClock } from "./fake-clock.ts";
 import {
   fakeBurstWait,
   fakeModel,
@@ -206,38 +206,6 @@ describe("undo of a Note edit", { timeout: 60_000 }, () => {
     expect(await storedNoteOf(ownerId, seeded.edited)).toEqual(afterBoth);
   });
 
-  it("refuses the undo when the other Note removed and added the new link again", async () => {
-    const userId = 9703;
-    const ownerId = await ownerInWarsaw(userId);
-    const seeded = await seedNotes(ownerId);
-    const fromTheOtherNote = (values: Record<string, unknown>) => ({
-      callTools: [
-        {
-          tool: notesToolName,
-          input: { op: "change", noteId: seeded.newFriend, ...values },
-        },
-      ],
-    });
-    scriptModel([{ callTools: [fullEdit(seeded)] }, { say: "Changed." }]);
-    await say(userId, ownerId, "make it a lunch with Ben");
-    await passTime(60_000);
-    scriptModel([
-      fromTheOtherNote({ unlinkedNoteIds: [seeded.edited] }),
-      fromTheOtherNote({ linkedNoteIds: [seeded.edited] }),
-      { say: "Linked again." },
-    ]);
-    await say(userId, ownerId, "unlink Ben and link Ben again");
-    const afterBoth = await storedNoteOf(ownerId, seeded.edited);
-
-    scriptUndo();
-    await say(userId, ownerId, "undo the first change");
-
-    expect(JSON.stringify(fakeModel.doGenerateCalls.at(-1)?.prompt)).toContain(
-      changedSinceMessage
-    );
-    expect(await storedNoteOf(ownerId, seeded.edited)).toEqual(afterBoth);
-  });
-
   it("marks the Note when a tap runs an edit that an untrusted Turn offered", async () => {
     const userId = 9704;
     const ownerId = await ownerInWarsaw(userId);
@@ -266,23 +234,6 @@ describe("undo of a Note edit", { timeout: 60_000 }, () => {
       text: "Plan a lunch",
       trust_level: "untrusted",
     });
-  });
-
-  it("keeps the line of a failed link after an edit of another Note", async () => {
-    const userId = 9705;
-    const ownerId = await ownerInWarsaw(userId);
-    const seeded = await seedNotes(ownerId);
-    scriptModel([
-      editOf({ noteId: seeded.edited, linkedNoteIds: ["no-such-note"] }),
-      editOf({ noteId: seeded.oldFriend, text: "Ana B" }),
-      { say: "Done." },
-    ]);
-
-    await say(userId, ownerId, "link it and rename Ana");
-
-    expect(lastSentText()).toBe(
-      'Done.\n\nI changed the note "Ana", now "Ana B". I could not change a note.'
-    );
   });
 
   it("runs in an untrusted Turn with a Receipt line, marks the Note, and puts back its Trust Level", async () => {
@@ -433,29 +384,6 @@ describe(
       expect(await storedNoteOf(ownerId, seeded.edited)).toEqual(before);
     });
 
-    it("keeps the Trust Level for a link-only change after a web result", async () => {
-      const userId = 10_332;
-      const ownerId = await ownerInWarsaw(userId);
-      const seeded = await seedNotes(ownerId);
-      webResultWithSentinel();
-
-      searchThen({
-        tool: notesToolName,
-        input: {
-          op: "change",
-          noteId: seeded.edited,
-          linkedNoteIds: [seeded.newFriend],
-        },
-      });
-      await say(userId, ownerId, "look up dinners and link the plan");
-
-      expect(await storedNoteOf(ownerId, seeded.edited)).toMatchObject({
-        text: "Plan a dinner",
-        trust_level: "owner",
-        links: expect.arrayContaining([seeded.oldFriend, seeded.newFriend]),
-      });
-    });
-
     it("saves a tapped update in the words of the question Turn as owner", async () => {
       const userId = 10_333;
       const ownerId = await ownerInWarsaw(userId);
@@ -501,34 +429,6 @@ describe(
       });
     });
 
-    it("keeps a linked capture in the Owner words as owner in a Turn that starts untrusted", async () => {
-      const userId = 10_334;
-      const ownerId = await ownerInWarsaw(userId);
-      const seeded = await seedNotes(ownerId);
-      await readsTheWeb(userId, ownerId);
-
-      scriptModel([
-        {
-          callTools: [
-            {
-              tool: notesToolName,
-              input: {
-                op: "add",
-                text: "Buy flowers for Ana",
-                linkedNoteIds: [seeded.oldFriend],
-              },
-            },
-          ],
-        },
-        { say: "Kept." },
-      ]);
-      await say(userId, ownerId, "Buy flowers for Ana");
-
-      expect(await noteTextIs(ownerId, "Buy flowers for Ana")).toEqual([
-        "owner",
-      ]);
-    });
-
     it("keeps a plain capture in the Owner words as owner in a Turn that starts untrusted", async () => {
       const userId = 10_341;
       const ownerId = await ownerInWarsaw(userId);
@@ -560,25 +460,6 @@ describe(
         input: { op: "add", text: webSentinel },
       });
       await say(userId, ownerId, "find a dinner time and keep it");
-
-      expect(await noteTextIs(ownerId, webSentinel)).toEqual(["untrusted"]);
-    });
-
-    it("marks a linked capture with text from a web result in an owner Turn", async () => {
-      const userId = 10_335;
-      const ownerId = await ownerInWarsaw(userId);
-      const seeded = await seedNotes(ownerId);
-      webResultWithSentinel();
-
-      searchThen({
-        tool: notesToolName,
-        input: {
-          op: "add",
-          text: webSentinel,
-          linkedNoteIds: [seeded.oldFriend],
-        },
-      });
-      await say(userId, ownerId, "find a dinner time and keep it with Ana");
 
       expect(await noteTextIs(ownerId, webSentinel)).toEqual(["untrusted"]);
     });

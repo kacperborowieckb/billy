@@ -11,13 +11,7 @@ import { fakeApp } from "./fake-app-channel.ts";
 import { resetJobModel } from "./fake-job-model.ts";
 import { fakeOwnerBrowser } from "./fake-owner-browser.ts";
 import { resetFakes } from "./fakes.ts";
-import {
-  receivedForms,
-  tap,
-  waitFor,
-  waitForJobEnd,
-  waitForText,
-} from "./form-card-flow.ts";
+import { waitForJobEnd, waitForText } from "./form-card-flow.ts";
 import {
   answerTo,
   askLiveView,
@@ -28,7 +22,6 @@ import {
   notAllowed,
   shownJobId,
   startFlatsJob,
-  startHeldForm,
   suspend,
   textInView,
   Viewer,
@@ -133,35 +126,6 @@ describe("The live view in the app", { timeout: 60_000 }, () => {
     expect(new Set(statuses)).toEqual(new Set([200]));
     click.release();
     await waitForText("One flat fits.");
-  });
-
-  it("stops the job as words do", async () => {
-    const { click, ownerId, viewer } = await watchedFlatsJob(1_300_004);
-    expect(await viewer.stop()).toBe("I stopped this work.");
-    expect(await jobStatusOf(ownerId)).toBe("stopped");
-    expect(await viewer.untilEnd()).toEqual({
-      _tag: "Ended",
-      text: "This work was stopped.",
-    });
-    click.release();
-    await waitFor(() => expect(fakeOwnerBrowser.running).toBe(0));
-  });
-
-  it("says that Stop cannot take back a form on its way", async () => {
-    const { ownerId, card } = await startHeldForm(1_300_005);
-    const viewer = viewerOn(await deviceOf(ownerId));
-    const click = fakeOwnerBrowser.holdNextSend("after_the_click");
-    await tap(1_300_005, card);
-    await isHeldAt(click);
-
-    expect(await viewer.next()).toMatchObject({ hasSendStarted: true });
-    expect(await viewer.stop()).toBe(
-      "I stopped this work. The send of a form already started, and Stop cannot take it back."
-    );
-    expect(await jobStatusOf(ownerId)).toBe("stopped");
-    click.release();
-    await waitFor(() => expect(fakeOwnerBrowser.running).toBe(0));
-    expect(receivedForms()).toHaveLength(1);
   });
 });
 

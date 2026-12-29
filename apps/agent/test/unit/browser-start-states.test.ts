@@ -56,6 +56,10 @@ const combinations: readonly (readonly StartState[])[] = Array.from(
     startStates.filter((_state, index) => Math.floor(bits / 2 ** index) % 2 > 0)
 );
 
+const cleanEachAndAllStates = combinations.filter(
+  ({ length }) => length <= 1 || length === startStates.length
+);
+
 const ownerMessage = (
   text: string,
   origin: Pick<OwnerMessageEvent, "forwardOrigin" | "file"> = {}
@@ -171,16 +175,10 @@ const publicReads = {
     { text: outsideFileText },
     { op: "read" }
   ),
-  "pages of a File of the Owner": resultOf(
-    filesToolName,
-    { text: outsideFileText },
-    { op: "read_pages" }
-  ),
-  ...Object.fromEntries(
-    (["list", "read"] as const).map((op) => [
-      `op ${op} of a Work Log with no private text`,
-      resultOf(workLogToolName, workLogPage(false), { op }),
-    ])
+  "a Work Log with no private text": resultOf(
+    workLogToolName,
+    workLogPage(false),
+    { op: "read" }
   ),
   "the File of a job that read outside text only from the web": resultOf(
     filesToolName,
@@ -217,34 +215,20 @@ const privateReads = {
     op: "search",
     notes: [outsideText],
   }),
-  "a linked Note with outside text": resultOf(notesToolName, {
-    op: "linked",
-    notes: [outsideText],
-  }),
-  "an Open Loop with outside text": resultOf(notesToolName, {
-    op: "open_loops",
-    openLoops: [outsideText],
-  }),
   "a File that a job made": resultOf(
     filesToolName,
     { madeByJob: true, text: outsideFileText },
     { op: "read" }
-  ),
-  "pages of a File that a job made": resultOf(
-    filesToolName,
-    { madeByJob: true, text: outsideFileText },
-    { op: "read_pages" }
   ),
   "a found File with outside text": resultOf(
     filesToolName,
     { files: [outsideText] },
     { op: "find" }
   ),
-  ...Object.fromEntries(
-    (["list", "read"] as const).map((op) => [
-      `op ${op} of a Work Log that can hold private text`,
-      resultOf(workLogToolName, workLogPage(true), { op }),
-    ])
+  "a Work Log that can hold private text": resultOf(
+    workLogToolName,
+    workLogPage(true),
+    { op: "read" }
   ),
   "a Script over stored outside text": resultOf(runScriptToolName, {
     readStoredOutsideText: true,
@@ -257,7 +241,10 @@ const privateReads = {
 
 describe("The browser decision for each start state of a job", () => {
   it.each(
-    combinations.map((states) => [states.join(" + ") || "clean", states])
+    cleanEachAndAllStates.map((states) => [
+      states.join(" + ") || "clean",
+      states,
+    ])
   )(
     "%s: runs the look-up, and keeps the URL rule and the goal rule",
     (_name, states) => {

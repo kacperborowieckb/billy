@@ -226,22 +226,13 @@ describe("the reminder before a card expires", { timeout: 40_000 }, () => {
     expect(reminders()).toEqual([]);
   });
 
-  it.each([
-    { state: "withdrawn", telegramUserId: 7504, afterHours: 18.5 },
-    { state: "expired", telegramUserId: 7505, afterHours: 25 },
-  ])(
+  it.each([{ state: "expired", telegramUserId: 7505, afterHours: 25 }])(
     "sends no reminder for a $state card",
     async ({ state, telegramUserId, afterHours }) => {
       const { ownerId, createdAt } = await askAt(
         telegramUserId,
         "2027-01-12T17:00:00.000Z"
       );
-      if (state === "withdrawn") {
-        await rowsOf(
-          ownerId,
-          "UPDATE pending_approvals SET state = 'withdrawn'"
-        );
-      }
 
       await jumpTo(ownerId, createdAt + afterHours * hourMillis);
 

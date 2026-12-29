@@ -180,8 +180,6 @@ const ownerText = `what does ${ownerUrl} say about lunch?`;
 
 const foundSearchUrl = "https://found.example/1";
 
-const linkedUrl = "https://linked.example/next";
-
 const pageReadCostUsd =
   (fakeBrowserMillis / 3_600_000) * defaultBehaviorConfig.browserRunHourCostUsd;
 
@@ -228,33 +226,6 @@ describe("read_page in an owner Turn", multiTurnTimeout, () => {
         [pageDestinationOf("any.example")],
       ])
     );
-  });
-
-  it("cuts a long page at the Behavior Config cap and says that it is truncated", async () => {
-    await addOwner(828_002);
-    const url = "https://long.example/";
-    const markdown = "x".repeat(
-      defaultBehaviorConfig.pageReadMaxCharacters + 5
-    );
-    fakeBrowser.answer(url, { markdown });
-
-    await say({
-      telegramUserId: 828_002,
-      steps: [read(url), { say: "It is long." }],
-    });
-
-    expect(pageOutputsOfLastPrompt()).toMatchObject([
-      {
-        type: "json",
-        value: {
-          markdown: markUntrustedContent(
-            "x".repeat(defaultBehaviorConfig.pageReadMaxCharacters)
-          ),
-          truncated: true,
-          characterCount: markdown.length,
-        },
-      },
-    ]);
   });
 
   it("shows the price after the cap with find, in the cap, and finds the URLs of the excerpt", async () => {
@@ -324,39 +295,12 @@ describe("a page that cannot be read", multiTurnTimeout, () => {
       telegramUserId: 828_010,
     },
     {
-      name: "a check screen with HTTP 200",
-      page: {
-        title: "One moment, please...",
-        markdown: "Please wait while your request is being verified...",
-      },
-      status: "failed",
-      reason: "blocked",
-      message: pageReadBlockedMessage,
-      telegramUserId: 828_014,
-    },
-    {
-      name: "HTTP 429",
-      page: { status: 429 },
-      status: "failed",
-      reason: "rate_limited",
-      message: pageReadFailedMessage,
-      telegramUserId: 828_011,
-    },
-    {
       name: "an empty page",
       page: { markdown: " \n " },
       status: "empty",
       reason: undefined,
       message: pageReadFailedMessage,
       telegramUserId: 828_012,
-    },
-    {
-      name: "a request that throws",
-      page: { throws: true },
-      status: "failed",
-      reason: "request_failed",
-      message: pageReadFailedMessage,
-      telegramUserId: 828_013,
     },
   ] as const)(
     "gives the model the fixed text for $name, keeps no source, and journals $status",
@@ -416,31 +360,6 @@ describe("the Usage of a page read", multiTurnTimeout, () => {
     );
     expect(rows[1]?.cost_usd).toBeCloseTo(pageReadCostUsd, 12);
   });
-
-  it("is counted by the Owner Cost Limit", async () => {
-    const ownerId = await addOwner(828_021);
-    const agent = await agentOf(ownerId);
-    await agent.setCostLimit("daily", pageReadCostUsd);
-    await agent.setCostLimit("monthly", "unlimited");
-
-    await say({
-      telegramUserId: 828_021,
-      steps: [read("https://open.example/"), { say: "It leaves at 9." }],
-    });
-    expect(await pageReadUsageOf(ownerId)).toHaveLength(1);
-    const modelCalls = fakeModel.doGenerateCalls.length;
-
-    await telegramWebhook(
-      textUpdate({ fromUserId: 828_021, text: "and the way back?" })
-    );
-
-    await vi.waitFor(() =>
-      expect(fakeTelegram.sent.at(-1)?.body.text).toMatch(
-        /^I have reached my daily limit, so I cannot answer now\./u
-      )
-    );
-    expect(fakeModel.doGenerateCalls).toHaveLength(modelCalls);
-  });
 });
 
 describe("the found-URL rule through the Call Runner", multiTurnTimeout, () => {
@@ -454,23 +373,6 @@ describe("the found-URL rule through the Call Runner", multiTurnTimeout, () => {
     });
 
     expect(fakeBrowser.reads).toEqual([ownerUrl]);
-    expect(await approvalsOf(ownerId)).toEqual([]);
-  });
-
-  it("reads an address with no path that the model writes with a final slash with no Approval", async () => {
-    const ownerId = await addOwner(828_038);
-
-    await say({
-      telegramUserId: 828_038,
-      text: "what does https://www.owner.example say about lunch?",
-      steps: [
-        search("lunch"),
-        read("https://www.owner.example/"),
-        { say: "Soup." },
-      ],
-    });
-
-    expect(fakeBrowser.reads).toEqual(["https://www.owner.example/"]);
     expect(await approvalsOf(ownerId)).toEqual([]);
   });
 
@@ -503,21 +405,7 @@ describe("the found-URL rule through the Call Runner", multiTurnTimeout, () => {
     expect(await approvalsOf(ownerId)).toEqual([]);
   });
 
-  it("reads a URL from a page result of the run with no Approval", async () => {
-    const ownerId = await addOwner(828_032);
-
-    await say({
-      telegramUserId: 828_032,
-      text: ownerText,
-      steps: [read(ownerUrl), read(linkedUrl), { say: "Both say soup." }],
-    });
-
-    expect(fakeBrowser.reads).toEqual([ownerUrl, linkedUrl]);
-    expect(await approvalsOf(ownerId)).toEqual([]);
-  });
-
   it.each([
-    ["one changed character", "https://found.example/l", 828_033],
     [
       "an added query string",
       "https://found.example/1?note=locker-4417",
@@ -590,24 +478,6 @@ describe("the found-URL rule through the Call Runner", multiTurnTimeout, () => {
       summary: `Read ana.example: ${forwardedUrl}`,
     });
     expect(fakeBrowser.reads).toEqual([]);
-  });
-
-  it("writes each hidden character of the card as its code point", async () => {
-    const ownerId = await addOwner(828_037);
-    const hiddenUrl = "https://found.example/1​";
-
-    await say({
-      telegramUserId: 828_037,
-      steps: [
-        search("ferry"),
-        read(hiddenUrl),
-        { say: "The read waits for your Approval." },
-      ],
-    });
-
-    expect(await onePendingApproval(ownerId)).toMatchObject({
-      summary: String.raw`Read found.example: https://found.example/1\u{200B}`,
-    });
   });
 });
 

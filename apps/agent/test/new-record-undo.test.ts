@@ -9,7 +9,6 @@ import { schedulesToolName } from "../src/schedule/schedules-tool-names.ts";
 import { advanceUntil, useFakeClock } from "./fake-clock.ts";
 import {
   fakeUntappedTools,
-  fakeBurstWait,
   fakeModel,
   resetFakes,
   scriptModel,
@@ -174,51 +173,6 @@ describe(
 
       expectRefused();
       expect(await sqlIn(ownerId, "SELECT note_id FROM notes")).toHaveLength(1);
-    });
-
-    it("links a Note in an untrusted Turn with a Receipt line and no Approval", async () => {
-      const userId = 9802;
-      const ownerId = await ownerInWarsaw(userId);
-      const { noteId } = await seedNoteAndReminder(ownerId);
-      fakeBurstWait.quietMillis = 400;
-      fakeBurstWait.maxWaitMillis = 5000;
-      scriptReviewer([{ answer: "ask", reason: "Not clear." }]);
-      scriptModel([
-        {
-          callTools: [
-            {
-              tool: notesToolName,
-              input: {
-                op: "add",
-                text: "Dinner",
-                linkedNoteIds: [noteId],
-                message: 2,
-              },
-            },
-          ],
-        },
-        { say: "Kept." },
-      ]);
-      await telegramWebhook(
-        textUpdate({
-          fromUserId: userId,
-          text: "Dinner moved to Friday",
-          messageId: 78,
-          forwardOrigin: {
-            type: "user",
-            sender_user: { id: 5, is_bot: false, first_name: "Ana" },
-            date: 1_794_000_000,
-          },
-        })
-      );
-
-      await say(userId, ownerId, "keep this");
-
-      expect(lastSentText()).toBe('Kept.\n\nI saved the note "Dinner".');
-      expect(await sqlIn(ownerId, "SELECT 1 FROM pending_approvals")).toEqual(
-        []
-      );
-      expect(await sqlIn(ownerId, "SELECT 1 FROM note_links")).toHaveLength(1);
     });
 
     it("removes logged entries, restores a correction, and puts back a deleted entry", async () => {

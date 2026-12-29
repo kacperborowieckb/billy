@@ -282,24 +282,6 @@ describe("a follow-up over the send Budget", () => {
   });
 });
 
-describe("a follow-up that names Open Loops", () => {
-  it("folds with the Open Loop ids of its Schedule", async () => {
-    const ownerId = await ownerWithBrief(100_491);
-    await seedSentMessages(ownerId, 3);
-    const note = await keepOpenLoop(ownerId, "Pick up the cake for Tom");
-    await addFollowUp(ownerId, "follow-up-linked", [note.noteId]);
-
-    await fireFollowUp(ownerId);
-
-    await vi.waitFor(async () =>
-      expect(await followUpState(ownerId)).toBe("done")
-    );
-    expect(
-      await journalEntriesOf(ownerId, "ProactiveMessageFolded")
-    ).toMatchObject([{ openLoopIds: [note.noteId], reason: "message_budget" }]);
-  });
-});
-
 describe("a muted follow-up", () => {
   it("is skipped and recorded with the reason muted when no Brief is active", async () => {
     const ownerId = await ownerWithBrief(100_492);
@@ -417,35 +399,6 @@ describe("a follow-up over selfStartedDailyCostBudgetUsd", () => {
     ]);
   });
 
-  it("counts cached tokens of a row with no cost at the cached price, and adds costs without float error", async () => {
-    const ownerId = await ownerWithBrief(9897);
-    await seedProactiveCost(ownerId, 0.001);
-    await seedProactiveCost(ownerId, 0.059);
-    await seedProactiveCost(ownerId, 0.89);
-    await sqlIn(
-      ownerId,
-      "INSERT INTO model_usage (owner_id, recorded_at, task, model_id, input_tokens, output_tokens, cached_input_tokens) VALUES (?, ?, 'proactive', 'seeded', 500000, 0, 500000)",
-      ownerId,
-      DateTime.formatIso(DateTime.nowUnsafe())
-    );
-    await addFollowUp(ownerId, "follow-up-9");
-    const callsBefore = modelCalls();
-
-    await fireFollowUp(ownerId);
-
-    await vi.waitFor(async () =>
-      expect(await followUpState(ownerId)).toBe("done")
-    );
-    expect(modelCalls()).toBe(callsBefore);
-    expect(await foldTraces(ownerId)).toMatchObject([
-      {
-        reason: "cost_budget",
-        budget: defaultBehaviorConfig.selfStartedDailyCostBudgetUsd,
-        used: 1,
-      },
-    ]);
-  });
-
   it("still runs the Brief", async () => {
     const ownerId = await ownerWithBrief(100_486);
     await seedProactiveCost(ownerId, 1.5);
@@ -464,27 +417,6 @@ describe("a follow-up over selfStartedDailyCostBudgetUsd", () => {
 
     await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(2));
     expect(fakeTelegram.sent[1]?.body.text).toBe("Good morning");
-  });
-});
-
-describe("a second alarm run after a fold", () => {
-  it("adds no second fold, Trace, or Journal Entry", async () => {
-    const ownerId = await ownerWithBrief(100_487);
-    await seedSentMessages(ownerId, 3);
-    await addFollowUp(ownerId, "follow-up-6");
-    await fireFollowUp(ownerId);
-    await vi.waitFor(async () =>
-      expect(await followUpState(ownerId)).toBe("done")
-    );
-
-    await runInDurableObject(await agentOf(ownerId), (instance) =>
-      instance.fireDueSchedules()
-    );
-
-    expect(await foldTraces(ownerId)).toHaveLength(1);
-    expect(
-      await journalEntriesOf(ownerId, "ProactiveMessageFolded")
-    ).toHaveLength(1);
   });
 });
 

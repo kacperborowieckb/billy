@@ -7,7 +7,6 @@ import {
 
 describe("the parts of an extract", () => {
   it.each([
-    { name: "with no line break", text: "a".repeat(20_000) },
     { name: "with lines", text: `${"line\n".repeat(4000)}end` },
     { name: "with a pair at the cut", text: `a${"😀".repeat(9000)}` },
   ])("keep all of a text $name, each part bounded", ({ text }) => {

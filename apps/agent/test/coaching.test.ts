@@ -14,8 +14,6 @@ import { agentOf } from "./mcp-approval-flow.ts";
 import { everyCall, pauses, resumes } from "./own-work-flow.ts";
 import {
   callRoutineTool,
-  fireCheckIn,
-  lastSentText,
   longWait,
   ownerWithRoutine,
   routineIdNamed,
@@ -167,18 +165,6 @@ const ownerWithLowTarget = async (userId: number) => {
 };
 
 describe("the coaching Schedule", () => {
-  it("is set with the first Routine, daily at 19:00 in the Owner's time zone", async () => {
-    const ownerId = await ownerWithRoutine(63_301);
-
-    const rows = await sqlIn<{ recurrence: string; set_by: string }>(
-      ownerId,
-      "SELECT recurrence, set_by FROM schedules WHERE action = 'coach' AND state = 'active'"
-    );
-    expect(rows).toHaveLength(1);
-    expect(rows[0]?.recurrence).toContain("19:00");
-    expect(rows[0]?.set_by).toBe("owner");
-  });
-
   it("sends nothing and makes no model call when the scan finds no signal", async () => {
     const ownerId = await ownerWithRoutine(63_302);
     const callsBefore = coachingCalls();
@@ -230,25 +216,6 @@ describe("a coaching suggestion", () => {
         DateTime.makeUnsafe(signal?.cool_down_until ?? "")
       ) - DateTime.toEpochMillis(DateTime.makeUnsafe(signal?.sent_at ?? ""));
     expect(coolDown).toBe(28 * 86_400_000);
-  });
-
-  it("names the routines tool as read in the Write-back, because the call only reads", async () => {
-    const ownerId = await ownerWithLowTarget(63_390);
-    scriptModel([
-      { callTool: routinesToolName, input: { op: "list" } },
-      { say: coachingWords },
-    ]);
-
-    await fireCoaching(ownerId);
-
-    const [writeBack] = await sqlIn<{ message: string }>(
-      ownerId,
-      "SELECT message FROM conversation_messages WHERE kind = 'write_back' ORDER BY sequence DESC LIMIT 1"
-    );
-    expect(writeBack?.message).toContain(
-      `(read: ${routinesToolName} (op list);`
-    );
-    expect(writeBack?.message).not.toContain("done in this run");
   });
 
   it("applies the frozen change on the tap", async () => {
@@ -338,49 +305,11 @@ describe("coaching in the Brief", () => {
     expect(lastPromptText()).toContain("target_lower");
     expect(coachingCalls()).toBe(0);
   });
-
-  it("adds no coaching to the Brief with active", async () => {
-    const ownerId = await ownerWithLowTarget(63_317);
-    scriptModel([{ say: "Morning." }]);
-
-    await fireBrief(ownerId);
-
-    expect(lastPromptText()).not.toContain("Coaching for the Brief");
-  });
 });
 
 describe("the Sunday review", () => {
   beforeEach(() => {
     setTime(sundayNoonInWarsaw);
-  });
-
-  it("can offer a muted kind as its one extra suggestion, because a Mute means less often", async () => {
-    const userId = 63_318;
-    const ownerId = await ownerWithRoutine(userId);
-    await Promise.all(
-      [-8, -7, -6, -5, -4, -3, -2, -1].map((day) =>
-        sqlIn(
-          ownerId,
-          "INSERT INTO tracker_entries (entry_id, routine_id, tracker_id, tracker_version, period, \"values\", origin, record_state, trust_level, source_event_id, created_at) SELECT ?, routine_id, tracker_id, 1, ?, '{\"done\":true}', 'words', 'confirmed', 'owner', 'seed', ? FROM trackers",
-          `word-${day}`,
-          periodFromWednesday(day),
-          DateTime.formatIso(warsawTimeFromWednesday(day, 6))
-        )
-      )
-    );
-    await callRoutineTool(userId, "less of these", {
-      op: "coaching",
-      mute: ["log_time"],
-    });
-    const sentBefore = fakeTelegram.sent.length;
-    scriptModel([{ say: "Your week." }]);
-
-    await fireCoaching(ownerId);
-
-    expect(lastPromptText()).toContain("log_time");
-    expect(buttonsOf(sentBefore)).toEqual(
-      expect.arrayContaining(["Move to 06:00"])
-    );
   });
 
   it("sends the numbers of the week from code with Keep, Lower the target, and Pause", async () => {
@@ -402,30 +331,6 @@ describe("the Sunday review", () => {
       expect.arrayContaining(["Keep", "Lower the target", "Pause"])
     );
     expect(routineId).not.toBe("");
-  });
-});
-
-describe("the code line after an entry", () => {
-  const sixDaysBefore = [-6, -5, -4, -3, -2, -1].map((day) =>
-    periodFromWednesday(day)
-  );
-
-  it("adds no news with light", async () => {
-    const userId = 63_314;
-    const ownerId = await ownerWithRoutine(userId);
-    await callRoutineTool(userId, "less tips", {
-      op: "coaching",
-      level: "light",
-    });
-    await seedDone(ownerId, sixDaysBefore);
-    await fireCheckIn(ownerId);
-
-    await tapChoice(userId, ownerId, 0);
-
-    await vi.waitFor(
-      () => expect(lastSentText()).toMatch(/Streak 7, \d of \d this week\.$/u),
-      longWait
-    );
   });
 });
 

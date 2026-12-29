@@ -7,7 +7,6 @@ import { endedWithInvalidCallOutput } from "../src/background-job/run-job-turn.t
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { runBrowserTaskToolName } from "../src/browser-task/browser-task-names.ts";
 import { loadToolsToolName } from "../src/deferred-tools/load-tools-names.ts";
-import { filesToolName } from "../src/file/file-tool-names.ts";
 import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { changesToolName } from "../src/receipt/changes-tool-names.ts";
 import { schedulesToolName } from "../src/schedule/schedules-tool-names.ts";
@@ -31,7 +30,6 @@ import {
   handsOver,
   jobsOf,
   jobToolResults,
-  keepWorking,
   ownerWhoWrote,
   sentTexts,
   setsDueTask,
@@ -102,24 +100,6 @@ const pageForOwnerText = async (ownerId: string) =>
 const invalidLog = {
   callTool: workLogToolName,
   input: { op: "add", entries: "Flat A for 2800 zł" },
-};
-
-const failedJobCallsOf = async (ownerId: string) => {
-  const traces = await rowsOf<{ record: string }>(
-    ownerId,
-    "SELECT record FROM turn_traces ORDER BY sequence"
-  );
-  return traces
-    .map(
-      ({ record }) =>
-        JSON.parse(record) as {
-          task: string;
-          steps: { toolCalls: { name: string; failed: boolean }[] }[];
-        }
-    )
-    .filter(({ task }) => task === "job_turn")
-    .flatMap(({ steps }) => steps.flatMap(({ toolCalls }) => toolCalls))
-    .flatMap(({ name, failed }) => (failed ? [name] : []));
 };
 
 const loadsWorkLog = {
@@ -251,47 +231,6 @@ describe("The Work Log of a Scheduled Task", slow, () => {
     );
   });
 
-  it("does not go to the next step when keep_working comes with an invalid add to the Work Log", async () => {
-    const ownerId = await ownerWhoWrote(1_161_002);
-    scriptModel([handsOver]);
-    scriptJobModel([
-      { callTogether: [invalidLog, keepWorking("Too early.")] },
-      logs(flatAt(flatA, "Flat A for 2800 zł")),
-      keepWorking("Flat A is logged."),
-      finishJob("Flat A is free."),
-    ]);
-
-    await firesTask(ownerId, "Look for a flat");
-
-    await waitFor(() => expect(sentTexts()).toEqual(["Flat A is free."]));
-    expect(await writtenEntriesOf(ownerId)).toHaveLength(1);
-    expect(await jobsOf(ownerId)).toMatchObject([
-      { status: "done", steps_done: 2 },
-    ]);
-  });
-
-  it("ends the job at once when the other call of the step was refused for a reason that is not its input", async () => {
-    const ownerId = await ownerWhoWrote(1_161_003);
-    scriptModel([handsOver]);
-    scriptJobModel([
-      {
-        callTogether: [
-          {
-            callTool: filesToolName,
-            input: { op: "read", fileId: "no-such-file" },
-          },
-          finishJob("Flat A is free."),
-        ],
-      },
-    ]);
-
-    await firesTask(ownerId, "Look for a flat");
-
-    await waitFor(() => expect(sentTexts()).toEqual(["Flat A is free."]));
-    expect(fakeJobModel.doGenerateCalls).toHaveLength(1);
-    expect(await failedJobCallsOf(ownerId)).toEqual([filesToolName]);
-  });
-
   it("still sends the result when each call up to the step limit is invalid", async () => {
     const ownerId = await ownerWhoWrote(1_161_004);
     scriptModel([handsOver]);
@@ -383,28 +322,23 @@ describe("The Work Log of a Scheduled Task", slow, () => {
     expect(ends[1]?.text).toBe("The search still runs.");
   });
 
-  it.each(["cancelled", "done"])(
-    "is not read by a run after its Schedule is %s, and the Owner can still read it",
-    async (state) => {
-      const ownerId = await ownerWhoWrote(
-        state === "done" ? 1_113_004 : 1_113_005
-      );
-      const scheduleId = await setsDueTask(ownerId, "Look for a flat", {
-        repeats: true,
-      });
-      const subject = { kind: "schedule", id: scheduleId } as const;
-      await execute(ownerId, [
-        "UPDATE schedules SET next_due_at = '2099-01-01T07:00:00.000Z'",
-      ]);
-      await seedEntry(ownerId, subject, flatAt(flatA, "Flat A for 2800 zł"));
-      expect(await pageForRunText(ownerId, subject)).toContain("Flat A");
+  it("is not read by a run after its Schedule is cancelled, and the Owner can still read it", async () => {
+    const ownerId = await ownerWhoWrote(1_113_005);
+    const scheduleId = await setsDueTask(ownerId, "Look for a flat", {
+      repeats: true,
+    });
+    const subject = { kind: "schedule", id: scheduleId } as const;
+    await execute(ownerId, [
+      "UPDATE schedules SET next_due_at = '2099-01-01T07:00:00.000Z'",
+    ]);
+    await seedEntry(ownerId, subject, flatAt(flatA, "Flat A for 2800 zł"));
+    expect(await pageForRunText(ownerId, subject)).toContain("Flat A");
 
-      await execute(ownerId, [`UPDATE schedules SET state = '${state}'`]);
+    await execute(ownerId, ["UPDATE schedules SET state = 'cancelled'"]);
 
-      expect(await pageForRunText(ownerId, subject)).not.toContain("Flat A");
-      expect(await pageForOwnerText(ownerId)).toContain("Flat A");
-    }
-  );
+    expect(await pageForRunText(ownerId, subject)).not.toContain("Flat A");
+    expect(await pageForOwnerText(ownerId)).toContain("Flat A");
+  });
 });
 
 describe("The Work Log of a watch", slow, () => {

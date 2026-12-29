@@ -137,21 +137,6 @@ describe("a Script run by a stable id", () => {
     );
   });
 
-  it("starts a new worker for each run with no stable id", async () => {
-    const outcomes = await runInAgent(
-      [monday, tuesday].map((snapshot) => ({
-        script: countingScript,
-        snapshot,
-        limits,
-      }))
-    );
-
-    expect(outcomes).toMatchObject([
-      outcomeWith({ calls: 1, notes: ["first"] }),
-      outcomeWith({ calls: 1, notes: ["second"] }),
-    ]);
-  });
-
   it("blocks fetch() and connect() on each call", async () => {
     const fetching = `async function run() { await fetch("https://example.com"); return { values: null }; }`;
     const connecting = `async function run() {

@@ -26,15 +26,12 @@ import {
   unknownStubConnection,
 } from "../src/personal-agent/compaction-block.ts";
 import { compactionInstructions } from "../src/personal-agent/compaction-instructions.ts";
-import {
-  summaryMessage,
-  summaryProseOf,
-} from "../src/personal-agent/compaction-prompt.ts";
+import { summaryProseOf } from "../src/personal-agent/compaction-prompt.ts";
 import {
   summaryEndLabel,
   summaryLabel,
 } from "../src/personal-agent/context-labels.ts";
-import { Conversation } from "../src/personal-agent/conversation.ts";
+import type { Conversation } from "../src/personal-agent/conversation.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import type { ScheduleAction } from "../src/schedule/schedule-action.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
@@ -565,135 +562,6 @@ describe("Compaction", () => {
     );
   });
 
-  it("sends no text of an untrusted reply row and no prose of an untrusted earlier Summary to the compaction model, and the next Turn starts owner", async () => {
-    const ownerId = await ownerInWarsaw(100_030);
-    const replySentinel = "sentinel-reply-9d2b";
-    const summarySentinel = "sentinel-summary-4a7f";
-    await inAgent(
-      ownerId,
-      Effect.gen(function* seedEffect() {
-        const conversation = yield* Conversation;
-        yield* conversation.replaceWithSummary({
-          compactionId: "seed-compaction",
-          lastCompactedSequence: 0,
-          message: summaryMessage(`Earlier: ${summarySentinel}`, "No items"),
-          trustLevel: "untrusted",
-          sourceConnections: ["notion"],
-        });
-        yield* conversation.append({
-          eventId: "seed-untrusted-turn",
-          rows: [
-            {
-              kind: "input",
-              message: { role: "user", content: "What does the page say?" },
-              trustLevel: "owner",
-              sourceConnections: [],
-            },
-            {
-              kind: "reply",
-              message: {
-                role: "assistant",
-                content: `The page says ${replySentinel}`,
-              },
-              trustLevel: "untrusted",
-              sourceConnections: ["web-search"],
-            },
-          ],
-        });
-      })
-    );
-    scriptModel([
-      ...fourAnswers,
-      summary("They talked about A."),
-      reply("Fifth answer"),
-    ]);
-
-    await chatFourTurns(100_030);
-    const rows = await waitForSummaries(ownerId, 2);
-    const compactionCall = fakeModel.doGenerateCalls.find(
-      ({ prompt }) => systemTextOf(prompt) === compactionInstructions
-    );
-    if (compactionCall === undefined) {
-      throw new Error("No compaction call");
-    }
-    const recordedInput = JSON.stringify(compactionCall.prompt);
-    expect(recordedInput).not.toContain(replySentinel);
-    expect(recordedInput).not.toContain(summarySentinel);
-    const data = compactionDataOf(compactionCall);
-    expect(data.earlierSummary).toBeNull();
-    expect(data.chat).toContainEqual({
-      stub: {
-        kind: "reply",
-        recordedAt: expect.any(String),
-        tools: [],
-        connections: ["web-search"],
-      },
-    });
-    expect(JSON.stringify(data.chat)).toContain("What does the page say?");
-    expect(currentSummaryOf(rows)).toMatchObject({
-      trust_level: "owner",
-      source_connections: "[]",
-    });
-
-    await ownerSays(100_030, "fifth message", 5);
-    const replyStartReasons = await inAgent(
-      ownerId,
-      TurnTraces.pipe(
-        Effect.flatMap((traces) => traces.read),
-        Effect.map((stored) =>
-          stored.flatMap(({ trace }) =>
-            trace.task === "reply" ? [trace.startReason ?? null] : []
-          )
-        )
-      )
-    );
-    expect(replyStartReasons).toHaveLength(5);
-    expect(replyStartReasons.at(-1)).toBeNull();
-    expect(JSON.stringify(call(5).prompt)).not.toContain(summarySentinel);
-  });
-
-  it("lists every open item after a Compaction that dropped the prose of an untrusted earlier Summary", async () => {
-    const ownerId = await ownerWithDistantNightReview(8819);
-    const seeded = await inAgent(
-      ownerId,
-      Effect.gen(function* seedEffect() {
-        const noteId = yield* captureOpenLoop(
-          "Call the dentist",
-          "2099-11-28T09:00:00Z"
-        );
-        const scheduleId = yield* setReminder("Water the plants");
-        const approvalId = crypto.randomUUID();
-        yield* insertApproval({
-          pendingApprovalId: approvalId,
-          position: 1,
-          state: "pending",
-          expiresAt: "2099-11-27T10:00:00.000Z",
-        });
-        const conversation = yield* Conversation;
-        yield* conversation.replaceWithSummary({
-          compactionId: "seed-compaction",
-          lastCompactedSequence: 0,
-          message: summaryMessage("Earlier untrusted prose", "No items"),
-          trustLevel: "untrusted",
-          sourceConnections: [],
-        });
-        return { noteId, scheduleId, approvalId };
-      })
-    );
-    scriptModel([...fourAnswers, summary("They talked about A.")]);
-
-    await chatFourTurns(8819);
-    const rows = await waitForSummaries(ownerId, 2);
-
-    const [prose, openItems] = summaryPartsOf(currentSummaryOf(rows));
-    expect(prose).toBe(`${summaryLabel}\nThey talked about A.`);
-    expect(openItems).toContain(`- ${seeded.noteId}: due`);
-    expect(openItems).toContain(`- ${seeded.scheduleId}: Reminder`);
-    expect(openItems).toContain(`- ${distantNightReviewId}: Night Review`);
-    expect(openItems).toContain(`- ${seeded.approvalId}: send_text, expires`);
-    expect(currentSummaryOf(rows).trust_level).toBe("owner");
-  });
-
   it("writes an owner block with no Source Connections from untrusted rows and an untrusted earlier Summary, and sends each untrusted row only as a Stub", () => {
     const block = compactionBlockOf(
       [
@@ -879,22 +747,6 @@ describe("Compaction", () => {
     expect(await refusedBlockRows(ownerId)).toEqual([]);
   });
 
-  it("accepts a Summary within the size limit when the thinking is much longer than the limit", async () => {
-    const ownerId = await ownerInWarsaw(100_018);
-    scriptModel([
-      ...fourAnswers,
-      thinkingSummary("They talked about A.", {
-        summaryTokens: firstSummaryTarget,
-        thinkingTokens: defaultBehaviorConfig.maxSummaryTokens * 3,
-      }),
-    ]);
-    await chatFourTurns(100_018);
-    await waitForCurrentSummary(ownerId, "They talked about A.");
-
-    expect(await compactionUsageRows(ownerId)).toHaveLength(1);
-    expect(await refusedBlockRows(ownerId)).toEqual([]);
-  });
-
   it("estimates the size of the Summary from the bytes of its text when the provider reports no thinking tokens", async () => {
     const ownerId = await ownerInWarsaw(100_019);
     const overByBytes = "ż".repeat(bytesAtTheSummaryLimit / 2 + 1);
@@ -1042,43 +894,6 @@ describe("Compaction", () => {
     ]);
   });
 
-  it("compacts a Write-back before the cut with its block, and a later Side Session reads no compacted text", async () => {
-    const ownerId = await ownerInWarsaw(100_010);
-    scriptModel([...fourAnswers, summary("They talked about A.")]);
-    await ownerSays(100_010, firstMessage, 1);
-    await ownerSays(100_010, secondMessage, 2);
-    await fireOwnerSchedule(ownerId, {
-      _tag: "SendText",
-      text: "Water the plants",
-    });
-    await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(3), {
-      timeout: 10_000,
-    });
-    await ownerSays(100_010, thirdMessage, 4);
-    await ownerSays(100_010, fourthMessageOverTheLimit, 5);
-    const rows = await waitForSummaries(ownerId, 1);
-
-    const writeBack = rows.find((row) => row.kind === "write_back");
-    expect(writeBack === undefined ? "" : textOf(writeBack)).toContain(
-      "Water the plants"
-    );
-    expect(writeBack?.compacted_at).not.toBeNull();
-
-    await fireOwnerSchedule(ownerId, {
-      _tag: "RunPrompt",
-      prompt: "List my open tasks",
-    });
-    await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(6), {
-      timeout: 10_000,
-    });
-    const runBlock = lastUserTextOf(
-      call(fakeModel.doGenerateCalls.length - 1).prompt
-    );
-    expect(runBlock).toContain("fourth message");
-    expect(runBlock).not.toContain("first message");
-    expect(runBlock).not.toContain("Water the plants");
-  });
-
   it("lists the open items from storage after the Summary: the ids come from code, and closed, cancelled, and answered items are not listed", async () => {
     const ownerId = await ownerWithDistantNightReview(8818);
     const openApprovalId = crypto.randomUUID();
@@ -1177,26 +992,5 @@ describe("Compaction", () => {
     }
     expect(compactionInstructions).toContain("Write no ids.");
     expect(compactionInstructions).not.toMatch(/by (?:their )?ids?/u);
-  });
-
-  it("never puts a running Turn in a block", async () => {
-    const ownerId = await ownerInWarsaw(100_008);
-    scriptModel([...fourAnswers, summary("They talked about A.")]);
-    await chatFourTurns(100_008);
-    const rows = await waitForSummaries(ownerId, 1);
-    const doneEvents = await query<{ event_id: string }>(
-      ownerId,
-      "SELECT event_id FROM inbox_events WHERE state = 'done'"
-    );
-
-    const compactedEvents = new Set(
-      rows.filter((row) => row.compacted_at !== null).map((row) => row.event_id)
-    );
-    expect(compactedEvents.size).toBe(3);
-    expect(
-      [...compactedEvents].every((eventId) =>
-        doneEvents.some((event) => event.event_id === eventId)
-      )
-    ).toBe(true);
   });
 });

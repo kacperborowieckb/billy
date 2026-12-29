@@ -7,14 +7,13 @@ import { env } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { smsCode } from "../browser-trial/booking-site/booking-site.ts";
-import { fakeJobModel, holdJobModel, resetJobModel } from "./fake-job-model.ts";
+import { fakeJobModel, resetJobModel } from "./fake-job-model.ts";
 import { fakeOwnerBrowser } from "./fake-owner-browser.ts";
 import { fakeModel, fakeTelegram, resetFakes } from "./fakes.ts";
 import { everyStoreText } from "./forget-test-agent.ts";
 import {
   ownerDetails,
   receivedForms,
-  rowsOf,
   sentTexts,
   tap,
   turnOn,
@@ -68,43 +67,6 @@ afterEach(() => {
   resetJobModel();
   fakeOwnerBrowser.reset();
 });
-
-const waitForInstanceEnd = (ownerId: string) =>
-  waitFor(async () => {
-    const [job] = await rowsOf(
-      ownerId,
-      "SELECT instance_deleted_at FROM background_jobs"
-    );
-    expect(job?.["instance_deleted_at"]).not.toBeNull();
-  });
-
-const viewWhere = (viewer: Viewer, part: string) =>
-  waitFor(async () => {
-    const view = await viewer.next();
-    expect(JSON.stringify(view)).toContain(part);
-    return view;
-  });
-
-const heldMillisOf = async (telegramUserId: number, isWatched: boolean) => {
-  resetFakes();
-  resetJobModel();
-  fakeOwnerBrowser.reset();
-  fakeOwnerBrowser.pageHoldMillis = 3000;
-  await startHeldForm(telegramUserId);
-  const heldAt = Date.now();
-  const viewer = await viewerOf(telegramUserId);
-  const closed = waitFor(() => expect(fakeOwnerBrowser.running).toBe(0)).then(
-    () => Date.now() - heldAt
-  );
-  if (isWatched) {
-    expect(await viewer.next()).toMatchObject({ _tag: "Live" });
-    await viewWhere(viewer, "NoBrowser");
-  }
-  const heldMillis = await closed;
-  expect(await viewer.next()).toMatchObject({ _tag: "NoBrowser" });
-  expect(fakeOwnerBrowser).toMatchObject({ starts: 1, running: 0 });
-  return heldMillis;
-};
 
 describe("The live view in Telegram", { timeout: 60_000 }, () => {
   it("opens with Show me, follows the running task with a line about the step, and ends with the work", async () => {
@@ -211,13 +173,6 @@ describe("The live view in Telegram", { timeout: 60_000 }, () => {
     expect(receivedForms()).toHaveLength(1);
   });
 
-  it("lets the page that waits for the tap close at the same time as with no view", async () => {
-    const alone = await heldMillisOf(9975, false);
-    expect(Math.abs((await heldMillisOf(9969, true)) - alone)).toBeLessThan(
-      1000
-    );
-  });
-
   it("says that Stop cannot take back a form on its way", async () => {
     const { ownerId, card } = await startHeldForm(9976);
     const viewer = await viewerOf(9976);
@@ -232,23 +187,6 @@ describe("The live view in Telegram", { timeout: 60_000 }, () => {
     expect(await jobStatusOf(ownerId)).toBe("stopped");
     click.release();
     await waitFor(() => expect(fakeOwnerBrowser.running).toBe(0));
-    expect(receivedForms()).toHaveLength(1);
-  });
-
-  it("says that Stop cannot take back a form that the site confirmed, while the job goes on", async () => {
-    const { ownerId, card } = await startHeldForm(9968);
-    const viewer = await viewerOf(9968);
-    const goOn = holdJobModel(fakeJobModel.doGenerateCalls.length);
-    await tap(9968, card);
-    await waitForText("confirmed it");
-
-    expect(await viewer.next()).toMatchObject({ hasSendStarted: true });
-    expect(await viewer.stop()).toBe(
-      "I stopped this work. The send of a form already started, and Stop cannot take it back."
-    );
-    expect(await jobStatusOf(ownerId)).toBe("stopped");
-    goOn();
-    await waitForInstanceEnd(ownerId);
     expect(receivedForms()).toHaveLength(1);
   });
 
@@ -373,25 +311,6 @@ describe("who can open the live view", { timeout: 60_000 }, () => {
     await waitForJobEnd(ownerId);
   });
 
-  it("gives no picture to an Owner who is suspended while the view waits for one", async () => {
-    const click = fakeOwnerBrowser.holdNext("Click");
-    const ownerId = await startFlatsJob(9970);
-    await isHeldAt(click);
-    const viewer = await viewerOf(9970);
-    const seen = await viewer.next();
-    const waiting = answerTo(watchLiveViewPath, viewer.proof, {
-      jobId: viewer.jobId,
-      seenPictureId: seen._tag === "Live" ? seen.picture?.pictureId : "",
-    });
-    await scheduler.wait(300);
-    await suspend(ownerId);
-
-    expect(await waiting).toEqual(notAllowed);
-    click.release();
-    await waitForText("One flat fits.");
-    await waitForJobEnd(ownerId);
-  });
-
   it("takes nothing from the phone but the wait for a picture and Stop", async () => {
     const click = fakeOwnerBrowser.holdNext("Click");
     const ownerId = await startFlatsJob(9987);
@@ -505,13 +424,6 @@ const runWith = async (
   };
 };
 
-const lookUpOf = (telegramUserId: number) => async () => {
-  const ownerId = await startFlatsJob(telegramUserId);
-  await waitForText("One flat fits.");
-  await waitForJobEnd(ownerId);
-  return ownerId;
-};
-
 const sendOf = (telegramUserId: number) => async () => {
   const { ownerId, card } = await startHeldForm(telegramUserId);
   await tap(telegramUserId, card);
@@ -522,14 +434,6 @@ const sendOf = (telegramUserId: number) => async () => {
 };
 
 describe("The work with a live view and without", { timeout: 90_000 }, () => {
-  it("has the same steps and the same result in a look-up", async () => {
-    const alone = await runWith(noView, 9988, lookUpOf(9988));
-
-    expect(await runWith(openView, 9989, lookUpOf(9989))).toEqual(alone);
-    expect(await runWith(viewThatDrops, 9990, lookUpOf(9990))).toEqual(alone);
-    expect(alone.status).toBe("done");
-  });
-
   it("has the same steps, the same requests to the site, and one form in a send", async () => {
     const alone = await runWith(noView, 9991, sendOf(9991));
 

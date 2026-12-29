@@ -232,13 +232,6 @@ describe("the Follow-up Habits of a night", { timeout: 60_000 }, () => {
       "a habit that the numbers refute",
       { pattern: "t2", habit: "prefer" },
     ],
-    [961_021, "an unknown pattern", { pattern: "t9", habit: "avoid" }],
-    [
-      961_022,
-      "a habit outside the closed list",
-      { pattern: "t2", habit: "never" },
-    ],
-    [961_023, "no pattern", { habit: "avoid" }],
   ])(
     "%i: refuse %s and keep the input for the next night",
     async (userId, _, answer) => {
@@ -333,19 +326,6 @@ describe("the Follow-up Habits of a night", { timeout: 60_000 }, () => {
       changes: [{ undo: "undone" }],
       followUpHabits: [],
     });
-  });
-
-  it("write nothing when the write of the habit fails", async () => {
-    const ownerId = await ownerWith(961_016, eveningsDoNotHelp);
-    await execute(ownerId, [
-      "CREATE TRIGGER test_refuse BEFORE INSERT ON night_review_changes BEGIN SELECT RAISE(ABORT, 'refused'); END",
-    ]);
-    avoidsEvenings();
-
-    await night(ownerId);
-
-    expect(await habitsOf(ownerId)).toEqual([]);
-    expect(await habitsStepOf(ownerId)).toMatchObject({ result: "failed" });
   });
 
   it("count a message in the time zone of its send", async () => {

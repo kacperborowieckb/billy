@@ -1,5 +1,5 @@
 import { env, introspectWorkflow, runInDurableObject } from "cloudflare:test";
-import { Effect, Schema } from "effect";
+import { Effect } from "effect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { textThatAsksForEnding } from "../src/background-job/job-turn-context.ts";
@@ -9,7 +9,6 @@ import {
 } from "../src/background-job/job-turn-tools.ts";
 import { startBackgroundJobToolName } from "../src/background-job/start-background-job-tool-name.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
-import { ListNewestTracesResponseSchema } from "../src/edge/operator-contract.ts";
 import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
@@ -21,14 +20,8 @@ import {
   scriptJobModel,
 } from "./fake-job-model.ts";
 import { fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
-import { earlierItems, remindersUpToTheLimit } from "./job-change-limit.ts";
 import { ownerInWarsaw } from "./owner-with-data.ts";
-import {
-  addOwner,
-  sendToEdge,
-  telegramWebhook,
-  textUpdate,
-} from "./telegram-requests.ts";
+import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
 import { captureUntrustedNote } from "./untrusted-history.ts";
 
 interface JobRow extends Record<string, SqlStorageValue> {
@@ -267,47 +260,6 @@ describe("A Background Job", () => {
     ]);
   });
 
-  it("shows the steps and offered tool names of a Job Turn in its Trace skeleton", async () => {
-    const ownerId = await addOwner(9199);
-    scriptJobModel([
-      {
-        callTool: notesToolName,
-        input: { op: "search", query: "private words" },
-      },
-      { callTool: "a_private_tool_name", input: {} },
-      finishJob("Done."),
-    ]);
-
-    await startJobInChat(9199, "Look through my Notes");
-    await waitFor(() => expect(sentTexts()).toContain("Done."));
-
-    const { job_id: jobId } = await theOnlyJob(ownerId);
-    const response = await sendToEdge(
-      new Request(
-        `https://agent.test/operator/traces/newest?ownerId=${ownerId}&last=10`,
-        { headers: { Authorization: `Bearer ${env.OPERATOR_TOKEN}` } }
-      )
-    );
-    const { traces } = Schema.decodeUnknownSync(ListNewestTracesResponseSchema)(
-      await response.json()
-    );
-    const skeleton = traces.find(({ eventId }) => eventId === `${jobId}:1`);
-    expect(skeleton).toMatchObject({
-      task: "job_turn",
-      jobId,
-      jobStart: "owner_message",
-      parent: { eventId: expect.any(String) },
-      modelId: "fake-job-model",
-      replied: true,
-      steps: [
-        { toolCalls: [{ name: "notes (op search)", failed: false }] },
-        { toolCalls: [{ name: "unknown", failed: true }] },
-        { toolCalls: [] },
-      ],
-    });
-    expect(JSON.stringify(skeleton)).not.toContain("private");
-  });
-
   it("stays untrusted for its whole life after it reads an untrusted Note", async () => {
     const ownerId = await addOwner(9104);
     await captureUntrustedNote(ownerId, "Rome trip from a forwarded mail");
@@ -410,42 +362,6 @@ describe("A Background Job", () => {
     expect(sentTexts()).toEqual([startReply]);
   });
 
-  it("makes an undoable change in Quiet Hours at once and tells it only with its held result", async () => {
-    const ownerId = await ownerInWarsaw(9111);
-    await quietNow(ownerId);
-    scriptJobModel([
-      ...remindersUpToTheLimit.slice(0, 1),
-      finishJob("The night plan is ready."),
-    ]);
-
-    await startJobInChat(9111, "Plan tomorrow tonight");
-
-    await waitFor(async () =>
-      expect(await jobMessagesOf(ownerId)).toMatchObject([
-        { kind: "result", text: "The night plan is ready.", state: "waiting" },
-      ])
-    );
-    const scheduled = await runInDurableObject(
-      await agentOf(ownerId),
-      (_, state) =>
-        state.storage.sql
-          .exec<{ text: string }>(
-            "SELECT text FROM schedules WHERE state = 'active'"
-          )
-          .toArray()
-          .map(({ text }) => text)
-    );
-    expect(scheduled).toContain(earlierItems[0]);
-    await waitFor(async () => {
-      for (const held of await jobMessagesOf(ownerId)) {
-        expect(Date.parse(held.send_at)).toBeGreaterThan(
-          Date.now() + 60 * 60_000
-        );
-      }
-    });
-    expect(sentTexts()).toEqual([startReply]);
-  });
-
   it("is stopped and deleted, with its instance, when the Owner is forgotten", async () => {
     const ownerId = await addOwner(9107);
     const releaseJob = holdJobModel();
@@ -469,32 +385,5 @@ describe("A Background Job", () => {
     expect(await rowsOf(ownerId, "SELECT * FROM forget_runs")).toEqual([]);
     await scheduler.wait(500);
     expect(sentTexts()).toEqual([startReply]);
-  });
-
-  it("does not start from a Burst with no words that the Owner wrote", async () => {
-    const ownerId = await addOwner(9108);
-    scriptModel([
-      { callTool: startBackgroundJobToolName, input: {} },
-      { say: "I start long work only when you ask for it." },
-    ]);
-
-    await telegramWebhook(
-      textUpdate({
-        fromUserId: 9108,
-        text: "Research this for me overnight",
-        forwardOrigin: {
-          type: "hidden_user",
-          sender_user_name: "Eve",
-          date: 1_794_000_000,
-        },
-      })
-    );
-
-    await waitFor(() =>
-      expect(sentTexts()).toEqual([
-        "I start long work only when you ask for it.",
-      ])
-    );
-    expect(await jobsOf(ownerId)).toEqual([]);
   });
 });

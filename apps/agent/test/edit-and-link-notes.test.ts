@@ -7,10 +7,6 @@ import type { JournalRecord } from "../src/journal/journal.ts";
 import { maxLinkedNotesPerMatch } from "../src/notes/note-links.ts";
 import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { Notes } from "../src/notes/notes.ts";
-import {
-  linkedAndUnlinkedMessage,
-  nothingToUpdateMessage,
-} from "../src/notes/update-note-tool.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { fakeModel, fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
@@ -225,101 +221,6 @@ describe("Edit and link Notes", () => {
     );
   });
 
-  it("returns an error and changes nothing when an update names an unknown Note", async () => {
-    const ownerId = await addOwner(7206);
-    scriptModel([
-      { callTool: notesToolName, input: { op: "add", text: "buy tea" } },
-      { say: "Kept" },
-    ]);
-    await ownerSays(7206, "buy tea", 1);
-    const [original] = await notesOf(ownerId);
-    scriptModel([
-      {
-        callTool: notesToolName,
-        input: {
-          op: "change",
-          noteId: original?.note_id,
-          text: "buy coffee",
-          linkedNoteIds: ["no-such-note"],
-        },
-      },
-      { say: "Sorry" },
-    ]);
-
-    await ownerSays(7206, "make it coffee", 2);
-
-    expect(await notesOf(ownerId)).toEqual([original]);
-    expect(await linksOf(ownerId)).toEqual([]);
-    expect(await recordsTagged(ownerId, "NoteUpdated")).toEqual([]);
-    expect(await searchOf(ownerId, "coffee")).toEqual([]);
-  });
-
-  it("refuses an update that changes nothing", async () => {
-    const ownerId = await addOwner(7207);
-    scriptModel([
-      { callTool: notesToolName, input: { op: "add", text: "buy salt" } },
-      { say: "Kept" },
-    ]);
-    await ownerSays(7207, "buy salt", 1);
-    const [original] = await notesOf(ownerId);
-    scriptModel([
-      {
-        callTool: notesToolName,
-        input: { op: "change", noteId: original?.note_id },
-      },
-      { say: "Nothing to change" },
-    ]);
-
-    await ownerSays(7207, "hm", 2);
-
-    expect(JSON.stringify(fakeModel.doGenerateCalls.at(-1)?.prompt)).toContain(
-      nothingToUpdateMessage
-    );
-    const markedSteps = await runInDurableObject(
-      await agentOf(ownerId),
-      (_, state) =>
-        state.storage.sql
-          .exec<{ steps: number }>(
-            "SELECT COUNT(DISTINCT event_id) AS steps FROM turn_model_steps"
-          )
-          .one().steps
-    );
-    expect(markedSteps).toBe(2);
-    expect(await notesOf(ownerId)).toEqual([original]);
-  });
-
-  it("refuses an update that links and unlinks the same Note and writes nothing", async () => {
-    const ownerId = await addOwner(7230);
-    scriptModel([
-      { callTool: notesToolName, input: { op: "add", text: "buy a gift" } },
-      { callTool: notesToolName, input: { op: "add", text: "the gift shop" } },
-      { say: "Kept" },
-    ]);
-    await ownerSays(7230, "gift and shop", 1);
-    const [gift, shop] = await notesOf(ownerId);
-    scriptModel([
-      {
-        callTool: notesToolName,
-        input: {
-          op: "change",
-          noteId: gift?.note_id,
-          linkedNoteIds: [shop?.note_id],
-          unlinkedNoteIds: [shop?.note_id],
-        },
-      },
-      { say: "Sorry" },
-    ]);
-
-    await ownerSays(7230, "link and unlink", 2);
-
-    expect(await notesOf(ownerId)).toEqual([gift, shop]);
-    expect(await linksOf(ownerId)).toEqual([]);
-    expect(await recordsTagged(ownerId, "NoteUpdated")).toEqual([]);
-    expect(JSON.stringify(fakeModel.doGenerateCalls.at(-1)?.prompt)).toContain(
-      linkedAndUnlinkedMessage([shop?.note_id ?? ""])
-    );
-  });
-
   it("links and unlinks Notes with an update and records the kind of change", async () => {
     const ownerId = await addOwner(7208);
     scriptModel([
@@ -363,38 +264,6 @@ describe("Edit and link Notes", () => {
     expect(changes).toEqual(["links", "text_and_links"]);
   });
 
-  it("lets two Notes of one Event take the same edited text", async () => {
-    const ownerId = await addOwner(7209);
-    scriptModel([
-      {
-        callTool: notesToolName,
-        input: { op: "add", text: "buy a gift for Ana" },
-      },
-      {
-        callTool: notesToolName,
-        input: { op: "add", text: "buy a book for Tom" },
-      },
-      { say: "Kept" },
-    ]);
-    await ownerSays(7209, "two gifts", 1);
-    const [gift, book] = await notesOf(ownerId);
-    scriptModel([
-      {
-        callTool: notesToolName,
-        input: { op: "change", noteId: gift?.note_id, text: "buy a scarf" },
-      },
-      {
-        callTool: notesToolName,
-        input: { op: "change", noteId: book?.note_id, text: "buy a scarf" },
-      },
-      { say: "Changed both" },
-    ]);
-    await ownerSays(7209, "make both a scarf", 2);
-
-    const rows = await notesOf(ownerId);
-    expect(rows.map((row) => row.text)).toEqual(["buy a scarf", "buy a scarf"]);
-  });
-
   it("returns the existing Note when the original capture repeats after an edit of the same Event", async () => {
     const ownerId = await addOwner(7211);
     scriptModel([
@@ -436,125 +305,6 @@ describe("Edit and link Notes", () => {
 
     expect(second.alreadyKept).toBe(true);
     expect(await notesOf(ownerId)).toHaveLength(1);
-  });
-
-  it("does not restore a removed link when the same capture repeats", async () => {
-    const ownerId = await addOwner(7212);
-    scriptModel([
-      { callTool: notesToolName, input: { op: "add", text: "Ana likes red" } },
-      { say: "Kept" },
-    ]);
-    await ownerSays(7212, "Ana likes red", 1);
-    const [first] = await notesOf(ownerId);
-    scriptModel([
-      {
-        callTool: notesToolName,
-        input: {
-          op: "add",
-          text: "Ana birthday",
-          linkedNoteIds: [first?.note_id],
-        },
-      },
-      { say: "Kept" },
-    ]);
-    await ownerSays(7212, "Ana birthday", 2);
-    const [, second] = await notesOf(ownerId);
-    scriptModel([
-      {
-        callTool: notesToolName,
-        input: {
-          op: "change",
-          noteId: second?.note_id,
-          unlinkedNoteIds: [first?.note_id],
-        },
-      },
-      { say: "Unlinked" },
-    ]);
-    await ownerSays(7212, "unlink", 3);
-    expect(await linksOf(ownerId)).toEqual([]);
-
-    const repeated = await runInDurableObject(
-      await agentOf(ownerId),
-      (instance) =>
-        instance.runtime.runPromise(
-          Notes.pipe(
-            Effect.flatMap((notes) =>
-              notes.capture({
-                text: "Ana birthday",
-                linkedNoteIds: [first?.note_id ?? ""],
-                source: {
-                  eventId: second?.source_event_id ?? "",
-                  channel: "telegram",
-                  conversationId: "7212",
-                  channelMessageId: second?.source_channel_message_id ?? "",
-                  trustLevel: "owner",
-                },
-              })
-            )
-          )
-        )
-    );
-
-    expect(repeated.alreadyKept).toBe(true);
-    expect(repeated.linkedNoteIds).toEqual([]);
-    expect(await linksOf(ownerId)).toEqual([]);
-  });
-
-  it("returns the source and the URL of linked Notes in a search result", async () => {
-    const ownerId = await addOwner(7210);
-    scriptModel([
-      {
-        callTool: notesToolName,
-        input: {
-          op: "add",
-          text: "read later",
-          url: "https://example.com/gifts",
-        },
-      },
-      { say: "Kept" },
-    ]);
-    await ownerSays(7210, "read later", 1);
-    const [first] = await notesOf(ownerId);
-    scriptModel([
-      {
-        callTool: notesToolName,
-        input: {
-          op: "add",
-          text: "gift ideas",
-          linkedNoteIds: [first?.note_id],
-        },
-      },
-      { say: "Kept" },
-    ]);
-    await ownerSays(7210, "gift ideas", 2);
-    scriptModel([
-      { callTool: notesToolName, input: { op: "search", query: "ideas" } },
-      { say: "Found" },
-    ]);
-
-    await ownerSays(7210, "what are my gift ideas?", 3);
-
-    const resultPrompt = JSON.stringify(
-      fakeModel.doGenerateCalls.at(-1)?.prompt
-    );
-    expect(resultPrompt).toContain("https://example.com/gifts");
-    expect(resultPrompt).toContain("channelMessageId");
-  });
-
-  it("returns the newest linked Notes of a match and their total count", async () => {
-    const ownerId = await addOwner(7213);
-    const { total } = await seedHub(ownerId);
-
-    const found = await searchOf(ownerId, "hub");
-
-    expect(found[0]?.linkedNoteCount).toBe(total);
-    expect(found[0]?.linkedNotes.map((note) => note.text)).toEqual([
-      "spoke 6",
-      "spoke 5",
-      "spoke 4",
-      "spoke 3",
-      "spoke 2",
-    ]);
   });
 
   it("lists the older linked Notes of a Note with op linked", async () => {

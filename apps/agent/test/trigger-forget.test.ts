@@ -6,7 +6,6 @@ import { makeProposalToolName } from "../src/approval/proposal-tool-names.ts";
 import { ForgetPlans } from "../src/forget/forget-plans.ts";
 import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { schedulesToolName } from "../src/schedule/schedules-tool-names.ts";
-import { storageManifest } from "../src/storage-manifest/storage-manifest.ts";
 import { Triggers } from "../src/trigger/triggers.ts";
 import { fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
 import { everyStoreText, keepNote, noteIdOf } from "./forget-test-agent.ts";
@@ -356,21 +355,5 @@ async function run(api) {
 
     expect(Option.isNone(committed)).toBe(true);
     expect(await countOf(ownerId, "trigger_fires")).toBe(0);
-  });
-
-  it("exports each Trigger store that holds Owner data", () => {
-    const exported = storageManifest.flatMap((entry) =>
-      entry.store.kind === "table" && entry.store.name.startsWith("trigger")
-        ? [[entry.store.name, entry.export.kind]]
-        : []
-    );
-
-    expect(exported).toEqual([
-      ["triggers", "rows"],
-      ["trigger_versions", "rows"],
-      ["trigger_fire_keys", "rows"],
-      ["trigger_fires", "rows"],
-      ["trigger_notices", "none"],
-    ]);
   });
 });

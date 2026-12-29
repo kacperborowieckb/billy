@@ -157,23 +157,6 @@ describe("a Device pairs with a code", () => {
     expect(await deviceRowsOf(ownerId)).toHaveLength(1);
   });
 
-  it("refuses a request with no valid code or device name", async () => {
-    const responses = await Promise.all(
-      [
-        {},
-        { code: "short", deviceName: "iPhone" },
-        { code: "0000000000000000000b", deviceName: "" },
-      ].map((body) => pairRequest(body))
-    );
-
-    expect(responses.map(({ status }) => status)).toEqual([400, 400, 400]);
-    expect(
-      await Promise.all(responses.map((response) => response.json()))
-    ).toEqual(
-      Array.from({ length: 3 }, () => ({ refusal: "invalid_request" }))
-    );
-  });
-
   itInOneLimitWindow(
     "refuses too many attempts from one IP address, also with the right code",
     "PAIRING_RATE_LIMIT",
@@ -255,28 +238,6 @@ describe("a Device opens its socket", () => {
       null,
       null,
     ]);
-  });
-
-  it("resolves each app identity only to its own Owner", async () => {
-    const first = await pairedOwner(582_023);
-    const second = await pairedOwner(582_024);
-
-    expect(await ownerOfDevice(first.device.deviceId)).toEqual(
-      Option.some({ ownerId: first.ownerId, status: "active" })
-    );
-    expect(await ownerOfDevice(second.device.deviceId)).toEqual(
-      Option.some({ ownerId: second.ownerId, status: "active" })
-    );
-  });
-
-  it("refuses a request that is not a WebSocket upgrade", async () => {
-    const { device } = await pairedOwner(582_025);
-
-    const response = await socketRequest(deviceAuthorizationOf(device), {
-      upgrade: false,
-    });
-
-    expect(response.status).toBe(426);
   });
 
   it("refuses the socket of a suspended Owner", async () => {

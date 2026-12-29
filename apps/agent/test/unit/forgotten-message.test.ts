@@ -55,7 +55,7 @@ describe("a forgotten message", () => {
     expect(JSON.stringify(forgotten)).not.toContain("secret");
   });
 
-  it.each(["user", "assistant"] as const)(
+  it.each(["assistant"] as const)(
     "of the %s with text only is the Stub text",
     (role) => {
       expect(

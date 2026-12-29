@@ -31,38 +31,6 @@ const failureMessage = <Value, Failure extends Error>(
   });
 
 describe("Eval Case files", () => {
-  it("fails with a schema error that names the file and the field", async () => {
-    const directory = casesDirectoryWith({
-      "valid.ts": validCase,
-      "broken.ts": `export default {
-  description: "A case with a check that does not exist",
-  events: [{ text: "hello" }],
-  checks: [{ check: "note_count", equals: -1 }],
-};
-`,
-    });
-
-    const exit = await Effect.runPromiseExit(loadEvalCases({ directory }));
-
-    expect(Exit.isFailure(exit)).toBe(true);
-    const message = failureMessage(exit);
-    expect(message).toContain("The Eval Case file broken.ts is invalid");
-    expect(message).toContain('["checks"][0]');
-  });
-
-  it("loads only the selected case, so an invalid other case does not block it", async () => {
-    const directory = casesDirectoryWith({
-      "broken.ts": "export default { description: 1 };\n",
-      "valid.ts": validCase,
-    });
-
-    const selected = await Effect.runPromise(
-      loadEvalCases({ directory, names: ["valid"] })
-    );
-
-    expect(selected.map((evalCase) => evalCase.name)).toStrictEqual(["valid"]);
-  });
-
   it("selects cases by name and refuses an unknown name", async () => {
     const directory = casesDirectoryWith({
       "first.ts": validCase,

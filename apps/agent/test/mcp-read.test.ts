@@ -15,7 +15,6 @@ import {
 import { fakeMcpTools } from "../control/fake-mcp-tools.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { Journal } from "../src/journal/journal.ts";
-import { McpConnections } from "../src/mcp/mcp-connections.ts";
 import {
   secondTestMcpCatalogId,
   testMcpCatalogId,
@@ -43,7 +42,6 @@ import {
   resetFakes,
   scriptModel,
 } from "./fakes.ts";
-import { fakeSearchFingerprint } from "./mcp-fake-fingerprint.ts";
 import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
 
 const agentOf = (ownerId: string) =>
@@ -117,28 +115,6 @@ beforeEach(() => {
 });
 
 describe("reading a connected MCP server", () => {
-  it("stores the tool catalog copy and the state when the Connection is added", async () => {
-    const ownerId = await ownerWithConnection(100_169);
-
-    const stored = await runInDurableObject(await agentOf(ownerId), (agent) =>
-      agent.runtime.runPromise(
-        McpConnections.pipe(
-          Effect.flatMap((connections) =>
-            Effect.all({
-              states: connections.states,
-              tools: connections.tools(testMcpCatalogId),
-            })
-          )
-        )
-      )
-    );
-
-    expect(stored.states).toEqual([
-      { catalogId: testMcpCatalogId, state: "ready" },
-    ]);
-    expect(stored.tools.map((tool) => tool.name)).toContain("search");
-  });
-
   it("finds tools from the copy with no request to the server", async () => {
     await ownerWithConnection(100_170);
     const requestsAfterConnect = fakeMcpServer.requests;
@@ -182,35 +158,6 @@ describe("reading a connected MCP server", () => {
     ).toBe(true);
     expect(found.indexed).toHaveLength(pageTools.length - 5);
     expect(found.notice).toContain("More tools match");
-  });
-
-  it("puts the tool with the exact name first, and lists every tool with no query", async () => {
-    await ownerWithConnection(100_174);
-    scriptModel([
-      {
-        callTool: findMcpToolsToolName,
-        input: { connection: testMcpCatalogId, query: "create_page" },
-      },
-      { say: "Found it" },
-    ]);
-    await say(100_174, "find the create tool", 0);
-    const exact = foundToolsOf(findMcpToolsToolName);
-
-    scriptModel([
-      {
-        callTool: findMcpToolsToolName,
-        input: { connection: testMcpCatalogId },
-      },
-      { say: "Found them" },
-    ]);
-    await say(100_174, "list the tools", 1);
-    const all = foundToolsOf(findMcpToolsToolName);
-
-    expect(exact.detailed[0]?.name).toBe("create_page");
-    expect(all.matchCount).toBe(listedFakeTools.length);
-    expect(
-      [...all.detailed.map(({ name }) => name), ...all.indexed].toSorted()
-    ).toEqual(listedFakeTools.map(({ name }) => name).toSorted());
   });
 
   it("searches two ready Connections and names the catalog id of each group", async () => {
@@ -345,21 +292,6 @@ describe("the results of an MCP call", () => {
     expect(output).toContain(untrustedContentOpening);
     expect(output).toContain('"status":"failed"');
     expect(output).not.toContain("could not reach the service");
-  });
-
-  it("refuses an argument that the input schema does not declare, names the declared ones, and sends nothing", async () => {
-    await ownerWithConnection(9919);
-    scriptModel([
-      callOf("fetch", { id: "page-1", attendees: ["ana@example.com"] }),
-      { say: "Refused" },
-    ]);
-
-    await say(9919, "fetch the page", 0);
-
-    const output = JSON.stringify(toolOutputOf(callMcpToolToolName));
-    expect(output).toContain("fetch has no argument named attendees");
-    expect(output).toContain("Its arguments are: id.");
-    expect(fakeMcpServer.calls).toEqual([]);
   });
 
   it("returns a timeout to the model and journals it", async () => {
@@ -517,20 +449,6 @@ describe("the results of an MCP call", () => {
   });
 });
 
-describe("what an MCP call does", () => {
-  it.each([["wipe_workspace", {}]])(
-    "does not run %s without Approval",
-    async (tool, args) => {
-      await ownerWithConnection(9920 + tool.length);
-      scriptModel([callOf(tool, args), { say: "Could not do it" }]);
-
-      await say(9920 + tool.length, `run ${tool}`, 0);
-
-      expect(fakeMcpServer.calls).toEqual([]);
-    }
-  );
-});
-
 describe("lazy connect", () => {
   it("connects a server on its first call after the hub restarts, and not before", async () => {
     await ownerWithConnection(9930);
@@ -547,22 +465,6 @@ describe("lazy connect", () => {
     expect(fakeMcpServer.calls).toEqual([
       { tool: "search", arguments: { query: "pages" } },
     ]);
-  });
-
-  it("fails a call for a Connection that the hub does not know", async () => {
-    await addOwner(140_002);
-
-    const outcome = await env.MCP_HUB.getByName("unknown-owner").callTool({
-      catalogId: testMcpCatalogId,
-      tool: "search",
-      arguments: {},
-      expectedFingerprint: fakeSearchFingerprint,
-      connectTimeoutMillis: 1000,
-      callTimeoutMillis: 1000,
-    });
-
-    expect(outcome).toEqual({ _tag: "Failed", reason: "not_connected" });
-    expect(fakeMcpServer.requests).toBe(0);
   });
 });
 

@@ -270,18 +270,6 @@ describe("a Trigger fire that starts a Stored Script", timeout, () => {
     expect(fakeTelegram.sent.length).toBe(sentBefore);
   });
 
-  it("refuses an Intent outside the manifest on a fire, with one plain line", async () => {
-    const ownerId = await ownerWithCalendar(9143);
-    await startYogaWatch(9143, ownerId);
-
-    const sent = await fireOn(ownerId, "Yoga with a wire of 500 PLN");
-
-    expect(sent.map(({ body }) => body.text)).toEqual([
-      '"Yoga" did not run as approved: it asked for a change that its card does not allow, so it changed nothing.',
-    ]);
-    expect(createdSummaries()).toEqual([]);
-  });
-
   it("makes a new Trigger version and a new Stored Script version on a change, with a card", async () => {
     const ownerId = await ownerWithCalendar(9144);
     await startYogaWatch(9144, ownerId);

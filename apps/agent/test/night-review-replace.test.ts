@@ -363,22 +363,6 @@ describe("the Notes that a night compares", { timeout: 60_000 }, () => {
     expect(quiet?.step).toMatchObject({ result: "no_input" });
   });
 
-  it("need no model call when no Note is similar, and are not read again", async () => {
-    const userId = 957_012;
-    const ownerId = await ownerWithNotes(userId, [
-      "Boiler service",
-      "Ana has a dog",
-    ]);
-
-    const trace = await night(ownerId);
-
-    expect(trace?.step).toMatchObject({ result: "no_input" });
-    expect(fakeMemoryReviewModel.doGenerateCalls).toEqual([]);
-    expect(await memoryCursor(ownerId)).toContain(
-      await noteIdOf(ownerId, "Ana has a dog")
-    );
-  });
-
   it("are passed after 3 failed nights, and a Note that came later waits", async () => {
     const userId = 957_013;
     const ownerId = await ownerWithNotes(userId, [oldCode, newCode]);

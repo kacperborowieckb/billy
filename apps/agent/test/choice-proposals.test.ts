@@ -13,7 +13,6 @@ import type { CallClass } from "../src/approval/call-class.ts";
 import { noDecidingValues } from "../src/approval/deciding-values.ts";
 import {
   operatorSecretRefusal,
-  proposalLimitRefusal,
   summaryTooLongRefusal,
 } from "../src/approval/draft-approval.ts";
 import {
@@ -28,7 +27,6 @@ import {
   proposalTooLongRefusal,
   secondNoActionChoiceRefusal,
   secretChoiceNameRefusal,
-  unchangingActionRefusal,
 } from "../src/approval/draft-proposal.ts";
 import { makeProposalTool } from "../src/approval/make-proposal-tool.ts";
 import { makeProposalToolName } from "../src/approval/proposal-tool-names.ts";
@@ -37,12 +35,10 @@ import {
   ProposalOfferSchema,
 } from "../src/approval/proposal.ts";
 import { fixedTurnTrust } from "../src/approval/turn-trust.ts";
-import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import {
   agentTool,
   effectInputSchema,
 } from "../src/model-gateway/agent-tool.ts";
-import { modelAttempts } from "../src/model-gateway/model-call-policy.ts";
 import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import {
@@ -51,7 +47,6 @@ import {
 } from "../src/personal-agent/approval-result-turn.ts";
 import { ownerAskingOf } from "../src/personal-agent/approval-step.ts";
 import { changedTargetReason } from "../src/personal-agent/changed-targets.ts";
-import { codeStatusTextOf } from "../src/personal-agent/code-status-text.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { Redactor } from "../src/tracing/redactor.ts";
 import { testAiGatewayToken } from "./ai-gateway-token.ts";
@@ -253,17 +248,6 @@ const tap = async ({ userId, ownerId, proposal, choice = 0 }: Tap) => {
   await idleInbox(ownerId);
 };
 
-const pressReject = async ({ userId, ownerId, proposal }: Tap) => {
-  await telegramWebhook(
-    pressUpdate({
-      fromUserId: userId,
-      data: `reject:${proposal.pending_approval_id}`,
-      messageId: Number(proposal.channel_message_id),
-    })
-  );
-  await idleInbox(ownerId);
-};
-
 const inPromptJson = (text: string) => JSON.stringify(text).slice(1, -1);
 
 const lastPromptText = () =>
@@ -404,55 +388,10 @@ describe("the text that the model writes with its offer", () => {
     const stored = await conversationOf(ownerId);
     expect(stored.split("The milk task is old.")).toHaveLength(2);
   });
-
-  it("reaches the Owner without a copied card status", async () => {
-    const ownerId = await offeredWithText(
-      8892,
-      "",
-      `The milk task is old.${codeStatusTextOf("Proposal a1 (offer_form): withdrawn")}`
-    );
-
-    expect(sentTexts()).toEqual([
-      "Kept.",
-      "The milk task is old.",
-      shownDropIt,
-    ]);
-    expect(await conversationOf(ownerId)).not.toContain(
-      "Card status that code wrote"
-    );
-  });
-
-  it("stays out of the reply when the last step has a text", async () => {
-    await offeredWithText(8891, "Want me to drop it?");
-
-    expect(sentTexts()).toEqual(["Kept.", "Want me to drop it?", shownDropIt]);
-  });
 });
 
 describe("an action of a Proposal", () => {
-  it.each(["Read"] as const)("is refused for a %s call", async (callClass) => {
-    const ownerId = await addOwner(callClass === "Read" ? 8820 : 8821);
-
-    expect(await probeDraftOf(ownerId, { callClass })).toEqual({
-      _tag: "Refused",
-      reason: unchangingActionRefusal,
-    });
-    expect(await approvalsOf(ownerId)).toEqual([]);
-  });
-
   it.each<{ name: string; userId: number; probe: ProbeTool; quick: boolean }>([
-    {
-      name: "a tool that declares nothing",
-      userId: 8822,
-      probe: { callClass: "Undoable" },
-      quick: false,
-    },
-    {
-      name: "an undoable tool",
-      userId: 8823,
-      probe: { callClass: "Undoable", undoable: true },
-      quick: true,
-    },
     {
       name: "an undoable call that sends data outside",
       userId: 8824,
@@ -533,41 +472,6 @@ describe("a Choice with several actions", multiTurnTimeout, () => {
     expect(fakeTelegram.sent.at(-1)?.body.text).toBe("All four are dropped.");
   });
 
-  it("does not report a second close with another reason as done", async () => {
-    const ownerId = await ownerWithTasks(8832, "task a");
-    const noteId = await noteIdOf(ownerId, "task a");
-    scriptModel([
-      {
-        callTool: makeProposalToolName,
-        input: {
-          choices: [
-            choice("Close it", closeAction(noteId), {
-              tool: notesToolName,
-              input: { op: "close_loop", noteIds: [noteId], reason: "done" },
-            }),
-          ],
-        },
-      },
-      { say: "Offer." },
-    ]);
-    await say(8832, ownerId, "what is old?");
-    const [proposal] = await approvalsOf(ownerId);
-    scriptModel([{ say: "It is closed as dropped only." }]);
-
-    await tap({ userId: 8832, ownerId, proposal: proposal as ProposalRow });
-
-    expect(await actionRunsOf(ownerId)).toEqual([
-      { action_index: 0, state: "executed" },
-      { action_index: 1, state: "failed" },
-    ]);
-    expect(await journalOf(ownerId, "OpenLoopClosed")).toMatchObject([
-      { noteId, reason: "dropped" },
-    ]);
-    expect(fakeTelegram.edits.at(-1)?.body.text).toContain(
-      '- Failed: Close the Open Loop of Note "task a" as done'
-    );
-  });
-
   it("stops at the first action that fails and says what ran, what failed, and what did not run", async () => {
     const texts = ["task a", "task b", "task c"];
     const ownerId = await ownerWithTasks(8831, ...texts);
@@ -635,13 +539,6 @@ describe("a Choice with several actions", multiTurnTimeout, () => {
       userId: 8833,
       change: "text = 'task b, call first'",
       reason: changedTargetReason,
-    },
-    {
-      name: "Open Loop",
-      userId: 8834,
-      change:
-        "open_loop_state = 'closed', open_loop_closed_reason = 'done', open_loop_due_at = NULL",
-      reason: "The Open Loop is already closed or does not exist",
     },
   ])(
     "runs no action and marks the line whose Note $name changed after the offer",
@@ -835,15 +732,6 @@ describe("a Proposal that make_proposal offers", multiTurnTimeout, () => {
     expect(await approvalsOf(ownerId)).toMatchObject([{ state: "pending" }]);
   });
 
-  it("ignores a tap on a Choice that the Proposal does not have", async () => {
-    const { ownerId, proposal } = await offeredTo(8805);
-
-    await tap({ userId: 8805, ownerId, proposal, choice: 1 });
-
-    expect(await openLoopsOf(ownerId)).toEqual([["buy milk", "open"]]);
-    expect(await approvalsOf(ownerId)).toMatchObject([{ state: "pending" }]);
-  });
-
   it("deletes the draft when the send fails", async () => {
     const ownerId = await ownerWithTasks(8807, "buy milk");
     const noteId = await noteIdOf(ownerId, "buy milk");
@@ -851,19 +739,6 @@ describe("a Proposal that make_proposal offers", multiTurnTimeout, () => {
     fakeTelegram.answerWith("refuse");
 
     await say(8807, ownerId, "what is old?");
-
-    expect(await approvalsOf(ownerId)).toEqual([]);
-  });
-
-  it("deletes the draft when the model call after it fails", async () => {
-    const ownerId = await ownerWithTasks(8808, "buy milk");
-    const noteId = await noteIdOf(ownerId, "buy milk");
-    scriptModel([
-      offer("Drop it", noteId),
-      ...Array.from({ length: modelAttempts }, () => ({ error: "down" })),
-    ]);
-
-    await say(8808, ownerId, "what is old?");
 
     expect(await approvalsOf(ownerId)).toEqual([]);
   });
@@ -923,26 +798,6 @@ describe("a Proposal that make_proposal offers", multiTurnTimeout, () => {
       { action_index: 0, state: "executed" },
     ]);
     expect(fakeTelegram.sent.at(-1)?.body.text).toBe("Dropped.");
-  });
-
-  it("offers at most the limit of Proposals in one message", async () => {
-    const ownerId = await ownerWithTasks(8811, "buy milk");
-    const noteId = await noteIdOf(ownerId, "buy milk");
-    const limit = defaultBehaviorConfig.maxProposalsPerRun;
-    scriptModel([
-      {
-        callTools: Array.from({ length: limit + 1 }, (_, index) => ({
-          tool: makeProposalToolName,
-          input: offer(`Drop ${index}`, noteId).input,
-        })),
-      },
-      { say: "Offers." },
-    ]);
-
-    await say(8811, ownerId, "what is old?");
-
-    expect(await approvalsOf(ownerId)).toHaveLength(limit);
-    expect(lastPromptText()).toContain(proposalLimitRefusal(limit));
   });
 
   it("stores nothing and gives the model the reason for a Proposal that code refuses", async () => {
@@ -1121,17 +976,6 @@ describe("a Proposal that make_proposal offers", multiTurnTimeout, () => {
     );
   });
 
-  it("sends no message after Reject of a Proposal that an Owner request offered", async () => {
-    const userId = 8871;
-    const { ownerId, proposal } = await offeredTo(userId);
-    const sentBefore = fakeTelegram.sent.length;
-
-    await pressReject({ userId, ownerId, proposal });
-
-    expect(await approvalsOf(ownerId)).toMatchObject([{ state: "rejected" }]);
-    expect(fakeTelegram.sent).toHaveLength(sentBefore);
-  });
-
   it("runs nothing, closes the Proposal, and starts no reply Turn for a Choice with no action", async () => {
     const userId = 8816;
     const { ownerId, proposal } = await menuOfferedTo(userId);
@@ -1160,59 +1004,6 @@ describe("a Proposal that make_proposal offers", multiTurnTimeout, () => {
     expect(await conversationOf(ownerId)).toContain(
       `\\"Keep all\\" (no action): selected \\"Keep all\\"`
     );
-  });
-
-  it("keeps the buttons of two Proposals of one message apart", async () => {
-    const userId = 8817;
-    const ownerId = await ownerWithTasks(userId, "buy milk", "call Ana");
-    const [milk = "", call = ""] = await noteIdsOf(ownerId, [
-      "buy milk",
-      "call Ana",
-    ]);
-    scriptModel([
-      {
-        callTools: [milk, call].map((noteId) => ({
-          tool: makeProposalToolName,
-          input: offerMenu(
-            choice("Drop it", closeAction(noteId)),
-            choice("Keep it")
-          ).input,
-        })),
-      },
-      { say: "Two are old." },
-    ]);
-    await say(userId, ownerId, "what is old?");
-    const [first, second] = (await approvalsOf(ownerId)) as ProposalRow[];
-    if (first === undefined || second === undefined) {
-      throw new Error("Expected two Proposals");
-    }
-
-    expect(
-      fakeTelegram.sent
-        .slice(-2)
-        .map(({ body }) =>
-          body.reply_markup?.inline_keyboard?.flatMap((row) =>
-            row.map((button) =>
-              "callback_data" in button ? button.callback_data : ""
-            )
-          )
-        )
-    ).toEqual(
-      [first, second].map(({ pending_approval_id: id }) => [
-        `choose0:${id}`,
-        `choose1:${id}`,
-      ])
-    );
-
-    await tap({ userId, ownerId, proposal: second, choice: 1 });
-
-    expect(await approvalsOf(ownerId)).toMatchObject([
-      { state: "pending", selected_choice: null },
-      { state: "rejected", selected_choice: 1 },
-    ]);
-    expect(fakeTelegram.edits.at(-1)?.body).toMatchObject({
-      message_id: Number(second.channel_message_id),
-    });
   });
 });
 

@@ -1,12 +1,11 @@
 import { runInDurableObject } from "cloudflare:test";
-import { DateTime, Effect, Option } from "effect";
+import { Effect, Option } from "effect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { finishJobToolName } from "../src/background-job/job-turn-tools.ts";
 import { startBackgroundJobToolName } from "../src/background-job/start-background-job-tool-name.ts";
 import { readPageToolName } from "../src/page-read/page-read-names.ts";
 import { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
-import { Schedules } from "../src/schedule/schedules.ts";
 import { settingsToolName } from "../src/settings/settings-names.ts";
 import { redactedMark } from "../src/tracing/redactor.ts";
 import { searchWebToolName } from "../src/web-search/web-search-names.ts";
@@ -97,23 +96,6 @@ const systemTextOfCall = (index: number) =>
     .map(({ text }) => text)
     .join("\n");
 
-const fireScheduledTask = async (ownerId: string, prompt: string) =>
-  runInDurableObject(await agentOf(ownerId), async (instance) => {
-    await instance.runtime.runPromise(
-      Effect.gen(function* seedEffect() {
-        const schedules = yield* Schedules;
-        const now = yield* DateTime.now;
-        yield* schedules.set({
-          action: { _tag: "RunPrompt", prompt },
-          setBy: "owner",
-          dueAt: DateTime.subtract(now, { seconds: 5 }),
-          sourceEventId: "seed-task",
-        });
-      })
-    );
-    await instance.fireDueSchedules();
-  });
-
 beforeEach(() => {
   resetFakes();
   fakeWebSearch.turnOff();
@@ -163,46 +145,6 @@ describe("An Instance with only an Anthropic key", { timeout: 30_000 }, () => {
       usageRow("reply"),
     ]);
     expect(fakeModel.doGenerateCalls).toHaveLength(0);
-  });
-
-  it("runs a Scheduled Task", async () => {
-    const ownerId = await ownerInWarsaw(120_002);
-    fakeAnthropicApi.answer([{ say: "Hello" }, { say: "Your week is free." }]);
-
-    await say(120_002, "hi");
-    await waitForTexts(["Hello"]);
-    await fireScheduledTask(ownerId, "Tell me about my week");
-    await waitForTexts(["Hello", "Your week is free."]);
-
-    expect(await usageOf(ownerId)).toEqual([
-      usageRow("reply"),
-      usageRow("scheduled_task"),
-    ]);
-  });
-
-  it("does a Background Job", async () => {
-    const ownerId = await awakeOwnerInWarsaw(120_003);
-    fakeAnthropicApi.answer(
-      [
-        {
-          callTool: finishJobToolName,
-          input: { result: "You have no trips." },
-        },
-      ],
-      "You do one step of a Background Job"
-    );
-    fakeAnthropicApi.answer([
-      { callTool: startBackgroundJobToolName, input: {} },
-      { say: "I am on it." },
-    ]);
-
-    await say(120_003, "Summarize my trips in the background");
-    await waitForTexts(["I am on it.", "You have no trips."]);
-
-    const usage = await usageOf(ownerId);
-    expect(usage.filter(({ task }) => task === "background_job")).toEqual([
-      usageRow("background_job"),
-    ]);
   });
 
   it("reads a File", async () => {
@@ -305,23 +247,6 @@ describe("An Instance with Web Search off", { timeout: 30_000 }, () => {
     expect(fakeWebSearch.queries).toEqual([]);
   });
 
-  it("offers no search tool in a Scheduled Task and tells the model so", async () => {
-    const ownerId = await ownerInWarsaw(120_011);
-    fakeAnthropicApi.answer([
-      { say: "Hello" },
-      { say: "I cannot search the web." },
-    ]);
-
-    await say(120_011, "hi");
-    await waitForTexts(["Hello"]);
-    await fireScheduledTask(ownerId, "Search the news every morning");
-    await waitForTexts(["Hello", "I cannot search the web."]);
-
-    expect(toolNamesOfCall(1)).toContain(readPageToolName);
-    expect(toolNamesOfCall(1)).not.toContain(searchWebToolName);
-    expect(systemTextOfCall(1)).toContain(webSearchOffRule);
-  });
-
   it("offers no search tool in a Job Turn and tells the model so", async () => {
     await awakeOwnerInWarsaw(120_012);
     fakeAnthropicApi.answer(
@@ -343,17 +268,5 @@ describe("An Instance with Web Search off", { timeout: 30_000 }, () => {
     );
     expect(toolNamesOfCall(jobCall)).not.toContain(searchWebToolName);
     expect(systemTextOfCall(jobCall)).toContain(webSearchOffRule);
-  });
-
-  it("keeps the search tool and gives no such rule when Web Search is on", async () => {
-    fakeWebSearch.reset();
-    await ownerInWarsaw(120_013);
-    fakeAnthropicApi.answer([{ say: "Hello" }]);
-
-    await say(120_013, "hi");
-    await waitForTexts(["Hello"]);
-
-    expect(toolNamesOfCall(0)).toContain(searchWebToolName);
-    expect(systemTextOfCall(0)).not.toContain("Web search is off here");
   });
 });

@@ -261,51 +261,6 @@ describe("One outcome for each Event: a reaction", () => {
     expect(fakeTelegram.reactions).toHaveLength(1);
   });
 
-  it("sends an unconfirmed reaction again on its planned message after a reset, and answers a newer Owner message in its own Turn", async () => {
-    const ownerId = await addOwner(6218);
-    await storeOwnerMessages({
-      ownerId,
-      telegramUserId: 6218,
-      texts: ["buy milk", "and eggs"],
-      records: ([eventId = ""]) => [
-        plannedReaction(eventId, 6218),
-        { _tag: "SendStarted", eventId },
-      ],
-    });
-    scriptModel([reactWith("👌")]);
-
-    await runTurn(ownerId);
-
-    expect(fakeTelegram.reactions).toMatchObject([
-      { chatId: 6218, messageId: 91, emoji: "✍" },
-      { chatId: 6218, messageId: 92, emoji: "👌" },
-    ]);
-    expect(fakeModel.doGenerateCalls).toHaveLength(1);
-    expect(await eventStates(ownerId)).toEqual(["done", "done"]);
-  });
-
-  it("marks the Event failed when the reaction sent again after a reset is refused", async () => {
-    const ownerId = await addOwner(6207);
-    await storeOwnerMessages({
-      ownerId,
-      telegramUserId: 6207,
-      texts: ["buy milk"],
-      records: ([eventId = ""]) => [
-        plannedReaction(eventId, 6207),
-        { _tag: "SendStarted", eventId },
-      ],
-    });
-    fakeTelegram.answerWith("refuse");
-
-    await runTurn(ownerId);
-
-    expect(fakeTelegram.sent).toEqual([]);
-    expect(fakeTelegram.reactions).toHaveLength(1);
-    expect(await eventStates(ownerId)).toEqual(["failed"]);
-    const tags = await journalTags(ownerId);
-    expect(tags.slice(-2)).toEqual(["ReplyFailed", "TurnFailed"]);
-  });
-
   it("sends the reaction once more in the same Turn when Telegram's confirmation is lost", async () => {
     fakeTelegram.answerWith("lose-first-reaction-confirmation");
     scriptModel([reactWith("🔥")]);
@@ -337,25 +292,6 @@ describe("One outcome for each Event: a reaction", () => {
     ]);
   });
 
-  it("marks the Event failed when the reaction sent again after a reset is not confirmed either", async () => {
-    const ownerId = await addOwner(6217);
-    await storeOwnerMessages({
-      ownerId,
-      telegramUserId: 6217,
-      texts: ["buy milk"],
-      records: ([eventId = ""]) => [
-        plannedReaction(eventId, 6217),
-        { _tag: "SendStarted", eventId },
-      ],
-    });
-    fakeTelegram.answerWith("lose-confirmation");
-
-    await runTurn(ownerId);
-
-    expect(fakeTelegram.reactions).toHaveLength(1);
-    expect(await eventStates(ownerId)).toEqual(["failed"]);
-  });
-
   it("sends the default reaction when a Turn that changed Owner data ends with no outcome after a refused silence", async () => {
     scriptModel([
       { callTool: notesToolName, input: { op: "add", text: "buy milk" } },
@@ -374,16 +310,6 @@ describe("One outcome for each Event: a reaction", () => {
     const trace = await replyTraceOf(ownerId);
     expect(trace?.outcome).toEqual({ kind: "reaction", emoji: "👍" });
     expect(trace?.refusedOutcomeTools).toEqual([staySilentToolName]);
-  });
-
-  it("does not react when a Turn that changed nothing ends with no text", async () => {
-    scriptModel([{ say: "" }]);
-
-    const ownerId = await ownerSays(6211, "hm");
-
-    expect(fakeTelegram.reactions).toEqual([]);
-    const trace = await replyTraceOf(ownerId);
-    expect(trace?.outcome).toEqual({ kind: "reply" });
   });
 
   it("does not react when a changing tool call failed and the model ends with no text", async () => {

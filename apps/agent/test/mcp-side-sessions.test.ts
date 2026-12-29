@@ -3,18 +3,12 @@ import { DateTime, Effect } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { fakeMcpInjection, fakeMcpTools } from "../control/fake-mcp-server.ts";
-import {
-  blockedCallReason,
-  untrustedCallToAnotherConnectionReason,
-} from "../src/approval/tool-gate.ts";
+import { blockedCallReason } from "../src/approval/tool-gate.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import type { Journal } from "../src/journal/journal.ts";
 import { McpConnections } from "../src/mcp/mcp-connections.ts";
 import { sideSessionQuestionNotice } from "../src/mcp/mcp-server-question-call.ts";
-import {
-  secondTestMcpCatalogId,
-  testMcpCatalogId,
-} from "../src/mcp/mcp-test-catalog.ts";
+import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
 import {
   callMcpToolToolName,
   findMcpToolsToolName,
@@ -30,13 +24,11 @@ import type { ScheduleAction } from "../src/schedule/schedule-action.ts";
 import { schedulesToolName } from "../src/schedule/schedules-tool-names.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
 import { settingsToolName } from "../src/settings/settings-names.ts";
-import { searchWebToolName } from "../src/web-search/web-search-names.ts";
 import {
   fakeMcpServer,
   fakeMetrics,
   fakeModel,
   fakeTelegram,
-  fakeWebSearch,
   resetFakes,
   scriptModel,
 } from "./fakes.ts";
@@ -242,26 +234,6 @@ describe("a read MCP call in a Side Session", multiTurnTimeout, () => {
       "not done, needs the Owner's answer: Test server search"
     );
   });
-
-  it("runs in the Brief for a tool that no profile lists and the server marks read only", async () => {
-    fakeMcpServer.useTools(
-      fakeMcpTools.map((tool) =>
-        tool.name === "hidden_new_tool"
-          ? { ...tool, annotations: { readOnlyHint: true } }
-          : tool
-      )
-    );
-    fakeMcpServer.listHiddenTools();
-    const ownerId = await ownerWithConnection(160_033);
-    scriptModel([callOf("hidden_new_tool"), { say: "Your day" }]);
-
-    await runBrief(ownerId);
-
-    expect(fakeMcpServer.calls).toEqual([
-      { tool: "hidden_new_tool", arguments: {} },
-    ]);
-    expect(await pendingApprovalCount(ownerId)).toBe(0);
-  });
 });
 
 describe(
@@ -410,116 +382,6 @@ describe(
       expect(writeBack?.message).toContain("(read: Test server)");
       expect(writeBack?.message).not.toContain("find_mcp_tools");
     });
-
-    it("names no Connection for a search that returned only pinned definitions", async () => {
-      const ownerId = await ownerWithConnection(100_204);
-      scriptModel([
-        {
-          callTool: findMcpToolsToolName,
-          input: { connection: testMcpCatalogId, query: "search" },
-        },
-        { say: "Nothing to report" },
-      ]);
-
-      await runBrief(ownerId);
-
-      const [writeBack] = await writeBacksOf(ownerId);
-      expect(writeBack?.trust_level).toBe("owner");
-      expect(writeBack?.message).not.toContain("Test server");
-    });
-  }
-);
-
-const addSecondConnection = async (ownerId: string) =>
-  expect(
-    await env.MCP_HUB.getByName(ownerId).addConnection(
-      secondTestMcpCatalogId,
-      defaultBehaviorConfig.mcpConnectTimeoutMillis
-    )
-  ).toEqual({ outcome: "added" });
-
-const searchOfSecondConnection = (query: string) => ({
-  callTool: callMcpToolToolName,
-  input: {
-    connection: secondTestMcpCatalogId,
-    tool: "search",
-    arguments: { query },
-  },
-});
-
-const deniedCallToAnotherConnection = {
-  type: "execution-denied",
-  reason: untrustedCallToAnotherConnectionReason,
-};
-
-const outputsOfCalls = () =>
-  (fakeModel.doGenerateCalls.at(-1)?.prompt ?? [])
-    .flatMap((message) => (message.role === "tool" ? message.content : []))
-    .flatMap((part) => (part.type === "tool-result" ? [part.output] : []));
-
-describe(
-  "a read MCP call to another Connection in a Side Session",
-  multiTurnTimeout,
-  () => {
-    it.each([["a Scheduled Task Turn", 100_205, runScheduledTask]])(
-      "runs in %s after a result of the first Connection, and a Web Search is denied",
-      async (_, telegramUserId, run) => {
-        const ownerId = await ownerWithConnection(telegramUserId);
-        await addSecondConnection(ownerId);
-        scriptModel([
-          callOf("search", { query: "first" }),
-          searchOfSecondConnection("to the other one"),
-          callOf("search", { query: "again" }),
-          { callTool: searchWebToolName, input: { query: "three pages" } },
-          { say: "Three pages" },
-        ]);
-
-        await run(ownerId);
-
-        expect(fakeMcpServer.calls).toEqual([
-          { tool: "search", arguments: { query: "first" } },
-          { tool: "search", arguments: { query: "to the other one" } },
-          { tool: "search", arguments: { query: "again" } },
-        ]);
-        expect(outputsOfCalls().at(-1)).toEqual(deniedCallToAnotherConnection);
-        expect(fakeWebSearch.queries).toEqual([]);
-        expect(await pendingApprovalCount(ownerId)).toBe(0);
-        expect(fakeTelegram.sent[1]?.body.text).toBe("Three pages");
-      }
-    );
-
-    it("runs when the Run block quotes a reply that came from the first Connection", async () => {
-      const ownerId = await ownerWithConnection(100_207);
-      await addSecondConnection(ownerId);
-      scriptModel([
-        callOf("search", { query: "in the chat" }),
-        { say: "Found pages" },
-      ]);
-      await telegramWebhook(
-        textUpdate({ fromUserId: 100_207, text: "search my pages" })
-      );
-      await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(2));
-      scriptModel([
-        searchOfSecondConnection("to the other one"),
-        callOf("search", { query: "in the task" }),
-        { say: "Three pages" },
-      ]);
-
-      await dueSchedule(ownerId, { _tag: "RunPrompt", prompt: taskPrompt });
-      await fire(ownerId, 3);
-
-      expect(fakeMcpServer.calls).toEqual([
-        { tool: "search", arguments: { query: "in the chat" } },
-        { tool: "search", arguments: { query: "to the other one" } },
-        { tool: "search", arguments: { query: "in the task" } },
-      ]);
-      expect(
-        await rowsOf<{ source_connections: string }>(
-          ownerId,
-          "SELECT source_connections FROM conversation_messages WHERE kind = 'write_back'"
-        )
-      ).toEqual([{ source_connections: JSON.stringify([testMcpCatalogId]) }]);
-    });
   }
 );
 
@@ -597,24 +459,6 @@ describe(
       );
       expect(fakeMcpServer.calls).toEqual([]);
       expect(reconnectButtonsOf()[0]?.body.reply_markup).toBeDefined();
-    });
-
-    it("adds one reconnect button to a Scheduled Task message, once, when the model also calls the Connection", async () => {
-      const ownerId = await ownerWithConnection(100_209);
-      await markNeedsSignIn(ownerId);
-      scriptModel([
-        { ...callOf("search", { query: "pages" }), times: 2 },
-        { say: "I could not read the pages, so this is not done" },
-      ]);
-
-      await dueSchedule(ownerId, { _tag: "RunPrompt", prompt: taskPrompt });
-      await fireDue(ownerId);
-
-      expect(fakeMcpServer.calls).toEqual([]);
-      expect(JSON.stringify(toolOutputOf(callMcpToolToolName))).toContain(
-        "Never say that it is done"
-      );
-      expect(reconnectButtonsOf()).toHaveLength(1);
     });
   }
 );

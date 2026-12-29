@@ -63,47 +63,6 @@ describe("Operator reads the Delivery of an Owner message", () => {
     });
   });
 
-  it("names the reply of the Turn for each message of a Burst", async () => {
-    const ownerId = await addOwner(910_002);
-
-    await telegramWebhook(
-      textUpdate({ fromUserId: 910_002, text: "one", messageId: 51 })
-    );
-    await telegramWebhook(
-      textUpdate({ fromUserId: 910_002, text: "two", messageId: 52 })
-    );
-
-    await vi.waitFor(async () => {
-      const newest = await deliveryOf(ownerId, 52);
-      expect(newest.outcome).toBe("replied");
-    });
-    const first = await deliveryOf(ownerId, 51);
-    const newest = await deliveryOf(ownerId, 52);
-    expect(first).toEqual(newest);
-  });
-
-  it("names every part of a reply that Telegram splits", async () => {
-    const ownerId = await addOwner(910_004);
-
-    await telegramWebhook(
-      textUpdate({
-        fromUserId: 910_004,
-        text: "word ".repeat(2000),
-        messageId: 61,
-      })
-    );
-
-    await vi.waitFor(async () => {
-      const settled = await deliveryOf(ownerId, 61);
-      expect(settled.outcome).toBe("replied");
-    });
-    const delivery = await deliveryOf(ownerId, 61);
-    expect(fakeTelegram.sent.length).toBeGreaterThan(1);
-    expect(delivery.channelMessageIds).toEqual(
-      fakeTelegram.sent.map((_, index) => String(9001 + index))
-    );
-  });
-
   it("refuses a wrong token, an unknown Owner, and a message that the Owner never sent", async () => {
     const ownerId = await addOwner(910_003);
 

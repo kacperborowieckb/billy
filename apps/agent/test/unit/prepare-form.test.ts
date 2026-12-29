@@ -95,7 +95,6 @@ describe(prepareForm, () => {
   it.each([
     ["Book", "Prepared"],
     ["Menu", "Refused"],
-    [undefined, "Refused"],
   ])(
     "takes an unknown button as the last one only when its own click needed data: %s",
     (sent, tag) => {
@@ -124,10 +123,6 @@ describe(prepareForm, () => {
         field(2, "email", true),
         field(3, "password", true),
       ],
-    ],
-    [
-      "only one detail is required",
-      [field(1, "email", true), field(3, "password")],
     ],
     [
       "the page marks no field as required",

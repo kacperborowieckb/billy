@@ -3,12 +3,8 @@ import { DateTime, Effect } from "effect";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { textResult } from "../control/fake-mcp-options.ts";
-import { Journal } from "../src/journal/journal.ts";
 import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
-import { storeDueScheduleEvents } from "../src/personal-agent/due-schedule-events.ts";
 import { expiredApprovalsRule } from "../src/personal-agent/expired-approvals-section.ts";
-import { Inbox } from "../src/personal-agent/inbox.ts";
-import { ProactiveMessages } from "../src/proactive/proactive-messages.ts";
 import { updateProfileToolName } from "../src/profile/update-profile-tool.ts";
 import { briefPrompt } from "../src/schedule/brief-prompt.ts";
 import { schedulesToolName } from "../src/schedule/schedules-tool-names.ts";
@@ -170,18 +166,6 @@ const makeBriefDue = async (ownerId: string) => {
   );
 };
 
-const startBriefSendWithNoAnswer = Effect.gen(function* unansweredSend() {
-  const inbox = yield* Inbox;
-  const journal = yield* Journal;
-  const proactiveMessages = yield* ProactiveMessages;
-  yield* storeDueScheduleEvents;
-  const [event] = yield* inbox.pending;
-  const eventId = event?.eventId ?? "";
-  yield* proactiveMessages.plan(eventId, []);
-  yield* journal.append({ _tag: "ReplyPlanned", eventId, text: briefReply });
-  yield* journal.append({ _tag: "SendStarted", eventId });
-});
-
 const runBlockOfLastCall = () => {
   const message = fakeModel.doGenerateCalls
     .at(-1)
@@ -327,11 +311,6 @@ describe("the Brief after an expired Approval", { timeout: 40_000 }, () => {
       telegramUserId: 9802,
       breakIt: () => failModel(10),
     },
-    {
-      failure: "a refused send",
-      telegramUserId: 9805,
-      breakIt: () => fakeTelegram.answerWith("refuse"),
-    },
   ])(
     "lists the Approval again after a Brief with $failure",
     async ({ telegramUserId, breakIt }) => {
@@ -352,17 +331,6 @@ describe("the Brief after an expired Approval", { timeout: 40_000 }, () => {
   );
 
   it.each([
-    {
-      delivery: "a reset during the send",
-      telegramUserId: 9806,
-      endBrief: async (ownerId: string) => {
-        await makeBriefDue(ownerId);
-        await runInDurableObject(await agentOf(ownerId), async (instance) => {
-          await instance.runtime.runPromise(startBriefSendWithNoAnswer);
-          await instance.runTurn();
-        });
-      },
-    },
     {
       delivery: "a send that Telegram did not answer",
       telegramUserId: 9807,

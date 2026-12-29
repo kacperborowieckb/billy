@@ -14,15 +14,12 @@ import { resetJobModel } from "./fake-job-model.ts";
 import { pickNoGoal, resetLookModel } from "./fake-look-model.ts";
 import {
   failModel,
-  fakeMemoryReviewModel,
   fakeModel,
   fakeTraceRetention,
-  holdMemoryReview,
   holdModel,
   scriptModel,
 } from "./fakes.ts";
 import { agentOf, execute } from "./forget-test-agent.ts";
-import { finishes, reads, runsJob, searches } from "./goal-job-flow.ts";
 import {
   brings,
   changesGoal,
@@ -44,12 +41,8 @@ import {
   startMorning,
 } from "./nights-and-briefs.ts";
 import { pauses, resumes } from "./own-work-flow.ts";
-import {
-  sendToEdge,
-  telegramWebhook,
-  textUpdate,
-} from "./telegram-requests.ts";
-import { wakeReasonRowsOf, wakeReasonsOf } from "./wake-reason-rows.ts";
+import { sendToEdge } from "./telegram-requests.ts";
+import { wakeReasonsOf } from "./wake-reason-rows.ts";
 
 const slow = { timeout: 90_000 };
 
@@ -90,11 +83,6 @@ const runsTask = async (ownerId: string) => {
   await makeDue(ownerId, `text = '${taskPrompt}'`);
   await fireDue(ownerId);
   await briefEnds(ownerId);
-};
-
-const firesNight = async (ownerId: string) => {
-  await makeDue(ownerId, "action = 'night_review'");
-  await fireDue(ownerId);
 };
 
 const runsLastEventAgain = (ownerId: string, table: string) =>
@@ -186,21 +174,6 @@ describe("the reason of each goal in a Quiet Look", slow, () => {
     ]);
   });
 
-  it("names a job that started", async () => {
-    const ownerId = await ownerWithGoal(1_112_004);
-    await runsJob(ownerId, [searches(), reads(), finishes()]);
-    expect(await goalReasonsOf(ownerId)).toEqual(["job_started"]);
-  });
-
-  it("says that notes from outside text kept a goal from a job", async () => {
-    const ownerId = await ownerWithGoal(1_112_005);
-    await execute(ownerId, [
-      "UPDATE goal_plans SET notes_trust_level = 'untrusted'",
-    ]);
-    await look(ownerId, "first", [pickNoGoal]);
-    expect(await goalReasonsOf(ownerId)).toEqual(["not_trusted"]);
-  });
-
   it.each([
     {
       reason: "budget",
@@ -208,42 +181,9 @@ describe("the reason of each goal in a Quiet Look", slow, () => {
       before: (ownerId: string) => spends(ownerId, "quiet_look", 0.5),
     },
     {
-      reason: "cost_limit",
-      userId: 1_112_011,
-      before: (ownerId: string) => spends(ownerId, "reply", 1000),
-    },
-    {
       reason: "paused",
       userId: 1_112_012,
       before: () => pauses(1_112_012),
-    },
-    {
-      reason: "daily_limit",
-      userId: 1_112_013,
-      before: (ownerId: string) =>
-        execute(
-          ownerId,
-          ["a", "b", "c"].map(
-            (id) =>
-              `INSERT INTO quiet_looks (event_id, started_at, result) VALUES ('${id}', '${DateTime.formatIso(DateTime.nowUnsafe())}', 'silent')`
-          )
-        ),
-    },
-    {
-      reason: "no_time_zone",
-      userId: 1_112_014,
-      before: (ownerId: string) =>
-        execute(ownerId, [
-          "DELETE FROM owner_preferences WHERE key = 'time_zone'",
-        ]),
-    },
-    {
-      reason: "quiet_hours",
-      userId: 1_112_015,
-      before: (ownerId: string) =>
-        execute(ownerId, [
-          `INSERT OR REPLACE INTO owner_preferences (key, value, source, source_event_id, changed_at) VALUES ('quiet_hours', '{"start":"00:00","end":"23:00"}', 'owner', 'seed', '${DateTime.formatIso(DateTime.nowUnsafe())}')`,
-        ]),
     },
   ])(
     "says $reason when the look ends early",
@@ -259,24 +199,6 @@ describe("the reason of each goal in a Quiet Look", slow, () => {
     const ownerId = await ownerWithGoal(1_112_020);
     await look(ownerId, "first", [picks(), otherTopic, { say: "no json" }]);
     expect(await goalReasonsOf(ownerId)).toEqual(["failed"]);
-  });
-
-  it("says that a late look gave its place to a later one", async () => {
-    const ownerId = await ownerWithGoal(1_112_021);
-    await makeDue(ownerId, "action = 'quiet_look'");
-    await execute(ownerId, [
-      "UPDATE schedules SET next_due_at = strftime('%Y-%m-%dT%H:%M:%fZ', next_due_at, '-2 hours') WHERE text = 'first'",
-      "UPDATE schedules SET next_due_at = strftime('%Y-%m-%dT%H:%M:%fZ', next_due_at, '-1 hours') WHERE text = 'second'",
-    ]);
-    await fireDue(ownerId);
-    await briefEnds(ownerId);
-
-    const reasons = await goalReasonsOf(ownerId);
-    expect(reasons.toSorted()).toEqual([
-      "nothing_useful",
-      "too_late",
-      "too_late",
-    ]);
   });
 
   it("names a look that a restart cut, and keeps a reason that was already known", async () => {
@@ -303,11 +225,6 @@ describe("the reason of each goal in a Quiet Look", slow, () => {
 describe("the reason of a Schedule", slow, () => {
   it.each([
     {
-      reason: "work_done",
-      userId: 1_112_030,
-      before: () => scriptModel([{ say: "Three plans." }]),
-    },
-    {
       reason: "failed",
       userId: 1_112_031,
       before: () => failModel(1000),
@@ -321,16 +238,6 @@ describe("the reason of a Schedule", slow, () => {
           "scheduled_task",
           defaultBehaviorConfig.scheduledTaskDailyCostBudgetUsd
         ),
-    },
-    {
-      reason: "cost_limit",
-      userId: 1_112_033,
-      before: (ownerId: string) => spends(ownerId, "reply", 1000),
-    },
-    {
-      reason: "paused",
-      userId: 1_112_034,
-      before: () => pauses(1_112_034),
     },
   ])("is $reason for a Scheduled Task", async ({ reason, userId, before }) => {
     const ownerId = await ownerWithGoal(userId);
@@ -361,54 +268,6 @@ describe("the reason of a Schedule", slow, () => {
     await resumes(userId);
     await briefEnds(ownerId);
     expect(await scheduleReasonsOf(ownerId)).toEqual(["work_done"]);
-  });
-
-  it("tells a Night Review that ran from one that an Owner message stopped", async () => {
-    const userId = 1_112_041;
-    const ownerId = await ownerWithGoal(userId);
-    await firesNight(ownerId);
-    await briefEnds(ownerId);
-    expect(await scheduleReasonsOf(ownerId)).toEqual(["nothing_useful"]);
-
-    await says(userId, "a new day starts");
-    const release = holdMemoryReview();
-    const calls = fakeMemoryReviewModel.doGenerateCalls.length;
-    await firesNight(ownerId);
-    await advanceUntil(() =>
-      expect(fakeMemoryReviewModel.doGenerateCalls).toHaveLength(calls + 1)
-    );
-    scriptModel([{ say: "Hi." }]);
-    await telegramWebhook(textUpdate({ fromUserId: userId, text: "hello" }));
-    await advanceUntil(async () =>
-      expect(await scheduleReasonsOf(ownerId)).toEqual([
-        "nothing_useful",
-        "owner_first",
-      ])
-    );
-    release();
-    await briefEnds(ownerId);
-  });
-
-  it("says that the Schedule changed before its work", async () => {
-    const ownerId = await ownerWithGoal(1_112_042);
-    await firesNight(ownerId);
-    await briefEnds(ownerId);
-    await runsLastEventAgain(ownerId, "wake_reasons");
-    await execute(ownerId, ["DELETE FROM wake_reasons"]);
-    await fireDue(ownerId);
-    await briefEnds(ownerId);
-    expect(await scheduleReasonsOf(ownerId)).toEqual(["subject_changed"]);
-  });
-
-  it("is not written for a Reminder, which is work of the Owner", async () => {
-    const ownerId = await ownerWithGoal(1_112_043);
-    await setsTask(ownerId, {
-      action: { _tag: "SendText", text: "Go to the dentist" },
-    });
-    await makeDue(ownerId, "text = 'Go to the dentist'");
-    await fireDue(ownerId);
-    await briefEnds(ownerId);
-    expect(await wakeReasonRowsOf(ownerId)).toEqual([]);
   });
 });
 

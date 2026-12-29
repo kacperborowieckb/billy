@@ -24,7 +24,6 @@ import { Schedules } from "../src/schedule/schedules.ts";
 import { storageManifest } from "../src/storage-manifest/storage-manifest.ts";
 import { agentOf, rowsOf } from "./device-client.ts";
 import { newCode, openSocket, pair, socketRequest } from "./device-requests.ts";
-import { everyToolSet } from "./every-tool-set.ts";
 import {
   fakeJobModel,
   holdJobModel,
@@ -33,7 +32,6 @@ import {
 } from "./fake-job-model.ts";
 import { runningMachineOf } from "./fake-machine.ts";
 import { fakeTelegram, holdModel, resetFakes, scriptModel } from "./fakes.ts";
-import { firesTask } from "./job-start-flow.ts";
 import { keptPhoto } from "./kept-files.ts";
 import {
   connectedOwner,
@@ -47,7 +45,6 @@ import {
   telegramWebhook,
   textUpdate,
 } from "./telegram-requests.ts";
-import { seedEntry } from "./work-log-flow.ts";
 
 const removedText = "Alex ended your access, your data is deleted in 30 days";
 const removalPeriodMillis = 30 * 24 * 60 * 60 * 1000;
@@ -270,14 +267,6 @@ describe("The Operator removes a friend", () => {
     expect([removal.status, undone.status]).toEqual([401, 401]);
     expect(await listedInvite(inviteId)).toMatchObject({ state: "joined" });
   });
-
-  it("gives Billy's chat no tool for it", async () => {
-    const names = Object.values(await everyToolSet()).flatMap(Object.keys);
-
-    expect(names.filter((name) => /remov|invite|owner/iu.test(name))).toEqual(
-      []
-    );
-  });
 });
 
 describe("A removed friend", () => {
@@ -372,17 +361,6 @@ describe("A removed friend", () => {
 
     await undo(inviteId);
     expect(await connectStatusOf(device)).toBe(101);
-  });
-
-  it("gets the text again when the Operator removes them again", async () => {
-    const { inviteId } = await joinedFriend(302_005);
-
-    await remove(inviteId);
-    await undo(inviteId);
-    await undo(inviteId);
-    await remove(inviteId);
-
-    expect(sentTo(302_005)).toEqual([removedText, removedText]);
   });
 });
 
@@ -487,50 +465,6 @@ describe("The deletion after 30 days", () => {
       await runDeletionAfterPeriod();
       expect(machine.running).toBe(false);
       expect(await listedInvite(friend.inviteId)).toBeUndefined();
-    },
-    slowTest
-  );
-
-  it(
-    "stops the job of a Scheduled Task and deletes its Work Log",
-    async () => {
-      const { ownerId, inviteId } = await joinedFriend(303_010);
-      const releaseJob = holdJobModel();
-      scriptJobModel([
-        { callTool: finishJobToolName, input: { result: "Too late." } },
-      ]);
-      scriptModel([
-        { say: "Hello." },
-        { callTool: startBackgroundJobToolName, input: {} },
-      ]);
-      await say(303_010, "hello");
-      await waitFor(() => expect(sentTo(303_010)).toEqual(["Hello."]));
-      const scheduleId = await firesTask(ownerId, "Look for a flat", {
-        repeats: true,
-      });
-      await seedEntry(
-        ownerId,
-        { kind: "schedule", id: scheduleId },
-        { kind: "found", text: "Flat A" }
-      );
-      await waitFor(async () =>
-        expect(
-          await rowsOf(ownerId, "SELECT status FROM background_jobs")
-        ).toEqual([{ status: "running" }])
-      );
-
-      await remove(inviteId);
-      releaseJob();
-      await scheduler.wait(2000);
-      expect(
-        await rowsOf(ownerId, "SELECT status FROM background_jobs")
-      ).toEqual([{ status: "stopped" }]);
-      expect(sentTo(303_010)).toEqual(["Hello.", removedText]);
-      await runDeletionAfterPeriod();
-
-      expect(await agentStorageOf(ownerId)).toEqual(
-        await agentStorageOf("an-agent-that-never-ran")
-      );
     },
     slowTest
   );

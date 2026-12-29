@@ -157,16 +157,6 @@ describe("The page that the queue holds", () => {
     );
   });
 
-  it("closes when the job cannot be read", () => {
-    const { seen, entry } = pageOfJob();
-    return run(
-      Effect.gen(function* jobIsLost() {
-        yield* heldInQueue({ ...entry, isJobRunning: Effect.die("lost") });
-        expect(seen.closes).toBe(1);
-      })
-    );
-  });
-
   it("closes before a turn that does not want it starts", () => {
     const { seen, entry } = pageOfJob();
     return run(

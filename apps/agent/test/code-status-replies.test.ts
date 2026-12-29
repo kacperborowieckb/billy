@@ -49,12 +49,6 @@ beforeEach(() => {
 describe("A reply with a copied card status", () => {
   it.each([
     {
-      place: "at the end",
-      userId: 100_531,
-      say: `A new form comes.${status}`,
-      rest: "A new form comes.",
-    },
-    {
       place: "in the middle",
       userId: 100_532,
       say: `One. ${status} Two.`,

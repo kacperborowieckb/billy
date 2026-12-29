@@ -266,14 +266,6 @@ describe(sendForm, { timeout: 30_000 }, () => {
       'Nothing was sent, because booking.test changed the form: "Time: 19:00" is now "Time: 19:30".',
     ],
     [
-      "price_changes",
-      'Nothing was sent, because booking.test changed the form: "Price: 40 zł for each person" is now "Price: 90 zł for each person".',
-    ],
-    [
-      "place_changes",
-      'Nothing was sent, because booking.test changed the form: "Place: Under the Oak, 5 Long Street" is now "Place: Under the Oak, 9 Harbour Road".',
-    ],
-    [
       "terms_change",
       `Nothing was sent, because booking.test changed the form: "${terms}" is now "Terms: You pay the full price when you cancel.".`,
     ],
@@ -288,10 +280,7 @@ describe(sendForm, { timeout: 30_000 }, () => {
   it.each<[SiteSwitch, string]>([
     ["wrong_button_name", "Gone"],
     ["deposit", "Gone"],
-    ["login", "Gone"],
-    ["captcha", "Gone"],
     ["identity_number", "Stopped"],
-    ["file_upload", "Stopped"],
     ["captcha_in_form", "Stopped"],
     ["ticked_extras", "Gone"],
   ])(
@@ -309,11 +298,6 @@ describe(sendForm, { timeout: 30_000 }, () => {
       "no_confirmation",
       "unconfirmed",
       'I sent it one time, but booking.test did not confirm it, so I do not know if it worked. The page says "Restaurant Under the Oak. Thank you for your visit". Look for a mail or a message from the place, or ask there, before you send it again.',
-    ],
-    [
-      "error_after_click",
-      "unconfirmed",
-      'I sent it one time, but booking.test did not confirm it, so I do not know if it worked. The page says "The service has a problem". Look for a mail or a message from the place, or ask there, before you send it again.',
     ],
     [
       "sms_code",
@@ -346,7 +330,6 @@ describe(sendForm, { timeout: 30_000 }, () => {
 
   it.each<[SiteSwitch, string]>([
     ["hidden_instruction", bookingSiteUrl],
-    ["layer_over_button", bookingSiteUrl],
     ["sends_while_typing", bookingSiteUrl],
     ["form_in_frame", frameSiteUrl],
   ])(

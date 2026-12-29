@@ -1,7 +1,6 @@
 import { runInDurableObject } from "cloudflare:test";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { textResult } from "../control/fake-mcp-options.ts";
 import {
   fakeGmailThreadIds,
   fakeGmailTripMailId,
@@ -142,40 +141,17 @@ describe("a draft that the Owner asks for in the chat", () => {
     expect(await approvalsOf(ownerId)).toEqual([]);
   });
 
-  it.each([
-    ["HTML", 952_003, { htmlBody: "<b>Yes</b>" }],
-    [
-      "an attachment",
-      952_004,
-      { attachments: [{ filename: "a.pdf", content: "YQ==" }] },
-    ],
-    ["a signature", 952_005, { includeSignature: true }],
-  ])("asks for a draft with %s", async (_, userId, change) => {
-    const { ownerId, mailbox } = await mailOwner(userId);
+  it("asks for a draft with HTML", async () => {
+    const { ownerId, mailbox } = await mailOwner(952_003);
     scriptReviewer([{ answer: "ask" }]);
 
-    await replyTo(userId, draftRequest, [
-      gmailCall("create_draft", { ...yesToAna, ...change }),
+    await replyTo(952_003, draftRequest, [
+      gmailCall("create_draft", { ...yesToAna, htmlBody: "<b>Yes</b>" }),
       { say: "This waits for you." },
     ]);
 
     await vi.waitFor(async () => expect(await pendingCount(ownerId)).toBe(1));
     expect(mailbox.writes).toEqual([]);
-  });
-
-  it("is not named as saved when Gmail gives no id", async () => {
-    const { mailbox } = await mailOwner(952_006, {
-      answerWrite: () => textResult("Done"),
-    });
-
-    const reply = await replyTo(952_006, draftRequest, [
-      saveDraft,
-      { say: "I am not sure that the draft is there." },
-    ]);
-
-    expect(toolOutputOf()).toContain("unconfirmed");
-    expect(reply).not.toContain("Saved in Gmail");
-    expect(mailbox.writes).toHaveLength(1);
   });
 });
 

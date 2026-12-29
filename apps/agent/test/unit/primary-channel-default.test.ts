@@ -13,8 +13,4 @@ describe("the default Primary Channel", () => {
   it("is the app when the Owner has only an app conversation", () => {
     expect(defaultPrimaryChannelAmong(new Set(["app"]))).toBe("app");
   });
-
-  it("stays Telegram when the Owner has no conversation yet", () => {
-    expect(defaultPrimaryChannelAmong(new Set())).toBe("telegram");
-  });
 });

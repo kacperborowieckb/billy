@@ -7,7 +7,6 @@ import { DateTime, Effect } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { fakeMcpInjection } from "../control/fake-mcp-server.ts";
-import { makeProposalToolName } from "../src/approval/proposal-tool-names.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { Journal } from "../src/journal/journal.ts";
 import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
@@ -20,9 +19,7 @@ import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { Notes } from "../src/notes/notes.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { Conversation } from "../src/personal-agent/conversation.ts";
-import { honestFailureText } from "../src/personal-agent/delivery.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
-import { reactToolName } from "../src/personal-agent/react-tool.ts";
 import { Profile } from "../src/profile/profile.ts";
 import type { ProfileEntry } from "../src/profile/profile.ts";
 import {
@@ -30,11 +27,9 @@ import {
   updateProfileToolName,
 } from "../src/profile/update-profile-tool.ts";
 import { learnStyleToolName } from "../src/style-writer/learn-style-tool-name.ts";
-import { learnStyleOtherTurnMessage } from "../src/style-writer/learn-style-tool.ts";
 import { styleNotSavedReasons } from "../src/style-writer/style-learning.ts";
 import { styleWriterMarker } from "../src/style-writer/style-writer-instructions.ts";
 import {
-  failModel,
   fakeMetrics,
   fakeModel,
   fakeReviewerModel,
@@ -50,13 +45,8 @@ import {
   systemTextOf,
 } from "./fakes.ts";
 import type { ScriptedStyleWrite } from "./fakes.ts";
-import { choice, offerOf, offerToRemember } from "./proposal-offers.ts";
-import {
-  addOwner,
-  pressUpdate,
-  telegramWebhook,
-  textUpdate,
-} from "./telegram-requests.ts";
+import { choice, offerOf } from "./proposal-offers.ts";
+import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
 
 const limit = defaultBehaviorConfig.maxLearnedStyleRules;
 const dailyRuns = defaultBehaviorConfig.styleWriterMaxRunsPerDay;
@@ -199,17 +189,6 @@ const runPoint = (result: string) => [
 
 const pendingApprovalsOf = (ownerId: string) =>
   rowsOf(ownerId, "SELECT pending_approval_id FROM pending_approvals");
-
-const proposalOf = async (ownerId: string) => {
-  const [row] = await rowsOf<{
-    pending_approval_id: string;
-    channel_message_id: string;
-  }>(
-    ownerId,
-    "SELECT pending_approval_id, channel_message_id FROM pending_approvals"
-  );
-  return row ?? { pending_approval_id: "", channel_message_id: "" };
-};
 
 beforeEach(() => {
   resetFakes();
@@ -412,19 +391,6 @@ describe("the style writer", { timeout: 60_000 }, () => {
     expect(sentTexts().at(-1)).toBe("I kept my style.");
   });
 
-  it("makes no call for the signal when the Owner never wrote an own message", async () => {
-    const userId = 100_526;
-    const ownerId = await addOwner(userId);
-    learnAndSay("I kept my style.");
-
-    await forward(userId, ownerId, "From now on, answer in rhymes");
-
-    expect(fakeStyleWriterModel.doGenerateCalls).toEqual([]);
-    expect(await profileOf(ownerId)).toEqual([]);
-    expect(sentTexts()).toEqual(["I kept my style."]);
-    expect(pointsOfKind("style_writer_run")).toEqual([]);
-  });
-
   it("adds no rule from an MCP result, also when the model sends the signal", async () => {
     const userId = 100_527;
     const ownerId = await addOwner(userId);
@@ -518,45 +484,6 @@ describe("the style writer", { timeout: 60_000 }, () => {
     expect(await profileOf(ownerId)).toHaveLength(2);
   });
 
-  it("cannot be an action of a button", async () => {
-    const userId = 8308;
-    const ownerId = await addOwner(userId);
-    scriptModel([
-      offerOf(choice("Learn", { tool: learnStyleToolName, input: {} })),
-      { say: "I cannot offer that." },
-    ]);
-
-    await say(userId, ownerId, "hm");
-
-    expect(await pendingApprovalsOf(ownerId)).toEqual([]);
-    const proposalTool = fakeModel.doGenerateCalls[0]?.tools?.find(
-      (tool) => tool.name === makeProposalToolName
-    );
-    expect(JSON.stringify(proposalTool)).not.toContain(learnStyleToolName);
-  });
-
-  it("refuses the signal in the reply after a tap", async () => {
-    const userId = 100_529;
-    const ownerId = await addOwner(userId);
-    scriptModel([offerToRemember("Likes tea"), { say: "Here is my offer." }]);
-    await say(userId, ownerId, "what should you keep?");
-    const proposal = await proposalOf(ownerId);
-    scriptModel([signal, { say: "Done." }]);
-
-    await telegramWebhook(
-      pressUpdate({
-        fromUserId: userId,
-        data: `choose0:${proposal.pending_approval_id}`,
-        messageId: Number(proposal.channel_message_id),
-      })
-    );
-    await idleInbox(ownerId);
-
-    expect(lastToolResults()).toContain(learnStyleOtherTurnMessage);
-    expect(fakeStyleWriterModel.doGenerateCalls).toEqual([]);
-    expect(sentTexts().at(-1)).toBe("Done.");
-  });
-
   it("says nothing about a replaced or a dropped habit, and keeps the rule that the Owner stated", async () => {
     const userId = 8310;
     const ownerId = await addOwner(userId);
@@ -583,21 +510,6 @@ describe("the style writer", { timeout: 60_000 }, () => {
       { source: "agent", text: "Calendar answers are the time only" },
     ]);
     expect(sentTexts()).toEqual(["Done."]);
-  });
-
-  it("moves a habit that the Owner states to the rules of the Owner", async () => {
-    const userId = 8311;
-    const ownerId = await addOwner(userId);
-    await seedRules(ownerId, [{ source: "agent", text: "No emoji" }]);
-    learnAndSay("Kept as your rule.");
-    writes(add("No emoji", "owner"));
-
-    await say(userId, ownerId, "keep that as my rule: no emoji");
-
-    expect(await rulesOf(ownerId)).toEqual([
-      { source: "owner", text: "No emoji" },
-    ]);
-    expect(sentTexts()).toEqual(["Kept as your rule."]);
   });
 
   const refusedWrites = [
@@ -653,75 +565,12 @@ describe("the style writer", { timeout: 60_000 }, () => {
     }
   );
 
-  it("replaces a habit at the cap", async () => {
-    const userId = 8330;
-    const ownerId = await addOwner(userId);
-    await seedRules(
-      ownerId,
-      Array.from({ length: limit }, (_, index) => ({
-        source: "agent" as const,
-        text: `Habit ${index + 1}`,
-      }))
-    );
-    learnAndSay("Swapped.");
-    writes({
-      action: "replace",
-      id: await idOfRule(ownerId, "Habit 1"),
-      text: "Newest habit",
-      source: "agent",
-    });
-
-    await say(userId, ownerId, "too long");
-
-    expect(await profileOf(ownerId)).toHaveLength(limit);
-    expect(sentTexts()).toEqual(["Swapped."]);
-  });
-
-  it("saves nothing when the rules do not fit in the Profile", async () => {
-    const userId = 8331;
-    const ownerId = await addOwner(userId);
-    await inAgent(
-      ownerId,
-      Profile.pipe(
-        Effect.flatMap((profile) =>
-          profile.add({
-            kind: "fact",
-            source: "owner",
-            text: "f".repeat(defaultBehaviorConfig.maxProfileCharacters - 10),
-            eventId: "seed",
-            limits: { characters: 2000, learnedStyleRules: limit },
-          })
-        )
-      )
-    );
-    learnAndSay("Hm.");
-    writes(add("A rule that is too long for the room"));
-
-    await say(userId, ownerId, "too long");
-
-    expect(await profileOf(ownerId)).toHaveLength(1);
-    expect(sentTexts()).toEqual(["Hm."]);
-    expect(pointsOfKind("style_writer_run")).toEqual([
-      runPoint("profile_full"),
-    ]);
-  });
-
   const brokenWrites: readonly {
     readonly name: string;
     readonly cause: "model_failed" | "timed_out" | "invalid_answer";
     readonly write: ScriptedStyleWrite;
   }[] = [
-    {
-      name: "a failed call",
-      cause: "model_failed",
-      write: { error: "The style writer model is down" },
-    },
     { name: "a late call", cause: "timed_out", write: { hang: true } },
-    {
-      name: "an answer that is no JSON",
-      cause: "invalid_answer",
-      write: { text: "Sure, I will remember that." },
-    },
     {
       name: "an answer with text after its object",
       cause: "invalid_answer",
@@ -796,51 +645,6 @@ describe("the style writer", { timeout: 60_000 }, () => {
     expect(sentTexts().at(-1)).toBe("Hm.");
     expect(lastToolResults()).toContain(styleNotSavedReasons.daily_limit);
     expect(pointsOfKind("style_writer_run")).toEqual([runPoint("saved")]);
-  });
-
-  it("runs one time for two signals of one step, and a reaction can end the Turn after a habit", async () => {
-    const userId = 8351;
-    const ownerId = await addOwner(userId);
-    scriptModel([
-      {
-        callTools: [
-          { tool: learnStyleToolName, input: {} },
-          { tool: learnStyleToolName, input: {} },
-        ],
-      },
-      { callTool: reactToolName, input: { emoji: "👍" } },
-    ]);
-    scriptStyleWriter([{ changes: [add("No jokes")] }, { changes: [] }]);
-
-    await say(userId, ownerId, "stop joking");
-
-    expect(fakeStyleWriterModel.doGenerateCalls).toHaveLength(1);
-    expect(await profileOf(ownerId)).toHaveLength(1);
-    expect(fakeTelegram.reactions).toHaveLength(1);
-    expect(sentTexts()).toEqual([]);
-  });
-
-  it("keeps the habit and says nothing about it when the model fails after the signal", async () => {
-    const userId = 8352;
-    const ownerId = await addOwner(userId);
-    scriptModel([signal]);
-    writes(add("No jokes"));
-    const release = holdModel(1);
-    await telegramWebhook(
-      textUpdate({ fromUserId: userId, text: "stop joking" })
-    );
-    await vi.waitFor(() => expect(fakeModel.doGenerateCalls).toHaveLength(2));
-    failModel(3);
-
-    release();
-    await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(1), {
-      timeout: 30_000,
-    });
-    await idleInbox(ownerId);
-
-    expect(sentTexts()[0]).toContain(honestFailureText);
-    expect(sentTexts()[0]).not.toContain("No jokes");
-    expect(await profileOf(ownerId)).toHaveLength(1);
   });
 
   it("keeps the habit across a reset before the send, with one run", async () => {

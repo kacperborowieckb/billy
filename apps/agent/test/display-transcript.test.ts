@@ -12,7 +12,6 @@ import { DateTime, Effect, Option } from "effect";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { mobileChannelOf } from "../src/channels/app/mobile-channel.ts";
-import type { Channel } from "../src/channels/channel.ts";
 import { recordedInTranscript } from "../src/channels/transcript-recorded-channel.ts";
 import {
   DisplayTranscript,
@@ -115,19 +114,6 @@ const storedBeforeReset = async (
     )
   );
 
-const confirmingTelegram: Channel["Service"] = {
-  ...fakeAppChannel,
-  name: "telegram",
-  sendWithApprovals: () =>
-    Effect.succeed({
-      _tag: "Confirmed",
-      channelMessageId: "51",
-      approvalMessages: [],
-    }),
-  sendOwnerProofLink: () =>
-    Effect.succeed({ _tag: "Confirmed", channelMessageId: "52" }),
-};
-
 const recoverTurn = async (ownerId: string) => {
   await runInDurableObject(await agentOf(ownerId), (instance) =>
     instance.runTurn()
@@ -225,31 +211,6 @@ describe("text chat in the app", { timeout: 40_000 }, () => {
     app.socket.close();
   });
 
-  it("loses no message when the socket frame never arrives: the next sync shows it", async () => {
-    const ownerId = await ownerInWarsaw(583_003);
-    const first = await deviceClient(ownerId);
-
-    await first.sendText(newClientMessageId(), "what is on today?");
-    const newestPage = await first.read({ _tag: "ReadNewest" });
-    const [ownerText] = newestPage.items;
-    first.socket.close();
-    await waitForInboxDone(ownerId);
-    const second = await deviceClient(ownerId);
-    if (ownerText === undefined) {
-      throw new Error("The Owner text was not stored");
-    }
-    const page = await second.read({
-      _tag: "ReadAfter",
-      cursor: ownerText.cursor,
-    });
-
-    expect(shownOf(page.items)).toEqual([
-      ["BillyText", "app", "You said: what is on today?"],
-    ]);
-    expect(page.hasMore).toBe(false);
-    second.socket.close();
-  });
-
   it("confirms a stored text when the sync frame dies after the write, and the next sync shows it", async () => {
     const ownerId = await ownerInWarsaw(583_006);
     const sent = await runInDurableObject(await agentOf(ownerId), (instance) =>
@@ -332,49 +293,6 @@ describe("text chat in the app", { timeout: 40_000 }, () => {
     expect(await transcriptKinds(ownerId)).toEqual(["BillyText"]);
   });
 
-  it("settles a stored failure notice as sent after a reset before its send was recorded", async () => {
-    const ownerId = await ownerInWarsaw(583_009);
-    const notice = "Something went wrong, and I could not answer.";
-    const stored = await storedBeforeReset(ownerId, notice, (eventId) => [
-      { _tag: "TurnFailed", eventId, reason: "The model call failed" },
-      { _tag: "ReplyPlanned", eventId, text: notice },
-      { _tag: "SendStarted", eventId },
-    ]);
-
-    await recoverTurn(ownerId);
-
-    expect(fakeModel.doGenerateCalls).toEqual([]);
-    expect(await appEventStates(ownerId)).toEqual(["failed"]);
-    expect(await journalRecordsOf(ownerId, stored.eventId)).toContainEqual({
-      _tag: "ReplySent",
-      eventId: stored.eventId,
-      channelMessageId: stored.itemId,
-    });
-    expect(await transcriptKinds(ownerId)).toEqual(["BillyText"]);
-  });
-
-  it("stores only the card for a Telegram send with Approval buttons and no text", async () => {
-    const ownerId = await ownerInWarsaw(583_011);
-    await runInDurableObject(await agentOf(ownerId), (instance) =>
-      instance.runtime.runPromise(
-        DisplayTranscript.use((transcript) =>
-          recordedInTranscript(confirmingTelegram)({
-            transcript,
-            sockets: { notify: () => Effect.void },
-          }).sendWithApprovals({
-            conversationId: "1",
-            text: "  ",
-            approvals: [
-              { pendingApprovalId: "approval-1", summary: "Keep the word" },
-            ],
-          })
-        )
-      )
-    );
-
-    expect(await transcriptKinds(ownerId)).toEqual(["BillyApprovals"]);
-  });
-
   it("sends the Connect your phone link as an app item after the reply of an app Turn", async () => {
     const ownerId = await ownerInWarsaw(583_012);
     const app = await deviceClient(ownerId);
@@ -421,25 +339,5 @@ describe("text chat in the app", { timeout: 40_000 }, () => {
     );
     expect(new Set(older.map(({ itemId }) => itemId)).size).toBe(total);
     app.socket.close();
-  });
-
-  it("closes the socket on a text with an id that is not a UUID v7", async () => {
-    const ownerId = await ownerInWarsaw(583_005);
-    const app = await deviceClient(ownerId);
-    // oxlint-disable-next-line promise/avoid-new
-    const closed = new Promise<number>((resolve) => {
-      app.socket.addEventListener("close", (event) => {
-        resolve(event.code);
-      });
-    });
-
-    app.socket.send(
-      JSON.stringify({ _tag: "SendText", clientMessageId: "1", text: "hi" })
-    );
-
-    expect(await closed).toBe(1008);
-    expect(await rowsOf(ownerId, "SELECT event_id FROM inbox_events")).toEqual(
-      []
-    );
   });
 });

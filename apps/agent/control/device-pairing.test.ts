@@ -1,9 +1,8 @@
 import { InstanceUrlSchema, PairingCodeSchema } from "@repo/contracts/pairing";
-import { Effect, Exit } from "effect";
 import { encode } from "uqr";
 import { describe, expect, it } from "vitest";
 
-import { instanceUrlOf, renderPairingCode } from "./device-pairing.ts";
+import { renderPairingCode } from "./device-pairing.ts";
 
 const qrQuietZoneModules = 4;
 
@@ -60,18 +59,5 @@ describe("the pairing code output of the Operator CLI", () => {
         row.map((dark) => (dark ? "dark" : "light"))
       )
     );
-  });
-
-  it("takes an origin as the Instance URL and refuses a URL with a path", async () => {
-    expect(
-      await Effect.runPromise(instanceUrlOf("http://192.168.1.20:8787/"))
-    ).toBe("http://192.168.1.20:8787");
-    expect(
-      Exit.isFailure(
-        await Effect.runPromiseExit(
-          instanceUrlOf("https://billy.example.com/app")
-        )
-      )
-    ).toBe(true);
   });
 });

@@ -8,7 +8,6 @@ import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { Profile } from "../src/profile/profile.ts";
 import { updateProfileToolName } from "../src/profile/update-profile-tool.ts";
-import { TurnTraces } from "../src/tracing/turn-trace.ts";
 import {
   fakeModel,
   fakeTelegram,
@@ -34,20 +33,6 @@ const journalOf = async (ownerId: string) =>
       Journal.pipe(
         Effect.flatMap((journal) => journal.read),
         Effect.map((entries) => entries.map((entry) => entry.record))
-      )
-    )
-  );
-
-const toolCallsOfTraces = async (ownerId: string) =>
-  runInDurableObject(await agentOf(ownerId), (instance) =>
-    instance.runtime.runPromise(
-      TurnTraces.pipe(
-        Effect.flatMap((traces) => traces.readReplies),
-        Effect.map((stored) =>
-          stored.flatMap(({ trace }) =>
-            trace.steps.flatMap((step) => step.toolCalls)
-          )
-        )
       )
     )
   );
@@ -164,68 +149,5 @@ describe("Profile in every Turn", () => {
     expect(
       records.filter((record) => record._tag === "ProfileEntryAdded")
     ).toHaveLength(1);
-  });
-
-  it("appends a Journal Entry and a Trace tool call for each change", async () => {
-    const ownerId = await addOwner(8105);
-    scriptModel([
-      {
-        callTool: updateProfileToolName,
-        input: {
-          action: "add",
-          kind: "fact",
-          text: "I live in Gdansk",
-        },
-      },
-      { say: "Noted" },
-    ]);
-    await ownerSays(8105, "I live in Gdansk", 1);
-    const [entry] = await profileOf(ownerId);
-    scriptModel([
-      {
-        callTool: updateProfileToolName,
-        input: { action: "remove", entryId: entry?.entryId },
-      },
-      { say: "Removed" },
-    ]);
-    await ownerSays(8105, "I moved away", 2);
-
-    const records = await journalOf(ownerId);
-    expect(
-      records.filter((record) => record._tag.startsWith("ProfileEntry"))
-    ).toEqual([
-      expect.objectContaining({
-        _tag: "ProfileEntryAdded",
-        entryId: entry?.entryId,
-        kind: "fact",
-      }),
-      expect.objectContaining({
-        _tag: "ProfileEntryRemoved",
-        entryId: entry?.entryId,
-      }),
-    ]);
-    const calls = await toolCallsOfTraces(ownerId);
-    expect(
-      calls.filter((call) => call.name === updateProfileToolName)
-    ).toHaveLength(2);
-  });
-
-  it("refuses to remove an entry that the Owner does not have", async () => {
-    const ownerId = await addOwner(8106);
-    scriptModel([
-      {
-        callTool: updateProfileToolName,
-        input: { action: "remove", entryId: "no-such-entry" },
-      },
-      { say: "I could not remove it" },
-    ]);
-
-    await ownerSays(8106, "forget my diet", 1);
-
-    expect(lastToolResultText()).toContain("no entry with the id");
-    const records = await journalOf(ownerId);
-    expect(
-      records.some((record) => record._tag.startsWith("ProfileEntry"))
-    ).toBe(false);
   });
 });

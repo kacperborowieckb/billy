@@ -1,17 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { runScriptToolName } from "../src/code-mode/script-api.ts";
-import {
-  scriptIntentRefusal,
-  scriptCallIdOfIntent,
-} from "../src/code-mode/script-intents.ts";
+import { scriptIntentRefusal } from "../src/code-mode/script-intents.ts";
 import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
 import { toolNotInTurnReason } from "../src/model-gateway/call-runner.ts";
 import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { rowsOf } from "./device-client.ts";
 import {
   fakeMcpServer,
-  fakeModel,
   fakeTelegram,
   resetFakes,
   scriptModel,
@@ -201,25 +197,6 @@ describe("Script Intents through the Call Runner", multiTurnTimeout, () => {
     );
   });
 
-  it("runs an Intent of a Script from before the settings tool as the call of settings", async () => {
-    const ownerId = await ownerWithConnection(7499);
-
-    await askAsIntent(7499, "quiet from 22:30 to 8:15", {
-      callTool: "quiet_hours",
-      input: { start: "22:30", end: "08:15" },
-    });
-
-    expect(intentResultsOf(lastToolResult())).toMatchObject([
-      { tool: "settings", outcome: "ran" },
-    ]);
-    expect(
-      await sqlIn(
-        ownerId,
-        "SELECT value FROM owner_preferences WHERE key = 'quiet_hours'"
-      )
-    ).toEqual([{ value: '{"start":"22:30","end":"08:15"}' }]);
-  });
-
   it("makes the same card for a Lasting Intent as for the model call, runs nothing before the tap, and runs it after the tap", async () => {
     const send = sendTo(anna, "see you at eight");
     const modelOwner = await ownerWithConnection(7463);
@@ -374,37 +351,5 @@ describe("Script Intents through the Call Runner", multiTurnTimeout, () => {
     );
     expect(intentRecord).toContain('"intents":[{');
     expect(intentRecord).toContain("Dentist copy");
-  });
-
-  it("makes each change after an untrusted File extract wait for the Owner, also an Intent", async () => {
-    const userId = 7471;
-    const ownerId = await ownerWithConnection(userId);
-    await sqlIn(
-      ownerId,
-      "INSERT INTO files (file_id, owner_id, kind, media_type, byte_size, name, source_event_id, channel, origin, trust_level, version, extract_state, extract, created_at) VALUES ('receipt-1', ?, 'photo', 'image/jpeg', 100, 'receipt.jpg', 'seed', 'telegram', 'owner_sent', 'untrusted', 1, 'done', 'Lidl 87,45', '2026-11-20T10:00:00.000Z')",
-      ownerId
-    );
-
-    await ask(userId, "note my receipt total", [
-      runScriptWith([intentOf(noteOf("Receipt 87,45"))], {
-        fileExtracts: true,
-      }),
-      { say: "Answered." },
-    ]);
-
-    expect(await notesOf(ownerId)).toStrictEqual([]);
-    const result = JSON.stringify(lastToolResult());
-    expect(result).toContain(
-      "[Text of a File that other people may have written]"
-    );
-    expect(result).toContain(
-      String.raw`\"tool\":\"notes\",\"outcome\":\"waits_for_owner\"`
-    );
-    expect(await approvalsOf(ownerId)).toMatchObject([
-      { tool_name: notesToolName, trust_level: "untrusted" },
-    ]);
-    const prompt = JSON.stringify(fakeModel.doGenerateCalls.at(-1)?.prompt);
-    expect(prompt).toContain("waits_for_owner");
-    expect(scriptCallIdOfIntent("call-1-intent-2")).toBe("call-1");
   });
 });

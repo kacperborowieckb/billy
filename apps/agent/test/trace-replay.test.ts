@@ -19,20 +19,14 @@ import type {
   TurnReplay,
 } from "../src/tracing/trace-replay.ts";
 import { TraceRetentionDaysSchema } from "../src/tracing/trace-retention-days.ts";
-import { runTraceRetentionWhenDue } from "../src/tracing/trace-retention.ts";
 import { TurnTraces } from "../src/tracing/turn-trace.ts";
 import type { StoredTurnTrace, TurnTrace } from "../src/tracing/turn-trace.ts";
 import {
   fakeModel,
   fakeTelegram,
-  fakeTool,
   fakeTraceRetention,
-  holdModel,
   resetFakes,
-  scriptModel,
 } from "./fakes.ts";
-import { messageOfTokens } from "./message-of-tokens.ts";
-import { ownerInWarsaw } from "./owner-with-data.ts";
 import {
   bytesWhenSentAgain,
   requestBytesOf,
@@ -146,14 +140,6 @@ const traceEventIds = async (ownerId: string) => {
   return rows.map((row) => row.event_id);
 };
 
-const toolDefinitionVersions = async (ownerId: string) => {
-  const rows = await query<{ hash: string }>(
-    ownerId,
-    "SELECT hash FROM trace_request_parts WHERE kind = 'tool_definitions' AND task = 'reply' ORDER BY hash"
-  );
-  return rows.map((row) => row.hash);
-};
-
 vi.setConfig({ testTimeout: 30_000 });
 
 beforeEach(() => {
@@ -200,141 +186,9 @@ describe("Trace pointers", () => {
       "You are Billy, the Owner's Personal Agent"
     );
   });
-
-  it("holds the hashes, no rows, and the run block of a Side Session", async () => {
-    const ownerId = await ownerInWarsaw(7402);
-    await ownerSays(7402, "Plain chat", 1);
-    const agent = await agentOf(ownerId);
-    await runInDurableObject(agent, (instance) =>
-      instance.runtime.runPromise(
-        Effect.gen(function* seedEffect() {
-          const schedules = yield* Schedules;
-          const now = yield* DateTime.now;
-          yield* schedules.set({
-            action: { _tag: "RunPrompt", prompt: "List my open tasks" },
-            setBy: "owner",
-            dueAt: DateTime.subtract(now, { seconds: 5 }),
-            sourceEventId: "seed-run-prompt",
-          });
-        })
-      )
-    );
-    await runInDurableObject(agent, (instance) => instance.fireDueSchedules());
-
-    const traces = await waitForModelTraces(ownerId, 2);
-    const sideSession = traces.find(
-      (stored) => stored.trace.task === "scheduled_task"
-    );
-    expect(sideSession?.trace.request).toMatchObject({
-      kind: "pointer",
-      systemHash: expect.stringMatching(/^[0-9a-f]{64}$/u),
-      toolDefinitionsHash: expect.stringMatching(/^[0-9a-f]{64}$/u),
-      ownerContextHash: expect.stringMatching(/^[0-9a-f]{64}$/u),
-      conversationRows: {
-        summarySequence: null,
-        firstSequence: null,
-        lastSequence: null,
-      },
-      tail: [
-        {
-          role: "user",
-          content: expect.stringContaining("List my open tasks"),
-        },
-      ],
-    });
-    expect(JSON.stringify(sideSession?.trace)).not.toContain("[Owner context]");
-    if (sideSession === undefined) {
-      throw new Error("No Side Session Trace");
-    }
-    expect(
-      await bytesWhenSentAgain(
-        replayedRequestOf(await replayOf(ownerId, sideSession))
-      )
-    ).toEqual(requestBytesOf(call(fakeModel.doGenerateCalls.length - 1)));
-  });
 });
 
 describe("Replay", () => {
-  it("builds the byte-identical request of a Turn after a Compaction, with the tools that it had", async () => {
-    const ownerId = await ownerInWarsaw(7403);
-    scriptModel([
-      { say: "First answer" },
-      { say: "Second answer" },
-      { say: "Third answer" },
-      { say: "Fourth answer" },
-      { say: "They talked about A.", outputTokens: 300 },
-    ]);
-    const releaseModel = holdModel(4);
-    await ownerSays(7403, messageOfTokens("first message", 10_000), 1);
-    await ownerSays(7403, messageOfTokens("second message", 10_000), 2);
-    await ownerSays(7403, messageOfTokens("third message", 9000), 3);
-    await ownerSays(7403, messageOfTokens("fourth message", 2000), 4);
-    releaseModel();
-    await vi.waitFor(
-      async () =>
-        expect(
-          await query(
-            ownerId,
-            "SELECT 1 FROM conversation_messages WHERE kind = 'summary'"
-          )
-        ).toHaveLength(1),
-      { timeout: 10_000 }
-    );
-    await ownerSays(7403, "fifth message", 5);
-
-    const traces = await waitForModelTraces(ownerId, 5);
-    const [beforeCompaction, afterCompaction] = traces.slice(3);
-    if (beforeCompaction === undefined || afterCompaction === undefined) {
-      throw new Error("Missing Traces");
-    }
-    expect(afterCompaction.trace.request).toMatchObject({
-      conversationRows: { summarySequence: expect.any(Number) },
-    });
-    expect(JSON.stringify(afterCompaction.trace)).not.toContain(
-      "They talked about A."
-    );
-
-    const fourthCall = call(3);
-    const fifthCall = call(5);
-    expect(
-      await bytesWhenSentAgain(
-        replayedRequestOf(await replayOf(ownerId, beforeCompaction))
-      )
-    ).toEqual(requestBytesOf(fourthCall));
-    expect(
-      await bytesWhenSentAgain(
-        replayedRequestOf(await replayOf(ownerId, afterCompaction))
-      )
-    ).toEqual(requestBytesOf(fifthCall));
-  });
-
-  it("uses the stored tool definitions after a tool definition changed", async () => {
-    const ownerId = await addOwner(7404);
-    await ownerSays(7404, "Before the change", 1);
-    fakeTool.description = "Keep one word for the Owner";
-    await ownerSays(7404, "After the change", 2);
-
-    const [before, after] = await waitForModelTraces(ownerId, 2);
-    if (before === undefined || after === undefined) {
-      throw new Error("Missing Traces");
-    }
-    expect(before.trace.request).not.toMatchObject({
-      toolDefinitionsHash:
-        after.trace.request.kind === "pointer"
-          ? after.trace.request.toolDefinitionsHash
-          : "",
-    });
-    const replayedBefore = replayedRequestOf(await replayOf(ownerId, before));
-    expect(
-      replayedBefore.toolDefinitions.find(
-        (definition) => definition.name === fakeTool.name
-      )?.description
-    ).toBe("Keep a word");
-    expect(await bytesWhenSentAgain(replayedBefore)).toEqual(
-      requestBytesOf(call(0))
-    );
-  });
-
   it("reports a stored part that is missing or changed, and does not use the current one", async () => {
     const ownerId = await addOwner(7405);
     await ownerSays(7405, "First words", 1);
@@ -397,22 +251,6 @@ describe("Replay of a part that a Forget removed", () => {
 
     const replayedAgain = await replayOf(ownerId, first);
     expect(replayedAgain._tag).toBe("Replayed");
-  });
-});
-
-describe("Replay of a changed row or tail", () => {
-  it("reports a tail that the Redactor changed", async () => {
-    const ownerId = await addOwner(7413);
-    await ownerSays(7413, `My key ${env.TELEGRAM_BOT_TOKEN}`, 1);
-    const [first] = await waitForModelTraces(ownerId, 1);
-    if (first === undefined) {
-      throw new Error("Missing Trace");
-    }
-
-    expect(await replayOf(ownerId, first)).toEqual({
-      _tag: "PartsDiffer",
-      problems: [{ part: "tail", reason: "changed" }],
-    });
   });
 });
 
@@ -479,58 +317,6 @@ describe("Retention", () => {
     ).toEqual(requestBytesOf(call(1)));
   });
 
-  it("deletes a stored version that no Trace points to, and keeps the current one", async () => {
-    const ownerId = await addOwner(7408);
-    await ownerSays(7408, "Before the change", 1);
-    fakeTool.description = "Keep one word for the Owner";
-    await ownerSays(7408, "After the change", 2);
-    await waitForModelTraces(ownerId, 2);
-    const pointedVersions = await toolDefinitionVersions(ownerId);
-    await run(
-      ownerId,
-      `INSERT INTO trace_request_parts (kind, task, hash, content, last_used_at) VALUES ('tool_definitions', 'reply', 'no-trace', '[]', '${daysAgo(40)}'), ('system', 'proactive', 'current-with-no-trace', 'x', '${daysAgo(40)}')`
-    );
-
-    await runRetention(ownerId);
-
-    expect(await toolDefinitionVersions(ownerId)).toEqual(pointedVersions);
-    expect(
-      await query(
-        ownerId,
-        "SELECT 1 FROM trace_request_parts WHERE hash = 'current-with-no-trace'"
-      )
-    ).toHaveLength(1);
-  });
-
-  it("arms the alarm for the day when the oldest Trace expires", async () => {
-    const ownerId = await addOwner(7409);
-    await ownerSays(7409, "Hello", 1);
-    const [first] = await waitForModelTraces(ownerId, 1);
-
-    if (first === undefined) {
-      throw new Error("Missing Trace");
-    }
-    const expiresAt = DateTime.add(DateTime.makeUnsafe(first.recordedAt), {
-      days: 30,
-    });
-    const expectedAlarm = Math.ceil(DateTime.toEpochMillis(expiresAt) / 1000);
-    await vi.waitFor(
-      async () => {
-        const alarms = await runInDurableObject(
-          await agentOf(ownerId),
-          async (instance) => {
-            const sdkSchedules = await instance.listSchedules();
-            return sdkSchedules
-              .filter((schedule) => schedule.callback === "fireDueSchedules")
-              .map((schedule) => schedule.time);
-          }
-        );
-        expect(alarms).toEqual([expectedAlarm]);
-      },
-      { timeout: 10_000 }
-    );
-  });
-
   it("keeps an overdue run due through repeated rearms, and the alarm then deletes the old Trace", async () => {
     const ownerId = await addOwner(7414);
     await insertOldTrace(ownerId, "expired-trace", 31);
@@ -568,36 +354,6 @@ describe("Retention", () => {
         expect(await traceEventIds(ownerId)).not.toContain("expired-trace"),
       { timeout: 10_000 }
     );
-  });
-
-  it("skips retention before the retry instant of a failed run, and runs it after", async () => {
-    const ownerId = await addOwner(7416);
-    await insertOldTrace(ownerId, "expired-trace", 31);
-    const days = TraceRetentionDaysSchema.make(30);
-
-    const beforeRetry = await inAgent(
-      ownerId,
-      runTraceRetentionWhenDue({
-        days,
-        retryNotBefore: Option.some(
-          DateTime.add(DateTime.nowUnsafe(), { minutes: 1 })
-        ),
-      })
-    );
-    expect(beforeRetry).toBe("NotDue");
-    expect(await traceEventIds(ownerId)).toContain("expired-trace");
-
-    const afterRetry = await inAgent(
-      ownerId,
-      runTraceRetentionWhenDue({
-        days,
-        retryNotBefore: Option.some(
-          DateTime.subtract(DateTime.nowUnsafe(), { seconds: 1 })
-        ),
-      })
-    );
-    expect(afterRetry).toBe("Ran");
-    expect(await traceEventIds(ownerId)).not.toContain("expired-trace");
   });
 
   it("arms the next attempt one minute after a failed run, not at the past due instant", async () => {

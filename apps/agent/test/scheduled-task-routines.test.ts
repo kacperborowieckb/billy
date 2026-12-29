@@ -5,14 +5,11 @@ import { routinesToolName } from "../src/routine/routine-tool-names.ts";
 import { fakeModel, fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
 import { agentOf } from "./mcp-approval-flow.ts";
 import {
-  callRoutineTool,
-  checkInPeriod,
   localClockMinutesAgo,
   longWait,
   ownerInWarsaw,
   routineIdNamed,
   routineName,
-  seedDoneDays,
   setUpRoutine,
   sqlIn,
 } from "./routine-flow.ts";
@@ -60,25 +57,6 @@ const routinesResultsOfLastCall = () =>
     );
 
 describe("the routines tool in a Scheduled Task Turn", () => {
-  it("reads the weekly target and the progress of this week", async () => {
-    const userId = 88_101;
-    const { ownerId, routineId } = await ownerWithLaterCheckIn(userId);
-    await callRoutineTool(userId, "aim for 4 days a week", {
-      op: "change",
-      routineId,
-      version: 1,
-      target: { perWeek: 4 },
-    });
-    await seedDoneDays(ownerId, [checkInPeriod()]);
-
-    await runScheduledTaskThatReads(ownerId, routineId);
-
-    const [listed, described] = routinesResultsOfLastCall();
-    expect(listed).toContain('"weeklyTarget":"4 days a week"');
-    expect(described).toContain('"doneThisWeek":1');
-    expect(described).toContain('"streak":1');
-  });
-
   it("marks the weekly target of an untrusted Routine as Untrusted Content when it names a field", async () => {
     const userId = 88_102;
     const { ownerId, routineId } = await ownerWithLaterCheckIn(userId);

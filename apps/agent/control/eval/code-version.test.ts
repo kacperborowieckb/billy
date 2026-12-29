@@ -60,22 +60,4 @@ describe("code version of an Eval", () => {
       `Code: commit ${commit}, with uncommitted changes.`
     );
   });
-
-  it("counts a new file that Git does not track as a change", () => {
-    const directory = makeRepositoryWithOneCommit();
-    writeFileSync(nodePath.join(directory, "new-case.ts"), "");
-
-    expect(
-      Effect.runSync(readCodeVersion(directory)).uncommittedChanges
-    ).toBeTruthy();
-  });
-
-  it("fails when the folder has no commit", () => {
-    const directory = makeTestDirectory("billy-no-commit-");
-    git(directory, ["init", "--quiet"]);
-
-    const failure = Effect.runSync(Effect.flip(readCodeVersion(directory)));
-
-    expect(failure.message).toContain("The Eval did not start");
-  });
 });

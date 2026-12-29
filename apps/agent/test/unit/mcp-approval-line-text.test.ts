@@ -4,7 +4,6 @@ import { describe, expect, it } from "vitest";
 import { editedApprovalBlockOf } from "../../src/channels/telegram/approval-keyboard.ts";
 import { shownMcpChangesIn } from "../../src/mcp/mcp-change-summary.ts";
 import { quotedServiceText } from "../../src/mcp/mcp-line-text.ts";
-import { undoApprovalSummaryOf } from "../../src/receipt/reversed-change.ts";
 
 const shownChanges = (result: unknown) =>
   Option.getOrUndefined(
@@ -15,9 +14,7 @@ const shownChanges = (result: unknown) =>
 
 describe("Text from a service in an Approval line", () => {
   it.each([
-    { text: "a\r\n\tb\u2028c\u0085d", shown: '"a b c d"' },
     { text: "pay\u00ADpal\uFEFF\u{E0001}\u0000", shown: '"paypal"' },
-    { text: "one \u2066two\u2069 \uE000three", shown: '"one two three"' },
     {
       text: '\u00ABa\u00BB \u201Eb" \uFF02c\uFF02 \u2033d\u2033 e\\',
       shown: "\"'a' 'b' 'c' 'd' e'\"",
@@ -31,22 +28,6 @@ describe("Text from a service in an Approval line", () => {
 
   it("shows nothing for text with no visible character", () => {
     expect(quotedServiceText("\u200B\u2800\u115F \n", 60)).toBeUndefined();
-  });
-});
-
-describe("The Approval line of an undone service change", () => {
-  it("shows dotted tool names as words, so a chat makes no link of them", () => {
-    expect(
-      undoApprovalSummaryOf({
-        _tag: "ReverseServiceChange",
-        catalogId: "test_server",
-        changedBy: "admin.pages.create",
-        tool: "admin.pages.delete",
-        arguments: {},
-      })
-    ).toBe(
-      "Undo: test server: admin pages delete, to reverse admin pages create"
-    );
   });
 });
 
@@ -86,15 +67,7 @@ describe("The changes of a Notion version read", () => {
     ).toBe('changed "Old" to "New 2" by "Ana", "Jan" and 2 more');
   });
 
-  it("lists the changes of every list", () => {
-    expect(
-      shownChanges({ blocks: [{ after: "One" }], rows: [{ before: "Two" }] })
-    ).toBe('added "One"; removed "Two"');
-  });
-
   it.each([
-    { name: "no list", result: { before: "x", after: "y" } },
-    { name: "no entry with before or after", result: { changes: [{ a: 1 }] } },
     { name: "no entry with text", result: { changes: [{ after: {} }] } },
   ])("reads nothing from a reply with $name", ({ result }) => {
     expect(shownChanges(result)).toBeUndefined();

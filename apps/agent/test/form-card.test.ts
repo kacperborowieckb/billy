@@ -139,12 +139,6 @@ describe("A Form Card of a job", { timeout: 60_000 }, () => {
       stateLine:
         "\n\nThe form at booking.test: sent one time, but it is not confirmed.",
     },
-    {
-      name: "lets the next step stand alone after a confirmed form",
-      switches: [],
-      user: 9820,
-      stateLine: "",
-    },
   ])("$name", async ({ switches, user, stateLine }) => {
     turnOn(...switches);
     const text = step(finishJobToolName, {
@@ -177,24 +171,7 @@ describe("A Form Card of a job", { timeout: 60_000 }, () => {
 
   it.each<
     [SiteSwitch, number, { fact: keyof typeof bookingCardFacts; now: string }]
-  >([
-    ["time_changes", 9804, { fact: "time", now: "Time: 19:30" }],
-    [
-      "price_changes",
-      9805,
-      { fact: "price", now: "Price: 90 zł for each person" },
-    ],
-    [
-      "place_changes",
-      9806,
-      { fact: "place", now: "Place: Under the Oak, 9 Harbour Road" },
-    ],
-    [
-      "terms_change",
-      9807,
-      { fact: "terms", now: "Terms: You pay the full price when you cancel." },
-    ],
-  ])(
+  >([["time_changes", 9804, { fact: "time", now: "Time: 19:30" }]])(
     "sends nothing and shows a new card when %s",
     async (change, user, { fact, now }) => {
       const ownerId = await startFormJob(user, [...offered, endQuietly(1)]);

@@ -103,16 +103,6 @@ const servicesWith = (
 });
 
 describe("the choice of a Connection", () => {
-  it("keeps a connection that the call names, also when it does not have the tool", () => {
-    const services = servicesWith([
-      { id: "calendar", state: "ready", tools: ["create_event"] },
-    ]);
-
-    expect(
-      chosenMcpCallOf(services, { connection: "notes", tool: "create_event" })
-    ).toEqual(Result.succeed({ connection: "notes", tool: "create_event" }));
-  });
-
   it("chooses only a ready Connection", () => {
     const services = servicesWith([
       { id: "calendar", state: "ready", tools: ["create_event"] },

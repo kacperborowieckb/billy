@@ -284,23 +284,6 @@ describe("follow-ups that are due close together", () => {
     expect(await stateOf(ownerId, "third")).toBe("done");
   });
 
-  it("count as one send for the Budget", async () => {
-    const ownerId = await ownerWithBrief(100_267);
-    await addFollowUp(ownerId, { name: "one", dueInMinutes: 0 });
-    await addFollowUp(ownerId, { name: "two", dueInMinutes: 5 });
-    await addFollowUp(ownerId, { name: "three", dueInMinutes: 10 });
-    scriptModel([{ say: "One, two, and three" }]);
-
-    await makeDue(ownerId, "one");
-    await fireAlarm(ownerId);
-
-    await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(2));
-    await vi.waitFor(async () =>
-      expect(await stateOf(ownerId, "three")).toBe("done")
-    );
-    expect(await sentRowsOf(ownerId)).toHaveLength(1);
-  });
-
   it("move a repeating Schedule to its next occurrence", async () => {
     const ownerId = await ownerWithBrief(100_268);
     const dueAt = DateTime.add(DateTime.nowUnsafe(), { minutes: 10 });

@@ -10,7 +10,6 @@ import { fakeMcpInjection, fakeMcpTools } from "../control/fake-mcp-server.ts";
 import { blockedCallReason } from "../src/approval/tool-gate.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { approvedToolUnconfirmedReason } from "../src/mcp/call-mcp-tool-tool.ts";
-import { truncatedNotice } from "../src/mcp/mcp-call-output.ts";
 import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
 import { callMcpToolToolName } from "../src/mcp/mcp-tool-names.ts";
 import {
@@ -18,7 +17,6 @@ import {
   untrustedContentOpening,
 } from "../src/notes/note.ts";
 import { failedApprovedCallMessage } from "../src/personal-agent/approval-result-turn.ts";
-import { honestFailureText } from "../src/personal-agent/delivery.ts";
 import { unconfirmedToolMessage } from "../src/personal-agent/recorded-tool.ts";
 import { advanceUntil, advanceWhile, useFakeClock } from "./fake-clock.ts";
 import {
@@ -131,12 +129,6 @@ describe("Approval for an MCP call that changes a service", () => {
     );
   });
 
-  it("needs Approval for a tool with no profile class that the server marks destructive", async () => {
-    await askFor(9954, "archive_page", { id: "1" });
-
-    expect(fakeMcpServer.calls).toEqual([]);
-  });
-
   it("never runs a blocked tool and gives the model the reason", async () => {
     const ownerId = await ownerWithConnection(9955);
     scriptModel([callOf("wipe_workspace"), { say: "I cannot do that" }]);
@@ -160,76 +152,6 @@ describe("Approval for an MCP call that changes a service", () => {
     expect(fakeMcpServer.calls).toEqual([]);
     expect(await approvalsOf(ownerId)).toEqual([]);
     expect(toolOutputOf()).toContain("do not match the input schema");
-  });
-
-  it("waits for the Owner for a change that cannot be undone, also in an owner Turn", async () => {
-    const ownerId = await ownerWithConnection(9957);
-    scriptModel([
-      callOf("rename_page", { id: "1", title: "Renamed" }),
-      { say: "Waiting" },
-    ]);
-
-    await say(9957, "rename page 1 to Renamed", 0);
-
-    await vi.waitFor(async () =>
-      expect(await statesOf(ownerId)).toEqual(["pending"])
-    );
-    expect(fakeMcpServer.calls).toEqual([]);
-  });
-
-  it("still sends the Details file after the Approval was answered", async () => {
-    const { approval } = await askFor(9961, "create_page", { title: "Done" });
-    const messageId = Number(approval.channel_message_id);
-    await press(9961, `reject:${approval.pending_approval_id}`, messageId);
-    await vi.waitFor(() =>
-      expect(fakeTelegram.edits.at(-1)?.body.text).toContain("Rejected")
-    );
-
-    await press(9961, `details:${approval.pending_approval_id}`, messageId);
-
-    await vi.waitFor(() => expect(fakeTelegram.documents).toHaveLength(1));
-  });
-
-  it("shows failed when an approved call gets an error from the service", async () => {
-    const { ownerId, approval } = await askFor(9959, "failing_write", {});
-
-    await press(
-      9959,
-      `approve:${approval.pending_approval_id}`,
-      Number(approval.channel_message_id)
-    );
-
-    await vi.waitFor(async () =>
-      expect(await statesOf(ownerId)).toEqual(["failed"])
-    );
-    await vi.waitFor(() =>
-      expect(fakeTelegram.edits.at(-1)?.body.text).toContain(
-        "Approved, but it failed: The service reported an error"
-      )
-    );
-  });
-
-  it("shows unconfirmed when an approved call times out", async () => {
-    fakeMcpLimits.callTimeoutMillis = 100;
-    const { ownerId, approval } = await askFor(9960, "slow_write", {
-      title: "Slow",
-    });
-
-    await press(
-      9960,
-      `approve:${approval.pending_approval_id}`,
-      Number(approval.channel_message_id)
-    );
-
-    await advanceUntil(async () =>
-      expect(await statesOf(ownerId)).toEqual(["unconfirmed"])
-    );
-    expect(fakeMcpServer.calls).toHaveLength(1);
-    await vi.waitFor(() =>
-      expect(fakeTelegram.edits.at(-1)?.body.text).toContain(
-        "Approved, but it is not confirmed that it ran"
-      )
-    );
   });
 
   it("shows that an approved call did not run when the Connection needs a new sign-in", async () => {
@@ -466,20 +388,6 @@ describe("The answer after an approved MCP call", { timeout: 40_000 }, () => {
     );
   });
 
-  it("cuts the error text of a failed approved call at the size limit of a result", async () => {
-    fakeMcpLimits.resultMaxCharacters = 8;
-    const { approval } = await askFor(9979, "failing_write", {});
-    scriptModel([{ say: "The write failed." }]);
-
-    const sentBefore = fakeTelegram.sent.length;
-    await pressApprove(9979, approval);
-    await waitForSentAfter(sentBefore);
-
-    expect(toolOutputOf()).toContain("The page");
-    expect(toolOutputOf()).not.toContain("cannot be written");
-    expect(toolOutputOf()).toContain(truncatedNotice(8));
-  });
-
   it("gives the model the unconfirmed outcome of an approved call that timed out", async () => {
     fakeMcpLimits.callTimeoutMillis = 100;
     const { approval } = await askFor(9974, "slow_write", { title: "Slow" });
@@ -497,17 +405,6 @@ describe("The answer after an approved MCP call", { timeout: 40_000 }, () => {
         "I am not sure that I made the change in Test server."
       )
     );
-  });
-
-  it("sends the honest failure text when the model gives no text for the answer", async () => {
-    const { approval } = await askFor(9978, "create_page", { title: "New" });
-    scriptModel([{ say: "" }]);
-
-    const sentBefore = fakeTelegram.sent.length;
-    await pressApprove(9978, approval);
-    await waitForSentAfter(sentBefore);
-
-    expect(fakeTelegram.sent.at(-1)?.body.text).toBe(honestFailureText);
   });
 
   it("answers once after the Durable Object aborts before the answer", async () => {

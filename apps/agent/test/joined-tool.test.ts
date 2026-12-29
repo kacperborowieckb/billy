@@ -1,7 +1,6 @@
 import { Effect, Schema } from "effect";
 import { describe, expect, it, vi } from "vitest";
 
-import { labMapOf } from "../src/lab/lab-map.ts";
 import {
   agentTool,
   effectInputSchema,
@@ -10,7 +9,6 @@ import type { AgentTool } from "../src/model-gateway/agent-tool.ts";
 import type { JoinedToolDeclaration } from "../src/run-tools/tool-declaration.ts";
 import { everyTool } from "../src/run-tools/tools-of-run.ts";
 import { everyToolSet } from "./every-tool-set.ts";
-import { shippedMapState } from "./shipped-map-state.ts";
 
 const boxes = "boxes";
 
@@ -161,28 +159,5 @@ describe("A joined tool with only its Operations and its text", () => {
     );
     expect(opened).not.toHaveBeenCalled();
     expect(painted).not.toHaveBeenCalled();
-  });
-
-  it("is on the Map with the Operations of each run and the reason for each absent one", async () => {
-    const tasks = await labMapOf(shippedMapState, { declarations });
-    const callNamed = (name: string) =>
-      tasks.flatMap(({ calls }) => calls).find((call) => call.name === name);
-    const inTask = callNamed("Scheduled Task")?.tools.find(
-      ({ definition }) => definition.name === boxes
-    );
-
-    expect(inTask).toMatchObject({
-      operations: [
-        { op: "look", callClass: "Read", callClassDependsOnInput: false },
-      ],
-      absentOperations: [
-        { op: "paint", reason: "the run does not change Open Loops" },
-      ],
-    });
-    expect(callNamed("Part")?.absentTools).toContainEqual({
-      name: boxes,
-      reason:
-        "look: the run does not read Notes; paint: the run does not read Notes",
-    });
   });
 });

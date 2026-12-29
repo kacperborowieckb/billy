@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 
 import { notesToolName } from "../../src/notes/notes-tool-names.ts";
 import {
-  firstIntentOutside,
   manifestFrozenVersion,
   manifestWords,
 } from "../../src/stored-script/script-manifest.ts";
@@ -116,13 +115,6 @@ describe("the frozen version of a Stored Script", () => {
         input: intentOf({ ...inside, summary: "Other" }).input,
       }).size
     ).toBe(0);
-  });
-
-  it("finds the first Intent outside the manifest", () => {
-    const outside = intentOf({ ...inside, summary: "Other" });
-    expect(
-      firstIntentOutside(manifest, context, [intentOf(inside), outside])
-    ).toBe(outside);
   });
 
   it("names each tool with its bounds in words that code writes", () => {

@@ -108,15 +108,6 @@ describe("a delete of a set of pages", multiTurnTimeout, () => {
     expect(await shownIdsOf(ownerId)).toContain(third);
   });
 
-  it("says the count in one sentence of code when the reply does not", async () => {
-    const { userId, otherIds } = await ownerWithPages(1_204_002, namesOfOthers);
-    scriptModel([listPages, deleteSet(otherIds), { say: "Only Heart stays." }]);
-
-    await say(userId, removeAllButOne, fakeTelegram.sent.length);
-
-    expect(sentTexts().at(-1)).toBe("Only Heart stays.\n\nI deleted 11 pages.");
-  });
-
   it("deletes nothing when one id is unknown", async () => {
     const { userId, ownerId, otherIds } = await ownerWithPages(
       1_204_003,

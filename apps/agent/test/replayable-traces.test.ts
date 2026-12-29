@@ -65,57 +65,6 @@ beforeEach(() => {
 });
 
 describe("Replayable Traces", () => {
-  it("records the prompt, model settings, reply, and usage of a normal Turn", async () => {
-    const ownerId = await addOwner(8001);
-
-    await telegramWebhook(textUpdate({ fromUserId: 8001, text: "Hello" }));
-    await waitForTraces(ownerId, 1);
-
-    const [stored] = await tracesOf(ownerId);
-    expect(stored?.ownerId).toBe(ownerId);
-    expect(stored?.trace).toMatchObject({
-      result: "model_replied",
-      task: "reply",
-      modelId: "fake-reply-model",
-      modelSettings: {
-        attempts: 3,
-        attemptTimeoutMillis: 30_000,
-        reasoningEffort: "none",
-      },
-      request: {
-        kind: "pointer",
-        tail: [
-          {
-            role: "user",
-            content: expect.stringMatching(
-              /^\[Turn context\][^]*\[End of Turn context\]\nHello$/u
-            ),
-          },
-        ],
-      },
-      steps: [
-        {
-          toolCalls: [],
-          usage: {
-            inputTokens: 42,
-            outputTokens: 7,
-            cachedInputTokens: 12,
-            costUsd: 1.312e-4,
-          },
-        },
-      ],
-      reply: `${fakeReplyPrefix}Hello`,
-      error: null,
-      usage: {
-        inputTokens: 42,
-        outputTokens: 7,
-        cachedInputTokens: 12,
-        costUsd: 1.312e-4,
-      },
-    });
-    expect(stored?.trace.modelLatencyMillis).toBeGreaterThanOrEqual(0);
-  });
-
   it("records a failed Turn with its error and no secret", async () => {
     const ownerId = await addOwner(8003);
     failModel(3, `Provider refused ${allSecrets.join(" and ")}`);

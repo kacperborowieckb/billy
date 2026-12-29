@@ -37,6 +37,7 @@ import {
   scriptReviewer,
   scriptStyleWriter,
 } from "../fakes.ts";
+import { inAgent } from "../first-look-steps.ts";
 import {
   agentOf,
   keepNote,
@@ -82,6 +83,7 @@ import {
   startMorning,
 } from "../nights-and-briefs.ts";
 import { ownerInWarsaw } from "../owner-with-data.ts";
+import { quietHoursAndBriefLaterToday } from "../quiet-hours-setup.ts";
 import { addOwner, telegramWebhook, textUpdate } from "../telegram-requests.ts";
 import { startWatch } from "../trigger-flow.ts";
 
@@ -218,6 +220,7 @@ const scheduledTask = async (userId: number) => {
 
 const firedTrigger = async (userId: number) => {
   const ownerId = await ownerInWarsaw(userId);
+  await inAgent(ownerId, quietHoursAndBriefLaterToday("Europe/Warsaw"));
   await startWatch(userId, ownerId);
   const sent = fakeTelegram.sent.length;
   scriptModel([

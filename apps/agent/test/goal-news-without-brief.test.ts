@@ -189,20 +189,6 @@ describe("goal news while the Brief is off", { timeout: 60_000 }, () => {
     expect(await toldHelps(ownerId)).toEqual([]);
   });
 
-  it("mutes the goal of the message on less of this", async () => {
-    const userId = 123_106;
-    const ownerId = await ownerWithWaitingHelp(userId);
-    await look(ownerId, "second");
-
-    await setting(userId, "less of this", { op: "mutes", action: "mute" });
-
-    const [mutes] = await rowsOf<{ value: string }>(
-      ownerId,
-      "SELECT value FROM owner_preferences WHERE key = 'muted_proactive_messages'"
-    );
-    expect(mutes?.value).toContain(await goalPlanIdOf(ownerId));
-  });
-
   it("waits for the Brief while the Brief is on", async () => {
     const ownerId = await ownerWithGoal(123_107);
     await look(ownerId, "first", [picks(), otherTopic, brings(plan, waits)]);

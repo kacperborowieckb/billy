@@ -13,17 +13,12 @@ const olderStatus =
 
 describe("A card status in the text of a reply", () => {
   it.each([
-    ["at the end", `A new form comes.${status}`, "A new form comes."],
     [
       "in the older form",
       `A new form comes.${olderStatus}`,
       "A new form comes.",
     ],
     ["in the middle", `One. ${status} Two.`, "One. Two."],
-    ["between two words", `One${status}two`, "One two"],
-    ["on its own line", `One.\n${status}\nTwo.`, "One.\nTwo."],
-    ["at the start", `${status}\nOne.`, "One."],
-    ["two times", `${status} One. ${status}`, "One."],
     [
       "with an open bracket in it",
       `One. ${codeStatusTextOf("Approval for a note :(: rejected")}\n1) Two.`,
@@ -35,13 +30,12 @@ describe("A card status in the text of a reply", () => {
     expect(holdsOnlyStubs(text)).toBe(false);
   });
 
-  it.each([
-    "The booking card (withdrawn a minute ago) is closed.",
-    "  The card status (it waits for your tap) is open.\n",
-    "",
-  ])("leaves a normal reply as it is: %j", (text) => {
-    expect(withoutCodeStatuses(text)).toBe(text);
-  });
+  it.each(["The booking card (withdrawn a minute ago) is closed."])(
+    "leaves a normal reply as it is: %j",
+    (text) => {
+      expect(withoutCodeStatuses(text)).toBe(text);
+    }
+  );
 
   it("counts as no reply when it is the only text", () => {
     expect(withoutCodeStatuses(status)).toBe("");

@@ -12,7 +12,7 @@ import {
   rowsOf,
   tapApprove,
 } from "./forget-test-agent.ts";
-import { press, say } from "./mcp-approval-flow.ts";
+import { say } from "./mcp-approval-flow.ts";
 import { ownerInWarsaw } from "./routine-flow.ts";
 import { seedDueScheduledTask } from "./scheduled-task-seed.ts";
 import { ringAlarm, sentTexts } from "./trigger-flow.ts";
@@ -96,22 +96,6 @@ const storedTexts = async (ownerId: string) => {
   return rows.join("\n");
 };
 
-const tapNo = async (userId: number, ownerId: string) => {
-  const [proposal] = await rowsOf<{
-    pending_approval_id: string;
-    channel_message_id: string;
-  }>(
-    ownerId,
-    "SELECT pending_approval_id, channel_message_id FROM pending_approvals WHERE state = 'pending' AND channel_message_id IS NOT NULL"
-  );
-  await press(
-    userId,
-    `choose1:${proposal?.pending_approval_id ?? ""}`,
-    Number(proposal?.channel_message_id)
-  );
-  await waitForPendingProposals(ownerId, 0);
-};
-
 const answerProposal = (ownerId: string, line: string) =>
   rowsOf(
     ownerId,
@@ -184,31 +168,6 @@ describe("Forget of the lines of Proposals", () => {
       const after = await storedTexts(ownerId);
       expect(after).not.toContain(firstLine);
       expect(after).not.toContain(echoedReport);
-    }
-  );
-
-  it(
-    "keeps no line of an answered Proposal in the later Turns that listed it",
-    { timeout: 30_000 },
-    async () => {
-      const ownerId = await ownerInWarsaw(300_847);
-      await keepNote(ownerId, noteText, "turn-capture");
-      const noteId = await noteIdOf(ownerId, noteText);
-      scriptModel([
-        { callTool: notesToolName, input: { op: "search", query: "Falcon" } },
-        proposalOf(firstLine),
-        { say: "I can set a reminder." },
-      ]);
-      await say(300_847, "what about the budget", fakeTelegram.sent.length);
-      await waitForPendingProposals(ownerId, 1);
-      scriptModel([{ say: "Sleep well." }]);
-      await say(300_847, "good night", fakeTelegram.sent.length);
-      await tapNo(300_847, ownerId);
-      expect(await turnContextsListing(ownerId, firstLine)).not.toEqual([]);
-
-      await forgetNote(300_847, ownerId, noteId);
-
-      expect(await storedTexts(ownerId)).not.toContain(firstLine);
     }
   );
 

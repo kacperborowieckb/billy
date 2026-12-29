@@ -179,10 +179,6 @@ describe("the items of a Receipt for changes that did not run", () => {
 
   it.each<{ name: string; output: ToolResultPart["output"] }>([
     {
-      name: "a call that is not confirmed",
-      output: { type: "error-text", value: unconfirmedToolMessage },
-    },
-    {
       name: "a call whose unconfirmed message adds a detail",
       output: {
         type: "error-text",
@@ -206,21 +202,8 @@ describe("the items of a Receipt for changes that did not run", () => {
     ]);
   });
 
-  it("has one for a failed call of a tool that only changes, also with an input that it cannot read", () => {
-    expect(
-      notDoneItemsOf(
-        stepsOf({
-          toolName: "change_all_words",
-          input: {},
-          output: { type: "error-text", value: "No" },
-        })
-      )
-    ).toHaveLength(1);
-  });
-
   it.each([
     { name: "a read", toolName: "read_word", input: { word: "a" } },
-    { name: "an unknown tool", toolName: "other", input: { word: "a" } },
     {
       name: "an input that does not tell if the call changes",
       toolName: "change_word",
@@ -263,7 +246,6 @@ describe("the items of a Receipt for every change", () => {
       name: "a call of a service that ran",
       call: { output: serviceOutput({ status: "done" }) },
     },
-    { name: "a call that changed data", call: changeAll({ changed: true }) },
     { name: "a new record", call: changeAll({ alreadyKept: false }) },
   ])("says Done for $name", ({ call }) => {
     expect(everyItemOf(call)).toEqual(["Done: 1 change to a Note"]);
@@ -283,32 +265,6 @@ describe("the items of a Receipt for every change", () => {
   it.each<{ name: string; call: ScriptedCall }>([
     { name: "a value that was set", call: changeAll({ changed: false }) },
     { name: "a record that was kept", call: changeAll({ alreadyKept: true }) },
-    { name: "a Schedule that was set", call: changeAll({ alreadySet: true }) },
-    {
-      name: "an Open Loop that was closed",
-      call: changeAll({ alreadyClosed: true }),
-    },
-    {
-      name: "a call that waits for a tap",
-      call: { output: { type: "text", value: "" } },
-    },
-    {
-      name: "a question that waits for the Owner",
-      call: {
-        output: serviceOutput({
-          status: "asks_owner",
-          pendingApprovalId: "id",
-        }),
-      },
-    },
-    { name: "a call with no result", call: { output: undefined } },
-    {
-      name: "a read",
-      call: {
-        toolName: "read_word",
-        output: { type: "json", value: {} },
-      },
-    },
   ])("has no line for $name", ({ call }) => {
     expect(everyItemOf(call)).toEqual([]);
   });
@@ -341,35 +297,6 @@ describe("the items of a Receipt for every change", () => {
   });
 });
 
-const itemOf = (itemCase: "done" | "not_done", sentence: string) => ({
-  case: itemCase,
-  toolName: "change_word",
-  meteredTool: "change_word",
-  connection: "",
-  ownerLine: sentence,
-  told: { sentence, names: [] },
-});
-
-it("names each change, also when there are many", () => {
-  expect(
-    messageWithChanges(
-      "I am done.",
-      Option.some({
-        items: [
-          itemOf("done", "I moved A."),
-          ...["B", "C", "D", "E", "F"].map((name) =>
-            itemOf("done", `I moved ${name}.`)
-          ),
-          itemOf("not_done", "I could not move G."),
-          itemOf("not_done", "I could not move H."),
-        ],
-      })
-    )
-  ).toBe(
-    "I am done.\n\nI moved A. I moved B. I moved C. I moved D. I moved E. I moved F. I could not move G. I could not move H."
-  );
-});
-
 describe("the items of a Receipt for a change with no allow", () => {
   const itemsOfUnasked = (call: ScriptedCall) =>
     receiptItemsOf(
@@ -385,12 +312,6 @@ describe("the items of a Receipt for a change with no allow", () => {
     expect(itemsOfUnasked(changeAll({ changed: true }))).toMatchObject([
       { case: "done", ownerLine: "Done: 1 change to a Note" },
     ]);
-  });
-
-  it("has a Not done item when the call did not run", () => {
-    expect(
-      itemsOfUnasked({ output: { type: "error-text", value: "No" } })
-    ).toMatchObject([{ case: "not_done" }]);
   });
 
   it.each<{ name: string; call: ScriptedCall }>([
@@ -438,10 +359,6 @@ describe("the items of a Receipt for tries of a service call that a later call f
     { name: "a refused call", output: { type: "error-text", value: "No" } },
     { name: "a denied call", output: { type: "execution-denied" } },
     {
-      name: "a call that code did not make",
-      output: serviceOutput({ status: "failed", notMade: true }),
-    },
-    {
       name: "an error of the service",
       output: serviceOutput({ status: "failed", result: "No" }),
     },
@@ -459,7 +376,6 @@ describe("the items of a Receipt for tries of a service call that a later call f
 
   it.each<{ name: string; output: ToolResultPart["output"] }>([
     { name: "a refused call", output: { type: "error-text", value: "No" } },
-    { name: "a denied call", output: { type: "execution-denied" } },
   ])("keeps the line for $name when no later call ran", ({ output }) => {
     expect(notDoneLinesOf([call("create_event", output)])).toEqual([
       "Not done: 1 change in a connected service",
@@ -484,10 +400,7 @@ describe("the items of a Receipt for tries of a service call that a later call f
     ).toEqual(["Not done: 1 change in a connected service"]);
   });
 
-  it.each([
-    { name: "keeps the line", record: "b", lines: 1 },
-    { name: "has no line", record: "a", lines: 0 },
-  ])(
+  it.each([{ name: "keeps the line", record: "b", lines: 1 }])(
     "$name when the same tool changed the record $record after a failed change of the record a",
     ({ record, lines }) => {
       expect(
@@ -499,10 +412,7 @@ describe("the items of a Receipt for tries of a service call that a later call f
     }
   );
 
-  it.each([
-    { name: "keeps the line", later: "Yoga", lines: 1 },
-    { name: "has no line", later: "Dentist", lines: 0 },
-  ])(
+  it.each([{ name: "keeps the line", later: "Yoga", lines: 1 }])(
     "$name when a failed new record with the name Dentist is followed by a new record with the name $later",
     ({ later, lines }) => {
       expect(

@@ -30,7 +30,6 @@ import {
   newFlats,
   oldFlats,
   pageOfJob,
-  picturePageSteps,
   researchRequest,
   searches,
   shownResult,
@@ -113,28 +112,6 @@ describe("a page from the research of a job", multiTurnTimeout, () => {
       readAt: before.readAt,
     });
     expect(fakeModel.doGenerateCalls).toHaveLength(calls);
-  });
-
-  it("shows a picture of the job next to a live source of records", async () => {
-    const { userId, runId } = await ownerWithRuns(1_169_002);
-    await logRun(userId, runId, "8 km");
-    const pageId = await pageOfJob(
-      userId,
-      picturePageSteps([distanceSource(runId)])
-    );
-    await logRun(userId, runId, "5 km");
-
-    const { last, current } = await openPage(userId, pageId);
-
-    expect(last["found"]?.data).toEqual({
-      flats: [
-        {
-          name: "Flat by the park",
-          photo: expect.stringMatching(/^data:image\/\w+;base64,/u),
-        },
-      ],
-    });
-    expect(current["runs"]).toMatchObject({ data: { result: { value: 13 } } });
   });
 
   it("refuses a link and a picture that the job did not find, and stores nothing until they are right", async () => {

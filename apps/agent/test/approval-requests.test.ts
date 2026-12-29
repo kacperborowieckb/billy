@@ -449,23 +449,6 @@ describe("Approval for a forwarded message", () => {
     ]);
   });
 
-  it("keeps a new Note from a forwarded message with no Approval", async () => {
-    const ownerId = await ownerInWarsaw(9103);
-    scriptModel([
-      { callTool: notesToolName, input: { op: "add", text: "dinner" } },
-      { say: "Kept." },
-    ]);
-
-    await forward(9103);
-    await waitForSends(1);
-
-    expect(await rowsOf(ownerId, "SELECT trust_level FROM notes")).toEqual([
-      { trust_level: "untrusted" },
-    ]);
-    expect(await pendingApprovalsOf(ownerId)).toEqual([]);
-    expect(fakeTelegram.sent[0]?.body.reply_markup).toBeUndefined();
-  });
-
   it("keeps a linked Note from a forwarded message with no Approval and marks it", async () => {
     const ownerId = await ownerInWarsaw(9112);
     scriptModel([

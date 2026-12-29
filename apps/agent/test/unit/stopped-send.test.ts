@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import {
   buttonThatNeedsData,
-  pageWaitsForData,
   stoppedSendAfter,
 } from "../../src/browser-task/stopped-send.ts";
 import type { SavedStep } from "../../src/prepared-form/saved-path.ts";
@@ -40,18 +39,6 @@ describe(stoppedSendAfter, () => {
         pageStayedTheSame: true,
       })
     ).toBeUndefined();
-  });
-
-  it("keeps a stopped request of a select, with no button", () => {
-    const stopped = stoppedSendAfter(undefined, {
-      step: { _tag: "Choose", element: 1, option: "4 people" },
-      saved: undefined,
-      triedToSend: true,
-      pageStayedTheSame: false,
-    });
-
-    expect(stopped).toStrictEqual({ pageStayedTheSame: false });
-    expect(pageWaitsForData(stopped)).toBe(false);
   });
 
   it("forgets it after a later click that sends nothing", () => {

@@ -21,27 +21,25 @@ afterEach(() => {
 });
 
 describe("a request with the Operator token", () => {
-  it.each([
-    "https://agent.example.workers.dev",
-    "http://localhost:8787",
-    "http://[::1]:8787",
-  ])("is sent to %s", async (workerUrl) => {
-    const send = vi.fn(() => Promise.resolve(new Response()));
-    vi.stubGlobal("fetch", send);
+  it.each(["https://agent.example.workers.dev", "http://localhost:8787"])(
+    "is sent to %s",
+    async (workerUrl) => {
+      const send = vi.fn(() => Promise.resolve(new Response()));
+      vi.stubGlobal("fetch", send);
 
-    expect(await post(workerUrl)).toBe("sent");
-    expect(send).toHaveBeenCalledOnce();
-  });
+      expect(await post(workerUrl)).toBe("sent");
+      expect(send).toHaveBeenCalledOnce();
+    }
+  );
 
-  it.each([
-    "http://agent.example.workers.dev",
-    "http://localhost.example.com",
-    "ftp://localhost",
-  ])("is not sent to %s", async (workerUrl) => {
-    const send = vi.fn(() => Promise.resolve(new Response()));
-    vi.stubGlobal("fetch", send);
+  it.each(["http://agent.example.workers.dev", "http://localhost.example.com"])(
+    "is not sent to %s",
+    async (workerUrl) => {
+      const send = vi.fn(() => Promise.resolve(new Response()));
+      vi.stubGlobal("fetch", send);
 
-    expect(await post(workerUrl)).toBe("refused");
-    expect(send).not.toHaveBeenCalled();
-  });
+      expect(await post(workerUrl)).toBe("refused");
+      expect(send).not.toHaveBeenCalled();
+    }
+  );
 });

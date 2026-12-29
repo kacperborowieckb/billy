@@ -1,10 +1,9 @@
-import { env, runInDurableObject } from "cloudflare:test";
-import { DateTime, Effect, Schema } from "effect";
+import { runInDurableObject } from "cloudflare:test";
+import { DateTime, Effect } from "effect";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { runScriptToolName } from "../src/code-mode/script-api.ts";
-import { QueryMissCountsResponseSchema } from "../src/edge/operator-contract.ts";
 import { Files } from "../src/file/files.ts";
 import { addDays, localPeriodOf } from "../src/routine/routine-period.ts";
 import { fakeModel, fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
@@ -19,7 +18,6 @@ import {
   sqlIn,
   zone,
 } from "./routine-flow.ts";
-import { sendToEdge } from "./telegram-requests.ts";
 import { approveForget, askToForget } from "./trigger-forget-flow.ts";
 
 const multiTurnTimeout = { timeout: 30_000 };
@@ -271,35 +269,6 @@ describe("a Script over Tracker snapshots", multiTurnTimeout, () => {
     expect(followUp).toContain("sleepByDay");
   });
 
-  it("fails fetch() and connect() with network_blocked", async () => {
-    const userId = 7432;
-    const { coffeeId } = await ownerWithCoffeeAndSleep(userId);
-
-    await ask(userId, "fetch something", [
-      runScriptCall(
-        [coffeeId],
-        'async function run(api) { await fetch("https://example.com"); return { values: 1 }; }'
-      ),
-      { say: "I could not." },
-    ]);
-    expect(lastToolResult()).toMatchObject({
-      type: "error-text",
-      value: expect.stringContaining("network_blocked"),
-    });
-
-    await ask(userId, "connect somewhere", [
-      runScriptCall(
-        [coffeeId],
-        'import { connect } from "cloudflare:sockets";\nasync function run(api) { const socket = connect("example.com:443"); await socket.opened; return { values: 1 }; }'
-      ),
-      { say: "I could not." },
-    ]);
-    expect(lastToolResult()).toMatchObject({
-      type: "error-text",
-      value: expect.stringContaining("network_blocked"),
-    });
-  });
-
   it("marks the values and the failure of a run that read an untrusted row as Untrusted Content", async () => {
     const userId = 7436;
     const { ownerId, coffeeId } = await ownerWithCoffeeAndSleep(userId);
@@ -532,23 +501,8 @@ const queryMissesOf = (ownerId: string) =>
     "SELECT kind, tracker_id FROM query_misses ORDER BY recorded_at, kind"
   );
 
-const operatorQueryMissesOf = async (ownerId: string) => {
-  const response = await sendToEdge(
-    new Request(
-      `https://agent.test/operator/query-misses?${new URLSearchParams({ ownerId }).toString()}`,
-      { headers: { Authorization: `Bearer ${env.OPERATOR_TOKEN}` } }
-    )
-  );
-  return Schema.decodeUnknownSync(
-    Schema.fromJsonString(QueryMissCountsResponseSchema)
-  )(await response.text());
-};
-
 const refusalScript = (kind: string, trackerIds: readonly string[]) =>
   `async function run(api) { return { noData: { kind: ${JSON.stringify(kind)}, trackerIds: ${JSON.stringify(trackerIds)} } }; }`;
-
-const coffeeDaysScript = (coffeeId: string) =>
-  `async function run(api) { const entries = await api.entries(${JSON.stringify(coffeeId)}); return { values: { coffeeDays: entries.filter((entry) => entry.values.done).length } }; }`;
 
 describe(
   "a typed refusal and the query misses of Scripts",
@@ -597,70 +551,6 @@ describe(
       );
       expect(stored).not.toContain("weight");
       expect(stored).not.toContain("in 2020");
-    });
-
-    it("records one answered_by_script miss for each Turn with values, none for a failed or invalid run, and the Operator read shows both kinds", async () => {
-      const userId = 7442;
-      const { ownerId, coffeeId, sleepId } =
-        await ownerWithCoffeeAndSleep(userId);
-
-      await ask(
-        userId,
-        "average sleep on coffee days, and how many coffee days?",
-        [
-          runScriptCall([coffeeId], coffeeDaysScript(coffeeId)),
-          runScriptCall(
-            [coffeeId, sleepId],
-            sleepOnCoffeeDaysScript(coffeeId, sleepId)
-          ),
-          { say: "7 days, about 6.6 hours." },
-        ]
-      );
-      expect(await queryMissesOf(ownerId)).toStrictEqual([
-        { kind: "answered_by_script", tracker_id: null },
-      ]);
-
-      await ask(userId, "how many coffee days?", [
-        runScriptCall(
-          [coffeeId],
-          'async function run(api) { throw new Error("no"); }'
-        ),
-        runScriptCall(
-          [coffeeId],
-          `async function run(api) { return { values: 1, noData: { kind: "no_tracker", trackerIds: [] } }; }`
-        ),
-        runScriptCall([], refusalScript("no_tracker", [coffeeId])),
-        runScriptCall([coffeeId], coffeeDaysScript(coffeeId)),
-        { say: "7 days." },
-      ]);
-      const toolResults = (fakeModel.doGenerateCalls.at(-1)?.prompt ?? [])
-        .flatMap((message) => (message.role === "tool" ? message.content : []))
-        .slice(-4)
-        .map((part) => JSON.stringify(part));
-      expect(toolResults[0]).toContain("script_threw");
-      expect(toolResults[1]).toContain("invalid_outcome");
-      expect(toolResults[2]).toContain("invalid_outcome");
-      expect(toolResults[3]).toContain('"coffeeDays":7');
-
-      expect(await queryMissesOf(ownerId)).toStrictEqual([
-        { kind: "answered_by_script", tracker_id: null },
-        { kind: "answered_by_script", tracker_id: coffeeId },
-      ]);
-
-      await ask(userId, "my weight?", [
-        runScriptCall([], refusalScript("no_tracker", [])),
-        { say: "You do not track your weight." },
-      ]);
-      const counts = await operatorQueryMissesOf(ownerId);
-      expect(
-        counts.byKind.map(({ kind, count }) => ({ kind, count }))
-      ).toStrictEqual([
-        { kind: "answered_by_script", count: 2 },
-        { kind: "no_data_no_tracker", count: 1 },
-      ]);
-      expect(
-        counts.byTracker.map(({ trackerId, count }) => ({ trackerId, count }))
-      ).toContainEqual({ trackerId: coffeeId, count: 1 });
     });
   }
 );

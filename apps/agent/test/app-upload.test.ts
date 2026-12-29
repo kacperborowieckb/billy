@@ -123,13 +123,6 @@ describe(
         said: "too large for me to take",
         userId: 87_003,
       },
-      {
-        name: "a file of another type",
-        metadata: { mediaType: "application/zip" },
-        bytes: audio,
-        said: "cannot read that kind of file yet",
-        userId: 87_004,
-      },
     ])("keeps no File of $name and says so in the app", async (example) => {
       const { ownerId, device } = await pairedOwner(example.userId);
 

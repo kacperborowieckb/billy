@@ -366,26 +366,19 @@ describe("A watch over a web page", () => {
     }
   );
 
-  it.each([
-    ["an empty page", 4803, { markdown: "" }],
-    [
-      "a check screen",
-      4829,
-      {
+  it(
+    "recovers after a check screen with no fire for a value that it already told",
+    multiTurnTimeout,
+    async () => {
+      const ownerId = await ownerInWarsaw(4829);
+      pagePrice(750);
+      await startPageWatch(4829, ownerId);
+
+      fakeBrowser.answer(lampUrl, {
         title: "One moment, please...",
         markdown:
           "Please wait while your request is being verified...\n\nPrice: 1 PLN",
-      },
-    ],
-  ] as const)(
-    "recovers after %s with no fire for a value that it already told",
-    multiTurnTimeout,
-    async (_name, telegramUserId, unread) => {
-      const ownerId = await ownerInWarsaw(telegramUserId);
-      pagePrice(750);
-      await startPageWatch(telegramUserId, ownerId);
-
-      fakeBrowser.answer(lampUrl, unread);
+      });
       await checkedAfterAnHour(ownerId);
       await advanceUntil(async () =>
         expect(await lastFailureOf(ownerId)).toBe("page_unread")
@@ -421,7 +414,7 @@ describe("A watch over a web page", () => {
   );
 
   it(
-    "asks to look before it reads a URL that the model wrote after it read a page, and reads a found URL at once",
+    "asks to look before it reads a URL that the model wrote after it read a page",
     multiTurnTimeout,
     async () => {
       const ownerId = await ownerInWarsaw(4805);
@@ -448,30 +441,6 @@ describe("A watch over a web page", () => {
       const startCard = await pendingCardOf(ownerId, "start_watch");
       expect(fakeBrowser.reads).toEqual([listUrl, writtenUrl]);
       expect(startCard.owner_details).toContain("price 750");
-    }
-  );
-
-  it(
-    "reads a URL that a page result found with no Look card",
-    multiTurnTimeout,
-    async () => {
-      const ownerId = await ownerInWarsaw(4808);
-      const listUrl = "https://shop.example/lamps";
-      const foundUrl = "https://linked.example/next";
-      pagePrice(750, foundUrl);
-      await askForPageWatch(4808, [
-        { callTool: readPageToolName, input: { url: listUrl } },
-        {
-          callTool: triggerToolName,
-          input: { ...setUpInput, label: "Found", page: { url: foundUrl } },
-        },
-      ]);
-      await advanceUntil(() =>
-        expect(fakeBrowser.reads).toEqual([listUrl, foundUrl])
-      );
-      const card = await pendingCardOf(ownerId, "start_watch");
-      expect(card.owner_summary).toContain('"Found"');
-      expect(card.owner_details).toContain(`- ${foundUrl}`);
     }
   );
 

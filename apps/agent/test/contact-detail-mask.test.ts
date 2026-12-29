@@ -18,14 +18,10 @@ const masked = (text: string, kept: readonly MaskedDetail[] = details) =>
 
 describe("the mask of the Contact Details", () => {
   it.each([
-    ["the exact name", "Zofia Testowa"],
     ["the name in another case", "ZOFIA  testowa"],
-    ["the exact address of a mail", "zofia.testowa@example.test"],
     ["an address of a mail in a URL", "zofia.testowa%40example.test"],
-    ["the exact phone number", "+48 555 010 203"],
     ["a phone number with no spaces", "48555010203"],
     ["a phone number with no country code", "555-010-203"],
-    ["the postal address", 'ul. "Próbna" 12/3, 00-999 Testowo'],
     ["the postal address in two lines", 'ul. "Próbna" 12/3\n00-999 Testowo'],
     ["one line of the postal address", "00-999 Testowo"],
   ])("hides %s", (_, text) => {

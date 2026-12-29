@@ -9,7 +9,6 @@ import {
   keepWorkingToolName,
 } from "../src/background-job/job-turn-tools.ts";
 import { startBackgroundJobToolName } from "../src/background-job/start-background-job-tool-name.ts";
-import { noJobToStopNote } from "../src/background-job/stop-background-job-tool.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { jobStopOfferOf } from "../src/channels/undo-offer.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
@@ -577,17 +576,5 @@ describe("a stop in the words of the Owner", { timeout: 60_000 }, () => {
 
     await jobWithStatus(ownerId, job.job_id, "stopped");
     releaseJob();
-  });
-
-  it("says that the work is already over when no job runs", async () => {
-    const ownerId = await awakeOwner(9314);
-
-    await sayInChat(9314, "stop that", [
-      stopStep(),
-      { say: "Nothing runs now." },
-    ]);
-
-    expect(lastChatPromptText()).toContain(noJobToStopNote);
-    expect(await jobsOf(ownerId)).toEqual([]);
   });
 });

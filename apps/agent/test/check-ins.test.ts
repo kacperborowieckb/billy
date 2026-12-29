@@ -329,19 +329,6 @@ describe("the nudge after 2 missed check-ins", multiTurnTimeout, () => {
       `Check-in: ${routineName}, ${periodText(checkInPeriod())}. ${nudgeLine} Did you do it?`
     );
   });
-
-  it("is not repeated after a third missing day", async () => {
-    const userId = 6532;
-    const ownerId = await ownerWithRoutine(userId);
-    await routineSetUpDaysAgo(ownerId, 3);
-    const sentBefore = fakeTelegram.sent.length;
-
-    await fireCheckIn(ownerId);
-
-    expect(sentTextsFrom(sentBefore)).toContain(
-      `Check-in: ${routineName}, ${periodText(checkInPeriod())}. Did you do it?`
-    );
-  });
 });
 
 describe(

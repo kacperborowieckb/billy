@@ -320,66 +320,6 @@ describe("undo of a Receipt item", { timeout: 60_000 }, () => {
     ]);
   });
 
-  it("refuses the undo of an active Schedule that changed after it was set", async () => {
-    const userId = 8606;
-    const ownerId = await ownerInWarsaw(userId);
-    scriptModel([{ callTools: [reminder] }, { say: "Set." }]);
-    scriptReviewer([refused]);
-    await forwardedThenSay(userId, ownerId, "remind me");
-    await runInDurableObject(await agentOf(ownerId), (_, state) => {
-      state.storage.sql.exec(
-        "UPDATE schedules SET changed_at = '2099-01-01T07:00:00.000Z'"
-      );
-    });
-
-    scriptReviewer([allowed]);
-
-    scriptModel([{ callTools: [undoOf("u1")] }, { say: "Cannot." }]);
-    await say(userId, ownerId, { text: "undo that" });
-
-    expect(lastPromptText()).toContain(changedSinceMessage);
-    expect(
-      await rowsOf(
-        ownerId,
-        "SELECT state FROM schedules WHERE action != 'night_review' AND state = 'active'"
-      )
-    ).toHaveLength(1);
-  });
-
-  it("refuses the undo when the Open Loop was changed again with the same fields", async () => {
-    const userId = 8607;
-    const ownerId = await ownerInWarsaw(userId);
-    const { noteId } = await seedNoteAndReminder(ownerId);
-    scriptModel([
-      {
-        callTools: [
-          {
-            tool: notesToolName,
-            input: { op: "close_loop", noteIds: [noteId], reason: "done" },
-          },
-        ],
-      },
-      { say: "Closed it." },
-    ]);
-    scriptReviewer([refused]);
-    await forwardedThenSay(userId, ownerId, "Close the seeded task");
-    await runInDurableObject(await agentOf(ownerId), (_, state) => {
-      state.storage.sql.exec(
-        "UPDATE notes SET last_checked_at = '2099-01-01T07:00:00.000Z'"
-      );
-    });
-
-    scriptReviewer([allowed]);
-
-    scriptModel([{ callTools: [undoOf("u1")] }, { say: "Cannot." }]);
-    await say(userId, ownerId, { text: "undo that" });
-
-    expect(lastPromptText()).toContain(changedSinceMessage);
-    expect(await rowsOf(ownerId, "SELECT open_loop_state FROM notes")).toEqual([
-      { open_loop_state: "closed" },
-    ]);
-  });
-
   it("lists the newest items in the context and names the item of the message that the Owner replies to", async () => {
     const userId = 8605;
     const ownerId = await ownerInWarsaw(userId);

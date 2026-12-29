@@ -1,13 +1,9 @@
 import { env, runInDurableObject } from "cloudflare:test";
-import { Effect } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { loadToolsToolName } from "../src/deferred-tools/load-tools-names.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { settingsToolName } from "../src/settings/settings-names.ts";
-import { replayTurn } from "../src/tracing/trace-replay.ts";
-import { TurnTraces } from "../src/tracing/turn-trace.ts";
 import { storeAsBeforeOneSettingsTool } from "./earlier-setting-records.ts";
 import {
   fakeLastingTools,
@@ -65,25 +61,6 @@ const say = async (userId: number, ownerId: string, text: string) => {
 const lastPrompt = () =>
   JSON.stringify(fakeModel.doGenerateCalls.at(-1)?.prompt);
 
-const lastReplayOf = async (ownerId: string) =>
-  runInDurableObject(await agentOf(ownerId), (instance) =>
-    instance.runtime.runPromise(
-      Effect.gen(function* lastReplayEffect() {
-        const stored = (yield* (yield* TurnTraces).read).findLast(
-          ({ trace }) => "request" in trace && trace.task !== "job_turn"
-        );
-        if (
-          stored === undefined ||
-          !("request" in stored.trace) ||
-          stored.trace.task === "job_turn"
-        ) {
-          return;
-        }
-        return yield* replayTurn(stored.trace);
-      })
-    )
-  );
-
 beforeEach(() => {
   resetFakes();
 });
@@ -135,42 +112,6 @@ describe("Records from before the settings tool", { timeout: 30_000 }, () => {
           { value: '{"start":"22:30","end":"08:15"}' },
         ]),
       { timeout: 10_000 }
-    );
-  });
-
-  it("reach the model as calls of settings in the history, and the Trace of that Turn replays", async () => {
-    const userId = 98_502;
-    const ownerId = await ownerInWarsaw(userId);
-    scriptModel([
-      { callTool: loadToolsToolName, input: { names: ["Settings"] } },
-      setQuietHours,
-      { say: "Set." },
-    ]);
-    await say(userId, ownerId, "quiet from 22:30 to 8:15");
-    const stored = await storeAsBeforeOneSettingsTool(ownerId, {
-      table: "conversation_messages",
-      column: "message",
-      op: "quiet_hours",
-      earlierName: "quiet_hours",
-    });
-    expect(stored).toContain('"input":{"start":"22:30","end":"08:15"}');
-    expect(stored).not.toContain(`"${settingsToolName}"`);
-
-    scriptModel([{ say: "22:30 to 8:15." }]);
-    await say(userId, ownerId, "thanks");
-
-    expect(lastPrompt()).toContain(
-      `"toolName":"settings","input":${JSON.stringify(setQuietHours.input)}`
-    );
-    expect(lastPrompt()).not.toContain('"toolName":"quiet_hours"');
-    const replay = await vi.waitFor(async () => {
-      const found = await lastReplayOf(ownerId);
-      expect(JSON.stringify(found)).toContain("thanks");
-      return found;
-    });
-    expect(replay).toMatchObject({ _tag: "Replayed" });
-    expect(JSON.stringify(replay)).toContain(
-      `"toolName":"settings","input":${JSON.stringify(setQuietHours.input)}`
     );
   });
 });

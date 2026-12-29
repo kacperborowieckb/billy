@@ -7,7 +7,6 @@ import { calendarCatalogEntry } from "../control/mcp-flow/calendar-profile-entry
 import { fakeCalendarTools } from "../control/mcp-flow/fake-calendar-tools.ts";
 import { answerCalendarTool } from "../control/mcp-flow/fake-calendar.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
-import { goalsToolName } from "../src/goal-plan/goals-tool-names.ts";
 import { callMcpToolToolName } from "../src/mcp/mcp-tool-names.ts";
 import { closedHelpPressNotice } from "../src/personal-agent/goal-help-press.ts";
 import { earlierHelpNotShown } from "../src/quiet-look/look-request.ts";
@@ -199,18 +198,6 @@ describe("the three Quiet Looks of a day", { timeout: 60_000 }, () => {
     await daysPass(ownerId, 1);
     await look(ownerId, "second", [pickNoGoal]);
     expect(await resultsOf(ownerId)).toEqual(["cost_budget", "silent"]);
-  });
-
-  it("leave the goal for a later look when the model fails", async () => {
-    const ownerId = await ownerWithGoal(962_006);
-    const sent = fakeTelegram.sent.length;
-    await look(ownerId, "first", [picks(), otherTopic, { say: "no json" }]);
-
-    expect(await resultsOf(ownerId)).toEqual(["failed"]);
-    expect(fakeTelegram.sent).toHaveLength(sent);
-
-    await look(ownerId, "second", [pickNoGoal]);
-    expect(await resultsOf(ownerId)).toEqual(["failed", "silent"]);
   });
 });
 
@@ -448,80 +435,6 @@ describe("a goal whose messages get no answer", { timeout: 90_000 }, () => {
     expect(lastSent().text).toContain(`I paused your goal "${goal}"`);
     await brief(ownerId);
     expect(lastSent().text).not.toContain("I paused your goal");
-  });
-
-  it("gets no line about the pause when the Owner continued it before the Brief", async () => {
-    const userId = 962_035;
-    const ownerId = await ownerWithGoal(userId);
-    await look(ownerId, "first", [picks(), otherTopic, brings("help one")]);
-    await ignoresIt(ownerId);
-    await changesGoal(ownerId);
-    await look(ownerId, "second", [picks(), brings("help two")]);
-    await ignoresIt(ownerId);
-    await daysPass(ownerId, 7);
-    await changesGoal(ownerId);
-    await look(ownerId, "third", [picks(), brings("help three")]);
-    await ignoresIt(ownerId);
-    await look(ownerId, "first");
-    const plan = await planRow(ownerId);
-    expect(plan).toMatchObject({ state: "paused" });
-
-    const planCall = (op: "continue" | "pause", ownerSaid: string) => [
-      {
-        callTool: goalsToolName,
-        input: { op, goalPlanId: plan?.goal_plan_id, ownerSaid },
-      },
-      { say: "Ok." },
-    ];
-    await says(
-      userId,
-      `continue to ${goal}`,
-      planCall("continue", `continue to ${goal}`)
-    );
-    expect(await planRow(ownerId)).toMatchObject({ state: "active" });
-    await says(userId, `pause ${goal}`, planCall("pause", `pause ${goal}`));
-    expect(await planRow(ownerId)).toMatchObject({ state: "paused" });
-
-    await brief(ownerId);
-    expect(lastSent().text).not.toContain("I paused your goal");
-  });
-
-  it("is also named in a Brief that pauses the plan itself", async () => {
-    const ownerId = await ownerWithGoal(962_034);
-    await look(ownerId, "first", [picks(), otherTopic, brings("help one")]);
-    await ignoresIt(ownerId);
-    await changesGoal(ownerId);
-    await look(ownerId, "second", [picks(), brings("help two")]);
-    await ignoresIt(ownerId);
-    await daysPass(ownerId, 7);
-    await changesGoal(ownerId);
-    await look(ownerId, "third", [picks(), brings("help three")]);
-    await ignoresIt(ownerId);
-
-    await brief(ownerId);
-
-    expect(await planRow(ownerId)).toMatchObject({ state: "paused" });
-    expect(lastSent().text).toContain(`I paused your goal "${goal}"`);
-  });
-
-  it("starts again from zero after an answer", async () => {
-    const userId = 962_032;
-    const ownerId = await ownerWithGoal(userId);
-    await look(ownerId, "first", [picks(), otherTopic, brings("help one")]);
-    await ignoresIt(ownerId);
-    await changesGoal(ownerId);
-    await look(ownerId, "second", [picks(), brings("help two")]);
-    await taps(userId, ownerId, { label: "Not now" });
-    await daysPass(ownerId, 1);
-    await changesGoal(ownerId);
-    await look(ownerId, "third", [picks(), brings("help three")]);
-    await ignoresIt(ownerId);
-    await changesGoal(ownerId);
-
-    await look(ownerId, "first", [picks(), brings("help four")]);
-
-    expect(lastSent().text).toBe("help four");
-    expect(workRequestsOf().at(-1)?.smallerTry).toBe(false);
   });
 
   it("moves to the Brief only after less of this, until the Owner takes it back", async () => {

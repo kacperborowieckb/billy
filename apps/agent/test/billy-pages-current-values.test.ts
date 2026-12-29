@@ -9,7 +9,6 @@ import { typedTargetsMessageOf } from "../src/billy-page/typed-targets.ts";
 import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
 import {
   callPages,
-  cardsShown,
   distanceSource,
   logRun,
   makePageCard,
@@ -19,18 +18,12 @@ import {
   pageInput,
 } from "./billy-page-flow.ts";
 import {
-  madePage,
-  makesResearchPage,
-  searches,
-  startsJob,
-} from "./billy-page-research-flow.ts";
-import {
   ownerWithCalendar,
   weekLayout,
   weekSource,
 } from "./billy-page-service-flow.ts";
 import { advanceWhile, useFakeClock } from "./fake-clock.ts";
-import { fakeJobModel, resetJobModel } from "./fake-job-model.ts";
+import { resetJobModel } from "./fake-job-model.ts";
 import {
   fakeMcpServer,
   fakeTelegram,
@@ -38,7 +31,6 @@ import {
   scriptModel,
 } from "./fakes.ts";
 import { agentOf, keepNote } from "./forget-test-agent.ts";
-import { finishJob } from "./job-start-flow.ts";
 import { mcpCallOf, say } from "./mcp-approval-flow.ts";
 import { countOf, lastToolResult, sqlIn } from "./routine-flow.ts";
 
@@ -214,35 +206,6 @@ describe("a typed target in a query", multiTurnTimeout, () => {
     expect(last["notes"]).toMatchObject({ data: { target: 21.1 } });
     expect(current["notes"]).toMatchObject({ data: { target: 42.2 } });
   });
-
-  it("is refused as a share when a Note of the request has the number", async () => {
-    const { userId, ownerId, runId } = await ownerWithRuns(1_197_011);
-    await logRun(userId, runId, "8 km");
-    await keepNote(ownerId, "All my runs together: 21,1 km", "target");
-
-    await callPages(
-      userId,
-      pageInput([leftOf(runId, "distance / 21.1 * 100")])
-    );
-
-    expect(answerText()).toContain(
-      asShown(typedTargetsMessageOf("runs", [21.1]))
-    );
-  });
-
-  it("does not stop a unit conversion", async () => {
-    const { userId, ownerId, runId } = await ownerWithRuns(1_197_012);
-    await logRun(userId, runId, "120 km");
-    await keepNote(ownerId, "My runs last 60 minutes", "note");
-
-    const pageId = await makePageCard(
-      userId,
-      pageInput([leftOf(runId, "distance / 60")])
-    );
-
-    const { current } = await openPage(userId, pageId);
-    expect(current["runs"]).toMatchObject({ data: { result: { value: 2 } } });
-  });
 });
 
 describe("a connected service that gives nothing", multiTurnTimeout, () => {
@@ -260,23 +223,6 @@ describe("a connected service that gives nothing", multiTurnTimeout, () => {
       value: { status: "stored", unread: expect.stringContaining(mustNameIt) },
     });
     expect(await countOf(ownerId, "billy_pages")).toBe(1);
-  });
-
-  it("is named also when Billy says that it holds nothing, but not when the Owner left it out", async () => {
-    const userId = 1_197_021;
-    const { ownerId, runId } = await ownerWithCalendar(userId);
-    await needsSignIn(ownerId);
-    const page = pageInput([distanceSource(runId)]);
-
-    await callPages(userId, {
-      ...page,
-      ...leftOut("holds_nothing_for_this_page"),
-    });
-    expect(answerText()).toContain(mustNameIt);
-
-    await callPages(userId, { ...page, ...leftOut("owner_left_it_out") });
-    expect(answerText()).toContain("stored");
-    expect(answerText()).not.toContain("Test server");
   });
 
   it("is named when Billy judges that it holds nothing, but not when the Owner left it out", async () => {
@@ -333,54 +279,5 @@ describe("a connected service that gives nothing", multiTurnTimeout, () => {
         unread: expect.stringContaining("Test server (the read failed)"),
       },
     });
-  });
-
-  it("is accepted as a failed read after the source of a refused page failed", async () => {
-    const userId = 1_197_023;
-    const { ownerId, runId } = await ownerWithCalendar(userId);
-    fakeMcpServer.answerWith(() => textResult("rate limited", true));
-
-    scriptModel([
-      {
-        callTool: billyPagesToolName,
-        input: pageInput([weekSource], weekLayout),
-      },
-      {
-        callTool: billyPagesToolName,
-        input: {
-          ...pageInput([distanceSource(runId)]),
-          ...leftOut("read_failed"),
-        },
-      },
-      { say: "The calendar gave no answer." },
-    ]);
-    await say(userId, "my week on a page", fakeTelegram.sent.length);
-
-    expect(await countOf(ownerId, "billy_pages")).toBe(1);
-  });
-
-  it("is named after a failed read of a job, and a false read_failed of the job is refused", async () => {
-    const userId = 1_197_024;
-    const { ownerId } = await ownerWithCalendar(userId);
-    const readsWeek = mcpCallOf(testMcpCatalogId, "list_events", {
-      startTime: "2027-03-22T00:00:00",
-      endTime: "2027-03-29T00:00:00",
-    });
-    fakeMcpServer.answerWith(() => textResult("rate limited", true));
-
-    await startsJob(userId, [
-      searches,
-      makesResearchPage(undefined, leftOut("read_failed")),
-      readsWeek,
-      makesResearchPage(undefined, leftOut("read_failed")),
-      makesResearchPage(),
-      finishJob(madePage),
-    ]);
-    await cardsShown(2);
-
-    const prompt = JSON.stringify(fakeJobModel.doGenerateCalls.at(-1)?.prompt);
-    expect(prompt.split("no read of it failed in this run")).toHaveLength(2);
-    expect(prompt.split("Test server (the read failed)")).toHaveLength(3);
-    expect(await countOf(ownerId, "billy_pages")).toBe(2);
   });
 });

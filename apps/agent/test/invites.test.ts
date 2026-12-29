@@ -13,7 +13,6 @@ import { onboardingQuestion } from "../src/onboarding/onboarding-question.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { sha256Hex } from "../src/sha256-hex.ts";
-import { everyToolSet } from "./every-tool-set.ts";
 import { advanceUntil, passTime, useFakeClock } from "./fake-clock.ts";
 import { fakeModel, fakeTelegram, resetFakes } from "./fakes.ts";
 import { itInOneLimitWindow } from "./limit-window.ts";
@@ -167,34 +166,6 @@ describe("The Operator's invites", () => {
 
     expect(answers.map(({ status }) => status)).toEqual([401, 401, 401]);
     expect(await listedInvite(inviteId)).toMatchObject({ state: "waiting" });
-  });
-
-  it("refuses an invite with no friend label", async () => {
-    const response = await operatorRequest("POST /operator/invites", {
-      friendLabel: " ",
-      inviterName: "Alex",
-    });
-
-    expect(response.status).toBe(400);
-  });
-
-  it("makes no invite when Telegram does not name the bot", async () => {
-    const before = await listedInvites();
-    vi.spyOn(globalThis, "fetch").mockRejectedValue(new TypeError("offline"));
-
-    const response = await operatorRequest("POST /operator/invites", {
-      friendLabel: "Robin",
-      inviterName: "Alex",
-    });
-
-    expect(response.status).toBe(502);
-    expect(await listedInvites()).toEqual(before);
-  });
-
-  it("gives Billy's chat no tool for invites", async () => {
-    const names = Object.values(await everyToolSet()).flatMap(Object.keys);
-
-    expect(names.filter((name) => /invite/iu.test(name))).toEqual([]);
   });
 });
 

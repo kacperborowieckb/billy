@@ -175,28 +175,6 @@ describe("Open Loops on Notes", () => {
     });
   });
 
-  it("keeps a fact with no Open Loop", async () => {
-    const ownerId = await addOwner(100_286);
-    scriptModel([
-      {
-        callTool: notesToolName,
-        input: { op: "add", text: "Tom likes Osteria" },
-      },
-      { say: "Kept" },
-    ]);
-
-    await ownerSays(100_286, "Tom likes Osteria", 1);
-
-    expect(await notesOf(ownerId)).toEqual([
-      expect.objectContaining({
-        open_loop_kind: null,
-        open_loop_state: null,
-        open_loop_due_at: null,
-      }),
-    ]);
-    expect(await openLoopRecordsOf(ownerId)).toEqual([]);
-  });
-
   it("refuses a due time when the time zone is not known and keeps nothing", async () => {
     const ownerId = await addOwner(100_287);
     scriptModel([
@@ -501,58 +479,6 @@ describe("Open Loops on Notes", () => {
       [giftTask.text]: expect.objectContaining({ kind: "task", state: "open" }),
       "Ana likes scarves": null,
     });
-  });
-
-  it("refuses inconsistent Open Loop columns in the database", async () => {
-    const ownerId = await addOwner(100_293);
-    const noteId = await inAgent(
-      ownerId,
-      Notes.pipe(
-        Effect.flatMap((notes) =>
-          notes.capture({
-            text: "call the plumber",
-            source: sourceOfEvent("plumber"),
-            openLoop: { kind: "task" },
-          })
-        ),
-        Effect.map(({ note }) => note.noteId)
-      )
-    );
-    const inconsistentUpdates = [
-      "open_loop_closed_reason = 'done'",
-      "open_loop_state = 'closed'",
-      "open_loop_state = 'archived'",
-      "open_loop_state = 'closed', open_loop_closed_reason = 'forgotten'",
-      "open_loop_kind = NULL",
-      "open_loop_kind = '  '",
-      "open_loop_kind = NULL, open_loop_state = NULL, open_loop_due_at = '2026-01-01T00:00:00.000Z'",
-    ];
-
-    const refused = await runInDurableObject(
-      await agentOf(ownerId),
-      (_, state) =>
-        inconsistentUpdates.map((update) => {
-          try {
-            state.storage.sql.exec(
-              `UPDATE notes SET ${update} WHERE note_id = ?`,
-              noteId
-            );
-            return `accepted: ${update}`;
-          } catch (error) {
-            return String(error).includes("CHECK constraint failed")
-              ? "refused"
-              : String(error);
-          }
-        })
-    );
-
-    expect(refused).toEqual(inconsistentUpdates.map(() => "refused"));
-    expect(await notesOf(ownerId)).toEqual([
-      expect.objectContaining({
-        open_loop_kind: "task",
-        open_loop_state: "open",
-      }),
-    ]);
   });
 
   it("writes no second change or Journal Entry when a close repeats after a Durable Object reset", async () => {

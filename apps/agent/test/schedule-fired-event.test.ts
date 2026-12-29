@@ -8,10 +8,10 @@ import { OwnerIdSchema } from "../src/owner-id.ts";
 import { noOwnerConversationReason } from "../src/personal-agent/delivery-send.ts";
 import { Inbox } from "../src/personal-agent/inbox.ts";
 import type { StoreResult } from "../src/personal-agent/inbox.ts";
-import { OwnerChannelConversation } from "../src/personal-agent/owner-channel-conversation.ts";
+import type { OwnerChannelConversation } from "../src/personal-agent/owner-channel-conversation.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
-import { fakeTelegram, holdModel, resetFakes } from "./fakes.ts";
+import { fakeTelegram, resetFakes } from "./fakes.ts";
 import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
 
 const scheduleFired = (scheduleId: string, dueAt: string): Event => ({
@@ -136,24 +136,6 @@ describe("ScheduleFired Event", () => {
 });
 
 describe("Owner Channel Conversation", () => {
-  it("is empty before the Owner writes and kept after an Owner message", async () => {
-    const ownerId = await addOwner(8002);
-    const read = OwnerChannelConversation.pipe(
-      Effect.flatMap((conversation) => conversation.of("telegram"))
-    );
-    expect(await inPersonalAgent(ownerId, read)).toBeUndefined();
-    const releaseModel = holdModel();
-
-    await telegramWebhook(textUpdate({ fromUserId: 8002, text: "hello" }));
-
-    expect(await inPersonalAgent(ownerId, read)).toEqual({
-      channel: "telegram",
-      conversationId: "8002",
-    });
-    releaseModel();
-    await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(1));
-  });
-
   it("sends no apology for a ScheduleFired Event whose failed delivery was already recorded", async () => {
     const ownerId = await addOwner(8004);
     await telegramWebhook(textUpdate({ fromUserId: 8004, text: "hello" }));

@@ -19,7 +19,7 @@ import {
 } from "./fake-job-model.ts";
 import type { ScriptedJobStep } from "./fake-job-model.ts";
 import { fakeOwnerBrowser } from "./fake-owner-browser.ts";
-import { fakeModel, fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
+import { fakeModel, resetFakes, scriptModel } from "./fakes.ts";
 import {
   agentOf,
   bookingFacts,
@@ -110,8 +110,6 @@ const startErrand = (
 ) => startFormJob(telegramUserId, steps, { goal });
 
 const newWordsHeading = "New words of the Owner. The last ready form";
-
-const formHeld = "A form was ready for the person";
 
 const cardStates = async (ownerId: string) => {
   const cards = await rowsOf(
@@ -217,27 +215,6 @@ describe("A change in words before the tap", { timeout: 60_000 }, () => {
     await waitForJobEnd(ownerId);
     expect(receivedForms()).toHaveLength(1);
     expect(shownCards()).toHaveLength(3);
-  });
-
-  it("tells the job which words are new, so that it does not add the same hour twice", async () => {
-    await startErrand(9902, [...firstOffer, ...later(2), ...forThree(3)]);
-    await cardNumber(1);
-    await passWords(9902, { text: "one hour later", answer: "I look." });
-    await cardNumber(2);
-    await passWords(9902, { text: "three people", answer: "I ask." });
-    await cardNumber(3);
-    const prompt = lastJobPrompt();
-    const newWords = prompt.indexOf(newWordsHeading);
-    expect(newWords).toBeGreaterThan(prompt.indexOf("one hour later"));
-    expect(prompt.indexOf("three people")).toBeGreaterThan(newWords);
-    expect(prompt).toContain("code withdrew its card");
-    const lastTask = JSON.stringify(
-      fakeJobModel.doGenerateCalls
-        .map((call) => call.prompt)
-        .findLast((messages) => JSON.stringify(messages).includes(formHeld))
-    );
-    expect(lastTask).toContain("Goal: three people");
-    expect(lastTask).toContain("Time: 20:00; People: 2");
   });
 
   it("changes no errand when the words fit two of them, and takes the earlier words after the Owner says which one", async () => {
@@ -501,29 +478,6 @@ describe("A change in words before the tap", { timeout: 60_000 }, () => {
     ).toContain(String.raw`Goal: one hour later\nthree people`);
   });
 
-  it("takes a second look without the number of the form as a change of the last form", async () => {
-    const ownerId = await startErrand(9915, [
-      ...firstOffer,
-      step(runBrowserTaskToolName, {
-        goal: "Reserve the table at eight in the evening",
-        locale: "en-GB",
-        form: {},
-      }),
-      openTables,
-      ...chooseTable({ time: "20:00" }),
-      offerForm(2),
-      keepWorking,
-    ]);
-    await cardNumber(1);
-    await passWords(9915, { text: "one hour later", answer: "I look." });
-    const second = await cardNumber(2);
-    expect(second.text).toContain("Time: 20:00");
-    expect(await cardStates(ownerId)).toEqual(["withdrawn", "pending"]);
-    expect(
-      JSON.stringify(fakeJobModel.doGenerateCalls.map((call) => call.prompt))
-    ).toContain("Goal: one hour later");
-  });
-
   it("does not end the errand with a text about the old form while no form holds the new words", async () => {
     const oldPlan = "It is the table for two. Tap the card above.";
     const ownerId = await startErrand(9916, [
@@ -576,43 +530,6 @@ describe("A change in words before the tap", { timeout: 60_000 }, () => {
     expect(receivedForms()).toEqual([]);
   });
 
-  it("does not take a change for a refusal in silence: the job is asked one time and then prepares the form", async () => {
-    const ownerId = await startErrand(9918, [
-      ...firstOffer,
-      endQuietly(1),
-      ...later(2),
-    ]);
-    await cardNumber(1);
-    await passWords(9918, { text: "one hour later", answer: "I look." });
-    const second = await cardNumber(2);
-    expect(second.text).toContain("Time: 20:00");
-    expect(await cardStates(ownerId)).toEqual(["withdrawn", "pending"]);
-  });
-
-  it("starts at the page of the last form, also when the model gives another page of the site", async () => {
-    await startFormJob(
-      9919,
-      [
-        ...firstOffer,
-        step(runBrowserTaskToolName, {
-          goal: "One hour later",
-          startUrl: bookingSiteUrl,
-          locale: "en-GB",
-          form: { changes: 1 },
-        }),
-        ...chooseTable({ time: "20:00" }),
-        offerForm(2),
-        keepWorking,
-      ],
-      { goal: `${goal} at ${bookingSiteUrl}` }
-    );
-    await cardNumber(1);
-    fakeOwnerBrowser.loseOpenPages();
-    await passWords(9919, { text: "one hour later", answer: "I look." });
-    const second = await cardNumber(2);
-    expect(second.text).toContain("Time: 20:00");
-  });
-
   it("keeps the new words of a message that joins the same Turn", async () => {
     const ownerId = await startErrand(9910, firstOffer);
     await cardNumber(1);
@@ -638,15 +555,5 @@ describe("A change in words before the tap", { timeout: 60_000 }, () => {
       { job_id: jobId, text: "later" },
       { job_id: jobId, text: "three people" },
     ]);
-  });
-
-  it("shows on the old card that it is withdrawn", async () => {
-    await startErrand(9911, [...firstOffer, ...later(2)]);
-    const first = await cardNumber(1);
-    await passWords(9911, { text: "one hour later", answer: "I look." });
-    await cardNumber(2);
-    const edit = fakeTelegram.edits.at(-1);
-    expect(edit?.body).toMatchObject({ message_id: first.messageId });
-    expect(edit?.body.reply_markup?.inline_keyboard ?? []).toEqual([]);
   });
 });

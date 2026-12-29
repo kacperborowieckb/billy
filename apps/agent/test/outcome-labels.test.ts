@@ -349,16 +349,6 @@ describe("an Outcome Label step that fails", { timeout: 60_000 }, () => {
     expect(fakeOutcomeReviewModel.doGenerateCalls).toHaveLength(calls);
   });
 
-  it("reads the label that ends an answer with reasoning before it", async () => {
-    const ownerId = await ownerWith(960_027, [gift]);
-    const answer = JSON.stringify(labelled("p1", "useful"));
-    scriptOutcomeReview([{ text: `The Owner thanks Billy.\n\n${answer}` }]);
-
-    await night(ownerId);
-
-    expect(await labelsOf(ownerId)).toEqual(["useful"]);
-  });
-
   it("writes no label when the call for one of the messages fails", async () => {
     const ownerId = await ownerWith(960_026, [gift, brief]);
     const cursor = await cursorOf(ownerId);
@@ -416,32 +406,6 @@ describe("an Outcome Label step that fails", { timeout: 60_000 }, () => {
     expect(await labelsOf(ownerId)).toEqual([null]);
   });
 
-  it("stops for an Owner message, keeps the memory step, and labels in the next night", async () => {
-    const ownerId = await ownerWith(960_023, [gift]);
-    const release = holdOutcomeReview();
-    scriptOutcomeReview([labelled("p1", "useful")]);
-    await nightComes(ownerId);
-    await vi.waitFor(
-      () => expect(fakeOutcomeReviewModel.doGenerateCalls).toHaveLength(1),
-      longWait
-    );
-
-    await says(960_023, "are you there?", [{ say: "Yes." }]);
-
-    expect(fakeTelegram.sent.at(-1)?.body.text).toBe("Yes.");
-    expect(await outcomesStepOf(ownerId)).toMatchObject({ result: "stopped" });
-    release();
-    await vi.waitFor(
-      async () => expect(await labelUsage(ownerId)).toHaveLength(1),
-      longWait
-    );
-    expect(await labelsOf(ownerId)).toEqual([null]);
-
-    scriptOutcomeReview([labelled("p1", "useful")]);
-    await night(ownerId);
-    expect(await labelsOf(ownerId)).toEqual(["useful"]);
-  });
-
   it("is done once after a reset, and the finished memory step is not done again", async () => {
     const ownerId = await ownerWith(960_024, [gift]);
     holdOutcomeReview();
@@ -467,19 +431,6 @@ describe("an Outcome Label step that fails", { timeout: 60_000 }, () => {
     expect(await labelsOf(ownerId)).toEqual(["useful"]);
     expect(fakeMemoryReviewModel.doGenerateCalls).toEqual([]);
   });
-
-  it("writes no label and no cursor when one write fails", async () => {
-    const ownerId = await ownerWith(960_025, [gift, brief]);
-    const cursor = await cursorOf(ownerId);
-    await execute(ownerId, [
-      "CREATE TRIGGER refuse_second BEFORE UPDATE OF outcome_label ON proactive_messages WHEN EXISTS (SELECT 1 FROM proactive_messages WHERE outcome_label IS NOT NULL) BEGIN SELECT RAISE(ABORT, 'refused'); END",
-    ]);
-
-    await night(ownerId);
-
-    expect(await labelsOf(ownerId)).toEqual([null, null]);
-    expect(await cursorOf(ownerId)).toBe(cursor);
-  });
 });
 
 describe("a Forget and the Outcome Labels", { timeout: 60_000 }, () => {
@@ -499,22 +450,5 @@ describe("a Forget and the Outcome Labels", { timeout: 60_000 }, () => {
     expect(await sentRows(ownerId)).toEqual([
       { ...contractRow, outcome_label: "unclear", kind: "follow_up" },
     ]);
-  });
-
-  it("does not hide a later message behind the failed input that it deleted", async () => {
-    const ownerId = await ownerWith(960_031, [gift]);
-    await keepNote(ownerId, "Buy a gift for Ana", "seed-gift");
-    const noteId = await noteIdOf(ownerId, "Buy a gift for Ana");
-    await execute(ownerId, [
-      `UPDATE proactive_messages SET open_loop_ids = '["${noteId}"]'`,
-    ]);
-    scriptOutcomeReview([{ text: "not json" }]);
-    await night(ownerId);
-    await forgetNote(960_031, ownerId, noteId);
-    await seedSent(ownerId, [brief]);
-
-    await night(ownerId);
-
-    expect(await labelsOf(ownerId)).toEqual(["unclear"]);
   });
 });

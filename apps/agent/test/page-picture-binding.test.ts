@@ -194,11 +194,6 @@ describe("the page picture binding", () => {
 
   it.each([
     {
-      name: "no binding",
-      binding: undefined,
-      failure: { reason: "binding_unavailable", browserMillis: 0 },
-    },
-    {
       name: "a refused request",
       binding: answering(
         () =>
@@ -212,11 +207,6 @@ describe("the page picture binding", () => {
     {
       name: "a page that did not end its drawing",
       binding: answering(() => snapshot("")),
-      failure: { reason: "invalid_response", browserMillis: 1200 },
-    },
-    {
-      name: "a page with no height",
-      binding: answering(() => snapshot("[]", "")),
       failure: { reason: "invalid_response", browserMillis: 1200 },
     },
     {

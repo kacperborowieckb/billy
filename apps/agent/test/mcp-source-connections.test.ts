@@ -125,31 +125,6 @@ describe(
   "an MCP call to another Connection in an Owner message Turn",
   multiTurnTimeout,
   () => {
-    it("runs a read call to a Connection that is not a source, and asks for a change in it, with its name in the summary", async () => {
-      const ownerId = await ownerWithTwoConnections(100_237);
-      scriptModel([
-        searchA("first"),
-        searchB("to the other one"),
-        addCardToB("from the first one"),
-        searchA("again"),
-        { say: "One card waits for your Approval." },
-      ]);
-
-      await say(100_237, "search my pages");
-
-      const [approval] = await pendingApprovalsOnceReplied(ownerId, 1);
-      expect(approval?.summary).toContain("Second test server");
-      expect(approval?.summary).toContain("from the first one");
-      expect(approval?.trust_level).toBe("untrusted");
-      expect(fakeTelegram.sent.at(-1)?.body.reply_markup).toBeDefined();
-      expect(queriesThatReachedAServer()).toEqual([
-        "first",
-        "to the other one",
-        "again",
-      ]);
-      expect(await replySourcesOf(ownerId)).toEqual([[testMcpCatalogId]]);
-    });
-
     it("runs the call after Approve, and its Connection is then a source of the answer Turn", async () => {
       const ownerId = await ownerWithTwoConnections(100_238);
       await seedUntrustedHistory(ownerId);

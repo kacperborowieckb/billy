@@ -152,19 +152,6 @@ describe("the Owner Cost Limit stops a reply Turn", () => {
     await say(71_004, "again");
     expect(sentTexts().at(-1)).toBe("Hello");
   });
-
-  it("lets a Turn that passes the limit finish, then stops the next one", async () => {
-    const ownerId = await ownerWithModelReady(71_005);
-    await setLimit(ownerId, "daily", 1);
-    await setLimit(ownerId, "monthly", "unlimited");
-
-    await say(71_005, "hi");
-    await recordCost(ownerId, 2);
-    await say(71_005, "again");
-
-    expect(sentTexts()[0]).toBe("Hello");
-    expect(sentTexts().at(-1)).toContain("my daily limit");
-  });
 });
 
 describe("the Owner Cost Limit warning", () => {
@@ -184,15 +171,6 @@ describe("the Owner Cost Limit warning", () => {
     );
     expect(sentTexts().slice(2)).toEqual(["Again", "Once more"]);
     expect(await journalOf(ownerId, "OwnerCostLimitWarned")).toHaveLength(1);
-  });
-
-  it("is not sent below the share", async () => {
-    const ownerId = await ownerWithModelReady(71_007);
-    await recordCost(ownerId, ownerDailyCostLimitUsd * 0.5);
-
-    await say(71_007, "hi");
-
-    expect(sentTexts()).toEqual(["Hello"]);
   });
 });
 

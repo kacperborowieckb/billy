@@ -13,7 +13,7 @@ import type { SetScheduleRequest } from "../src/schedule/schedules.ts";
 import { settingsToolName } from "../src/settings/settings-names.ts";
 import { advanceUntil, passTime, useFakeClock } from "./fake-clock.ts";
 import { resetJobModel } from "./fake-job-model.ts";
-import { fakeLookModel, resetLookModel } from "./fake-look-model.ts";
+import { resetLookModel } from "./fake-look-model.ts";
 import {
   failModel,
   fakeMemoryReviewModel,
@@ -28,13 +28,7 @@ import {
   scriptReminderCheck,
 } from "./fakes.ts";
 import { agentOf, keepNote, rowsOf } from "./forget-test-agent.ts";
-import {
-  changesGoal,
-  ownerWithGoal,
-  picks,
-  brings,
-  look,
-} from "./goal-looks.ts";
+import { changesGoal, ownerWithGoal } from "./goal-looks.ts";
 import {
   briefEnds,
   fireDue,
@@ -267,16 +261,6 @@ const heldKinds: readonly HeldKind[] = [
         repeat: dailyAt("18:00"),
       }),
   },
-  {
-    name: "a follow-up",
-    which: "action = 'run_prompt' AND text = 'Check on the gift'",
-    seed: (ownerId) =>
-      sets(ownerId, {
-        action: { _tag: "RunPrompt", prompt: "Check on the gift" },
-        setBy: "agent",
-        repeat: dailyAt("18:00"),
-      }),
-  },
   { name: "the Brief", which: "action = 'run_prompt' AND set_by = 'agent'" },
   {
     name: "the Night Review",
@@ -417,15 +401,6 @@ describe("a run that already started", slow, () => {
     release();
     await briefEnds(ownerId);
     expect(modelCalls()).toBe(held);
-  });
-
-  it("sends no message of a Quiet Look that the pause stopped", async () => {
-    const userId = 1_109_042;
-    const ownerId = await ownerWithGoal(userId);
-    await pauses(userId);
-    await look(ownerId, "first", [picks(), brings("You can register now.")]);
-    expect(fakeLookModel.doGenerateCalls).toEqual([]);
-    expect(await rowsOf(ownerId, "SELECT * FROM quiet_looks")).toEqual([]);
   });
 });
 

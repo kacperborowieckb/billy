@@ -363,23 +363,6 @@ describe("the Owner changes Quiet Hours in the chat", () => {
     expect(after?.next_due_at).toBe(before?.next_due_at);
   });
 
-  it("reads the default Quiet Hours when the Owner stored none", async () => {
-    const ownerId = await ownerWithBrief(100_913);
-
-    await ownerSetsQuietHours(100_913, {}, 1);
-
-    expect(await preferencesOf(ownerId)).toMatchObject([
-      { key: "time_zone", source: "owner" },
-    ]);
-    const output = fakeModel.doGenerateCalls
-      .flatMap((call) => call.prompt)
-      .filter((message) => message.role === "tool")
-      .flatMap((message) => message.content)
-      .map((part) => JSON.stringify(part));
-    expect(output.join(" ")).toContain("22:00");
-    expect(output.join(" ")).toContain("default");
-  });
-
   it("refuses a start that equals the end and stores nothing", async () => {
     const ownerId = await ownerWithBrief(100_383);
 

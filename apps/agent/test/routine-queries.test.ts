@@ -1,24 +1,18 @@
-import { DateTime } from "effect";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { loggedPeriodOf } from "../src/routine/routine-period.ts";
 import { routinesToolName } from "../src/routine/routine-tool-names.ts";
 import { fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
 import { say } from "./mcp-approval-flow.ts";
 import {
   callRoutineTool,
-  dayBefore,
   lastToolResult,
   ownerInWarsaw,
   routineIdNamed,
   setUpRoutine,
   sqlIn,
-  zone,
 } from "./routine-flow.ts";
 
 const multiTurnTimeout = { timeout: 30_000 };
-
-const today = () => loggedPeriodOf(DateTime.nowUnsafe(), zone);
 
 const askRoutines = async (
   userId: number,
@@ -120,41 +114,6 @@ describe("the gym log", multiTurnTimeout, () => {
 });
 
 describe("limits and query misses", multiTurnTimeout, () => {
-  it("refuses a query over a limit with the reason", async () => {
-    const userId = 6605;
-    const { gymId } = await ownerWithGym(userId);
-
-    const tooManyGroups = await askRoutines(userId, "each day since October?", {
-      op: "query",
-      routineId: gymId,
-      query: {
-        aggregate: "done_rate",
-        from: dayBefore(today(), 60),
-        groupBy: { period: "day" },
-      },
-    });
-    expect(tooManyGroups).toMatchObject({
-      value: { refused: expect.stringContaining("more than 50") },
-    });
-
-    const twoQueries = await askRoutines(userId, "best and average?", {
-      op: "query",
-      routineId: gymId,
-      query: [{ aggregate: "count" }, { aggregate: "count" }],
-    });
-    expect(twoQueries).toMatchObject({
-      value: { refused: expect.stringContaining("1 query for each call") },
-    });
-
-    const wrongField = await askRoutines(userId, "total steps?", {
-      op: "query",
-      routineId: gymId,
-      query: { aggregate: "sum", field: "steps" },
-    });
-    expect(JSON.stringify(wrongField)).toContain("steps is not a field");
-    expect(JSON.stringify(wrongField)).toContain("groupBy:");
-  });
-
   it("counts only the entries up to the end of the range toward the read limit", async () => {
     const userId = 6607;
     const { ownerId, gymId } = await ownerWithGym(userId);

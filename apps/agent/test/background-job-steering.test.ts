@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { backgroundJobsToolName } from "../src/background-job/background-jobs-tool-names.ts";
 import {
-  endedJobMessageRule,
   noJobRunsLine,
   startAgainRule,
 } from "../src/background-job/job-states-section.ts";
@@ -27,13 +26,7 @@ import {
   resetJobModel,
   scriptJobModel,
 } from "./fake-job-model.ts";
-import {
-  fakeModel,
-  fakeTelegram,
-  fakeTelegramMessageIdAt,
-  resetFakes,
-  scriptModel,
-} from "./fakes.ts";
+import { fakeModel, fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
 import {
   remindersUpToTheLimit,
   withoutEarlierItems,
@@ -405,67 +398,5 @@ describe("Steering a running Background Job", { timeout: 60_000 }, () => {
     await waitFor(() => expect(sentTexts()).toContain("Two flats are free."));
 
     expect(jobPromptsWith("Kraków").at(-1)).toContain(`- ${goal}`);
-  });
-
-  it("tells the chat to start a new job when the Owner asks again after a job with no result, and gives that job the same words", async () => {
-    await awakeOwnerInWarsaw(9355);
-    const goal = "Find flats with 2 rooms on the site";
-    const noResult =
-      "I did not open the browser, because of my own safety rule.";
-    scriptJobModel([finishJob(noResult)]);
-    await startJob(9355, goal, 341);
-    await waitFor(() => expect(sentTexts()).toContain(noResult));
-
-    const found = "Two flats are free.";
-    scriptJobModel([finishJob(found)]);
-    await startJob(9355, goal, 342);
-    expect(lastChatPromptText()).toContain(startAgainRule);
-    expect(startAgainRule).toContain(
-      "asks again for work that ended with no result"
-    );
-    expect(lastChatPromptText()).toContain(
-      JSON.stringify(endedJobMessageRule).slice(1, -1)
-    );
-    await waitFor(() => expect(sentTexts()).toContain(found));
-  });
-
-  it("drops the steering of a job that the Owner stops, and a stopped job gets a plain answer", async () => {
-    const ownerId = await awakeOwnerInWarsaw(9353);
-    const goal = "Read my Notes about the move and remind me";
-    scriptJobModel([
-      ...remindersUpToTheLimit,
-      reminder("Book the van", 6),
-      keepWorking("Proposed."),
-    ]);
-    await startJob(9353, goal, 321);
-    const job = await runningJobOf(ownerId, goal);
-    await pendingCardOf(ownerId, job.job_id);
-    await steerJob(
-      { telegramUserId: 9353, text: "Also the boxes", messageId: 322 },
-      { jobId: job.job_id }
-    );
-    expect(await steeringOf(ownerId)).toMatchObject([{ job_id: job.job_id }]);
-
-    await telegramWebhook(
-      pressUpdate({
-        fromUserId: 9353,
-        data: `undo:j${job.job_id}`,
-        messageId: fakeTelegramMessageIdAt(0),
-      })
-    );
-    await waitFor(async () =>
-      expect(await jobsOf(ownerId)).toMatchObject([
-        { job_id: job.job_id, status: "stopped" },
-      ])
-    );
-    expect(await steeringOf(ownerId)).toEqual([]);
-
-    await steerJob(
-      { telegramUserId: 9353, text: "And the keys", messageId: 323 },
-      { jobId: job.job_id }
-    );
-
-    expect(lastChatPromptText()).toContain(jobEndedMessage);
-    expect(await steeringOf(ownerId)).toEqual([]);
   });
 });

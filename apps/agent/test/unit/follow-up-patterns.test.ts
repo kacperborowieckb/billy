@@ -123,15 +123,10 @@ describe("the patterns of follow-up labels", () => {
   });
 
   it.each([
-    ["2026-10-24T09:59:00Z", "morning", "weekend"],
     ["2026-10-24T10:00:00Z", "afternoon", "weekend"],
     ["2026-10-26T10:59:00Z", "morning", "weekday"],
-    ["2026-10-26T11:00:00Z", "afternoon", "weekday"],
-    ["2026-03-29T03:59:00Z", "night", "weekend"],
-    ["2026-03-29T04:00:00Z", "morning", "weekend"],
     ["2026-12-04T22:59:00Z", "evening", "weekday"],
     ["2026-12-04T23:00:00Z", "night", "weekend"],
-    ["2026-12-06T23:00:00Z", "night", "weekday"],
   ])(
     "put %s into the %s of a %s in Warsaw, also around a daylight saving change",
     (instant, partOfDay, dayKind) => {

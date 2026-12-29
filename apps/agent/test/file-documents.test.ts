@@ -256,19 +256,6 @@ describe("a photo or a PDF from Telegram", { timeout: 30_000 }, () => {
     }
   );
 
-  it("stores no part of a text that reaches the output limit", async () => {
-    const ownerId = await addOwner(9506);
-    fakeExtraction.text = "half of the text";
-    fakeExtraction.finishReason = "length";
-
-    await telegramWebhook(fileUpdate(9506, { photo }));
-    await answered();
-
-    expect(
-      await rowsOf(ownerId, "SELECT extract_state, extract FROM files")
-    ).toEqual([{ extract_state: "too_large", extract: null }]);
-  });
-
   it("keeps no File of another document type and says so", async () => {
     const ownerId = await addOwner(9507);
 

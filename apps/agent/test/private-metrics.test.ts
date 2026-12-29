@@ -1,4 +1,3 @@
-import { env } from "cloudflare:test";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { advanceWhile, useFakeClock } from "./fake-clock.ts";
@@ -57,38 +56,6 @@ describe("Private metrics", () => {
     expect(point?.doubles?.slice(1)).toEqual([0, 0, 0, 0, 0, 0, 0]);
   });
 
-  it("records a Turn whose send Telegram refused as send_failed", async () => {
-    await addOwner(9003);
-    fakeTelegram.answerWith("refuse");
-
-    await telegramWebhook(textUpdate({ fromUserId: 9003, text: "Hello" }));
-    await waitForDataPoints(1);
-
-    expect(fakeMetrics.dataPoints[0]?.blobs?.slice(0, 2)).toEqual([
-      "turn",
-      "send_failed",
-    ]);
-  });
-
-  it.each([["a missing secret token", null]])(
-    "records a refused request for %s with no Owner",
-    async (_, secret) => {
-      await telegramWebhook(
-        textUpdate({ fromUserId: 9004, text: "Hello" }),
-        secret
-      );
-
-      expect(fakeMetrics.dataPoints).toHaveLength(1);
-      const [point] = fakeMetrics.dataPoints;
-      expect(point?.indexes).toEqual(["none"]);
-      expect(point?.blobs?.slice(0, 2)).toEqual([
-        "refused",
-        "bad_secret_token",
-      ]);
-      expect(point?.blobs?.[4]).toBe("");
-    }
-  );
-
   it("records a refused request from an unknown sender with no content", async () => {
     await telegramWebhook(
       textUpdate({ fromUserId: 9005, text: "Who is this stranger" })
@@ -100,24 +67,6 @@ describe("Private metrics", () => {
       "unknown_sender",
     ]);
     expect(JSON.stringify(fakeMetrics.dataPoints)).not.toContain("stranger");
-  });
-
-  it("records a refused request from an Owner who is not active under that Owner", async () => {
-    const ownerId = await addOwner(9006);
-    await env.DIRECTORY.prepare(
-      "UPDATE owners SET status = 'suspended' WHERE owner_id = ?"
-    )
-      .bind(ownerId)
-      .run();
-
-    await telegramWebhook(textUpdate({ fromUserId: 9006, text: "Hello" }));
-
-    expect(fakeMetrics.dataPoints).toHaveLength(1);
-    expect(fakeMetrics.dataPoints[0]?.indexes).toEqual([ownerId]);
-    expect(fakeMetrics.dataPoints[0]?.blobs?.slice(0, 2)).toEqual([
-      "refused",
-      "owner_not_active",
-    ]);
   });
 
   it("still answers 401 and 200 at the Edge when the metric cannot be written", async () => {

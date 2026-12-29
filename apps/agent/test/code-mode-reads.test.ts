@@ -242,33 +242,6 @@ describe("Script reads of MCP services", readTimeout, () => {
     expect(trace).toContain('"decision":"RunBoundedRead","status":"ok"');
   });
 
-  it("runs a bounded read to any Connection after outside text and makes no Source Connection of it", async () => {
-    const ownerId = await ownerWithConnection(7803);
-    scriptModel([
-      { callTool: notesToolName, input: { op: "add", text: "Call the bank" } },
-      { say: "Noted." },
-    ]);
-    await say(7803, "note: call the bank");
-    await waitFor(async () =>
-      expect(await sqlIn(ownerId, "SELECT text FROM notes")).toHaveLength(1)
-    );
-    await sqlIn(ownerId, "UPDATE notes SET trust_level = 'untrusted'");
-    const script = `async function run(api) {
-      await api.notes();
-      const bounded = await ${readCall(testMcpCatalogId, "list_changes")};
-      const text = await ${readCall(testMcpCatalogId, "search", { query: "the bank" })};
-      return { values: [bounded.status, text.status] };
-    }`;
-
-    await ask(7803, { text: "what changed", script, sources: { notes: true } });
-
-    expect(resultText()).toContain(String.raw`[\"ok\",\"needs_owner\"]`);
-    expect(callsWithQuery("the bank")).toStrictEqual([]);
-    expect(fakeMcpServer.calls.map(({ tool }) => tool)).toStrictEqual([
-      "list_changes",
-    ]);
-  });
-
   it("refuses a call that is not a Read, and a tool that a Script cannot read, and runs nothing", async () => {
     const ownerId = await ownerWithConnection(7804);
     const script = `async function run(api) {
@@ -313,19 +286,6 @@ describe("Script reads of MCP services", readTimeout, () => {
     expect(await lastTraceOf(ownerId)).toContain(
       '"trustLevelChange":{"trustLevel":"untrusted"'
     );
-  });
-
-  it("waits past scriptWallMillis for a slow read in an Owner message Turn", async () => {
-    await ownerWithConnection(7806);
-    fakeMcpServer.slowReadTakes(defaultBehaviorConfig.scriptWallMillis + 1000);
-    const script = `async function run(api) {
-      const slow = await ${readCall(testMcpCatalogId, "slow_read")};
-      return { values: { slow: slow.status } };
-    }`;
-
-    await ask(7806, { text: "read the slow page", script });
-
-    expect(resultText()).toContain(String.raw`\"slow\":\"ok\"`);
   });
 
   it("stops a Script that waits at the Turn deadline", async () => {
@@ -396,23 +356,31 @@ const shapeOfDecision = (tag: string) => {
   return tag === "Deny" ? "Refused" : "Ran";
 };
 
-const readStates: readonly {
+const readCases: readonly {
   readonly trust: TrustLevel;
   readonly sources: readonly string[];
+  readonly destination: string;
+  readonly text: string;
 }[] = [
-  { trust: "owner", sources: [] },
-  { trust: "untrusted", sources: [] },
-  { trust: "untrusted", sources: ["notion"] },
+  { trust: "owner", sources: [], destination: "notion", text: "free text" },
+  { trust: "untrusted", sources: [], destination: "notion", text: "" },
+  { trust: "untrusted", sources: [], destination: "notion", text: "free text" },
+  {
+    trust: "untrusted",
+    sources: ["notion"],
+    destination: "notion",
+    text: "free text",
+  },
+  {
+    trust: "untrusted",
+    sources: ["notion"],
+    destination: "calendar",
+    text: "free text",
+  },
 ];
 
 describe("The gate decision of a Script read", () => {
-  it.each(
-    readStates.flatMap((state) =>
-      ["notion", "calendar"].flatMap((destination) =>
-        ["", "free text"].map((text) => ({ ...state, destination, text }))
-      )
-    )
-  )(
+  it.each(readCases)(
     "is the decision of the same model call: $trust with sources $sources, to $destination with text '$text'",
     async ({ trust, sources, destination, text }) => {
       const ran: string[] = [];

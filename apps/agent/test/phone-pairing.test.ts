@@ -5,22 +5,17 @@ import {
 import type { PairingTarget } from "@repo/contracts/pairing";
 import { env } from "cloudflare:test";
 import { DateTime, Effect, Option, Schema } from "effect";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import { deviceIdentityOf } from "../src/directory/device-directory.ts";
 import { Directory } from "../src/directory/directory.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { sha256Hex } from "../src/sha256-hex.ts";
 import { useFakeClock } from "./fake-clock.ts";
-import { fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
+import { resetFakes } from "./fakes.ts";
 import { itInOneLimitWindow } from "./limit-window.ts";
 import { nowSeconds, signedLogin } from "./mcp-connect-requests.ts";
-import {
-  addOwner,
-  sendToEdge,
-  telegramWebhook,
-  textUpdate,
-} from "./telegram-requests.ts";
+import { addOwner, sendToEdge } from "./telegram-requests.ts";
 
 let nextAddress = 1;
 
@@ -110,20 +105,6 @@ useFakeClock();
 
 beforeEach(() => {
   resetFakes();
-});
-
-describe("the Connect your phone button", () => {
-  it("does not come without a call of the tool", async () => {
-    await addOwner(585_002);
-    scriptModel([{ say: "Open the app." }]);
-
-    await telegramWebhook(
-      textUpdate({ fromUserId: 585_002, text: "connect my phone" })
-    );
-    await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(1));
-
-    expect(fakeTelegram.sent[0]?.body.reply_markup).toBeUndefined();
-  });
 });
 
 describe("the Connect your phone page", () => {

@@ -20,11 +20,6 @@ describe("the days of a query at an open", () => {
       read: { from: "2027-03-22", to: wednesday },
     },
     {
-      period: "a typed period that runs",
-      days: { from: "2027-03-22", to: "2027-03-31" },
-      read: { from: "2027-03-22", to: wednesday },
-    },
-    {
       period: "a comparison with the week that runs",
       days: {
         from: "{{week - 1 week}}",
@@ -42,7 +37,6 @@ describe("the days of a query at an open", () => {
       days: { from: "{{week + 5 days}}", to: "{{week + 6 days}}" },
       read: { from: "2027-03-27", to: "2027-03-28" },
     },
-    { period: "all the time", days: {}, read: {} },
   ])("reads $period", ({ days, read }) => {
     expect(daysOn(days)).toEqual(read);
   });

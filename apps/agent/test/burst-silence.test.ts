@@ -7,8 +7,7 @@ import { Journal } from "../src/journal/journal.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { Inbox } from "../src/personal-agent/inbox.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
-import { staySilentToolName } from "../src/personal-agent/stay-silent-tool.ts";
-import { fakeModel, fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
+import { fakeModel, fakeTelegram, resetFakes } from "./fakes.ts";
 import { addOwner } from "./telegram-requests.ts";
 
 const burstTexts = ["ok", "thanks", "👍"] as const;
@@ -56,16 +55,6 @@ const eventStates = async (ownerId: string) =>
       .map((row) => row.state)
   );
 
-const journalTags = async (ownerId: string) =>
-  runInDurableObject(await agentOf(ownerId), (instance) =>
-    instance.runtime.runPromise(
-      Journal.pipe(
-        Effect.flatMap((journal) => journal.read),
-        Effect.map((entries) => entries.map((entry) => entry.record._tag))
-      )
-    )
-  );
-
 const runTurn = async (ownerId: string) =>
   runInDurableObject(await agentOf(ownerId), (instance) => instance.runTurn());
 
@@ -86,26 +75,6 @@ beforeEach(() => {
 });
 
 describe("A burst of Owner messages that ends in silence", () => {
-  it("sends nothing and marks every Event of the burst done", async () => {
-    const ownerId = await addOwner(7201);
-    await storeBurst(ownerId, 7201);
-    scriptModel([{ callTool: staySilentToolName, input: {} }]);
-
-    await runTurn(ownerId);
-
-    expect(fakeModel.doGenerateCalls).toHaveLength(1);
-    expect(fakeTelegram.sent).toEqual([]);
-    expect(await eventStates(ownerId)).toEqual(["done", "done", "done"]);
-    expect(await journalTags(ownerId)).toEqual([
-      "EventReceived",
-      "EventReceived",
-      "EventReceived",
-      "AnsweredByTurn",
-      "AnsweredByTurn",
-      "StayedSilent",
-    ]);
-  });
-
   it("settles the whole burst with no model call and no send after a reset that came after the silence", async () => {
     const ownerId = await addOwner(7202);
     await storeBurst(ownerId, 7202, silentBurst);

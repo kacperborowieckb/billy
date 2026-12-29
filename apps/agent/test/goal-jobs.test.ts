@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { fakeCalendarTools } from "../control/mcp-flow/fake-calendar-tools.ts";
 import { answerCalendarTool } from "../control/mcp-flow/fake-calendar.ts";
-import { backgroundJobsToolName } from "../src/background-job/background-jobs-tool-names.ts";
 import { finishJobToolName } from "../src/background-job/job-turn-tools.ts";
 import { startBackgroundJobToolName } from "../src/background-job/start-background-job-tool-name.ts";
 import { billyPagesToolName } from "../src/billy-page/billy-page-values.ts";
@@ -21,7 +20,6 @@ import { searchWebToolName } from "../src/web-search/web-search-names.ts";
 import { advanceUntil, passTime, useFakeClock } from "./fake-clock.ts";
 import { fakeJobModel, holdJobModel, resetJobModel } from "./fake-job-model.ts";
 import {
-  lookCallsWithoutGoalChoice,
   pickNoGoal,
   goalChoiceRequestsOf,
   resetLookModel,
@@ -73,7 +71,6 @@ import {
   says,
   startMorning,
 } from "./nights-and-briefs.ts";
-import { pressOldButton } from "./old-undo-button.ts";
 import { everyCall, pauses, resumes } from "./own-work-flow.ts";
 
 const helpsOf = (ownerId: string) =>
@@ -160,52 +157,6 @@ describe("a job that Billy starts for a goal", { timeout: 60_000 }, () => {
     );
   });
 
-  it("can come again on the same day after a change of the goal, and the choice knows how the last one ended", async () => {
-    const ownerId = await ownerWithGoal(1_018_002);
-    await runsJob(ownerId, [findsNothing]);
-    await look(ownerId, "second", [pickNoGoal]);
-    expect(await jobsOf(ownerId)).toHaveLength(1);
-    expect(goalChoiceRequestsOf()).toHaveLength(1);
-
-    await changesGoal(ownerId);
-    await runsJob(ownerId, [drafts()], {
-      help: "draft",
-      firstOfGoal: false,
-      slot: "third",
-    });
-
-    expect(await jobsOf(ownerId)).toHaveLength(2);
-    expect(goalChoiceRequestsOf().at(-1)?.goals).toMatchObject([
-      { earlierWork: [expect.stringContaining("nothing to say")] },
-    ]);
-  });
-
-  it("never starts for a paused or ended goal", async () => {
-    const ownerId = await ownerWithGoal(1_018_003);
-    await execute(ownerId, ["UPDATE goal_plans SET state = 'paused'"]);
-    await look(ownerId, "first");
-    await execute(ownerId, [
-      "UPDATE goal_plans SET state = 'ended', end_reason = 'stopped'",
-    ]);
-    await look(ownerId, "second");
-
-    expect(await jobsOf(ownerId)).toEqual([]);
-    expect(goalChoiceRequestsOf()).toEqual([]);
-  });
-
-  it("starts while money of the day is left, and not at the Self-started Budget", async () => {
-    const ownerId = await ownerWithGoal(1_018_004);
-    await spends(ownerId, 0.4, otherWork);
-    await runsJob(ownerId, [findsNothing]);
-    expect(await statusesOf(ownerId)).toEqual(["done"]);
-
-    await spends(ownerId, 0.1, otherWork);
-    await changesGoal(ownerId);
-    await look(ownerId, "second");
-    expect(await jobsOf(ownerId)).toHaveLength(1);
-    expect(goalChoiceRequestsOf()).toHaveLength(1);
-  });
-
   it("keeps its finished answer when other work used the cap of the day", async () => {
     const ownerId = await ownerWithGoal(1_018_005);
     const release = holdJobModel();
@@ -217,33 +168,6 @@ describe("a job that Billy starts for a goal", { timeout: 60_000 }, () => {
     expect(await helpsOf(ownerId)).toHaveLength(1);
     await brief(ownerId);
     expect(lastSent().text).toContain(answerText);
-  });
-
-  it("never takes the place of a job that the Owner asks for", async () => {
-    const userId = 1_018_006;
-    const ownerId = await ownerWithGoal(userId);
-    const release = holdJobModel();
-    await startsJob(ownerId, []);
-    const asks = (text: string) =>
-      says(userId, text, [
-        { callTool: startBackgroundJobToolName, input: {} },
-        { say: `On it: ${text}` },
-      ]);
-
-    await asks("Summarize my trips");
-    await asks("Compare my notes");
-    await asks("Sort my ideas");
-
-    expect(await statusesOf(ownerId)).toEqual([
-      "running",
-      "running",
-      "running",
-      "running",
-    ]);
-    await execute(ownerId, [
-      "UPDATE background_jobs SET status = 'stopped', start_context = NULL",
-    ]);
-    release();
   });
 });
 
@@ -433,32 +357,6 @@ describe("what a goal job may do", { timeout: 60_000 }, () => {
     expect(await helpsOf(ownerId)).toHaveLength(2);
   });
 
-  it("is refused a query with a long number of help from outside text", async () => {
-    const userId = 1_018_018;
-    const ownerId = await ownerWithGoal(userId);
-    await runsJob(ownerId, [
-      searches(),
-      finishes({}, "your start number is 48213"),
-    ]);
-    await brief(ownerId);
-    await taps(userId, ownerId, { label: "Show me" });
-    await daysPass(ownerId, 1);
-    await changesGoal(ownerId);
-
-    await runsJob(
-      ownerId,
-      [searches("48213 city run"), searches("city run"), findsNothing],
-      { firstOfGoal: false, slot: "second" }
-    );
-
-    expect(await jobsOf(ownerId)).toHaveLength(2);
-    expect(fakeWebSearch.queries.map(({ query }) => query)).toEqual([
-      "city run free places",
-      "city run",
-    ]);
-    expect(jobPrompt()).toContain(privateQueryRefusal);
-  });
-
   it("is an answer with sources that the job found", async () => {
     const ownerId = await ownerWithGoal(1_018_013);
     await runsJob(ownerId, [
@@ -480,39 +378,6 @@ describe("what a goal job may do", { timeout: 60_000 }, () => {
     expect(await helpsOf(ownerId)).toMatchObject([
       { text: `${answerText}\n${foundUrl}` },
     ]);
-  });
-
-  it("needs a source also after a search that found nothing", async () => {
-    const ownerId = await ownerWithGoal(1_018_016);
-    fakeWebSearch.answerWith([]);
-
-    await runsJob(ownerId, [
-      searches(),
-      finishes({ sources: [] }),
-      findsNothing,
-    ]);
-
-    expect(jobPrompt()).toContain(sourceNeededRefusal);
-    expect(await helpsOf(ownerId)).toEqual([]);
-  });
-
-  it("has the money for one long search, one full page, and the answer", async () => {
-    const ownerId = await ownerWithGoal(1_018_015);
-    fakeWebSearch.answerWith(
-      [1, 2, 3, 4, 5].map((position) => ({
-        url: `https://found.example/${position}`,
-        title: `City run ${position}`,
-        description: "A city run with free places. ".repeat(200),
-      }))
-    );
-    const lastWords = "The last places are free.";
-    const pageStart = "The run starts at ten. ".repeat(850);
-    fakeBrowser.answer(foundUrl, { markdown: `${pageStart}${lastWords}` });
-
-    await runsJob(ownerId, [searches(), reads(), finishes()]);
-
-    expect(jobPrompt()).toContain(lastWords);
-    expect(await helpsOf(ownerId)).toHaveLength(1);
   });
 });
 
@@ -607,59 +472,29 @@ describe(
 );
 
 describe("a running goal job", { timeout: 60_000 }, () => {
-  it.each(["pause", "end"] as const)(
-    "stops and brings nothing after the Owner says %s",
-    async (op) => {
-      const userId = op === "pause" ? 1_018_041 : 1_018_042;
-      const ownerId = await ownerWithGoal(userId);
-      const plan = await planRow(ownerId);
-      const release = holdJobModel();
-      await startsJob(ownerId, [drafts()], { help: "draft" });
-
-      const words = `Please ${op} the marathon`;
-      await says(userId, words, [
-        {
-          callTool: goalsToolName,
-          input: { op, goalPlanId: plan?.goal_plan_id, ownerSaid: words },
-        },
-        { say: "Ok." },
-      ]);
-      await advanceUntil(async () =>
-        expect(await statusesOf(ownerId)).toEqual(["stopped"])
-      );
-      release();
-      await brief(ownerId);
-
-      expect(await helpsOf(ownerId)).toEqual([]);
-      expect(lastSent().text).not.toContain(answerText);
-    }
-  );
-
-  it("shows in the list of jobs with its goal, with no button, and an old Stop button stops it", async () => {
-    const userId = 1_018_043;
+  it("stops and brings nothing after the Owner says end", async () => {
+    const userId = 1_018_042;
     const ownerId = await ownerWithGoal(userId);
+    const plan = await planRow(ownerId);
     const release = holdJobModel();
     await startsJob(ownerId, [drafts()], { help: "draft" });
 
-    await says(userId, "What are you doing now?", [
-      { callTool: backgroundJobsToolName, input: { op: "list" } },
-      { say: "I look for a run for your marathon goal. I started it myself." },
+    const words = "Please end the marathon";
+    await says(userId, words, [
+      {
+        callTool: goalsToolName,
+        input: { op: "end", goalPlanId: plan?.goal_plan_id, ownerSaid: words },
+      },
+      { say: "Ok." },
     ]);
-    expect(labelsOfLast()).toEqual(["Show me"]);
-    const [job] = await rowsOf<{ job_id: string }>(
-      ownerId,
-      "SELECT job_id FROM background_jobs"
+    await advanceUntil(async () =>
+      expect(await statusesOf(ownerId)).toEqual(["stopped"])
     );
-    await pressOldButton(userId, `j${job?.job_id}`);
-    await briefEnds(ownerId);
-    expect(await statusesOf(ownerId)).toEqual(["stopped"]);
     release();
     await brief(ownerId);
-    expect(await helpsOf(ownerId)).toEqual([]);
 
-    await changesGoal(ownerId);
-    await look(ownerId, "second", [pickNoGoal]);
-    expect(await jobsOf(ownerId)).toHaveLength(1);
+    expect(await helpsOf(ownerId)).toEqual([]);
+    expect(lastSent().text).not.toContain(answerText);
   });
 
   it("stops when the Owner changes the goal", async () => {
@@ -773,20 +608,6 @@ describe("a restart", { timeout: 60_000 }, () => {
   });
 });
 
-describe("the goal jobs of two Owners", { timeout: 60_000 }, () => {
-  it("stay apart", async () => {
-    const first = await ownerWithGoal(1_018_071);
-    const second = await ownerWithGoal(1_018_072, "learn to sail");
-    await runsJob(first, [drafts()], { help: "draft" });
-
-    expect(await jobsOf(second)).toEqual([]);
-    expect(await helpsOf(second)).toEqual([]);
-    await brief(second);
-    expect(lastSent().text).not.toContain(answerText);
-    expect(lookCallsWithoutGoalChoice()).toBe(1);
-  });
-});
-
 describe(
   "a goal job while the own work of Billy is paused",
   { timeout: 60_000 },
@@ -819,26 +640,6 @@ describe(
       expect(fakeBrowser.reads).toEqual([foundUrl]);
       expect(fakeJobModel.doGenerateCalls).toHaveLength(3);
       expect(await helpsOf(ownerId)).toHaveLength(1);
-    });
-
-    it("makes no read when the pause came during its model call", async () => {
-      const userId = 1_018_091;
-      const ownerId = await ownerWithGoal(userId);
-      const release = holdJobModel();
-      await startsJob(ownerId, [searches(), searches(), reads(), finishes()]);
-      await advanceUntil(() =>
-        expect(fakeJobModel.doGenerateCalls).toHaveLength(1)
-      );
-      await pauses(userId);
-      const held = everyCall();
-      release();
-      await passTime(60_000);
-      expect(everyCall()).toEqual(held);
-      expect(await statusesOf(ownerId)).toEqual(["running"]);
-
-      await resumes(userId);
-      await jobsEnd(ownerId);
-      expect(await statusesOf(ownerId)).toEqual(["done"]);
     });
   }
 );

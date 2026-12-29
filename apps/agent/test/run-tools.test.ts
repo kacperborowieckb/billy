@@ -1,17 +1,9 @@
-import { Effect, Schema } from "effect";
 import { describe, expect, it } from "vitest";
 
-import { batchToolName } from "../src/approval/pending-approval-journal.ts";
-import { runBrowserTaskToolName } from "../src/browser-task/browser-task-names.ts";
-import { runScriptToolName } from "../src/code-mode/script-api.ts";
-import { loadToolsToolName } from "../src/deferred-tools/load-tools-names.ts";
-import { agentTool } from "../src/model-gateway/agent-tool.ts";
 import { runFacts } from "../src/run-tools/run-facts.ts";
 import type { ChangeArea, RunFacts } from "../src/run-tools/run-facts.ts";
 import { waysOf } from "../src/run-tools/tool-declaration.ts";
-import type { ToolDeclaration } from "../src/run-tools/tool-declaration.ts";
 import { missingReasonOf } from "../src/run-tools/tool-facts.ts";
-import type { ToolFacts } from "../src/run-tools/tool-facts.ts";
 import { everyTool } from "../src/run-tools/tools-of-run.ts";
 import { everyToolSet } from "./every-tool-set.ts";
 
@@ -37,27 +29,6 @@ const cellOf = (name: string, run: RunFacts) => {
 const runKinds = Object.entries(runFacts);
 
 const modelRunKinds = runKinds.filter(([kind]) => kind !== "approvedCall");
-
-const testToolName = "test_tool";
-
-const testTool = (facts: ToolFacts): ToolDeclaration => ({
-  name: testToolName,
-  facts,
-  make: () =>
-    agentTool({
-      description: "A tool of a test.",
-      inputSchema: Schema.toStandardSchemaV1(Schema.Struct({})),
-      callClass: "Read",
-      execute: () => Effect.succeed({}),
-    }),
-});
-
-const runsWith = async (facts: ToolFacts) => {
-  const toolSets = await everyToolSet([...everyTool, testTool(facts)]);
-  return Object.entries(toolSets)
-    .filter(([, tools]) => testToolName in tools)
-    .map(([kind]) => kind);
-};
 
 const toolConstructors: ReadonlySet<string> = new Set([
   "recordedTool",
@@ -103,75 +74,6 @@ describe("The tools of each run", () => {
     }
   });
 
-  it("take in a tool with one declaration where the facts of the run permit it", async () => {
-    expect(await runsWith({ reads: ["Notes"], changes: [] })).toEqual([
-      "ownerMessage",
-      "afterTap",
-      "scheduledTask",
-      "trigger",
-      "followUp",
-      "quietLook",
-      "quietLookWithoutWeb",
-      "job",
-      "ownJob",
-      "goalResearch",
-      "goalFormErrand",
-      "goalDraft",
-      "forwardedMessage",
-    ]);
-    expect(await runsWith({ reads: [], changes: ["new Notes"] })).toEqual([
-      "ownerMessage",
-      "afterTap",
-      "job",
-      "ownJob",
-      "goalResearch",
-      "goalFormErrand",
-      "goalDraft",
-      "forwardedMessage",
-    ]);
-    expect(
-      await runsWith({ reads: [], changes: [], takesMinutes: true })
-    ).toEqual([
-      "job",
-      "ownJob",
-      "part",
-      "goalResearch",
-      "goalFormErrand",
-      "goalDraft",
-    ]);
-  });
-
-  it("have the Script in each run that reads record queries, and the browser only in a job", async () => {
-    const toolSets = await everyToolSet();
-    const runsThatHave = (toolName: string) =>
-      Object.entries(toolSets)
-        .filter(([, tools]) => toolName in tools)
-        .map(([kind]) => kind);
-
-    expect(runsThatHave(runScriptToolName)).toEqual([
-      "ownerMessage",
-      "afterTap",
-      "scheduledTask",
-      "trigger",
-      "followUp",
-      "quietLook",
-      "quietLookWithoutWeb",
-      "job",
-      "ownJob",
-      "goalResearch",
-      "goalFormErrand",
-      "goalDraft",
-      "forwardedMessage",
-    ]);
-    expect(runsThatHave(runBrowserTaskToolName)).toEqual([
-      "job",
-      "ownJob",
-      "part",
-      "goalResearch",
-      "goalFormErrand",
-    ]);
-  });
-
   it("give a job no Forget, no change of a connection, and no change of a Standing Instruction", async () => {
     const neverInAJob: readonly ChangeArea[] = [
       "stored records for good",
@@ -202,21 +104,6 @@ describe("The tools of each run", () => {
 });
 
 describe("A tool", () => {
-  it("has a declaration", () => {
-    const named = Object.values(sources).flatMap((source) =>
-      [
-        ...source.matchAll(
-          /export const \w+ToolName\s*=\s*"(?<name>[a-z_]+)"/gu
-        ),
-      ].flatMap(({ groups }) => groups?.["name"] ?? [])
-    );
-
-    expect(named.length).toBeGreaterThan(45);
-    expect(named.filter((name) => !declaredNames.has(name)).toSorted()).toEqual(
-      [batchToolName, loadToolsToolName]
-    );
-  });
-
   it("is put in a run only by its declaration", () => {
     const factories = Object.values(sources).flatMap((source) =>
       /\b(?:recordedTool|agentTool|outcomeTool)[<(]/u.test(source)

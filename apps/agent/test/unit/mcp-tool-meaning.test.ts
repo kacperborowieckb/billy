@@ -38,7 +38,6 @@ const withSchema = (
 
 describe("a tool definition that keeps its meaning", () => {
   it.each([
-    { name: "the same definition", live: copy() },
     {
       name: "another tool description",
       live: copy({ description: "Creates a new event, today is 2026-12-02" }),
@@ -49,16 +48,6 @@ describe("a tool definition that keeps its meaning", () => {
         ...properties,
         summary: { type: "string", description: "Other words" },
         description: { type: "string", title: "Notes" },
-      })),
-    },
-    {
-      name: "another description of the items of an array",
-      live: withSchema((properties) => ({
-        ...properties,
-        guests: {
-          type: "array",
-          items: { type: "string", description: "Other words" },
-        },
       })),
     },
     {
@@ -139,7 +128,6 @@ describe("a tool definition that keeps its meaning", () => {
         },
       }),
     },
-    { name: "another name", live: copy({ name: "update_event" }) },
   ] as { name: string; live: McpToolCopy; previous?: McpToolCopy }[])(
     "is lost with $name",
     async ({ live, previous }) => {

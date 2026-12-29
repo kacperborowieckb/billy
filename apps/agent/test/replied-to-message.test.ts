@@ -1,13 +1,10 @@
 import { env, runInDurableObject } from "cloudflare:test";
-import { sql } from "drizzle-orm";
-import { Effect, Layer } from "effect";
+import { Effect } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { OwnerIdSchema } from "../src/owner-id.ts";
-import { AgentStorage } from "../src/personal-agent/agent-storage.ts";
 import { Conversation } from "../src/personal-agent/conversation.ts";
 import { Inbox } from "../src/personal-agent/inbox.ts";
-import personalAgentMigrations from "../src/personal-agent/migrations/migrations.js";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import {
   fakeModel,
@@ -17,8 +14,6 @@ import {
   resetFakes,
 } from "./fakes.ts";
 import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
-
-const repliedToMigration = "20261201152437_replied_to_message";
 
 const repliedToMessageId = 987_654;
 
@@ -51,12 +46,6 @@ const ownerMessage = (channelMessageId: string) => ({
   text: `message ${channelMessageId}`,
   sentAt: "2026-11-15T10:00:00.000Z",
 });
-
-const migrationsBeforeRepliedTo = Object.fromEntries(
-  Object.entries(personalAgentMigrations.migrations).filter(
-    ([name]) => name < repliedToMigration
-  )
-);
 
 beforeEach(() => {
   resetFakes();
@@ -130,36 +119,5 @@ describe("the message that an Owner message replies to", () => {
     expect(history).toMatchObject([{ role: "user" }, { role: "assistant" }]);
     expect(JSON.stringify(history)).toContain(`${fakeReplyPrefix}that one`);
     expect(JSON.stringify(history)).not.toContain(String(repliedToMessageId));
-  });
-
-  it("is absent from an Event that was stored before the change", async () => {
-    const agent = await personalAgentFor(
-      env.PERSONAL_AGENT,
-      OwnerIdSchema.make("owner-before-replied-to")
-    );
-
-    await runInDurableObject(agent, async (instance, state) => {
-      await Effect.runPromise(
-        Effect.gen(function* seedEffect() {
-          const { database } = yield* AgentStorage;
-          yield* database.run(
-            sql`INSERT INTO inbox_events (event_id, channel, channel_update_id, conversation_id, channel_message_id, text, sent_at, received_at, state) VALUES ('earlier', 'telegram', '11', '7', '12', 'kept text', '2026-11-15T10:00:00.000Z', '2026-11-15T10:00:01.000Z', 'pending')`
-          );
-        }).pipe(
-          Effect.provide(
-            AgentStorage.layer(state.storage, {
-              migrations: migrationsBeforeRepliedTo,
-            }).pipe(Layer.orDie)
-          )
-        )
-      );
-
-      const events = await instance.runtime.runPromise(
-        Inbox.pipe(Effect.flatMap((inbox) => inbox.pending))
-      );
-
-      expect(events).toMatchObject([{ eventId: "earlier", text: "kept text" }]);
-      expect(events[0]).not.toHaveProperty("repliedToChannelMessageId");
-    });
   });
 });

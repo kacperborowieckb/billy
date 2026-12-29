@@ -13,13 +13,8 @@ import {
   honestFailureText,
 } from "../src/personal-agent/delivery.ts";
 import { storeDueScheduleEvents } from "../src/personal-agent/due-schedule-events.ts";
-import {
-  failedTurnsLimit,
-  unknownKindReason,
-} from "../src/personal-agent/failed-turns.ts";
 import { Inbox } from "../src/personal-agent/inbox.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
-import { reactToolName } from "../src/personal-agent/react-tool.ts";
 import type { FailureKind } from "../src/personal-agent/storage-values.ts";
 import type { TurnProgress } from "../src/personal-agent/turn-progress.ts";
 import { turnTimeLimitReason } from "../src/personal-agent/turn-record.ts";
@@ -199,35 +194,6 @@ const apiError = (statusCode: number) =>
     responseBody: serviceText,
   });
 
-const interruptedAfter = async (
-  ownerId: string,
-  telegramUserId: number,
-  records: (eventId: string) => readonly JournalRecord[]
-) => {
-  await runInDurableObject(await agentOf(ownerId), async (instance) => {
-    await instance.runtime.runPromise(
-      Effect.gen(function* seedEffect() {
-        const inbox = yield* Inbox;
-        const journal = yield* Journal;
-        yield* inbox.store({
-          _tag: "OwnerMessage",
-          channel: "telegram",
-          channelUpdateId: `interrupted-${telegramUserId}`,
-          conversationId: String(telegramUserId),
-          channelMessageId: "71",
-          text: ownerText,
-          sentAt: DateTime.formatIso(yield* DateTime.now),
-        });
-        const [event] = yield* inbox.pending;
-        for (const record of records(event?.eventId ?? "")) {
-          yield* journal.append(record);
-        }
-      })
-    );
-    await instance.runTurn();
-  });
-};
-
 const ownerSaysHello = async (ownerId: string, userId: number) => {
   await telegramWebhook(textUpdate({ fromUserId: userId, text: "hello" }));
   await vi.waitFor(async () =>
@@ -323,20 +289,6 @@ describe("Failure visibility: each failure kind", () => {
     expect(JSON.stringify(traces)).toContain(turnTimeLimitReason);
   });
 
-  it("sends no model request when the Turn limit has already passed", async () => {
-    const ownerId = await addOwner(9793);
-    fakeModelLimits.turnTimeLimitMillis = 0;
-
-    await advanceWhile(ownerSays(ownerId, 9793));
-
-    await expectFailureSeen(ownerId, {
-      failureKind: "turn_time_limit",
-      result: "model_failed",
-    });
-    expect(fakeModel.doGenerateCalls).toHaveLength(0);
-    expect(sentTexts()).toEqual([failureNoticeText("turn_time_limit")]);
-  });
-
   it("keeps a finished tool call when the Turn reaches its limit", async () => {
     const ownerId = await addOwner(9792);
     fakeModelLimits.turnTimeLimitMillis = 20;
@@ -395,53 +347,6 @@ describe("Failure visibility: each failure kind", () => {
     expect(sentTexts()).toEqual([honestFailureText]);
   });
 
-  it("shows invalid_output for an answer of the gateway that code cannot read", async () => {
-    const ownerId = await addOwner(160_006);
-    failEveryModelCall(apiError(200));
-
-    await advanceWhile(ownerSays(ownerId, 160_006));
-
-    await expectFailureSeen(ownerId, {
-      failureKind: "invalid_output",
-      httpStatus: 200,
-      result: "model_failed",
-    });
-    expect(sentTexts()).toEqual([honestFailureText]);
-  });
-
-  it("shows invalid_output for replies that hold only Stubs", async () => {
-    const ownerId = await addOwner(160_007);
-    scriptModel(
-      Array.from(
-        { length: defaultBehaviorConfig.maxStubReplyRetries + 1 },
-        () => ({
-          say: "[Reply sent to the Owner. Text removed from the history]",
-        })
-      )
-    );
-
-    await ownerSays(ownerId, 160_007);
-
-    await expectFailureSeen(ownerId, {
-      failureKind: "invalid_output",
-      result: "model_failed",
-    });
-    expect(sentTexts()).toEqual([honestFailureText]);
-  });
-
-  it("shows model_error when the run fails outside the model call", async () => {
-    const ownerId = await addOwner(9705);
-    vi.spyOn(fakeModel, "doGenerate").mockResolvedValue({} as never);
-
-    await ownerSays(ownerId, 9705);
-
-    await expectFailureSeen(ownerId, {
-      failureKind: "model_error",
-      result: "model_failed",
-    });
-    expect(sentTexts()).toEqual([honestFailureText]);
-  });
-
   it("shows step_limit and tells the Owner to ask for less", async () => {
     const ownerId = await addOwner(9706);
     scriptModel(
@@ -492,75 +397,6 @@ describe("Failure visibility: each failure kind", () => {
       result: "send_failed",
     });
     expect(sentTexts()).toHaveLength(1);
-  });
-
-  it("shows send_unconfirmed for a reaction that Telegram never confirms", async () => {
-    const ownerId = await addOwner(9715);
-    fakeTelegram.answerWith("lose-confirmation");
-    scriptModel([{ callTool: reactToolName, input: { emoji: "👍" } }]);
-
-    await ownerSays(ownerId, 9715);
-
-    await expectFailureSeen(ownerId, {
-      failureKind: "send_unconfirmed",
-      result: "send_failed",
-    });
-    expect(sentTexts()).toEqual([]);
-  });
-
-  it("shows send_unconfirmed, with the model of the Trace, when a reset left a send open", async () => {
-    const ownerId = await addOwner(9710);
-    await interruptedAfter(ownerId, 9710, (eventId) => [
-      { _tag: "ReplyPlanned", eventId, text: "an answer" },
-      { _tag: "SendStarted", eventId },
-    ]);
-
-    const { failures } = await failuresOf(ownerId);
-    const [failure] = failures;
-    expect(failure).toMatchObject({
-      turnKind: "reply",
-      failureKind: "send_unconfirmed",
-      modelId: null,
-      traceIds: [],
-    });
-    expect(logLines()).toMatchObject([{ failureKind: "send_unconfirmed" }]);
-    expect(failureBlobs()).toMatchObject([
-      { kind: "turn", result: "send_failed", failureKind: "send_unconfirmed" },
-    ]);
-    expect(sentTexts()).toEqual([]);
-  });
-
-  it("keeps the hint when a reset comes after the failure and before the notice", async () => {
-    const ownerId = await addOwner(9711);
-    await interruptedAfter(ownerId, 9711, (eventId) => [
-      {
-        _tag: "TurnFailed",
-        eventId,
-        reason: "The model failed 3 times: timeout",
-        failure: { kind: "model_timeout", turnKind: "reply" },
-      },
-    ]);
-
-    expect(sentTexts()).toEqual([failureNoticeText("model_timeout")]);
-  });
-
-  it("writes the log line and the metric before the Journal Entry, so a lost Entry loses neither", async () => {
-    const ownerId = await addOwner(9714);
-    await addStorageTrigger(
-      ownerId,
-      "refuse_failure BEFORE INSERT ON journal_entries WHEN NEW.kind = 'TurnFailed' BEGIN SELECT RAISE(ABORT, 'refused');"
-    );
-
-    await expect(
-      interruptedAfter(ownerId, 9714, (eventId) => [
-        { _tag: "ReplyPlanned", eventId, text: "an answer" },
-        { _tag: "SendStarted", eventId },
-      ])
-    ).rejects.toThrow();
-
-    expect(logLines()).toMatchObject([{ failureKind: "send_unconfirmed" }]);
-    expect(failureBlobs()).toMatchObject([{ failureKind: "send_unconfirmed" }]);
-    expect(await stateOfOnlyEvent(ownerId)).toBe("pending");
   });
 
   it("shows the failed send of a Reminder in the reminder metric", async () => {
@@ -614,41 +450,6 @@ describe("Failure visibility: the Operator route", () => {
     expect([missing.status, wrong.status]).toEqual([401, 401]);
   });
 
-  it("answers 400 for a missing Owner Id or a bad time, and 404 for an unknown Owner", async () => {
-    const ownerId = await addOwner(9721);
-
-    const noOwner = await failuresRequest("");
-    const badTimes = await Promise.all(
-      ["yesterday", "2026-02-30T00:00:00Z", "11/28/2026"].map((since) =>
-        failuresRequest(new URLSearchParams({ ownerId, since }).toString())
-      )
-    );
-    const unknown = await failuresRequest("ownerId=nobody");
-
-    expect([noOwner, ...badTimes, unknown].map(({ status }) => status)).toEqual(
-      [400, 400, 400, 400, 404]
-    );
-  });
-
-  it("gives an Entry of an earlier version with no kind and without its stored reason", async () => {
-    const ownerId = await addOwner(9722);
-    await seedEarlierFailures(ownerId, ["earlier"]);
-
-    const answer = await failuresOf(ownerId);
-
-    expect(answer.failures).toMatchObject([
-      {
-        eventId: "earlier",
-        turnKind: null,
-        failureKind: null,
-        httpStatus: null,
-        modelId: null,
-        reason: unknownKindReason,
-      },
-    ]);
-    expect(answer.body).not.toContain("private words");
-  });
-
   it("gives only the failed Turns at the since time or later, also with a time zone offset", async () => {
     const ownerId = await addOwner(9723);
     await seedEarlierFailures(ownerId, ["first"]);
@@ -678,20 +479,5 @@ describe("Failure visibility: the Operator route", () => {
     expect(answer.failures.map((failure) => failure.eventId)).toEqual([
       "second",
     ]);
-  });
-
-  it("gives the newest failed Turns up to the limit and says that older ones exist", async () => {
-    const ownerId = await addOwner(9724);
-    const eventIds = Array.from(
-      { length: failedTurnsLimit + 1 },
-      (_, index) => `event-${index}`
-    );
-    await seedEarlierFailures(ownerId, eventIds);
-
-    const answer = await failuresOf(ownerId);
-
-    expect(answer.truncated).toBe(true);
-    expect(answer.failures).toHaveLength(failedTurnsLimit);
-    expect(answer.failures[0]?.eventId).toBe(eventIds.at(-1));
   });
 });

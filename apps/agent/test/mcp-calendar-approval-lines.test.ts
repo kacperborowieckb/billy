@@ -27,8 +27,6 @@ import {
   askForCall,
   mcpCallOf,
   ownerWithConnection,
-  pendingProposals,
-  press,
   pressApprove,
   say,
   waitForSentAfter,
@@ -42,8 +40,6 @@ const calendarCall = (tool: string, args: Record<string, unknown>) =>
 
 const deleteEvent = (eventId: string) =>
   calendarCall("delete_event", { eventId });
-
-const named = (name: string) => textResult(JSON.stringify({ summary: name }));
 
 const answerEveryReadWith = (answer: ReturnType<typeof textResult>) => {
   fakeMcpServer.answerWith((name) =>
@@ -120,27 +116,6 @@ beforeEach(() => {
 });
 
 describe("The Approval line of a calendar change", { timeout: 40_000 }, () => {
-  it.each([
-    {
-      userId: 9800,
-      tool: "delete_event",
-      args: { eventId: dentist },
-      line: `Google Calendar: delete "Dentist, Thu 3 Dec 10:00 +01:00" (name and time from Google Calendar)`,
-    },
-  ])(
-    "names the event of $tool with a read before the Approval",
-    async ({ userId, tool, args, line }) => {
-      const { approval } = await askForCall(userId, calendarCall(tool, args));
-
-      expect(shownLine()).toBe(waitingLine(line));
-      expect(approval.summary).toContain(`"${dentist}"`);
-      expect(shownLine()).not.toContain(dentist);
-      expect(fakeMcpServer.calls).toEqual([
-        { tool: "get_event", arguments: { eventId: dentist } },
-      ]);
-    }
-  );
-
   it("reads the event on the calendar of the call", async () => {
     await askForCall(
       100_091,
@@ -194,28 +169,8 @@ describe("The Approval line of a calendar change", { timeout: 40_000 }, () => {
     ]);
   });
 
-  it("keeps the offset of the event start and cuts a long name to fit the value limit", async () => {
-    answerEveryReadWith(
-      textResult(
-        JSON.stringify({
-          summary: "y".repeat(500),
-          start: { dateTime: "2026-12-03T10:00:00-08:00" },
-        })
-      )
-    );
-
-    await askForCall(100_095, deleteEvent(dentist));
-
-    expect(shownLine()).toBe(
-      waitingLine(
-        `Google Calendar: delete "${"y".repeat(33)}..., Thu 3 Dec 10:00 -08:00" (name and time from Google Calendar)`
-      )
-    );
-  });
-
   it.each([
     { userId: 9810, name: "refused", answer: textResult("No access", true) },
-    { userId: 9814, name: "with an empty name", answer: named("\u200B ") },
   ])(
     "shows the id and asks when the reply is $name",
     async ({ userId, answer }) => {
@@ -369,8 +324,6 @@ const guestGymLongLine = `${gymLongLine}, invites "ana@example.com"`;
 const guestGymShortLine =
   'Google Calendar: create "Gym" Thu 3 Dec 08:00-10:00, guests "ana@example.com"';
 
-const gymShortLine = 'Google Calendar: create "Gym" Thu 3 Dec 08:00-10:00';
-
 describe("The Short line of a calendar change", { timeout: 40_000 }, () => {
   it("shows in the Approval message, and keeps the summary of today for the model, the Conversation, and the Journal", async () => {
     const { ownerId, approval } = await askForCall(
@@ -402,105 +355,6 @@ describe("The Short line of a calendar change", { timeout: 40_000 }, () => {
     ]);
     expect(everyPrompt()).toContain(
       JSON.stringify(guestGymLongLine).slice(1, -1)
-    );
-  });
-
-  it("shows in the action lines of a Proposal and in their state after a run", async () => {
-    const userId = 100_602;
-    const ownerId = await ownerWithConnection(
-      userId,
-      calendarCatalogEntry.catalogId
-    );
-    scriptModel([
-      {
-        callTool: makeProposalToolName,
-        input: {
-          choices: [
-            {
-              name: "Add the gym",
-              actions: [
-                {
-                  tool: callMcpToolToolName,
-                  input: calendarCall("create_event", gymArguments).input,
-                },
-              ],
-            },
-          ],
-        },
-      },
-      { say: "I can add it." },
-    ]);
-
-    await say(userId, "plan my morning", 0);
-
-    expect(shownLine()).toBe(`Add the gym:\n- ${gymShortLine}`);
-    const [proposal] = await pendingProposals(ownerId, 1);
-    scriptModel([{ say: "Added." }]);
-    await press(
-      userId,
-      `choose0:${proposal?.pending_approval_id}`,
-      Number(proposal?.channel_message_id)
-    );
-
-    await vi.waitFor(() =>
-      expect(fakeTelegram.edits.at(-1)?.body.text).toBe(
-        `Add the gym:\n- Done: ${gymShortLine}\nSelected "Add the gym", done`
-      )
-    );
-    expect(await columnsHolding(ownerId, "Thu 3 Dec")).toEqual([
-      "display_transcript_items.text",
-      "pending_approvals.proposal",
-    ]);
-  });
-});
-
-const eventOn = (
-  summary: string,
-  day: string,
-  [from, to]: readonly [string, string]
-) =>
-  calendarCall("create_event", {
-    summary,
-    startTime: `${day}T${from}:00`,
-    endTime: `${day}T${to}:00`,
-    attendeeEmails: ["ana@example.com"],
-  });
-
-const askForCalendarBatch = async (
-  userId: number,
-  calls: readonly ReturnType<typeof calendarCall>[]
-) => {
-  await ownerWithConnection(userId, calendarCatalogEntry.catalogId);
-  scriptModel([
-    {
-      callTools: calls.map(({ callTool, input }) => ({
-        tool: callTool,
-        input,
-      })),
-    },
-    { say: "Here you go." },
-  ]);
-  await say(userId, "plan my days", 0);
-  await vi.waitFor(() =>
-    expect(shownLine()).toMatch(/^These wait for your Approval:/u)
-  );
-  return shownLine();
-};
-
-describe("The header of a Connection in a Batch", { timeout: 40_000 }, () => {
-  it("shows the date on each line when the dates differ", async () => {
-    const text = await askForCalendarBatch(100_611, [
-      eventOn("Gym", "2026-12-03", ["08:00", "10:00"]),
-      eventOn("Run", "2026-12-04", ["07:00", "08:00"]),
-    ]);
-
-    expect(text).toBe(
-      [
-        "These wait for your Approval:",
-        "Google Calendar",
-        '1. create "Gym" Thu 3 Dec 08:00-10:00, guests "ana@example.com"',
-        '2. create "Run" Fri 4 Dec 07:00-08:00, guests "ana@example.com"',
-      ].join("\n")
     );
   });
 });

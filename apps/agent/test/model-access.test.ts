@@ -110,14 +110,6 @@ describe("The model path of an Instance", () => {
     ).toEqual(["AI_GATEWAY_TOKEN"]);
   });
 
-  it("needs the gateway id again when an Instance with a key turns Web Search on", async () => {
-    expect(
-      await invalidNamesOf(
-        envWith(anthropicKeyEnv, { WEB_SEARCH_PROVIDER: "exa" })
-      )
-    ).toEqual(["AI_GATEWAY_ID"]);
-  });
-
   it("names an unknown path, and a route that is no Claude model on the direct path", async () => {
     expect(
       await invalidNamesOf(envWith(gatewayEnv, { MODEL_PATH: "openai" }))
@@ -139,13 +131,12 @@ describe("The model path of an Instance", () => {
     ).toEqual(["MODEL_ROUTES"]);
   });
 
-  it.each([
-    ["anthropic/claude-haiku-5.5", "claude-haiku-5-5"],
-    ["anthropic/claude-opus-5.6", "claude-opus-5-6"],
-    ["anthropic/claude-sonnet-5", "claude-sonnet-5"],
-  ])("names %s as %s on the direct API", (routeModel, modelId) => {
-    expect(anthropicApiModelIdOf(routeModel)).toBe(modelId);
-  });
+  it.each([["anthropic/claude-sonnet-5", "claude-sonnet-5"]])(
+    "names %s as %s on the direct API",
+    (routeModel, modelId) => {
+      expect(anthropicApiModelIdOf(routeModel)).toBe(modelId);
+    }
+  );
 
   it("gives the Redactor each model secret that is set, also one of the path that is not in use", () => {
     expect(

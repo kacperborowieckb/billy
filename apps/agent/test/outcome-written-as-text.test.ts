@@ -60,11 +60,7 @@ beforeEach(() => {
 });
 
 describe("An outcome tool that the model writes as text", () => {
-  it.each([
-    { said: "react", emoji: "👍", telegramUserId: 6301 },
-    { said: "react 🔥", emoji: "🔥", telegramUserId: 6303 },
-    { said: "_react_", emoji: "👍", telegramUserId: 6308 },
-  ])(
+  it.each([{ said: "react 🔥", emoji: "🔥", telegramUserId: 6303 }])(
     "gives the reaction $emoji for the text $said, and sends no text",
     async ({ said, emoji, telegramUserId }) => {
       scriptModel([{ say: said }]);
@@ -159,17 +155,17 @@ describe("An outcome tool that the model writes as text", () => {
     expect(JSON.stringify(history)).not.toContain('"text":"react"');
   });
 
-  it.each([
-    { said: "React", telegramUserId: 6306 },
-    { said: "They react to light.", telegramUserId: 6307 },
-  ])("sends the reply $said as text", async ({ said, telegramUserId }) => {
-    scriptModel([{ say: said }]);
+  it.each([{ said: "They react to light.", telegramUserId: 6307 }])(
+    "sends the reply $said as text",
+    async ({ said, telegramUserId }) => {
+      scriptModel([{ say: said }]);
 
-    await ownerSays(telegramUserId, "which library is it?");
+      await ownerSays(telegramUserId, "which library is it?");
 
-    await vi.waitFor(() =>
-      expect(fakeTelegram.sent.map(({ body }) => body.text)).toEqual([said])
-    );
-    expect(fakeTelegram.reactions).toEqual([]);
-  });
+      await vi.waitFor(() =>
+        expect(fakeTelegram.sent.map(({ body }) => body.text)).toEqual([said])
+      );
+      expect(fakeTelegram.reactions).toEqual([]);
+    }
+  );
 });

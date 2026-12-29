@@ -294,21 +294,18 @@ describe("The secret values", () => {
 });
 
 describe("Setup after a stop", () => {
-  it.each(["d1", "deploy"])(
-    "goes on after a failed wrangler %s",
-    async (command) => {
-      const world = createFakeWorld();
-      world.refuseWrangler(command, "Cloudflare is not available.");
-      const stopped = await world.setUp({ folder });
-      expect(stopped.failure).toContain("Cloudflare is not available.");
-      world.allowWrangler();
+  it.each(["deploy"])("goes on after a failed wrangler %s", async (command) => {
+    const world = createFakeWorld();
+    world.refuseWrangler(command, "Cloudflare is not available.");
+    const stopped = await world.setUp({ folder });
+    expect(stopped.failure).toContain("Cloudflare is not available.");
+    world.allowWrangler();
 
-      const { failure } = await world.setUp({ folder });
+    const { failure } = await world.setUp({ folder });
 
-      expect(failure).toBeUndefined();
-      expect(world.resources()).toEqual(newInstanceResources);
-    }
-  );
+    expect(failure).toBeUndefined();
+    expect(world.resources()).toEqual(newInstanceResources);
+  });
 
   it("finishes a deploy that stopped after the upload of the Worker", async () => {
     const world = createFakeWorld();

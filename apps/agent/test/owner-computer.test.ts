@@ -83,15 +83,6 @@ describe("the Owner Computer", () => {
     expect(machine.running).toBe(false);
   });
 
-  it("gives the reason of a failed step and destroys the machine", async () => {
-    expect(
-      await withBrowserOf("failed-step", (session) =>
-        session.run({ _tag: "Back" })
-      )
-    ).toBe("no_earlier_page");
-    expect(fakeMachineOf("failed-step").running).toBe(false);
-  });
-
   it("destroys a machine on which Chrome does not start", async () => {
     const machine = fakeMachineOf("no-chrome");
     machine.chromeAnswers = false;

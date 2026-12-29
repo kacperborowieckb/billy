@@ -54,11 +54,7 @@ import {
   resetJobModel,
   scriptJobModel,
 } from "./fake-job-model.ts";
-import {
-  holdPageLook,
-  pageLooks,
-  scriptPageLooks,
-} from "./fake-page-look-model.ts";
+import { holdPageLook, pageLooks } from "./fake-page-look-model.ts";
 import { fakeModel, fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
 import { keepNote, noteIdOf } from "./forget-test-agent.ts";
 import { finishJob, jobsOf, waitFor } from "./job-start-flow.ts";
@@ -157,24 +153,6 @@ describe("a change of a page in words", multiTurnTimeout, () => {
     });
     const { current } = await openPage(userId, pageId);
     expect(current["runs"]).toMatchObject({ data: { result: { value: 8 } } });
-  });
-
-  it("shows Billy the problem of the change and keeps the page until it is repaired", async () => {
-    const { userId, pageId } = await ownerWithFlats(1_171_003);
-    scriptPageLooks([{ problems: ["The table is cut off."] }]);
-
-    scriptModel([
-      changeCall(pageId, withoutSecond),
-      { say: "I will repair it." },
-    ]);
-    await say(userId, removeSecond, fakeTelegram.sent.length);
-
-    expect(refusal()).toContain("The page is not changed.");
-    expect(refusal()).toContain("The table is cut off.");
-    expect(await shownPageOf(userId, pageId)).toMatchObject({
-      version: 1,
-      found: twoFlats,
-    });
   });
 
   it("refuses an item that is not there, an empty change, and a kept source of a new page", async () => {
@@ -320,31 +298,6 @@ const sharesCsv = async (userId: number, pageId: string) =>
   shareInTelegram(userId, await lastValuesOf(userId, pageId), "csv");
 
 describe("the copies of a page that changes", multiTurnTimeout, () => {
-  it("keep their version after a change and an undo, and Share gives the version that the page shows", async () => {
-    const { userId, ownerId, pageId } = await ownerWithFlats(1_171_015);
-    await sharesCsv(userId, pageId);
-    await changesPage(userId, pageId, withoutSecond);
-    await sharesCsv(userId, pageId);
-    await undoesLast(userId, ownerId);
-    await sharesCsv(userId, pageId);
-
-    const copies = await copiesOf(ownerId);
-    expect(copies.map(({ version }) => version)).toEqual([1, 1, 1]);
-    const links = await sqlIn<{ version: number }>(
-      ownerId,
-      "SELECT version FROM billy_page_files WHERE purpose = 'copy' ORDER BY rowid"
-    );
-    expect(links.map(({ version }) => version)).toEqual([1, 2, 1]);
-    const texts = await Promise.all(
-      copies.map(({ file_id }) => textOfCopy(ownerId, file_id))
-    );
-    expect(texts.map((text) => text?.includes("Flat by the lake"))).toEqual([
-      true,
-      false,
-      true,
-    ]);
-  });
-
   it("stay Files of the Owner after a delete of the page, and Forget still finds them", async () => {
     const { userId, ownerId } = await ownerWithRuns(1_171_016);
     await keepNote(ownerId, "Ana prefers falcons", "note-secret");

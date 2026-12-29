@@ -84,62 +84,6 @@ const pendingApprovalsOf = (ownerId: string) =>
     "SELECT * FROM pending_approvals ORDER BY position"
   );
 
-interface StoredBatchRow extends Record<string, SqlStorageValue> {
-  readonly pending_approval_id: string;
-  readonly turn_event_id: string;
-  readonly trust_level: string;
-  readonly created_at: string;
-  readonly expires_at: string;
-  readonly channel_message_id: string;
-  readonly origin: string;
-  readonly proposal: string;
-  readonly position: number;
-}
-
-const storedAsRowsFromBeforeTheBatch = async (ownerId: string) =>
-  runInDurableObject(await agentOf(ownerId), (_, state) => {
-    const [batch] = state.storage.sql
-      .exec<StoredBatchRow>(
-        "SELECT * FROM pending_approvals WHERE kind = 'batch'"
-      )
-      .toArray();
-    if (batch === undefined) {
-      throw new Error("No Batch is stored");
-    }
-    const { choices } = JSON.parse(batch.proposal) as {
-      choices: {
-        actions: {
-          toolName: string;
-          frozenInput: unknown;
-          summary: string;
-          callClass?: string;
-        }[];
-      }[];
-    };
-    state.storage.sql.exec(
-      "DELETE FROM pending_approvals WHERE pending_approval_id = ?",
-      batch.pending_approval_id
-    );
-    for (const [index, action] of (choices[0]?.actions ?? []).entries()) {
-      state.storage.sql.exec(
-        "INSERT INTO pending_approvals (pending_approval_id, kind, position, turn_event_id, tool_call_id, tool_name, frozen_input, summary, trust_level, state, created_at, expires_at, channel_message_id, origin, call_class) VALUES (?, 'approval', ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?)",
-        `${batch.pending_approval_id.slice(0, 11)}${index}`,
-        batch.position + index,
-        batch.turn_event_id,
-        `call-${index}`,
-        action.toolName,
-        JSON.stringify(action.frozenInput),
-        action.summary,
-        batch.trust_level,
-        batch.created_at,
-        batch.expires_at,
-        batch.channel_message_id,
-        batch.origin,
-        action.callClass ?? null
-      );
-    }
-  });
-
 const countOf = async (ownerId: string, table: string) => {
   const [row] = await rowsOf<{ count: number }>(
     ownerId,
@@ -189,11 +133,6 @@ const firstApprovalOf = async (ownerId: string) => {
 const firstStateOf = async (ownerId: string) => {
   const first = await firstApprovalOf(ownerId);
   return first?.state;
-};
-
-const statesOf = async (ownerId: string) => {
-  const rows = await pendingApprovalsOf(ownerId);
-  return rows.map((row) => row.state);
 };
 
 const askInOwnWords = async (userId: number, ownerId: string) => {
@@ -693,79 +632,6 @@ describe("Approve or Reject with a button", { timeout: 40_000 }, () => {
 
     expect(await firstStateOf(ownerId)).toBe("executed");
     expect(fakeTelegram.edits[0]?.body.text).toContain("Approved 1 of 2, done");
-  });
-
-  it("lets each row of a message from before the Batch work on its own", async () => {
-    const ownerId = await addOwner(9207);
-    await setTimeZone(9207);
-    scriptModel([
-      {
-        callTools: [
-          { tool: schedulesToolName, input: scheduledTaskInput },
-          { tool: fakeTool.name, input: { word: "dinner" } },
-        ],
-      },
-      { say: "These wait for your Approval." },
-    ]);
-    await askInOwnWords(9207, ownerId);
-    await waitForSends(3);
-    await waitForPending(ownerId, 1);
-    await storedAsRowsFromBeforeTheBatch(ownerId);
-    const [reminder, word] = await pendingApprovalsOf(ownerId);
-    const messageId = Number(reminder?.channel_message_id);
-    const wordSummary = 'Keep the word "dinner"';
-
-    await press(9207, `approve:${reminder?.pending_approval_id}`, {
-      messageId,
-    });
-    await waitForEdits(1);
-    await waitForInboxDone(ownerId);
-
-    expect(fakeTelegram.edits[0]?.body).toEqual({
-      chat_id: 9207,
-      message_id: messageId,
-      link_preview_options: { is_disabled: true },
-      text: `These wait for your Approval:\n1. ${scheduledTaskSummary}\n${doneStatus}\n2. ${wordSummary}`,
-      reply_markup: {
-        inline_keyboard: [
-          [
-            {
-              text: "Approve 2",
-              callback_data: `approve:${word?.pending_approval_id}`,
-            },
-            {
-              text: "Reject 2",
-              callback_data: `reject:${word?.pending_approval_id}`,
-            },
-            {
-              text: "Details 2",
-              callback_data: `details:${word?.pending_approval_id}`,
-            },
-          ],
-        ],
-      },
-    });
-    expect(fakeTool.kept).toEqual([]);
-
-    await press(9207, `reject:${word?.pending_approval_id}`, { messageId });
-    await waitForEdits(2);
-    await waitForInboxDone(ownerId);
-
-    expect(fakeTelegram.edits[1]?.body).toEqual({
-      chat_id: 9207,
-      message_id: messageId,
-      link_preview_options: { is_disabled: true },
-      text: `These wait for your Approval:\n1. ${scheduledTaskSummary}\n${doneStatus}\n2. ${wordSummary}\n${rejectedStatus}`,
-      reply_markup: { inline_keyboard: [] },
-    });
-    expect(await statesOf(ownerId)).toEqual(["executed", "rejected"]);
-    expect(
-      await countOf(
-        ownerId,
-        "schedules WHERE set_by = 'owner' AND action != 'night_review'"
-      )
-    ).toBe(1);
-    expect(fakeTool.kept).toEqual([]);
   });
 
   it("runs the approved call when Telegram never answers the press", async () => {

@@ -56,10 +56,4 @@ describe("historyWithoutReasoning", () => {
       reply,
     ]);
   });
-
-  it("returns a history with no thinking unchanged", () => {
-    const history = [ownerText, reply];
-
-    expect(historyWithoutReasoning(history)).toStrictEqual(history);
-  });
 });

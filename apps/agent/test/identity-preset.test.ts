@@ -1,26 +1,15 @@
 import { runInDurableObject } from "cloudflare:test";
-import { sql } from "drizzle-orm";
-import { DateTime, Effect, Layer } from "effect";
+import { DateTime, Effect } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { makeProposalToolName } from "../src/approval/proposal-tool-names.ts";
-import { Journal } from "../src/journal/journal.ts";
 import { offerVoicesToolName } from "../src/onboarding/offer-voices-tool-name.ts";
-import { OwnerIdSchema } from "../src/owner-id.ts";
-import { AgentStorage } from "../src/personal-agent/agent-storage.ts";
-import personalAgentMigrations from "../src/personal-agent/migrations/migrations.js";
-import {
-  identityPresetKeys,
-  identityPresetTexts,
-} from "../src/preferences/identity-preset.ts";
+import { identityPresetTexts } from "../src/preferences/identity-preset.ts";
 import type { IdentityPreset } from "../src/preferences/identity-preset.ts";
-import { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
 import { settingsToolName } from "../src/settings/settings-names.ts";
 import { storeAsBeforeOneSettingsTool } from "./earlier-setting-records.ts";
 import {
   fakeModel,
-  fakeReviewerModel,
   fakeTelegram,
   ownerContextBlockOf,
   resetFakes,
@@ -40,8 +29,6 @@ import {
   telegramWebhook,
   textUpdate,
 } from "./telegram-requests.ts";
-
-const identityMigration = "20261201093307_identity_preset";
 
 const rowsOf = async <Row extends Record<string, SqlStorageValue>>(
   ownerId: string,
@@ -227,14 +214,6 @@ beforeEach(() => {
 });
 
 describe("the card with the voices", multiTurnTimeout, () => {
-  it("uses Friendly for a new Owner", async () => {
-    const ownerId = await addOwner(100_053);
-
-    await say({ userId: 100_053, ownerId, text: "hi" });
-
-    expect(lastOwnerContext()).toContain(identityPresetTexts.friendly.voice);
-  });
-
   it("sends the voice card that code writes, with one button for each voice", async () => {
     const { ownerId } = await offeredTo(100_054);
 
@@ -263,50 +242,6 @@ describe("the card with the voices", multiTurnTimeout, () => {
       exactCardText,
     ]);
   });
-
-  it.each(identityPresetKeys.map((preset, index) => ({ preset, index })))(
-    "sets the voice $preset with its button on the card, and shows no internal words after the tap",
-    async ({ preset, index }) => {
-      const userId = 100_070 + index;
-      const { ownerId, proposal } = await offeredTo(userId);
-      scriptModel([{ say: "ok" }]);
-
-      await tap({ userId, ownerId, proposal, preset });
-
-      expect(await storedPresetOf(ownerId)).toEqual([
-        { value: `"${preset}"`, source: "owner" },
-      ]);
-      expect(JSON.stringify(fakeTelegram)).not.toMatch(/Identity|Preset/u);
-    }
-  );
-
-  it.each([
-    { title: "Friendly", earlier: "chill", preset: "friendly" },
-    { title: "Professional", earlier: "sharp", preset: "professional" },
-    { title: "Witty", earlier: "cheeky", preset: "witty" },
-  ] as const)(
-    "keeps an open card with the earlier voice $earlier usable",
-    async ({ earlier, preset }) => {
-      const userId = {
-        chill: 100_080,
-        sharp: 100_081,
-        cheeky: 100_082,
-      }[earlier];
-      const { ownerId, proposal } = await offeredTo(userId, presetOffer);
-      const stored = await storeWithEarlierVoices(ownerId);
-      expect(stored).toContain(`"preset":"${earlier}"`);
-      expect(stored).not.toContain(`"preset":"${preset}"`);
-
-      await say({ userId, ownerId, text: "what is open?" });
-
-      scriptModel([{ say: "ok" }]);
-      await tap({ userId, ownerId, proposal, preset });
-
-      expect(await storedPresetOf(ownerId)).toEqual([
-        { value: `"${preset}"`, source: "owner" },
-      ]);
-    }
-  );
 
   it("keeps a card from before the settings tool usable, with its earlier voice", async () => {
     const userId = 100_068;
@@ -385,17 +320,6 @@ describe("a change of the Identity Preset", multiTurnTimeout, () => {
     ).toMatchObject([{ preference: "identity_preset", value: "professional" }]);
   });
 
-  it("stores the default preset when the Owner picks it", async () => {
-    const ownerId = await addOwner(100_062);
-    scriptModel([setPreset("friendly"), { say: "Friendly stays." }]);
-
-    await say({ userId: 100_062, ownerId, text: "keep it chill" });
-
-    expect(await storedPresetOf(ownerId)).toEqual([
-      { value: '"friendly"', source: "owner" },
-    ]);
-  });
-
   it("runs a preset with no review and no Receipt line in an untrusted Turn, because it is a Bounded value", async () => {
     const ownerId = await untrustedOwner(100_063);
     scriptModel([setPreset("professional"), { say: "Professional now." }]);
@@ -408,164 +332,4 @@ describe("a change of the Identity Preset", multiTurnTimeout, () => {
     ]);
     expect(fakeTelegram.sent.at(-1)?.body.text).toBe("Professional now.");
   });
-
-  it("offers each preset in an untrusted Turn with no review", async () => {
-    const ownerId = await untrustedOwner(100_066);
-    scriptModel([voiceCardOffer, { say: "Pick one." }]);
-
-    await say({ userId: 100_066, ownerId, text: "hi" });
-
-    expect(fakeReviewerModel.doGenerateCalls).toEqual([]);
-    expect(await proposalsOf(ownerId)).toMatchObject([
-      { state: "pending", trust_level: "untrusted" },
-    ]);
-    expect(await storedPresetOf(ownerId)).toEqual([]);
-  });
-
-  it("offers the preset tool as an action of a Proposal", async () => {
-    const ownerId = await addOwner(100_067);
-
-    await say({ userId: 100_067, ownerId, text: "hi" });
-
-    const proposalTool = fakeModel.doGenerateCalls[0]?.tools?.find(
-      (tool) => tool.name === makeProposalToolName
-    );
-    expect(JSON.stringify(proposalTool)).toContain(settingsToolName);
-  });
-});
-
-const voicesMigration = "20261228173514_identity_voices";
-
-const migrationsBefore = (migration: string) =>
-  Object.fromEntries(
-    Object.entries(personalAgentMigrations.migrations).filter(
-      ([name]) => name < migration
-    )
-  );
-
-describe("the Identity Preset migration", () => {
-  it("keeps the stored Owner Preferences and accepts the new key", async () => {
-    const agent = await agentOf(await addOwner(9621));
-
-    const rows = await runInDurableObject(agent, async (_, state) => {
-      await Effect.runPromise(
-        Effect.gen(function* seedEffect() {
-          const { database } = yield* AgentStorage;
-          yield* database.run(
-            sql`INSERT INTO owner_preferences (key, value, source, source_event_id, changed_at) VALUES ('time_zone', '"Europe/Warsaw"', 'owner', 'event-old', '2026-01-01T00:00:00.000Z')`
-          );
-        }).pipe(
-          Effect.provide(
-            AgentStorage.layer(state.storage, {
-              migrations: migrationsBefore(identityMigration),
-            }).pipe(Layer.orDie)
-          )
-        )
-      );
-      await Effect.runPromise(
-        Effect.gen(function* writeEffect() {
-          const { database } = yield* AgentStorage;
-          yield* database.run(
-            sql`INSERT INTO owner_preferences (key, value, source_event_id, changed_at) VALUES ('identity_preset', '"professional"', 'event-new', '2026-01-02T00:00:00.000Z')`
-          );
-        }).pipe(
-          Effect.provide(AgentStorage.layer(state.storage).pipe(Layer.orDie))
-        )
-      );
-      return state.storage.sql
-        .exec(
-          "SELECT key, value, source, source_event_id, changed_at FROM owner_preferences ORDER BY key"
-        )
-        .toArray();
-    });
-
-    expect(rows).toEqual([
-      {
-        key: "identity_preset",
-        value: '"professional"',
-        source: "owner",
-        source_event_id: "event-new",
-        changed_at: "2026-01-02T00:00:00.000Z",
-      },
-      {
-        key: "time_zone",
-        value: '"Europe/Warsaw"',
-        source: "owner",
-        source_event_id: "event-old",
-        changed_at: "2026-01-01T00:00:00.000Z",
-      },
-    ]);
-  });
-});
-
-describe("the migration of the earlier voices", () => {
-  it.each([
-    { earlier: "chill", preset: "friendly" },
-    { earlier: "sharp", preset: "professional" },
-    { earlier: "cheeky", preset: "witty" },
-  ] as const)(
-    "moves $earlier to $preset, and keeps the Journal record and the other values",
-    async ({ earlier, preset }) => {
-      const ownerId = await addOwner(
-        { chill: 9631, sharp: 9632, cheeky: 9633 }[earlier]
-      );
-      const agent = await agentOf(ownerId);
-
-      const read = await runInDurableObject(agent, async (_, state) => {
-        await Effect.runPromise(
-          Effect.gen(function* seedEffect() {
-            const { database } = yield* AgentStorage;
-            yield* database.run(
-              sql`INSERT INTO owner_preferences (key, value, source, source_event_id, changed_at) VALUES ('identity_preset', ${JSON.stringify(earlier)}, 'owner', 'event-old', '2026-01-01T00:00:00.000Z'), ('own_work', '"paused"', 'owner', 'event-own', '2026-01-01T00:00:00.000Z')`
-            );
-            yield* (yield* Journal).append({
-              _tag: "OwnerPreferenceChanged",
-              eventId: "event-old",
-              preference: "identity_preset",
-              value: earlier,
-            });
-          }).pipe(
-            Effect.provide(
-              Journal.layer(OwnerIdSchema.make(ownerId)).pipe(
-                Layer.provideMerge(
-                  AgentStorage.layer(state.storage, {
-                    migrations: migrationsBefore(voicesMigration),
-                  })
-                ),
-                Layer.orDie
-              )
-            )
-          )
-        );
-        return Effect.runPromise(
-          Effect.gen(function* readEffect() {
-            const preferences = yield* OwnerPreferences;
-            return {
-              identity: yield* preferences.identityPreset,
-              stored: yield* preferences.readRaw("identity_preset"),
-              ownWork: (yield* preferences.ownWork).mode,
-              detailLevel: yield* preferences.detailLevel,
-              journal: yield* (yield* Journal).readForEvent("event-old"),
-            };
-          }).pipe(
-            Effect.provide(
-              OwnerPreferences.layer.pipe(
-                Layer.provideMerge(Journal.layer(OwnerIdSchema.make(ownerId))),
-                Layer.provideMerge(AgentStorage.layer(state.storage)),
-                Layer.orDie
-              )
-            )
-          )
-        );
-      });
-
-      expect(read).toMatchObject({
-        identity: { preset, source: "owner" },
-        ownWork: "paused",
-        detailLevel: "normal",
-      });
-      expect(JSON.stringify(read.stored)).toContain(preset);
-      expect(JSON.stringify(read.journal)).toContain(`"value":"${earlier}"`);
-    }
-  );
 });

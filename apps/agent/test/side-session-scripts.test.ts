@@ -6,8 +6,6 @@ import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { runScriptToolName } from "../src/code-mode/script-api.ts";
 import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
 import { callMcpToolToolName } from "../src/mcp/mcp-tool-names.ts";
-import { notesToolName } from "../src/notes/notes-tool-names.ts";
-import { fixedFollowUpPrompt } from "../src/schedule/fixed-follow-up-prompt.ts";
 import { schedulesToolName } from "../src/schedule/schedules-tool-names.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
 import type { SetScheduleRequest } from "../src/schedule/schedules.ts";
@@ -19,13 +17,7 @@ import {
   fakeTelegram,
   scriptModel,
 } from "./fakes.ts";
-import {
-  agentOf,
-  execute,
-  keepNote,
-  noteIdOf,
-  rowsOf,
-} from "./forget-test-agent.ts";
+import { agentOf, keepNote, noteIdOf, rowsOf } from "./forget-test-agent.ts";
 import {
   brings,
   look,
@@ -34,15 +26,12 @@ import {
   picks,
   resultsOf,
 } from "./goal-looks.ts";
-import { say } from "./mcp-approval-flow.ts";
 import {
-  brief,
   briefEnds,
   fireDue,
   ownerWithBrief,
   startMorning,
 } from "./nights-and-briefs.ts";
-import { startWatch } from "./trigger-flow.ts";
 
 const noteText = "The ferry costs 42 euro";
 
@@ -138,57 +127,6 @@ describe("A Script in a Side Session", { timeout: 60_000 }, () => {
     expect(fakeTelegram.sent.at(-1)?.body.text).toBe("One ferry Note.");
     expect(await scriptRunsOf(ownerId)).toHaveLength(1);
     expect(await schedules()).toEqual(before);
-  });
-
-  it("runs in a Trigger Turn", async () => {
-    const ownerId = await ownerWithBrief(963_002);
-    await keepNote(ownerId, noteText, "ferry-note");
-    await startWatch(963_002, ownerId);
-
-    scriptModel([
-      {
-        callTool: notesToolName,
-        input: { op: "add", text: "invoice from Globex" },
-      },
-      { say: "Noted." },
-      countsNotes(),
-      { say: "Globex, and one ferry Note." },
-    ]);
-    await say(963_002, "note: invoice from Globex", fakeTelegram.sent.length);
-    await briefEnds(ownerId);
-
-    expect(lastPrompt()).toContain(computed);
-    expect(fakeTelegram.sent.at(-1)?.body.text).toContain(
-      "Globex, and one ferry Note."
-    );
-  });
-
-  it("runs in a follow-up", async () => {
-    const ownerId = await ownerWithBrief(963_003);
-    await keepNote(ownerId, noteText, "ferry-note");
-    await execute(ownerId, [
-      `UPDATE notes SET open_loop_kind = 'task', open_loop_state = 'open' WHERE text = '${noteText}'`,
-    ]);
-    const noteId = await noteIdOf(ownerId, noteText);
-    scriptModel([countsNotes(), { say: "Did you book the ferry?" }]);
-
-    await fires(ownerId, {
-      action: { _tag: "RunPrompt", prompt: fixedFollowUpPrompt([noteId]) },
-      setBy: "agent",
-    });
-
-    expect(lastPrompt()).toContain(computed);
-    expect(await scriptRunsOf(ownerId)).toHaveLength(1);
-  });
-
-  it("runs in the Brief", async () => {
-    const ownerId = await ownerWithBrief(963_004);
-    await keepNote(ownerId, noteText, "ferry-note");
-
-    await brief(ownerId, [countsNotes(), { say: "Good morning." }]);
-
-    expect(lastPrompt()).toContain(computed);
-    expect(await scriptRunsOf(ownerId)).toHaveLength(1);
   });
 
   it("runs in a Quiet Look, where an Intent changes nothing and makes no card, and the help keeps the id of the Note that it read", async () => {

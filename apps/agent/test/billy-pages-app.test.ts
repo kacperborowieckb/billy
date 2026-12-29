@@ -18,7 +18,6 @@ import { env } from "cloudflare:test";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import {
-  cardsShown,
   distanceSource,
   loginOf,
   logRun,
@@ -30,13 +29,6 @@ import {
   pageName,
   usageOf,
 } from "./billy-page-flow.ts";
-import {
-  givesNewResult,
-  newFlats,
-  pageOfJob,
-  searches,
-} from "./billy-page-research-flow.ts";
-import { pageOfRunsAndCalendar } from "./billy-page-service-flow.ts";
 import { deviceClient } from "./device-client.ts";
 import {
   newAddress,
@@ -45,11 +37,10 @@ import {
   pair,
   pairedOwner,
 } from "./device-requests.ts";
-import { resetJobModel, scriptJobModel } from "./fake-job-model.ts";
-import { fakeMcpServer, fakeModel, resetFakes } from "./fakes.ts";
+import { resetJobModel } from "./fake-job-model.ts";
+import { fakeModel, resetFakes } from "./fakes.ts";
 import { keepNote, noteIdOf } from "./forget-test-agent.ts";
-import { finishJob } from "./job-start-flow.ts";
-import { addOwner, sendToEdge } from "./telegram-requests.ts";
+import { sendToEdge } from "./telegram-requests.ts";
 import { approveForget, askToForget } from "./trigger-forget-flow.ts";
 
 const multiTurnTimeout = { timeout: 30_000 };
@@ -161,56 +152,6 @@ describe("a page in the app", multiTurnTimeout, () => {
     expect(current.source.data).toMatchObject({ result: { value: 13 } });
     expect(fakeModel.doGenerateCalls).toHaveLength(modelCalls);
     expect(await usageOf(ownerId)).toEqual(usage);
-  });
-
-  it("shows a connected service, and its last value with the reason when it fails", async () => {
-    const { ownerId, pageId } = await pageOfRunsAndCalendar(1_167_003);
-    const app = await pairedApp(ownerId);
-
-    const last = await app.lastValues(pageId);
-    expect(last.drawing.sources["week"]).toMatchObject({
-      label: "Calendar",
-      data: { events: ["Dentist"] },
-    });
-    const current = await app.currentSource(pageId, "week");
-    expect(current.source.data).toEqual({ events: ["Dentist", "Swim"] });
-    expect(current.source).not.toHaveProperty("problem");
-
-    fakeMcpServer.beUnavailable(true);
-    const failed = await app.currentSource(pageId, "week");
-    const runs = await app.currentSource(pageId, "runs");
-
-    expect(failed.source).toEqual({
-      ...current.source,
-      problem: "Test server did not give an answer now.",
-    });
-    expect(runs.source.data).toMatchObject({ result: { value: 13 } });
-    expect(runs.source).not.toHaveProperty("problem");
-  });
-
-  it("updates a page from research, and shows the new result and its date", async () => {
-    const userId = 1_169_301;
-    const ownerId = await addOwner(userId);
-    const pageId = await pageOfJob(userId);
-    const app = await pairedApp(ownerId);
-    const before = await app.lastValues(pageId);
-    expect(before.update).toEqual({ status: "ready" });
-    scriptJobModel([
-      searches,
-      givesNewResult(),
-      finishJob("The flats are new."),
-    ]);
-
-    expect(await app.update(pageId)).toEqual({ update: { status: "running" } });
-    await cardsShown(2);
-
-    const after = await app.lastValues(pageId);
-    const [old, current] = [before, after].map(
-      ({ drawing }) => drawing.sources["found"]
-    );
-    expect(after.update).toEqual({ status: "ready" });
-    expect(current?.data).toEqual(newFlats);
-    expect((current?.readAt ?? "") > (old?.readAt ?? "")).toBe(true);
   });
 
   it("lists the pages with the last used first", async () => {

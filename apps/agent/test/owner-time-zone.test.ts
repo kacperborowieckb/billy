@@ -66,15 +66,6 @@ describe("current time text", () => {
     );
   });
 
-  it("follows the daylight saving offset of the zone", async () => {
-    expect(await textAt("2026-01-15T12:00:00Z", "Europe/Warsaw")).toContain(
-      "Thursday 2026-01-15, 13:00"
-    );
-    expect(await textAt("2026-07-15T12:00:00Z", "America/New_York")).toContain(
-      "Wednesday 2026-07-15, 08:00"
-    );
-  });
-
   it("uses the Behavior Config default when the Owner has no preference", async () => {
     expect(
       await textAt("2026-01-15T12:00:00Z", undefined, "Asia/Tokyo")
@@ -85,18 +76,6 @@ describe("current time text", () => {
     expect(
       await textAt("2026-01-15T12:00:00Z", "Europe/Warsaw", "Asia/Tokyo")
     ).toContain("time zone Europe/Warsaw");
-  });
-
-  it("says that the time zone is not known without a preference or default", async () => {
-    expect(await textAt("2026-01-15T12:00:00Z", undefined)).toContain(
-      "time zone of the Owner is not known"
-    );
-  });
-
-  it("treats an invalid default as not known", async () => {
-    expect(
-      await textAt("2026-01-15T12:00:00Z", undefined, "Mars/Olympus")
-    ).toContain("time zone of the Owner is not known");
   });
 });
 

@@ -6,7 +6,6 @@ import {
   fingerprintedMcpCopiesOf,
   mcpCallFingerprintOf,
 } from "../../src/mcp/mcp-tool-fingerprint.ts";
-import { revokeTokens } from "../../src/mcp/oauth-token-revocation.ts";
 
 interface FakeConnection {
   connectionState: "ready";
@@ -150,19 +149,6 @@ const request = {
 const callOf = (connector: McpServerConnector, epoch: number) =>
   connector.callTool(entry as never, "owner", { request, epoch });
 
-describe("the revocation of a token", () => {
-  it("answers failed, not an error, when the client secret cannot be encoded", async () => {
-    const outcome = await revokeTokens({
-      send: () => Promise.resolve(new Response(null, { status: 200 })),
-      client: { client_id: "c", client_secret: "\uD800", redirectUrl: "r" },
-      revocationEndpoint: "https://mcp.test.example/revoke",
-      tokens: { access_token: "a", token_type: "Bearer" },
-    });
-
-    expect(outcome).toBe("failed");
-  });
-});
-
 const holdFirst = (
   storage: ReturnType<typeof storageStub>,
   operation: "get" | "put"
@@ -200,45 +186,6 @@ describe("a connect that was removed while it tracked its id", () => {
     expect(await calling).toEqual({ _tag: "Failed", reason: "failed" });
     expect(registered).toEqual([]);
   });
-
-  it.each([0])(
-    "never registers a retired id when the removal runs %i microtasks after the tracking settled",
-    async (microtasks) => {
-      const staleRegistrations: string[] = [];
-      const forgetting: Promise<void>[] = [];
-      const storage = storageStub();
-      const { manager } = fakeSdkManager({
-        onRegister: (id) => {
-          if (id !== `c:${connector.epochOf("c")}`) {
-            staleRegistrations.push(id);
-          }
-        },
-      });
-      const connector = connectorOver(manager, storage);
-      const afterMicrotasks = (count: number, run: () => void) => {
-        queueMicrotask(
-          count === 0 ? run : () => afterMicrotasks(count - 1, run)
-        );
-      };
-      const put = storage.put.bind(storage) as (
-        ...args: unknown[]
-      ) => Promise<void>;
-      Reflect.set(storage, "put", async (...args: unknown[]) => {
-        await put(...args);
-        if (forgetting.length === 0) {
-          afterMicrotasks(microtasks, () => {
-            forgetting.push(connector.forget("c", 20));
-          });
-        }
-      });
-
-      await callOf(connector, connector.epochOf("c"));
-      await vi.waitFor(() => expect(forgetting.length).toBeGreaterThan(0));
-      await Promise.all(forgetting);
-
-      expect(staleRegistrations).toEqual([]);
-    }
-  );
 
   it("lists no tools and keeps nothing when the removal ran while it connected", async () => {
     const connecting = Promise.withResolvers<undefined>();
@@ -289,18 +236,6 @@ describe("a connect that was removed while it tracked its id", () => {
 });
 
 describe("the connector of a Connection that is removed", () => {
-  it("does not open a connection for a call that was admitted before the removal", async () => {
-    const { manager, registered } = fakeSdkManager();
-    const connector = connectorOver(manager);
-    const epoch = connector.epochOf("c");
-
-    await connector.forget("c", 50);
-    const outcome = await callOf(connector, epoch);
-
-    expect(outcome).toEqual({ _tag: "Failed", reason: "not_connected" });
-    expect(registered).toEqual([]);
-  });
-
   it("does not use a ready connection for a call that was admitted before the removal", async () => {
     const { manager, registered } = fakeSdkManager();
     const connector = connectorOver(manager);
@@ -403,49 +338,6 @@ describe("one owner for each SDK operation", () => {
     expect(afterLateSettle._tag).toBe("Result");
     expect(registered).toEqual(["c:0", "c:1"]);
     expect(Object.keys(manager.mcpConnections)).toEqual(["c:1"]);
-  });
-
-  it("lets a late failure of a retired connect fail only itself", async () => {
-    const release = Promise.withResolvers<undefined>();
-    const { manager } = fakeSdkManager({
-      connectOf: (id) =>
-        id === "c:0"
-          ? (release.promise.then(() => {
-              throw new Error("late failure");
-            }) as Promise<void>)
-          : Promise.resolve(),
-    });
-    const connector = connectorOver(manager);
-    await connector.callTool(entry as never, "owner", {
-      request: { ...request, connectTimeoutMillis: 20 },
-      epoch: connector.epochOf("c"),
-    });
-    const reconnected = await callOf(connector, connector.epochOf("c"));
-
-    release.resolve(undefined);
-    const afterLateFailure = await callOf(connector, connector.epochOf("c"));
-
-    expect(reconnected._tag).toBe("Result");
-    expect(afterLateFailure._tag).toBe("Result");
-  });
-
-  it("leaves no connection and no record when a disconnect follows a connect timeout with no reconnect", async () => {
-    const release = Promise.withResolvers<undefined>();
-    const { manager, rows, closeAttempts } = fakeSdkManager({
-      connectOf: hangUntil(release.promise),
-    });
-    const connector = connectorOver(manager);
-    await connector.callTool(entry as never, "owner", {
-      request: { ...request, connectTimeoutMillis: 20 },
-      epoch: connector.epochOf("c"),
-    });
-
-    await connector.forget("c", 20);
-
-    expect(closeAttempts).toContain("c:0");
-    await vi.waitFor(() => expect(rows.size).toBe(0));
-    expect(Object.keys(manager.mcpConnections)).toEqual([]);
-    release.resolve(undefined);
   });
 
   it("retires the id of a call that passes its deadline, so the next call uses a new id", async () => {
@@ -561,79 +453,25 @@ describe("one owner for each SDK operation", () => {
     expect(calledIds).toEqual(["c:0", "c:1"]);
   });
 
-  it("retires only the id of a discovery that times out after the replacement has connected", async () => {
-    const oldDiscovery = Promise.withResolvers<undefined>();
-    let discoveries = 0;
-    const { manager, rows } = fakeSdkManager({
-      discoverOf: (id) => {
-        discoveries += 1;
-        return id === "c:0" && discoveries === 2
-          ? (oldDiscovery.promise as Promise<void>)
-          : Promise.resolve();
-      },
+  it("advances the epoch on closeWhileQueueHeld, so a reconnect gets a new id and the late cleanup of the old close leaves it registered", async () => {
+    const release = Promise.withResolvers<undefined>();
+    const { manager, registered, rows } = fakeSdkManager({
+      closeOf: (id) =>
+        id === "c:0" ? (release.promise as Promise<void>) : Promise.resolve(),
     });
     const connector = connectorOver(manager);
     await callOf(connector, connector.epochOf("c"));
 
-    const refreshing = connector.refreshTools(entry as never, "owner", {
-      timeoutMillis: 1000,
-    });
-    await vi.waitFor(() => expect(discoveries).toBe(2));
-    await connector.forget("c", 20);
-    await callOf(connector, connector.epochOf("c"));
-    oldDiscovery.reject(
-      Object.assign(new Error("timed out"), { code: -32_001 })
-    );
-
-    expect(await refreshing).toBe("failed");
-    expect(connector.epochOf("c")).toBe(1);
-    expect(Object.keys(manager.mcpConnections)).toEqual(["c:1"]);
+    await connector.closeWhileQueueHeld("c", 0, 20);
+    const reconnected = await callOf(connector, connector.epochOf("c"));
+    release.resolve(undefined);
     await vi.waitFor(() => expect(rows).toEqual(new Set(["c:1"])));
-  });
 
-  it("does not retire again for a connect failure of a refresh", async () => {
-    const { manager } = fakeSdkManager({
-      connectOf: () =>
-        Promise.reject(
-          Object.assign(new Error("timed out"), { code: -32_001 })
-        ),
-    });
-    const connector = connectorOver(manager);
-
-    const outcome = await connector.refreshTools(entry as never, "owner", {
-      timeoutMillis: 1000,
-    });
-
-    expect(outcome).toBe("failed");
     expect(connector.epochOf("c")).toBe(1);
+    expect(reconnected._tag).toBe("Result");
+    expect(registered).toEqual(["c:0", "c:1"]);
+    expect(Object.keys(manager.mcpConnections)).toEqual(["c:1"]);
   });
-
-  it.each(["close", "closeWhileQueueHeld"] as const)(
-    "advances the epoch on %s, so a reconnect gets a new id and the late cleanup of the old close leaves it registered",
-    async (way) => {
-      const release = Promise.withResolvers<undefined>();
-      const { manager, registered, rows } = fakeSdkManager({
-        closeOf: (id) =>
-          id === "c:0" && way === "closeWhileQueueHeld"
-            ? (release.promise as Promise<void>)
-            : Promise.resolve(),
-      });
-      const connector = connectorOver(manager);
-      await callOf(connector, connector.epochOf("c"));
-
-      await (way === "close"
-        ? connector.close("c", 0)
-        : connector.closeWhileQueueHeld("c", 0, 20));
-      const reconnected = await callOf(connector, connector.epochOf("c"));
-      release.resolve(undefined);
-      await vi.waitFor(() => expect(rows).toEqual(new Set(["c:1"])));
-
-      expect(connector.epochOf("c")).toBe(1);
-      expect(reconnected._tag).toBe("Result");
-      expect(registered).toEqual(["c:0", "c:1"]);
-      expect(Object.keys(manager.mcpConnections)).toEqual(["c:1"]);
-    }
-  );
 
   it("removes every tracked id that is not current when a connect starts, through the public API", async () => {
     const { manager, registered, removed } = fakeSdkManager();

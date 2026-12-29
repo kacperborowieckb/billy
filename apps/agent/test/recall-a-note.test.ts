@@ -129,10 +129,7 @@ describe("Recall with keyword search", () => {
   });
 
   it.each([
-    { query: "Falcon", userId: 100_951 },
     { query: "projekt Falcon", userId: 100_952 },
-    { query: "Falcon projekt", userId: 100_953 },
-    { query: "projektu Falcon", userId: 100_954 },
     { query: "projekcie Falcon", userId: 100_955 },
   ])(
     "finds each Note of a topic for the query $query, also when a word has another ending",

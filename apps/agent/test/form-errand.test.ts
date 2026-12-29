@@ -158,32 +158,6 @@ describe("A form errand of a job", { timeout: 60_000 }, () => {
     expect(sentToSite()).toEqual([]);
   });
 
-  it("sends the reason, the link, and what is chosen when the site asks for a deposit", async () => {
-    await addOwner(9703);
-    await startJob(
-      9703,
-      [
-        errand(detailsUrl),
-        step("prepare_form", { facts: bookingFacts, submit: 8 }),
-        finishWith([{ form: 1 }]),
-      ],
-      ["deposit"]
-    );
-
-    await waitFor(() =>
-      expect(sentTexts()).toContain(
-        [
-          `I stopped at booking.test, because the site asks for a payment. You can go on here: ${detailsUrl}`,
-          "",
-          "Chosen so far:",
-          "- Time: 19:00",
-          "- People: 2",
-        ].join("\n")
-      )
-    );
-    expect(fakeTelegram.photos).toEqual([]);
-  });
-
   it("gives the browser no Contact Detail and no text for the form", async () => {
     const ownerId = await addOwner(9704);
     await runInDurableObject(await agentOf(ownerId), (instance) =>

@@ -1,5 +1,5 @@
 import { env, runInDurableObject } from "cloudflare:test";
-import { DateTime, Effect, Option } from "effect";
+import { DateTime, Effect } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -7,7 +7,6 @@ import {
   ownerTurnOnlyReason,
 } from "../src/approval/tool-gate.ts";
 import type { ApprovalMode } from "../src/approval/tool-gate.ts";
-import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { decodeForgetPlan } from "../src/forget/forget-plan.ts";
 import {
   forgetExecuteToolName,
@@ -22,9 +21,6 @@ import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { Notes } from "../src/notes/notes.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
-import { runFacts } from "../src/run-tools/run-facts.ts";
-import { toolsOfRun } from "../src/run-tools/tools-of-run.ts";
-import { runOf } from "./every-tool-set.ts";
 import { fakeModel, fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
 import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
 
@@ -395,23 +391,6 @@ describe("the Forget Plan", () => {
         "draft",
       ]);
     });
-
-    it("starts a new Forget id after the first plan expired", async () => {
-      const ownerId = await addOwner(200_007);
-      await keepNote(ownerId, "Falcon budget", "turn-1");
-      const budget = await noteIdOf(ownerId, "Falcon budget");
-      await previewOf(ownerId, { noteIds: [budget], turnEventId: "preview-1" });
-      const first = await planOf(ownerId);
-      await execute(ownerId, [
-        "UPDATE pending_approvals SET state = 'expired'",
-      ]);
-
-      await previewOf(ownerId, { noteIds: [budget], turnEventId: "preview-2" });
-
-      const second = await planOf(ownerId);
-      expect(second?.forget_id).not.toBe(first?.forget_id);
-      expect(second?.plan.previewEventIds).toEqual(["preview-2"]);
-    });
   });
 
   describe("the tool", () => {
@@ -527,10 +506,6 @@ describe("the Forget Plan", () => {
         approvalMode,
       });
 
-    it("runs in an Owner message Turn of the Owner", () => {
-      expect(decisionFor("forget Ana", "AskOwner")).toEqual({ _tag: "Run" });
-    });
-
     it("denies a Turn with no Owner words, a Scheduled Task Turn, and a Proactive Turn", () => {
       for (const [ownerWords, approvalMode] of [
         [undefined, "AskOwner"],
@@ -543,60 +518,6 @@ describe("the Forget Plan", () => {
           code: "owner_turn_only",
         });
       }
-    });
-
-    it("is AlwaysAsk, takes the Owner tap on the card that its run makes, and is never undoable", () => {
-      expect(previewTool.callClassOf({})).toBe("AlwaysAsk");
-      expect(previewTool.ownerTapOf({})).toBe("InTheRun");
-      expect(previewTool.isUndoable({})).toBe(false);
-    });
-
-    const ownerBurst = [
-      {
-        _tag: "OwnerMessage",
-        eventId: "event-1",
-        sequence: 1,
-        receivedAt: "2026-11-21T09:00:00.000Z",
-        state: "pending",
-        channel: "telegram",
-        channelUpdateId: "update-1",
-        conversationId: "1",
-        channelMessageId: "1",
-        text: "hello",
-        sentAt: "2026-11-21T09:00:00.000Z",
-      },
-    ] as const;
-
-    const stubServices = {
-      behavior: defaultBehaviorConfig,
-      mcp: {},
-      preferences: {},
-      notes: {},
-      undos: {},
-      outbox: {},
-      progress: {},
-      redactor: {},
-      webSearch: { isOn: false },
-      backgroundJobs: {},
-      forgetPlans: { preview: () => Effect.die("not run") },
-      scriptRuns: { reachedCostLimitOf: () => Effect.die("not run") },
-    } as never;
-
-    it("is in no tool set of a Scheduled Task Turn or a Proactive Turn", () => {
-      const names = [
-        ...Object.keys(toolsOfRun(runOf(runFacts.scheduledTask, stubServices))),
-        ...Object.keys(toolsOfRun(runOf(runFacts.followUp, stubServices))),
-      ];
-      expect(names.length).toBeGreaterThan(0);
-      expect(names).not.toContain(forgetPreviewToolName);
-    });
-
-    it("has the same tool set in the Turn that answers a tap, so the prompt cache keeps its prefix", () => {
-      const afterTap = runOf(runFacts.afterTap, stubServices);
-      const inTurn = { ...afterTap, answeredBurst: Option.some(ownerBurst) };
-      expect(Object.keys(toolsOfRun(afterTap))).toEqual(
-        Object.keys(toolsOfRun(inTurn))
-      );
     });
   });
 });

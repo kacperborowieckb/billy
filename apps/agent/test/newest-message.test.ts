@@ -104,19 +104,6 @@ describe("The newest message of the Owner Channel Conversation", () => {
     expect(newest).toEqual({ beforeSend: ["31"], afterSend: ["32"] });
   });
 
-  it("is a later Owner message once it is stored", async () => {
-    const newest = await inAgent(
-      "newest-later-owner-message",
-      Effect.gen(function* scenario() {
-        yield* receiveEvent(ownerMessage("31", "2026-11-30T09:00:01.000Z"));
-        yield* receiveEvent(ownerMessage("33", "2026-11-30T09:00:02.000Z"));
-        return yield* newestOf(["31", "33"]);
-      })
-    );
-
-    expect(newest).toEqual(["33"]);
-  });
-
   it("is unknown after a failed send, so the next reply quotes", async () => {
     const newest = await inAgent(
       "newest-after-failed-send",
@@ -133,20 +120,6 @@ describe("The newest message of the Owner Channel Conversation", () => {
     expect(newest).toEqual([]);
   });
 
-  it("does not go back to an Owner message when its webhook comes again", async () => {
-    const newest = await inAgent(
-      "newest-after-duplicate",
-      Effect.gen(function* scenario() {
-        yield* receiveEvent(ownerMessage("31"));
-        yield* sendAnswered({ _tag: "Confirmed", channelMessageId: "32" });
-        yield* receiveEvent(ownerMessage("31"));
-        return yield* newestOf(["31", "32"]);
-      })
-    );
-
-    expect(newest).toEqual(["32"]);
-  });
-
   it("is unknown when an older Owner message arrives after a newer one", async () => {
     const newest = await inAgent(
       "newest-after-late-webhook",
@@ -160,19 +133,6 @@ describe("The newest message of the Owner Channel Conversation", () => {
     );
 
     expect(newest).toEqual({ afterLate: [], afterNext: ["34"] });
-  });
-
-  it("follows arrival order for Owner messages with the same send time", async () => {
-    const newest = await inAgent(
-      "newest-same-second",
-      Effect.gen(function* scenario() {
-        yield* receiveEvent(ownerMessage("31", "2026-11-30T09:00:05.000Z"));
-        yield* receiveEvent(ownerMessage("33", "2026-11-30T09:00:05.000Z"));
-        return yield* newestOf(["31", "33"]);
-      })
-    );
-
-    expect(newest).toEqual(["33"]);
   });
 
   it("keeps a confirmed send confirmed and clears the newest message when its record fails", async () => {

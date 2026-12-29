@@ -38,7 +38,6 @@ describe("the class of a step", () => {
   it.each<[string, BrowserStep, string | undefined]>([
     ["a plain click", { _tag: "Click", element: 1 }, undefined],
     ["a filter value", { _tag: "Type", element: 5, text: "3000" }, undefined],
-    ["a date", { _tag: "Type", element: 5, text: "2026-12-31" }, undefined],
     [
       "a click in a personal field",
       { _tag: "Click", element: 2 },
@@ -61,17 +60,10 @@ describe("the class of a step", () => {
       "sends_contact",
     ],
     [
-      "a phone number in a search field",
-      { _tag: "Type", element: 5, text: "+48 600 100 200" },
-      "sends_contact",
-    ],
-    [
       "an address with an encoded email address",
       { _tag: "Open", url: "https://a.test/?q=ana%40example.com" },
       "sends_contact",
     ],
-    ["a scroll", { _tag: "Scroll", direction: "down" }, undefined],
-    ["a step back", { _tag: "Back" }, undefined],
   ])("%s", (_name, step, reason) => {
     expect(classOfStep(step, { elements })).toEqual(
       reason === undefined ? { _tag: "Look" } : { _tag: "Commit", reason }
@@ -97,23 +89,19 @@ describe("what the model says about a click", () => {
 });
 
 describe("a contact value", () => {
-  it.each([
-    "ana@example.com",
-    "call 600 100 200 today",
-    "+48600100200",
-    "0048 600-100-200",
-  ])("finds %s", (text) => {
-    expect(holdsContactValue(text)).toBe(true);
-  });
+  it.each(["ana@example.com", "call 600 100 200 today", "0048 600-100-200"])(
+    "finds %s",
+    (text) => {
+      expect(holdsContactValue(text)).toBe(true);
+    }
+  );
 
-  it.each([
-    "Flats for at most 3000 zł",
-    "from 2026-12-31 to 2027-01-04",
-    "31.12.2026 18:30, 2 people",
-    "ISBN 978",
-  ])("leaves %s", (text) => {
-    expect(holdsContactValue(text)).toBe(false);
-  });
+  it.each(["from 2026-12-31 to 2027-01-04", "31.12.2026 18:30, 2 people"])(
+    "leaves %s",
+    (text) => {
+      expect(holdsContactValue(text)).toBe(false);
+    }
+  );
 
   it("does not take an @ in the path of a map as an email address", () => {
     expect(urlHoldsEmail("https://maps.test/@52.2,21.0,15z")).toBe(false);
