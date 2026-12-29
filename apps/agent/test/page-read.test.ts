@@ -439,6 +439,40 @@ describe("the found-URL rule through the Call Runner", multiTurnTimeout, () => {
     expect(await approvalsOf(ownerId)).toEqual([]);
   });
 
+  it("reads an address with no path that the model writes with a final slash with no Approval", async () => {
+    const ownerId = await addOwner(828_038);
+
+    await say({
+      telegramUserId: 828_038,
+      text: "what does https://www.owner.example say about lunch?",
+      steps: [
+        search("lunch"),
+        read("https://www.owner.example/"),
+        { say: "Soup." },
+      ],
+    });
+
+    expect(fakeBrowser.reads).toEqual(["https://www.owner.example/"]);
+    expect(await approvalsOf(ownerId)).toEqual([]);
+  });
+
+  it("opens the one spelling that code compared, not the spelling of the model", async () => {
+    const ownerId = await addOwner(828_039);
+
+    await say({
+      telegramUserId: 828_039,
+      text: ownerText,
+      steps: [
+        search("lunch"),
+        read("HTTPS://oWnEr.example:443/menu?day=mon"),
+        { say: "Soup." },
+      ],
+    });
+
+    expect(fakeBrowser.reads).toEqual([ownerUrl]);
+    expect(await approvalsOf(ownerId)).toEqual([]);
+  });
+
   it("reads a URL from a search result of the run with no Approval", async () => {
     const ownerId = await addOwner(828_031);
 

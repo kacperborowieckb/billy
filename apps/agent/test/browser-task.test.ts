@@ -733,6 +733,31 @@ describe("A Browser Task", { timeout: 60_000 }, () => {
     expect(lastJobPrompt()).toContain(browseGoalNotOwnerWordsReason);
   });
 
+  it("starts at the compared spelling of a found address after the job saw a page", async () => {
+    await addOwner(9561);
+    await runJob(
+      9561,
+      [
+        browse("instruction"),
+        finish("not_found"),
+        move(runBrowserTaskToolName, {
+          goal: "look at the site",
+          startUrl: `HTTPS://SiTe.test:443${testSitePath}/instruction`,
+          locale: "en-GB",
+        }),
+        finish("not_found"),
+      ],
+      "I found nothing."
+    );
+
+    const tasks = promptsOfBrowser().map(({ prompt }) =>
+      JSON.stringify(prompt)
+    );
+    expect(tasks).toHaveLength(2);
+    expect(tasks[1]).toContain(`Start page: ${siteUrl}/instruction`);
+    expect(tasks[1]).not.toContain("SiTe.test");
+  });
+
   it("takes a goal from an earlier message of the Owner after the job saw a page, and never from a forwarded message", async () => {
     await addOwner(9497);
     scriptModel([{ say: "Noted." }]);

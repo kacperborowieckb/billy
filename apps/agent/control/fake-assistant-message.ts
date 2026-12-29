@@ -48,7 +48,7 @@ import {
 } from "./fake-open-loops.ts";
 import { fakeOwnWorkMessage, isFakeOwnWorkMessage } from "./fake-own-work.ts";
 import { fakePageChangeMessage, isFakePageChange } from "./fake-page-change.ts";
-import { fakePageReadMessage, fakePageReadPrefix } from "./fake-page-read.ts";
+import { fakePageReadMessage, isFakePageRead } from "./fake-page-read.ts";
 import {
   fakePlannedJobMessage,
   isFakePlannedJobMessage,
@@ -121,8 +121,7 @@ import {
 } from "./mcp-flow/fake-notion-model.ts";
 
 const isFakeOutsideRead = (request: string) =>
-  request.startsWith(fakeWebSearchPrefix) ||
-  request.startsWith(fakePageReadPrefix);
+  request.startsWith(fakeWebSearchPrefix) || isFakePageRead(request);
 
 const fakeOutsideReadMessage = (
   request: string,

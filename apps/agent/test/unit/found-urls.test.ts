@@ -98,6 +98,102 @@ describe("a found URL", () => {
     expect(foundIn("https://ferry.example/", [ownerWords])).toBe(false);
   });
 
+  it.each([
+    ["a final slash and no path", "https://a.example/", "https://a.example"],
+    ["no path and a final slash", "https://a.example", "https://a.example/"],
+    ["the case of the scheme", "https://a.example/x", "HTTPS://a.example/x"],
+    ["the case of the host", "https://a.example/x", "https://A.Example/x"],
+    [
+      "the default https port",
+      "https://a.example/x",
+      "https://a.example:443/x",
+    ],
+    ["the default http port", "http://a.example:80/x", "http://a.example/x"],
+    [
+      "no path before a query",
+      "https://a.example/?b=c",
+      "https://a.example?b=c",
+    ],
+    [
+      "no path before a fragment",
+      "https://a.example/#b",
+      "https://a.example#b",
+    ],
+    [
+      "a sentence end after a host",
+      "https://a.example/",
+      "(https://a.example).",
+    ],
+    [
+      "a sentence end after a path",
+      "https://a.example/x",
+      "https://A.example/x).",
+    ],
+    [
+      "the ASCII form of a host",
+      "https://xn--w-uga1v8h.example/",
+      "https://żółw.example",
+    ],
+  ])("is the same address in another spelling: %s", (_name, url, text) => {
+    expect(foundIn(url, [text])).toBe(true);
+  });
+
+  it.each([
+    ["path", "https://a.example/y", "https://a.example"],
+    ["path in upper case", "https://a.example/X", "https://a.example/x"],
+    ["path with a final slash", "https://a.example/x/", "https://a.example/x"],
+    ["path with no final slash", "https://a.example/x", "https://a.example/x/"],
+    [
+      "path with a dot segment",
+      "https://a.example/b/../x",
+      "https://a.example/x",
+    ],
+    [
+      "path with percent-encoding",
+      "https://a.example/%78",
+      "https://a.example/x",
+    ],
+    ["path with a backslash", "https://a.example\\x", "https://a.example/x"],
+    ["path after more slashes", "https:///a.example/x", "https://a.example/x"],
+    ["query string", "https://a.example/?b=c", "https://a.example"],
+    ["empty query string", "https://a.example/?", "https://a.example"],
+    [
+      "query string in upper case",
+      "https://a.example/?b=C",
+      "https://a.example/?b=c",
+    ],
+    [
+      "query string with percent-encoding",
+      "https://a.example/?b=%63",
+      "https://a.example/?b=c",
+    ],
+    ["fragment", "https://a.example/#b", "https://a.example"],
+    ["user info", "https://note@a.example/", "https://a.example"],
+    [
+      "user info of the Owner words",
+      "https://a.example/",
+      "https://note@a.example",
+    ],
+    ["host", "https://b.example/", "https://a.example"],
+    ["subdomain", "https://www.a.example/", "https://a.example"],
+    ["longer host", "https://a.example.test/", "https://a.example"],
+    ["port", "https://a.example:8443/", "https://a.example"],
+    [
+      "default port of the other scheme",
+      "https://a.example:80/",
+      "https://a.example",
+    ],
+    ["scheme", "http://a.example/", "https://a.example"],
+  ])("is not a URL with another %s", (_name, url, text) => {
+    expect(foundIn(url, [text])).toBe(false);
+  });
+
+  it("is matched in linear time against a long run of punctuation", () => {
+    const hostile = `https://a.example/${")".repeat(200_000)}x`;
+
+    expect(foundIn("https://a.example/y", [hostile])).toBe(false);
+  });
+
   it("comes from search_web and read_page results, and not from other tools", () => {
     const found = foundUrlsOfResults([searchResult, pageResult, mcpResult]);
 

@@ -2,14 +2,39 @@ import { Option, Schema } from "effect";
 
 export const fakePageReadPrefix = "read page: ";
 
+export const fakePageReadAfterSearchPrefix = "read page after search: ";
+
+export const isFakePageRead = (ownerText: string) =>
+  ownerText.startsWith(fakePageReadPrefix) ||
+  ownerText.startsWith(fakePageReadAfterSearchPrefix);
+
 export const fakePageReadReplyPrefix = "Page read: ";
 
 export const fakePageReadFailedReplyPrefix = "Page read failed: ";
 
 const shownMarkdownCharacters = 1500;
 
-const pageReadScriptOf = (url: string) =>
-  `async function run(api) {
+interface AskedRead {
+  readonly url: string;
+  readonly searchesFirst: boolean;
+}
+
+const askedReadOf = (ownerText: string): AskedRead =>
+  ownerText.startsWith(fakePageReadAfterSearchPrefix)
+    ? {
+        url: `${ownerText.slice(fakePageReadAfterSearchPrefix.length).trim()}/`,
+        searchesFirst: true,
+      }
+    : {
+        url: ownerText.slice(fakePageReadPrefix.length).trim(),
+        searchesFirst: false,
+      };
+
+const searchLine = `
+  await api.call("search_web", { query: "ferry" });`;
+
+const pageReadScriptOf = ({ url, searchesFirst }: AskedRead) =>
+  `async function run(api) {${searchesFirst ? searchLine : ""}
   const read = await api.call("read_page", { url: ${JSON.stringify(url)} });
   if (read.status !== "ok") {
     return { values: read };
@@ -107,9 +132,7 @@ export const fakePageReadMessage = (
               name: "run_script",
               arguments: JSON.stringify({
                 sources: { trackerIds: [] },
-                script: pageReadScriptOf(
-                  ownerText.slice(fakePageReadPrefix.length).trim()
-                ),
+                script: pageReadScriptOf(askedReadOf(ownerText)),
               }),
             },
           },

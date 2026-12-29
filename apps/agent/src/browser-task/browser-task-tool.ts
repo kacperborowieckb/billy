@@ -20,7 +20,7 @@ import type { ModelGateway } from "../model-gateway/model-gateway.ts";
 import type { RecordToolCost } from "../model-gateway/usage-ledger.ts";
 import { unmarkUntrustedContent } from "../notes/note.ts";
 import { pageDestinationOf } from "../page-read/page-read-names.ts";
-import { pageHostOf } from "../page-read/page-url.ts";
+import { pageAddressOf, pageHostOf } from "../page-read/page-url.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type { RecordedToolServices } from "../personal-agent/recorded-tool.ts";
 import type { FormErrand } from "../prepared-form/prepare-form.ts";
@@ -157,7 +157,7 @@ const taskGoalOf = Effect.fnUntraced(function* taskGoalOf(
       form === undefined
         ? goal
         : yield* goalWithoutPersonalWords(contactDetails, goal, form),
-    startUrl,
+    startUrl: startUrl === undefined ? undefined : pageAddressOf(startUrl),
     locale,
     timeZone: Option.match(timeZone, {
       onNone: () => "UTC",

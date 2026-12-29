@@ -21,6 +21,23 @@ describe("fakePageReadMessage", () => {
     );
   });
 
+  it("searches first and adds a final slash to the URL of the Owner text", () => {
+    const [call] =
+      fakePageReadMessage(
+        "read page after search: https://www.example.com",
+        undefined
+      ).tool_calls ?? [];
+    const script = call?.function.arguments ?? "";
+
+    expect(script).toContain(
+      String.raw`api.call(\"read_page\", { url: \"https://www.example.com/\" })`
+    );
+    expect(script.indexOf("search_web")).toBeGreaterThan(-1);
+    expect(script.indexOf("search_web")).toBeLessThan(
+      script.indexOf("read_page")
+    );
+  });
+
   it("shows the Markdown of a read whose values the Worker marked as untrusted", () => {
     const values = markUntrustedContent(
       JSON.stringify({
