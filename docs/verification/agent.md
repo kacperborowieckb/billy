@@ -2844,7 +2844,8 @@ The rules are in [Billy Pages](../areas/billy-pages.md).
 - `test/set-changes.test.ts` runs the same proof for the Work Log, Reminders, Open Loops, and Profile facts ([#1208](https://github.com/kacperborowieckb/billy/issues/1208)), each with 6 records.
   - In the Owner words, one call changes 5 of them with no Pending Approval, with one stored inverse, and one undo brings back the 5.
   - After a forwarded text that asks for it, nothing changes, one card waits, the tap runs the set, and one undo brings back the 5.
-  - One unknown id changes nothing. A set of Reminders, Open Loops, or Profile facts counts one time toward the change limit.
+  - One unknown id changes nothing. A set counts one time toward the change limit.
+  - For the Work Log, single deletes after a forwarded text stop at the limit and one undo brings an entry back. Single deletes of entries that the Owner names all run ([#1220](https://github.com/kacperborowieckb/billy/issues/1220)).
   - An undo of a set in which one record changed puts back the others and says that 1 stayed. A set of Open Loops that Billy closes on its own initiative is refused.
 - The Eval Case `page-remove-all-but-one` asks the real model for this. It passed 8 of 8 runs on 2026-12-25 with one `delete` call in each run. After the list got a limit, it passed 3 of 3, and 1 of 1 with 60 pages, with two lists and one delete.
 - `test/billy-pages-list.test.ts` has an Owner with 200 pages. A list with no words gives the 5 that were used last and says that 195 more are there. A page that was not used for years is found by its words. No call gives more than 50, and four calls reach all 200, so one delete keeps only one page. The facts for a new page name 5 pages, and an old page with the words of the request is one of them. For a page that Billy wants to send with only a reaction, the Owner gets a sentence and the card.
