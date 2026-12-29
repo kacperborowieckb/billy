@@ -166,10 +166,14 @@ The tool set of each run comes from declared facts ([Background Jobs](../areas/b
 After you add or change a tool, also run the tests that hold for all tools, in `apps/agent`:
 
 ```sh
-pnpm exec vitest run $(grep -l '"./every-tool-set.ts"' test/*.test.ts)
+pnpm exec vitest run $(grep -rl --include='*.test.ts' '/every-tool-set.ts"' test)
 ```
 
-It runs each test file that imports `test/every-tool-set.ts`, about one minute. These files have the tables and limits for all tools, for example the call class, the gate, the abilities list, the size of the definitions and of the system text, and the target labels. A failure shows the row that the new tool does not have. The file also holds the tool names of the runs that tests give by hand. A new test with a table, a limit, or a tool list for all tools must import this file. Without the import, the command does not run the test.
+- The command runs each test file that imports `test/every-tool-set.ts`.
+- These tests have the tables and limits for all tools. Examples are the call class, the gate, the abilities list, and the size limits.
+- A failure shows the row that the new tool does not have.
+- `test/every-tool-set.ts` also has the tool names of the runs that tests list by hand.
+- Put each new table, limit, or tool list for all tools in a test that imports this file. If not, the command does not run the test.
 
 - `test/run-tools.test.ts` compares the tools of each run with the declared facts and prints a table with a reason for each missing tool. Show it with `pnpm vitest run --silent=false test/run-tools.test.ts` in `apps/agent`. It adds a test tool with one declaration and finds it in each run that its facts permit. It fails for a tool with no declaration, for a tool that code puts into a run by hand, for the browser outside a job, and for a Forget, a connection change, or a Standing Instruction change in a job.
 - `test/side-session-scripts.test.ts` runs one Script in a Scheduled Task, a Trigger Turn, a follow-up, the Brief, and a Quiet Look. An Intent of a tool that the run does not have is refused, and an Intent in a Quiet Look changes nothing and makes no card.
