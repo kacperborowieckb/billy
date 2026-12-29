@@ -3,7 +3,7 @@ import { removalPeriodDays } from "../../directory/removal-period.ts";
 export const letsGoLabel = "Let's go";
 
 const whatBillyDoes =
-  "i remember things for you, chase what you forget, and do small jobs in your calendar and mail";
+  "a goal, a chore, a thing you've been putting off for weeks, just say it and i'll take it from there\n\ni'll text you first when it matters, and ask before anything i can't undo";
 
 export const inviteWelcomeText = (inviterName: string) =>
   `hey, i'm billy. ${inviterName} invited you. ${whatBillyDoes}`;
