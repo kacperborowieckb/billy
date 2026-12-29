@@ -445,7 +445,7 @@
         "notes op close_loop (noteIds and one reason) closes one or several in one call, all or none (#1208); an unknown Note or a Note with no open Open Loop returns an error and writes nothing, and a repeat of the same close (the same reason) in one Event returns the closed Open Loop and writes nothing, and a close with another reason fails.",
         "Each change appends OpenLoopOpened, OpenLoopChanged (kind and due instant), or OpenLoopClosed (reason) to the Journal in the same transaction; a repeated open or change with the same values writes nothing.",
         "notes op open_loops returns open Open Loops only, the earliest due first and then the ones with no due date, ten at a time from an offset, with the total count.",
-        "notes op search, notes op linked, and the other note tools show the Open Loop of each Note (kind, state, close reason, due instant, local due time).",
+        "notes op search, notes op linked, and the other ops of notes show the Open Loop of each Note (kind, state, close reason, due instant, local due time).",
         "A Turn for an untrusted Event can keep a Note with an Open Loop and gets every tool; the gate of the approval primitive decides each notes op change and notes op close_loop call.",
         "Existing Notes keep no Open Loop.",
         "After a tap, notes op add counts a Note of the same Owner message as kept only while it has the requested text, link, Open Loop, and links.",
@@ -608,7 +608,7 @@
         "schedules op set refuses a new RunPrompt Schedule, and schedules op change refuses a change of a SendText Schedule into one, when the Owner has maxActiveScheduledTasks active Scheduled Tasks (an Owner request counts against maxActiveScheduledTasks; an agent follow-up, a RunPrompt Schedule with set by agent, counts against maxActiveAgentSchedules instead).",
         "A SendText Schedule is not limited.",
         "The Brief (schedule/brief.ts): the first settings call with op time_zone creates one Daily RunPrompt Schedule with setBy agent at the end of the default Quiet Hours and a BriefCreated Journal Entry; later changes create no second one.",
-        "The daily Brief always repeats, and the Schedule tools refuse to change or cancel it (decision 0152).",
+        "The daily Brief always repeats, and schedules refuses to change or cancel it (decision 0152).",
         "settings with op brief (settings/brief-setting.ts, settings/brief-changes.ts) turns the Brief off and on, moves it, sets its content in the words of the Owner, and sets one extra Brief (setExtraBrief, an ExtraBriefSet Journal Entry).",
         "isBriefMessage and everyBriefScheduleIdOf cover the daily and each extra Brief.",
         "The active limit counts only Schedules that the Owner set.",
@@ -621,9 +621,9 @@
         "After a tap, schedules op set counts a Schedule of the same Event as done only while it is active with the requested Action and due time or rule (decision 0062).",
         "A follow-up that a Turn that can ask the Owner stores is the fixed template plus an optional Focus (schedules op set input focus, followUpFocusMaxCharacters); the origin is model_text with a Focus and code without (decision 0077).",
         "schedules op set declares followUp for the gate and gives its saved item.",
-        "A CheckIn { routineId } Action (stored as check_in) is the daily Check-in of a Routine: code sends it through the proactive gate with no model call, and the Schedule tools refuse to change or cancel it.",
-        "A Coach Action (stored as coach) is the daily coaching scan of the Routines, set with the first Routine; the Schedule tools refuse to change or cancel it.",
-        "A QuietLook { slot } Action (stored as quiet_look) is one of the three daily Quiet Looks, set while a Goal Plan is active; the Schedule tools refuse to change or cancel it."
+        "A CheckIn { routineId } Action (stored as check_in) is the daily Check-in of a Routine: code sends it through the proactive gate with no model call, and schedules refuses to change or cancel it.",
+        "A Coach Action (stored as coach) is the daily coaching scan of the Routines, set with the first Routine; schedules refuses to change or cancel it.",
+        "A QuietLook { slot } Action (stored as quiet_look) is one of the three daily Quiet Looks, set while a Goal Plan is active; schedules refuses to change or cancel it."
       ],
       "roots": ["apps/agent/src/schedule"],
       "docs": [
@@ -1041,7 +1041,8 @@
         "agentToolServices collects the services that the tools of both kinds of Turn need.",
         "A tool with a call class that is not a fixed Read also declares change: the words of the change that a call makes, with the inputs that only read, or a function of the input that gives nothing for a read (decision 0071). A tool with more than one kind of change gives wordsOf, the words for an input.",
         "A tool also declares for an input whether the call stores a Standing Instruction (storesStandingInstruction, which gives the stored texts, default no, decision 0075), and it can give the result that an output of a change gives (changeResultOf, decision 0071).",
-        "Each tool of the main Conversation, also an outcome tool, declares its ability: a group, a one-line hint, and core when it is a Core tool (tool-ability in model-gateway, decision 0115); abilitiesListOf writes the abilities list of the system text from these declarations."
+        "Each tool of the main Conversation, also an outcome tool, declares its ability: a group, a one-line hint, and core when it is a Core tool (tool-ability in model-gateway, decision 0115); abilitiesListOf writes the abilities list of the system text from these declarations.",
+        "In a joined tool, each Operation declares its own hint (decision 0177)."
       ],
       "roots": [
         "apps/agent/src/personal-agent/recorded-tool.ts",

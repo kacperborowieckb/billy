@@ -18,6 +18,21 @@ import type {
 import { toolsOfRun } from "../src/run-tools/tools-of-run.ts";
 import { fakeTurnServicesOf } from "./worker.ts";
 
+export const alwaysLoadedTokenLimit = 10_000;
+
+export const coreToolNames = [
+  "call_mcp_tool",
+  "find_mcp_tools",
+  "learn_style",
+  "make_proposal",
+  "notes",
+  "react",
+  "schedules",
+  "search_web",
+  "start_background_job",
+  "stay_silent",
+];
+
 export const proactiveToolNames = [
   "call_mcp_tool",
   "files",

@@ -10,6 +10,9 @@ import {
 } from "./schedule-presentation.ts";
 import type { ScheduleToolServices } from "./schedule-tool-services.ts";
 import type { Schedule } from "./schedule.ts";
+import { schedulesToolName } from "./schedules-tool-names.ts";
+
+const notForSchedulesTool = `so ${schedulesToolName} does not change or cancel it, and nothing changed.`;
 
 export const noActiveScheduleFailure = (...scheduleIds: readonly string[]) =>
   new ToolFailed({
@@ -17,61 +20,56 @@ export const noActiveScheduleFailure = (...scheduleIds: readonly string[]) =>
     reasonForOwner: noActiveScheduleReasonForOwner,
   });
 
-export const checkInScheduleMessage =
-  "This Schedule is a check-in of a Routine, so the Schedule tools do not change or cancel it, and nothing changed. To stop the Routine, the Owner can undo its setup or forget it.";
+export const checkInScheduleMessage = `This Schedule is a check-in of a Routine, ${notForSchedulesTool} To stop the Routine, the Owner can undo its setup or forget it.`;
 
 const checkInScheduleFailure = new ToolFailed({
   message: checkInScheduleMessage,
   reasonForOwner: "This is the check-in of a Routine",
 });
 
-export const coachScheduleMessage = `This Schedule is the daily coaching scan of the Routines, so the Schedule tools do not change or cancel it, and nothing changed. To change coaching, use ${routinesWith("coaching")}.`;
+export const coachScheduleMessage = `This Schedule is the daily coaching scan of the Routines, ${notForSchedulesTool} To change coaching, use ${routinesWith("coaching")}.`;
 
 const coachScheduleFailure = new ToolFailed({
   message: coachScheduleMessage,
   reasonForOwner: "This is the coaching of the Routines",
 });
 
-export const nightReviewScheduleMessage =
-  "This Schedule is the Night Review, in which Billy tidies its own memory, so the Schedule tools do not change or cancel it, and nothing changed.";
+export const nightReviewScheduleMessage = `This Schedule is the Night Review, in which Billy tidies its own memory, ${notForSchedulesTool}`;
 
 const nightReviewScheduleFailure = new ToolFailed({
   message: nightReviewScheduleMessage,
   reasonForOwner: "This is the Night Review of your memory",
 });
 
-export const storedScriptScheduleMessage =
-  "This Schedule runs a Stored Script, so the Schedule tools do not change or cancel it, and nothing changed. Use stored_scripts with change, pause, or stop.";
+export const storedScriptScheduleMessage = `This Schedule runs a Stored Script, ${notForSchedulesTool} Use stored_scripts with change, pause, or stop.`;
 
 const storedScriptScheduleFailure = new ToolFailed({
   message: storedScriptScheduleMessage,
   reasonForOwner: "This runs a Stored Script",
 });
 
-export const quietLookScheduleMessage =
-  "This Schedule is a Quiet Look at the goals, so the Schedule tools do not change or cancel it, and nothing changed. To stop the looks for a goal, pause or end its Goal Plan.";
+export const quietLookScheduleMessage = `This Schedule is a Quiet Look at the goals, ${notForSchedulesTool} To stop the looks for a goal, pause or end its Goal Plan.`;
 
 const quietLookScheduleFailure = new ToolFailed({
   message: quietLookScheduleMessage,
   reasonForOwner: "This is a Quiet Look at your goals",
 });
 
-export const plannedJobScheduleMessage = `This Schedule is a Planned Job of a goal, so the Schedule tools do not change or cancel it, and nothing changed. Use ${goalsToolName} with op change_job or stop_job.`;
+export const plannedJobScheduleMessage = `This Schedule is a Planned Job of a goal, ${notForSchedulesTool} Use ${goalsToolName} with op change_job or stop_job.`;
 
 const plannedJobScheduleFailure = new ToolFailed({
   message: plannedJobScheduleMessage,
   reasonForOwner: "This is a planned job for a goal",
 });
 
-export const firstLookScheduleMessage =
-  "This Schedule is the first look at a service that the Owner just connected, so the Schedule tools do not change or cancel it, and nothing changed. It runs once in a moment.";
+export const firstLookScheduleMessage = `This Schedule is the first look at a service that the Owner just connected, ${notForSchedulesTool} It runs once in a moment.`;
 
 const firstLookScheduleFailure = new ToolFailed({
   message: firstLookScheduleMessage,
   reasonForOwner: "This is the first look at a service that you connected",
 });
 
-export const briefScheduleMessage = `This Schedule is the Brief, which is a fixed part of you, so the Schedule tools do not change or cancel it, and nothing changed. Use ${settingsWith("brief")}: it changes the time or the content, turns the Brief off or on, and sends one extra Brief.`;
+export const briefScheduleMessage = `This Schedule is the Brief, which is a fixed part of you, ${notForSchedulesTool} Use ${settingsWith("brief")}: it changes the time or the content, turns the Brief off or on, and sends one extra Brief.`;
 
 const briefScheduleFailure = new ToolFailed({
   message: briefScheduleMessage,

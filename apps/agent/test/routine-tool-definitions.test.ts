@@ -96,7 +96,7 @@ const setUpRoutine = async () =>
     )
   );
 
-describe("the tool definitions of the Owner message Turn with the Routine tools", () => {
+describe("the tool definitions of the Owner message Turn with routines", () => {
   it("grow by at most 2,100 tokens and stay the same bytes after a Routine is set up", async () => {
     const first = await ownerMessageDefinitions();
     await setUpRoutine();

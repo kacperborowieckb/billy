@@ -17,7 +17,7 @@ import { reactToolName } from "../src/personal-agent/react-tool.ts";
 import { staySilentToolName } from "../src/personal-agent/stay-silent-tool.ts";
 import { runFacts } from "../src/run-tools/run-facts.ts";
 import { searchWebToolName } from "../src/web-search/web-search-names.ts";
-import { everyToolSet } from "./every-tool-set.ts";
+import { coreToolNames, everyToolSet } from "./every-tool-set.ts";
 import { fakeModel, fakeTelegram, fakeTool, resetFakes } from "./fakes.ts";
 import { honestResultPhrase } from "./honest-result-phrase.ts";
 import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
@@ -127,19 +127,7 @@ describe("The abilities list", () => {
         ownerMessage,
         ({ ability }) => ability?.core === true
       ).toSorted()
-    ).toStrictEqual([
-      "call_mcp_tool",
-      "end_onboarding",
-      "find_mcp_tools",
-      "learn_style",
-      "make_proposal",
-      "notes",
-      "react",
-      "schedules",
-      "search_web",
-      "start_background_job",
-      "stay_silent",
-    ]);
+    ).toStrictEqual([...coreToolNames, "end_onboarding"].toSorted());
   });
 
   it("has one line for each tool of the Turn, with its name and hint, and none for the end of an onboarding that is not open", async () => {

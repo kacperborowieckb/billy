@@ -95,7 +95,7 @@ beforeEach(() => {
 });
 
 describe("the Schedule of the Night Review", { timeout: 60_000 }, () => {
-  it("is set once, daily at 03:00 in the known time zone, and the Schedule tools refuse it", async () => {
+  it("is set once, daily at 03:00 in the known time zone, and schedules refuses it", async () => {
     const userId = 955_001;
     const ownerId = await ownerInWarsaw(userId);
     await says(userId, "hello");
