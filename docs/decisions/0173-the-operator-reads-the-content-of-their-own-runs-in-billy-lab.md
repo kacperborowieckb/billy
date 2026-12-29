@@ -33,7 +33,7 @@ Before this record, no Operator route gave text of the Owner, an input value, or
 
 ## Known limits
 
-- The text between the steps, the full request of a Job Turn, and the requests of silent work are not kept yet, so they have a mark ([#1336](https://github.com/kacperborowieckb/billy/issues/1336), [#1337](https://github.com/kacperborowieckb/billy/issues/1337)).
+- The requests of silent work are not kept yet, so they have a mark ([#1337](https://github.com/kacperborowieckb/billy/issues/1337)).
 - A Trace from before 2026-12-11 sent the thinking of earlier Turns. The Lab leaves it out and says so.
 - The Trace of an old run is deleted after the retention period, so the Lab does not show the run.
 

@@ -61,6 +61,7 @@ const keepsLikeTheReply = async (
             ...changes,
           } as ModelTurnTrace,
           requestParts: [],
+          stepResponses: [],
         });
       })
     )
@@ -260,10 +261,13 @@ describe("an open run", () => {
     expect(JSON.stringify(opened.request)).toContain("<script>1</script>");
     expect(opened.steps).toMatchObject([
       {
-        marks: ["step_text_not_kept"],
+        response: { marks: [], content: [{ role: "assistant" }, {}] },
         toolCalls: [{ name: fakeTool.name, input: '{"word":"plants"}' }],
       },
-      { marks: ["request_not_exact"], toolCalls: [] },
+      {
+        response: { marks: [], content: [{ role: "assistant" }] },
+        toolCalls: [],
+      },
     ]);
     expect(opened.steps[0]?.toolCalls[0]?.gate.reason).not.toBe("");
     expect(opened.ownerGot).toMatchObject({ result: "sent", text: htmlText });

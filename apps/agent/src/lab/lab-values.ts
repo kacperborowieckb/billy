@@ -24,15 +24,12 @@ export const partMarks = [
 
 export type PartMark = (typeof partMarks)[number];
 
-export const stepMarks = ["step_text_not_kept", "request_not_exact"] as const;
-
-export type StepMark = (typeof stepMarks)[number];
-
 export const messageSections = [
   "owner_context",
   "conversation_rows",
   "tail",
   "all_messages",
+  "earlier_step",
 ] as const;
 
 export type MessageSection = (typeof messageSections)[number];

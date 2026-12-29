@@ -2,7 +2,8 @@ import { Effect } from "effect";
 
 import { Journal } from "../journal/journal.ts";
 import { TurnTraces } from "../tracing/turn-trace.ts";
-import { runRequestOf } from "./lab-moment.ts";
+import { jobsOfEvent } from "./lab-jobs.ts";
+import { runRequestOf, stepResponsesOf } from "./lab-moment.ts";
 import { openedRunOfTrace, openedRunOfWake } from "./lab-opened-run.ts";
 import { LabRunListSchema, OpenedLabRunSchema } from "./lab-run-schema.ts";
 import type { LabRun } from "./lab-run-schema.ts";
@@ -46,6 +47,7 @@ const recordsOfEvent = Effect.fnUntraced(function* recordsOfEvent(
   return {
     entries: yield* (yield* Journal).readForEvent(eventId),
     wakes: yield* wakesOfEvent(eventId),
+    jobs: yield* jobsOfEvent(eventId),
   };
 });
 
@@ -56,9 +58,13 @@ const openTraceRun = Effect.fnUntraced(function* openTraceRun(
   if (stored === undefined) {
     return;
   }
+  const cleanText = yield* storedTextCleaner;
   return openedRunOfTrace(
     stored,
-    yield* runRequestOf(stored, yield* storedTextCleaner),
+    {
+      request: yield* runRequestOf(stored, cleanText),
+      responses: yield* stepResponsesOf(stored, cleanText),
+    },
     yield* recordsOfEvent(stored.trace.eventId)
   );
 });

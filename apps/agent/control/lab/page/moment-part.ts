@@ -9,7 +9,9 @@ import {
   unfolded,
 } from "./dom.ts";
 
-type SentMessage = NonNullable<Moment["messages"][number]["content"]>[number];
+export type SentMessage = NonNullable<
+  Moment["messages"][number]["content"]
+>[number];
 
 type SentTool = NonNullable<Moment["toolDefinitions"]["content"]>[number];
 
@@ -32,9 +34,10 @@ const sectionTitles: Readonly<Record<MessageSection, string>> = {
   conversation_rows: "Earlier conversation",
   tail: "New in this run",
   all_messages: "Messages",
+  earlier_step: "Earlier step of this run",
 };
 
-const marksOf = (marks: readonly PartMark[]) =>
+export const marksOf = (marks: readonly PartMark[]) =>
   marks.map((mark) => markLine(partMarkTexts[mark]));
 
 const partText = (part: Exclude<SentMessage["content"], string>[number]) =>
@@ -42,7 +45,7 @@ const partText = (part: Exclude<SentMessage["content"], string>[number]) =>
     ? part.text
     : readableJson(JSON.stringify(part));
 
-const messageElement = ({ role, content }: SentMessage) =>
+export const messageElement = ({ role, content }: SentMessage) =>
   element(
     "div",
     {},

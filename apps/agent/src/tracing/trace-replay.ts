@@ -2,7 +2,11 @@ import type { ModelMessage } from "ai";
 import { and, eq } from "drizzle-orm";
 import { Effect, Option, Schema } from "effect";
 
-import { ModelMessageJsonSchema } from "../model-gateway/model-message-schema.ts";
+import {
+  ModelMessageJsonSchema,
+  ModelMessageSchema,
+} from "../model-gateway/model-message-schema.ts";
+import type { ModelTask } from "../model-gateway/model-provider.ts";
 import { ToolDefinitionsJsonSchema } from "../model-gateway/tool-definition-schema.ts";
 import type { ToolDefinition } from "../model-gateway/tool-definition-schema.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
@@ -12,12 +16,14 @@ import { historyWithoutReasoning } from "../personal-agent/history-without-reaso
 import { makeRemovedInputStubber } from "../personal-agent/removed-input-stubs.ts";
 import type {
   ConversationRowKind,
-  ModelTurnTask,
   RequestPartKind,
 } from "../personal-agent/storage-values.ts";
 import { withCurrentCalls } from "../settings/earlier-setting-calls.ts";
 import { sha256Hex } from "../sha256-hex.ts";
+import { withCallCopies } from "./step-response.ts";
+import type { CallTexts } from "./step-response.ts";
 import { traceRequestParts } from "./trace-storage-schema.ts";
+import type { traceStepResponses } from "./trace-storage-schema.ts";
 import { messagesHashOf } from "./traced-request.ts";
 import type {
   PointedRequest,
@@ -25,7 +31,11 @@ import type {
   TracedRequestRecord,
 } from "./traced-request.ts";
 
-export type ReplayedPart = RequestPartKind | "conversation_rows" | "tail";
+export type ReplayedPart =
+  | RequestPartKind
+  | "conversation_rows"
+  | "tail"
+  | "step_response";
 
 export interface ReplayProblem {
   readonly part: ReplayedPart;
@@ -61,8 +71,8 @@ export type PartCheck<Value> =
 export interface ReplayedParts {
   readonly system: PartCheck<string>;
   readonly toolDefinitions: PartCheck<readonly ToolDefinition[]>;
-  readonly ownerContext: PartCheck<ModelMessage>;
-  readonly conversationRows: PartCheck<readonly ModelMessage[]>;
+  readonly ownerContext?: PartCheck<ModelMessage>;
+  readonly conversationRows?: PartCheck<readonly ModelMessage[]>;
   readonly tail: PartCheck<readonly ModelMessage[]>;
 }
 
@@ -87,7 +97,7 @@ const decodeToolDefinitions = Schema.decodeUnknownOption(
 const decodeMessage = Schema.decodeUnknownOption(ModelMessageJsonSchema);
 
 const checkedPart = Effect.fnUntraced(function* checkedPart<Value>(
-  part: { readonly kind: RequestPartKind; readonly task: ModelTurnTask },
+  part: { readonly kind: RequestPartKind; readonly task: ModelTask },
   hash: string,
   decode: (content: string) => Option.Option<Value>
 ) {
@@ -166,8 +176,53 @@ const checkedRows = Effect.fnUntraced(function* checkedRows(
   return problemWith<readonly ModelMessage[]>("conversation_rows", "changed");
 });
 
+const checkedMessages = Effect.fnUntraced(function* checkedMessages(
+  part: "tail" | "step_response",
+  messages: readonly ModelMessage[],
+  hash: string
+) {
+  return (yield* messagesHashOf(messages)) === hash
+    ? found(messages)
+    : problemWith(part, "changed", Option.some(messages));
+});
+
+const decodeMessages = Schema.decodeUnknownOption(
+  Schema.fromJsonString(Schema.Array(ModelMessageSchema))
+);
+
+export const replayedResponseOf = Effect.fnUntraced(
+  function* replayedResponseOf(
+    row: typeof traceStepResponses.$inferSelect | undefined,
+    toolCalls: readonly CallTexts[]
+  ) {
+    if (row === undefined) {
+      return problemWith<readonly ModelMessage[]>("step_response", "missing");
+    }
+    if (row.removedByForget) {
+      return problemWith<readonly ModelMessage[]>(
+        "step_response",
+        "removed_by_forget"
+      );
+    }
+    const messages = decodeMessages(row.messages);
+    return Option.isNone(messages)
+      ? problemWith<readonly ModelMessage[]>("step_response", "changed")
+      : yield* checkedMessages(
+          "step_response",
+          withCallCopies(messages.value, toolCalls),
+          row.hash
+        );
+  }
+);
+
+export const sentFormOfHistory = (
+  task: ModelTask,
+  messages: readonly ModelMessage[]
+): readonly ModelMessage[] =>
+  task === "background_job" ? messages : historyWithoutReasoning(messages);
+
 export const replayedPartsOf = Effect.fnUntraced(function* replayedPartsOf(
-  task: ModelTurnTask,
+  task: ModelTask,
   request: PointedRequest
 ) {
   const system = yield* checkedPart(
@@ -180,27 +235,28 @@ export const replayedPartsOf = Effect.fnUntraced(function* replayedPartsOf(
     request.toolDefinitionsHash,
     decodeToolDefinitions
   );
-  const ownerContext = yield* checkedPart(
-    { kind: "owner_context", task },
-    request.ownerContextHash,
-    decodeMessage
-  );
-  const conversationRows = yield* checkedRows(request.conversationRows);
-  const tail =
-    (yield* messagesHashOf(request.tail)) === request.tailHash
-      ? found(request.tail)
-      : problemWith("tail", "changed", Option.some(request.tail));
+  const { ownerContextHash, conversationRows } = request;
   return {
     system,
     toolDefinitions,
-    ownerContext,
-    conversationRows,
-    tail,
+    ...(ownerContextHash === undefined
+      ? {}
+      : {
+          ownerContext: yield* checkedPart(
+            { kind: "owner_context", task },
+            ownerContextHash,
+            decodeMessage
+          ),
+        }),
+    ...(conversationRows === undefined
+      ? {}
+      : { conversationRows: yield* checkedRows(conversationRows) }),
+    tail: yield* checkedMessages("tail", request.tail, request.tailHash),
   } satisfies ReplayedParts;
 });
 
 const replayPointedRequest = Effect.fnUntraced(function* replayPointedRequest(
-  task: ModelTurnTask,
+  task: ModelTask,
   request: PointedRequest
 ) {
   const parts: ReplayedParts = yield* replayedPartsOf(task, request);
@@ -209,8 +265,8 @@ const replayPointedRequest = Effect.fnUntraced(function* replayPointedRequest(
   if (
     system._tag === "Found" &&
     toolDefinitions._tag === "Found" &&
-    ownerContext._tag === "Found" &&
-    conversationRows._tag === "Found" &&
+    ownerContext?._tag !== "Problem" &&
+    conversationRows?._tag !== "Problem" &&
     tail._tag === "Found"
   ) {
     return {
@@ -219,9 +275,9 @@ const replayPointedRequest = Effect.fnUntraced(function* replayPointedRequest(
         system: system.value,
         toolDefinitions: toolDefinitions.value,
         messages: [
-          ownerContext.value,
-          ...historyWithoutReasoning([
-            ...conversationRows.value,
+          ...(ownerContext === undefined ? [] : [ownerContext.value]),
+          ...sentFormOfHistory(task, [
+            ...(conversationRows?.value ?? []),
             ...tail.value,
           ]),
         ],
@@ -236,12 +292,12 @@ const replayPointedRequest = Effect.fnUntraced(function* replayPointedRequest(
       ownerContext,
       conversationRows,
       tail,
-    ].flatMap((check) => (check._tag === "Problem" ? [check.problem] : [])),
+    ].flatMap((check) => (check?._tag === "Problem" ? [check.problem] : [])),
   } satisfies TurnReplay;
 });
 
 export interface ReplayableTrace {
-  readonly task: ModelTurnTask;
+  readonly task: ModelTask;
   readonly request: TracedRequestRecord;
 }
 

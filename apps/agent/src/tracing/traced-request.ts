@@ -6,11 +6,11 @@ import {
   ModelMessageJsonSchema,
   ModelMessageSchema,
 } from "../model-gateway/model-message-schema.ts";
+import type { ModelTask } from "../model-gateway/model-provider.ts";
 import { ToolDefinitionsJsonSchema } from "../model-gateway/tool-definition-schema.ts";
 import { toolDefinitionsOf } from "../model-gateway/tool-definitions.ts";
 import type {
   ConversationRowKind,
-  ModelTurnTask,
   RequestPartKind,
 } from "../personal-agent/storage-values.ts";
 import { sha256Hex } from "../sha256-hex.ts";
@@ -30,8 +30,8 @@ const PointedRequestSchema = Schema.Struct({
   kind: Schema.Literal("pointer"),
   systemHash: Schema.String,
   toolDefinitionsHash: Schema.String,
-  ownerContextHash: Schema.String,
-  conversationRows: SentConversationRowsSchema,
+  ownerContextHash: Schema.optionalKey(Schema.String),
+  conversationRows: Schema.optionalKey(SentConversationRowsSchema),
   tailHash: Schema.String,
   tail: Schema.Array(ModelMessageSchema),
 });
@@ -53,7 +53,7 @@ export type TracedRequestRecord = typeof TracedRequestSchema.Type;
 
 export interface RequestPart {
   readonly kind: RequestPartKind;
-  readonly task: ModelTurnTask;
+  readonly task: ModelTask;
   readonly hash: string;
   readonly content: string;
 }
@@ -65,11 +65,11 @@ export interface SentRow {
 }
 
 export interface SentRequest {
-  readonly task: ModelTurnTask;
+  readonly task: ModelTask;
   readonly system: string;
   readonly tools: AgentTools;
-  readonly ownerContext: ModelMessage;
-  readonly rows: readonly SentRow[];
+  readonly ownerContext?: ModelMessage;
+  readonly rows?: readonly SentRow[];
   readonly tail: readonly ModelMessage[];
 }
 
@@ -104,6 +104,19 @@ const sentConversationRowsOf = Effect.fnUntraced(
   }
 );
 
+const ownerContextPartOf = Effect.fnUntraced(function* ownerContextPartOf(
+  task: ModelTask,
+  ownerContext: ModelMessage,
+  redactor: Redactor["Service"]
+) {
+  return {
+    kind: "owner_context",
+    task,
+    hash: yield* sha256Hex(encodeOwnerContext(ownerContext)),
+    content: encodeOwnerContext(redactor.redactMessage(ownerContext)),
+  } satisfies RequestPart;
+});
+
 export const tracedRequestOf = Effect.fnUntraced(function* tracedRequestOf(
   sent: SentRequest,
   redactor: Redactor["Service"]
@@ -111,17 +124,23 @@ export const tracedRequestOf = Effect.fnUntraced(function* tracedRequestOf(
   const toolDefinitions = encodeToolDefinitions(
     yield* toolDefinitionsOf(sent.tools)
   );
-  const ownerContext = encodeOwnerContext(sent.ownerContext);
   const systemHash = yield* sha256Hex(sent.system);
   const toolDefinitionsHash = yield* sha256Hex(toolDefinitions);
-  const ownerContextHash = yield* sha256Hex(ownerContext);
+  const ownerContext =
+    sent.ownerContext === undefined
+      ? undefined
+      : yield* ownerContextPartOf(sent.task, sent.ownerContext, redactor);
   return {
     pointer: {
       kind: "pointer",
       systemHash,
       toolDefinitionsHash,
-      ownerContextHash,
-      conversationRows: yield* sentConversationRowsOf(sent.rows),
+      ...(ownerContext === undefined
+        ? {}
+        : { ownerContextHash: ownerContext.hash }),
+      ...(sent.rows === undefined
+        ? {}
+        : { conversationRows: yield* sentConversationRowsOf(sent.rows) }),
       tailHash: yield* messagesHashOf(sent.tail),
       tail: sent.tail.map((message) =>
         redactor.redactMessage(tracedMessageOf(message))
@@ -140,12 +159,7 @@ export const tracedRequestOf = Effect.fnUntraced(function* tracedRequestOf(
         hash: toolDefinitionsHash,
         content: redactor.redact(toolDefinitions),
       },
-      {
-        kind: "owner_context",
-        task: sent.task,
-        hash: ownerContextHash,
-        content: encodeOwnerContext(redactor.redactMessage(sent.ownerContext)),
-      },
+      ...(ownerContext === undefined ? [] : [ownerContext]),
     ],
   } satisfies TracedRequest;
 });

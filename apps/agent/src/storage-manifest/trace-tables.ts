@@ -33,4 +33,10 @@ export const traceTables: readonly StorageEntry[] = [
     forget: deleteRows("trace_sequence"),
     export: exportNone("Links from Traces to shared request parts"),
   }),
+  tableEntry("personal-agent", "trace_step_responses", {
+    scope: perOwnerObject,
+    content: ownerContent("messages"),
+    forget: deleteRows("messages", "event_id"),
+    export: exportNone("What the model wrote in each step of a Trace"),
+  }),
 ];

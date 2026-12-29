@@ -5,10 +5,11 @@ import type { StartTrust } from "../approval/start-trust.ts";
 import type { TurnTrust } from "../approval/turn-trust.ts";
 import type { AgentTools } from "../model-gateway/agent-tool.ts";
 import { toolDefinitionsOf } from "../model-gateway/tool-definitions.ts";
+import { tracedPartsOf } from "../personal-agent/traced-parts.ts";
 import { modelTraceOf } from "../personal-agent/turn-record.ts";
 import { offeredToolsOfDefinitions } from "../tracing/offered-tools.ts";
-import { tracedMessageOf } from "../tracing/outside-read-traces.ts";
 import { Redactor } from "../tracing/redactor.ts";
+import { tracedRequestOf } from "../tracing/traced-request.ts";
 import { TurnTraces } from "../tracing/turn-trace.ts";
 import type { JobTurnTrace } from "../tracing/turn-trace.ts";
 import type { BackgroundJob } from "./background-jobs.ts";
@@ -34,15 +35,18 @@ export const recordJobTurnTrace = Effect.fnUntraced(
     const redactor = yield* Redactor;
     const traces = yield* TurnTraces;
     const outcome = modelOutcomeOf(run);
-    yield* traces.record({
+    const tracedRequest = yield* tracedRequestOf(
+      {
+        task: "background_job",
+        system: turn.system,
+        tools: turn.tools,
+        tail: [...turn.messages, ...turn.earlierSteps],
+      },
+      redactor
+    );
+    const trace: JobTurnTrace = {
       ...modelTraceOf({
-        request: {
-          kind: "copy",
-          system: redactor.redact(turn.system),
-          messages: [...turn.messages, ...turn.earlierSteps].map((message) =>
-            redactor.redactMessage(tracedMessageOf(message))
-          ),
-        },
+        request: tracedRequest.pointer,
         outcome,
         tools: turn.tools,
         modelLatencyMillis: run.latencyMillis,
@@ -61,6 +65,10 @@ export const recordJobTurnTrace = Effect.fnUntraced(
         yield* toolDefinitionsOf(turn.tools)
       ),
       result: outcome._tag === "Replied" ? "model_replied" : "model_failed",
-    } satisfies JobTurnTrace);
+    };
+    yield* traces.recordModelTurn({
+      trace,
+      ...(yield* tracedPartsOf(tracedRequest, outcome, redactor)),
+    });
   }
 );

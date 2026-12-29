@@ -6,6 +6,7 @@ import { expect, vi } from "vitest";
 import { seedProactiveMessages } from "../../eval/seed-proactive-messages.ts";
 import { defaultBehaviorConfig } from "../../src/behavior/behavior-config.ts";
 import { runBrowserTaskToolName } from "../../src/browser-task/browser-task-names.ts";
+import { startPartToolName } from "../../src/job-part/part-values.ts";
 import { captureNoteToolName } from "../../src/notes/capture-note-tool.ts";
 import { searchNotesToolName } from "../../src/notes/search-notes-tool.ts";
 import { Schedules } from "../../src/schedule/schedules.ts";
@@ -235,6 +236,37 @@ const jobWithPartAndBrowser = async (userId: number) => {
   return ownerId;
 };
 
+const jobWithTextBetweenSteps = async (userId: number) => {
+  const ownerId = await ownerWhoWrote(userId);
+  const flats = "the larger of the two made-up flats";
+  scriptJobModel([
+    {
+      callTool: startPartToolName,
+      input: { brief: flats },
+      thinking: "A Part can compare the flats.",
+      text: "I start a Part.",
+    },
+    { say: "The Part runs now." },
+    keepWorking("The Part compares the flats."),
+    finishJob("The second flat is larger."),
+  ]);
+  scriptPart(flats, [
+    {
+      callTool: "no_such_tool",
+      input: { flat: 1 },
+      thinking: "I need the size of each flat.",
+      text: "I compare the sizes.",
+    },
+    { say: "The second flat has more space." },
+    finishPart("The second flat"),
+  ]);
+  await startsAJob(userId, `Find ${flats}`);
+  await waitFor(() =>
+    expect(sentTexts().join("\n")).toContain("The second flat is larger.")
+  );
+  return ownerId;
+};
+
 const learnedStyle = async (userId: number) => {
   const ownerId = await addOwner(userId);
   scriptModel([
@@ -411,6 +443,10 @@ export const runsAtRealTime: readonly ModelTaskRun[] = [
   {
     name: "a Background Job with a Part and a Browser Task",
     runForOwner: jobWithPartAndBrowser,
+  },
+  {
+    name: "a Background Job with text between its steps",
+    runForOwner: jobWithTextBetweenSteps,
   },
   { name: "a style signal", runForOwner: learnedStyle },
   { name: "a Billy Page", runForOwner: madePage },
