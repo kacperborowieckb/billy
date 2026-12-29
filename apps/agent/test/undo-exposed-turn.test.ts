@@ -6,7 +6,7 @@ import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { Notes } from "../src/notes/notes.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
-import { undoReceiptItemToolName } from "../src/receipt/undo-output.ts";
+import { changesToolName } from "../src/receipt/changes-tool-names.ts";
 import { settingsToolName } from "../src/settings/settings-names.ts";
 import { advanceUntil, useFakeClock } from "./fake-clock.ts";
 import {
@@ -123,8 +123,8 @@ const closeOf = (noteId: string) => ({
 });
 
 const undoOf = (itemId: string) => ({
-  tool: undoReceiptItemToolName,
-  input: { itemId },
+  tool: changesToolName,
+  input: { op: "undo", itemId },
 });
 
 const refused = {

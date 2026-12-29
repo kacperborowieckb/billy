@@ -2,8 +2,8 @@ import type { JSONValue } from "ai";
 import { Effect, Option, Schema } from "effect";
 
 import type { OwnerSummaryAccess } from "../approval/approval-summary.ts";
-import { askForGrantToolName } from "../approval/ask-for-grant-tool-name.ts";
 import type { CallClass } from "../approval/call-class.ts";
+import { grantsWith } from "../approval/grants-tool-names.ts";
 import { maxScriptCharacters } from "../code-mode/run-script-tool.ts";
 import { runScriptToolName } from "../code-mode/script-api.ts";
 import { callMcpToolToolName } from "../mcp/mcp-tool-names.ts";
@@ -325,7 +325,7 @@ const description = `Set up repeated work that code runs on a schedule with no A
 - tools: each tool that the script may change, [{connection, tool, bounds?}]. bounds limit the values, by argument name: { values: [...] }, { minimum, maximum }, { name } for a calendar, database, or page by its name, { days: ["Mon", ...], from: "HH:MM", to: "HH:MM" }, or { daysAhead }. Code refuses any other change at each run.
 - script: declares async function run(api) and returns { values: [], intents: [...] }. For read, api.readResult is { text, data }; throw an Error when the result does not have the shape you expect. Each Intent is { tool: "${callMcpToolToolName}", input: { connection, tool, arguments } } with a connection and tool from tools. For sources, api is the api of ${runScriptToolName}.
 - Code runs the script once on the real data before the card and refuses an Intent outside tools. The card text is written by code. Each change still asks the Owner at each run, unless a permission allows it without asking or it can be undone.
-- When the Owner's words also allow changes without asking, for example "always allow moving dates in Tasks up to 14 days ahead", call ${askForGrantToolName} in the same reply for that tool, with bounds from their words; the Owner chooses each line on one card.
+- When the Owner's words also allow changes without asking, for example "always allow moving dates in Tasks up to 14 days ahead", call ${grantsWith("ask")} in the same reply for that tool, with bounds from their words; the Owner chooses each line on one card.
 - list {includeStopped?}: the Stored Scripts with storedScriptId, state (active, paused, stopped), when they run, and what they may change. Call it before pause, resume, change, or stop.
 - pause {storedScriptId} and stop {storedScriptId}: run at once. A paused one can resume, a stopped one cannot.
 - resume {storedScriptId}, change {storedScriptId, label?, rhythm?, script?, tools?, sources? or read?}: give only what changes.

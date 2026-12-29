@@ -1,6 +1,6 @@
 import { Option, Schema } from "effect";
 
-import { listChangesToolName } from "../src/receipt/list-changes-tool-name.ts";
+import { changesToolName } from "../src/receipt/changes-tool-names.ts";
 import { fakeUndoCall, fakeUndoMessage } from "./fake-undo.ts";
 
 export const fakeChangesListRequest = "what did you change?";
@@ -48,7 +48,10 @@ const listCall = {
     {
       id: "call-list-changes",
       type: "function",
-      function: { name: listChangesToolName, arguments: "{}" },
+      function: {
+        name: changesToolName,
+        arguments: JSON.stringify({ op: "list" }),
+      },
     },
   ],
 };

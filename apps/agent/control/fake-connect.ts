@@ -1,4 +1,4 @@
-import { connectMcpServerToolName } from "../src/mcp/mcp-tool-names.ts";
+import { connectionsToolName } from "../src/mcp/connections-tool-names.ts";
 import {
   fakeConnectPhoneMessage,
   isFakeConnectPhoneMessage,
@@ -26,8 +26,9 @@ export const fakeConnectMessage = (
             id: "call-connect-1",
             type: "function",
             function: {
-              name: connectMcpServerToolName,
+              name: connectionsToolName,
               arguments: JSON.stringify({
+                op: "connect",
                 connection: ownerText.slice(fakeConnectPrefix.length).trim(),
               }),
             },

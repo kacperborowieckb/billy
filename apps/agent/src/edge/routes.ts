@@ -123,7 +123,7 @@ export const edgeRoutes = [
     method: "GET",
     path: "/app/your-devices",
     access:
-      "An Owner proof: the Telegram login data from the login_url button that the show_devices tool asks for (signed with the bot token, fresh, and from the Channel Identity of an active Owner), or an Owner proof token of a Device of an active Owner for this page, never both",
+      "An Owner proof: the Telegram login data from the login_url button that `devices` op `show` asks for (signed with the bot token, fresh, and from the Channel Identity of an active Owner), or an Owner proof token of a Device of an active Owner for this page, never both",
     purpose:
       "Shows the Your devices page: the Devices of the Owner, each with a Revoke button. It changes nothing.",
   },
@@ -139,7 +139,7 @@ export const edgeRoutes = [
     method: "GET",
     path: "/app/connect",
     access:
-      "An Owner proof: the Telegram login data from the login_url button that the connect_phone tool asks for (signed with the bot token, fresh, and from the Channel Identity of an active Owner), or an Owner proof token of a Device of an active Owner for this page, never both",
+      "An Owner proof: the Telegram login data from the login_url button that `devices` op `connect` asks for (signed with the bot token, fresh, and from the Channel Identity of an active Owner), or an Owner proof token of a Device of an active Owner for this page, never both",
     purpose:
       "Shows the Connect your phone page with a button that asks for a pairing code. It makes no code.",
   },

@@ -191,8 +191,7 @@ describe("The tools of each run", () => {
     for (const name of [
       "forget_preview",
       "forget_execute",
-      "connect_mcp_server",
-      "disconnect_mcp_connection",
+      "connections",
       "settings",
       "update_profile",
     ]) {

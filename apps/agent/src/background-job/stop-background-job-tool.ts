@@ -10,12 +10,13 @@ import type { RecordedToolServices } from "../personal-agent/recorded-tool.ts";
 import { spokenChange, spokenNameOf } from "../receipt/spoken-change.ts";
 import { sameTarget, targetTitle } from "../receipt/target-label.ts";
 import { changing } from "../receipt/tool-change.ts";
+import { jobIdField } from "./background-jobs-input-fields.ts";
+import { backgroundJobsToolName } from "./background-jobs-tool-names.ts";
+import type { BackgroundJobOp } from "./background-jobs-tool-names.ts";
 import type { JobStop } from "./job-stop.ts";
-import { listBackgroundJobsToolName } from "./list-background-jobs-tool-name.ts";
 import { listedRunningJobs } from "./list-background-jobs-tool.ts";
 import type { RunningJobsServices } from "./list-background-jobs-tool.ts";
 import type { RunningJob } from "./running-jobs.ts";
-import { stopBackgroundJobToolName } from "./stop-background-job-tool-name.ts";
 
 export const jobNotStoppedMessage =
   "The Background Job could not be stopped. Tell the Owner that it still runs and that you could not stop it.";
@@ -30,13 +31,8 @@ export const otherJobRepliedNote =
   "The Owner replied to the card of another job, so code stopped nothing. repliedJobIds holds the job of that card. Stop that one, or ask the Owner which one they mean.";
 
 const StopBackgroundJobInput = Schema.Struct({
-  jobId: Schema.optionalKey(
-    Schema.String.pipe(
-      Schema.annotate({
-        description: `The id of the job that the Owner means, from ${listBackgroundJobsToolName}. Leave it out when the Owner does not say which job: code stops the job only when it is the only one that runs.`,
-      })
-    )
-  ),
+  op: Schema.Literal("stop" satisfies BackgroundJobOp),
+  jobId: Schema.optionalKey(jobIdField),
 });
 
 type StopInput = typeof StopBackgroundJobInput.Type;
@@ -101,13 +97,9 @@ export const stopBackgroundJobTool = ({
   ...recordedTool(
     { eventId, progress, redactor },
     {
-      name: stopBackgroundJobToolName,
-      ability: {
-        group: "Background Jobs",
-        hint: 'Stop a running job when the Owner says so in words, such as "stop that".',
-      },
+      name: backgroundJobsToolName,
       description:
-        "Stop a running Background Job for good when the Owner asks for it in their own words. The job sends no result, its open cards are cancelled, and changes that it already made stay. When more than one job runs and you give no jobId, code stops none and gives you the list.",
+        "{jobId?}: stop a running job for good, when the Owner asks for it in their own words. It sends no result, and changes that it made stay.",
       inputSchema: StopBackgroundJobInput,
       callClass: "Lasting",
       ownerTap: "UnlessInOwnerWords",

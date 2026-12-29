@@ -2,10 +2,9 @@ import type { ModelMessage } from "ai";
 import { Option, Schema } from "effect";
 
 import { toolOutputsOfTool } from "../personal-agent/tool-steps.ts";
+import { changesToolName } from "./changes-tool-names.ts";
 import type { UndoneItem } from "./tool-change.ts";
 import { undoPutBackWords } from "./undo-put-back-words.ts";
-
-export const undoReceiptItemToolName = "undo_receipt_item";
 
 export const UndoOutput = Schema.Struct({
   undone: Schema.Literal(true),
@@ -31,6 +30,6 @@ export const undoneItemsOf = (output: unknown): readonly UndoneItem[] =>
   });
 
 export const undoneItemIdsOf = (steps: readonly ModelMessage[]) =>
-  toolOutputsOfTool(steps, undoReceiptItemToolName).flatMap((output) =>
+  toolOutputsOfTool(steps, changesToolName).flatMap((output) =>
     Option.toArray(decodeOutput(output)).map(({ itemId }) => itemId.trim())
   );

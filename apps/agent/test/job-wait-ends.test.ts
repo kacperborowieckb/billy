@@ -2,9 +2,8 @@ import { runInDurableObject } from "cloudflare:test";
 import { DateTime } from "effect";
 import { beforeEach, describe, expect, it } from "vitest";
 
+import { backgroundJobsToolName } from "../src/background-job/background-jobs-tool-names.ts";
 import { waitEndedByOwnerText } from "../src/background-job/job-wait-context.ts";
-import { listBackgroundJobsToolName } from "../src/background-job/list-background-jobs-tool-name.ts";
-import { messageBackgroundJobToolName } from "../src/background-job/message-background-job-tool-name.ts";
 import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { schedulesToolName } from "../src/schedule/schedules-tool-names.ts";
 import { localTimeOf } from "../src/time/local-time.ts";
@@ -153,8 +152,8 @@ describe("During the Wait", slow, () => {
 
     await tellsOwner(userId, "It must have a balcony", [
       {
-        callTool: messageBackgroundJobToolName,
-        input: { withMessageBefore: false },
+        callTool: backgroundJobsToolName,
+        input: { op: "message", withMessageBefore: false },
       },
       { say: "The job knows it." },
     ]);
@@ -176,8 +175,8 @@ describe("During the Wait", slow, () => {
     ]);
     await tellsOwner(userId, "It must have a balcony", [
       {
-        callTool: messageBackgroundJobToolName,
-        input: { withMessageBefore: false },
+        callTool: backgroundJobsToolName,
+        input: { op: "message", withMessageBefore: false },
       },
       { say: "The job knows it." },
     ]);
@@ -195,7 +194,7 @@ describe("During the Wait", slow, () => {
     await jobWaits(ownerId);
 
     await tellsOwner(userId, "What do you do now?", [
-      { callTool: listBackgroundJobsToolName, input: {} },
+      { callTool: backgroundJobsToolName, input: { op: "list" } },
       { say: "One job waits." },
     ]);
 

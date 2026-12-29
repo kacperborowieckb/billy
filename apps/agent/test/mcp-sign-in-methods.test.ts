@@ -6,13 +6,13 @@ import {
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
+import { connectionsToolName } from "../src/mcp/connections-tool-names.ts";
 import {
   apiKeyTestMcpCatalogId,
   clientTestMcpCatalogId,
   testMcpCatalogId,
 } from "../src/mcp/mcp-test-catalog.ts";
 import { mcpCallFingerprintOf } from "../src/mcp/mcp-tool-fingerprint.ts";
-import { connectMcpServerToolName } from "../src/mcp/mcp-tool-names.ts";
 import { SealedCredentials } from "../src/mcp/sealed-credentials.ts";
 import {
   parseSealKeyring,
@@ -754,8 +754,8 @@ describe("an API key", () => {
     const owner = await ownerOf();
     scriptModel([
       {
-        callTool: connectMcpServerToolName,
-        input: { connection: apiKeyTestMcpCatalogId },
+        callTool: connectionsToolName,
+        input: { op: "connect", connection: apiKeyTestMcpCatalogId },
       },
       { say: "Tap the button below." },
     ]);

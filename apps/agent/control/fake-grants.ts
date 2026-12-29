@@ -1,4 +1,4 @@
-import { listGrantsToolName } from "../src/approval/list-grants-tool-name.ts";
+import { grantsToolName } from "../src/approval/grants-tool-names.ts";
 
 export const fakeListGrantsRequest = "what can you do without asking me?";
 
@@ -14,7 +14,10 @@ export const fakeListGrantsMessage = (toolResult: string | undefined) =>
           {
             id: "call-list-grants",
             type: "function",
-            function: { name: listGrantsToolName, arguments: "{}" },
+            function: {
+              name: grantsToolName,
+              arguments: JSON.stringify({ op: "list" }),
+            },
           },
         ],
       }

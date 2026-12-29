@@ -1,9 +1,5 @@
 import { Option } from "effect";
 
-import { askForGrantToolName } from "../approval/ask-for-grant-tool-name.ts";
-import { askForGrantTool } from "../approval/ask-for-grant-tool.ts";
-import { listGrantsToolName } from "../approval/list-grants-tool-name.ts";
-import { listGrantsTool } from "../approval/list-grants-tool.ts";
 import { makeProposalTool } from "../approval/make-proposal-tool.ts";
 import {
   makeProposalToolName,
@@ -31,7 +27,6 @@ import {
   trustLevelOfBurst,
 } from "../personal-agent/burst.ts";
 import type { Burst } from "../personal-agent/burst.ts";
-import { listChangesToolOf } from "../personal-agent/list-changes-tool-of.ts";
 import { reactTool, reactToolName } from "../personal-agent/react-tool.ts";
 import {
   staySilentTool,
@@ -46,9 +41,6 @@ import {
   updateProfileTool,
   updateProfileToolName,
 } from "../profile/update-profile-tool.ts";
-import { listChangesToolName } from "../receipt/list-changes-tool-name.ts";
-import { undoReceiptItemToolName } from "../receipt/undo-output.ts";
-import { undoReceiptItemTool } from "../receipt/undo-receipt-item-tool.ts";
 import { settingsToolName } from "../settings/settings-names.ts";
 import { settingsTool } from "../settings/settings-tool.ts";
 import { storedScriptToolName } from "../stored-script/stored-script-values.ts";
@@ -57,7 +49,7 @@ import { learnStyleToolName } from "../style-writer/learn-style-tool-name.ts";
 import { learnStyleTool } from "../style-writer/learn-style-tool.ts";
 import { triggerToolName } from "../trigger/trigger-values.ts";
 import { offerWatchTool, triggersTool } from "../trigger/triggers-tool.ts";
-import { mcpServicesOf, ownerTimeZoneOf } from "./run-services.ts";
+import { ownerTimeZoneOf } from "./run-services.ts";
 import { jobWorkOf } from "./tool-declaration.ts";
 import type { ToolDeclaration, ToolRun } from "./tool-declaration.ts";
 
@@ -132,33 +124,6 @@ export const ownerTools: readonly ToolDeclaration[] = [
           onSome: eventIdsOf,
         }),
       }),
-  },
-];
-
-export const undoTools: readonly ToolDeclaration[] = [
-  {
-    name: undoReceiptItemToolName,
-    facts: {
-      reads: ["changes and Grants"],
-      changes: ["earlier changes"],
-      needsOwner: "in the chat",
-    },
-    make: (run) => {
-      const { services, eventId } = run;
-      const { behavior } = services;
-      return undoReceiptItemTool(
-        {
-          ...services,
-          profileLimits: profileLimitsOf(behavior),
-          ownerTimeZone: ownerTimeZoneOf(services),
-          defaultQuietHours: behavior.quietHours,
-          maxActiveScheduledTasks: behavior.maxActiveScheduledTasks,
-          maxActiveAgentSchedules: behavior.maxActiveAgentSchedules,
-          mcp: mcpServicesOf(run),
-        },
-        eventId
-      );
-    },
   },
 ];
 
@@ -309,44 +274,5 @@ export const watchTools: readonly ToolDeclaration[] = [
         burst,
         eventId
       ),
-  },
-];
-
-export const historyTools: readonly ToolDeclaration[] = [
-  {
-    name: listChangesToolName,
-    facts: {
-      reads: ["changes and Grants"],
-      changes: [],
-      needsOwner: "in the chat",
-    },
-    make: ({ services, eventId }) => listChangesToolOf(eventId, services),
-  },
-  {
-    name: listGrantsToolName,
-    facts: {
-      reads: ["changes and Grants"],
-      changes: [],
-      needsOwner: "in the chat",
-    },
-    make: ({ services, eventId }) =>
-      listGrantsTool({ ...services, catalog: services.mcp.catalog, eventId }),
-  },
-  {
-    name: askForGrantToolName,
-    facts: {
-      reads: ["connected services"],
-      changes: ["Grants"],
-      needsOwner: "in the chat",
-    },
-    make: (run) =>
-      askForGrantTool({
-        grants: run.services.grants,
-        mcp: mcpServicesOf(run),
-        burst: run.burst,
-        eventId: run.eventId,
-        progress: run.services.progress,
-        redactor: run.services.redactor,
-      }),
   },
 ];

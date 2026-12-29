@@ -13,11 +13,10 @@ import {
   withdrawProposalToolName,
 } from "../src/approval/proposal-tool-names.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
+import { connectionsToolName } from "../src/mcp/connections-tool-names.ts";
 import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
 import {
   callMcpToolToolName,
-  connectMcpServerToolName,
-  disconnectMcpConnectionToolName,
   findMcpToolsToolName,
 } from "../src/mcp/mcp-tool-names.ts";
 import {
@@ -482,9 +481,9 @@ const cases: readonly ActionCase[] = [
   },
   {
     name: "disconnect a service",
-    tool: disconnectMcpConnectionToolName,
+    tool: connectionsToolName,
     seed: [],
-    input: () => ({ connection: testMcpCatalogId }),
+    input: () => ({ op: "disconnect", connection: testMcpCatalogId }),
     line: "Disconnect Test server",
     undoable: false,
     data: "SELECT catalog_id FROM mcp_connections",
@@ -540,7 +539,7 @@ const multiTurnTimeout = { timeout: 30_000 };
 
 beforeEach(() => {
   resetFakes();
-  fakeUntappedTools.add("disconnect_mcp_connection");
+  fakeUntappedTools.add(connectionsToolName);
 });
 
 describe("each local change as an action", multiTurnTimeout, () => {
@@ -640,8 +639,8 @@ describe("each local change as an action", multiTurnTimeout, () => {
       [notesToolName, { op: "open_loops" }, unchangingActionRefusal],
       [findMcpToolsToolName, { query: "pages" }, unchangingActionRefusal],
       [
-        connectMcpServerToolName,
-        { connection: testMcpCatalogId },
+        connectionsToolName,
+        { op: "connect", connection: testMcpCatalogId },
         unchangingActionRefusal,
       ],
       [staySilentToolName, {}, notAnActionRefusal],
@@ -786,8 +785,8 @@ describe("each local change as an action", multiTurnTimeout, () => {
                   },
                 },
                 {
-                  tool: disconnectMcpConnectionToolName,
-                  input: { connection: testMcpCatalogId },
+                  tool: connectionsToolName,
+                  input: { op: "disconnect", connection: testMcpCatalogId },
                 },
               ],
             },
@@ -949,14 +948,14 @@ describe("each local change as an action", multiTurnTimeout, () => {
   it("closes an open Proposal to disconnect a service that the Owner disconnected", async () => {
     const userId = 9154;
     const ownerId = await ownerWith(userId, [], true);
-    const input = { connection: testMcpCatalogId };
+    const input = { op: "disconnect", connection: testMcpCatalogId };
     const proposal = await offer(
       { userId, ownerId },
-      disconnectMcpConnectionToolName,
+      connectionsToolName,
       input
     );
     scriptModel([
-      { callTool: disconnectMcpConnectionToolName, input },
+      { callTool: connectionsToolName, input },
       { say: "Disconnected." },
     ]);
     await say(userId, ownerId, "disconnect it");

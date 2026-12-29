@@ -3,19 +3,17 @@ import { Effect, Schema } from "effect";
 import { targetArguments } from "../approval/deciding-values.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
+import { connectionField } from "./connections-input-fields.ts";
+import { connectionsToolName } from "./connections-tool-names.ts";
+import type { ConnectionOp } from "./connections-tool-names.ts";
 import type { McpCatalogEntry } from "./mcp-catalog.ts";
 import { mcpConnectionRecordsOf } from "./mcp-connection-records.ts";
-import { connectMcpServerToolName } from "./mcp-tool-names.ts";
 import { entryOrFail } from "./mcp-tool-services.ts";
 import type { McpToolServices } from "./mcp-tool-services.ts";
 
 const ConnectMcpServerInput = Schema.Struct({
-  connection: Schema.String.pipe(
-    Schema.annotate({
-      description:
-        "The catalog id of the service that the Owner wants to connect, as listed in the Owner Context Block.",
-    })
-  ),
+  op: Schema.Literal("connect" satisfies ConnectionOp),
+  connection: connectionField,
 });
 
 const nextStepOf = ({ displayName, signIn }: McpCatalogEntry) =>
@@ -30,13 +28,9 @@ export const connectMcpServerTool = (
   recordedTool(
     { eventId, progress: services.progress, redactor: services.redactor },
     {
-      name: connectMcpServerToolName,
-      ability: {
-        group: "Connected services",
-        hint: "Connect a service, or connect it again.",
-      },
+      name: connectionsToolName,
       description:
-        "Offer the Owner a Connect button for a supported service that is not ready. It changes nothing. Code sends the button after your reply, and the Owner signs in at the service.",
+        "{connection}: offer the Owner a Connect button for a supported service that is not ready. Code sends the button after your reply, and the Owner signs in at the service.",
       inputSchema: ConnectMcpServerInput,
       callClass: "AlwaysAsk",
       ownerTap: "InTheRun",

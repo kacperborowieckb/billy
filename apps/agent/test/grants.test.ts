@@ -1,11 +1,11 @@
 import { runInDurableObject } from "cloudflare:test";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { listGrantsToolName } from "../src/approval/list-grants-tool-name.ts";
+import { grantsToolName } from "../src/approval/grants-tool-names.ts";
 import { grantTextReviewerInstructions } from "../src/auto-review/reviewer-instructions.ts";
 import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
 import { callMcpToolToolName } from "../src/mcp/mcp-tool-names.ts";
-import { undoReceiptItemToolName } from "../src/receipt/undo-output.ts";
+import { changesToolName } from "../src/receipt/changes-tool-names.ts";
 import { unknownReceiptItemMessage } from "../src/receipt/undo-receipt-item-tool.ts";
 import { settingsToolName } from "../src/settings/settings-names.ts";
 import { deviceClient, rowsOf } from "./device-client.ts";
@@ -108,7 +108,7 @@ beforeEach(() => {
 
 const askForList = async (userId: number) => {
   scriptModel([
-    { callTool: listGrantsToolName, input: {} },
+    { callTool: grantsToolName, input: { op: "list" } },
     { say: "Here it is." },
   ]);
   await say(
@@ -172,8 +172,8 @@ describe("list and revoke of Grants in chat", { timeout: 60_000 }, () => {
 
     scriptModel([
       {
-        callTool: undoReceiptItemToolName,
-        input: { itemId: `g${grantId}` },
+        callTool: changesToolName,
+        input: { op: "undo", itemId: `g${grantId}` },
       },
       { say: "I could not." },
     ]);

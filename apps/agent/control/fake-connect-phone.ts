@@ -1,35 +1,37 @@
-import { connectPhoneToolName } from "../src/pairing/connect-phone-tool-name.ts";
-import { showDevicesToolName } from "../src/pairing/show-devices-tool-name.ts";
+import { devicesToolName } from "../src/pairing/devices-tool-names.ts";
+import type { DeviceOp } from "../src/pairing/devices-tool-names.ts";
 
 export const fakeConnectPhoneText = "connect phone";
 
 export const fakeShowDevicesText = "show devices";
 
-const fakeButtonTools: Readonly<Record<string, string>> = {
-  [fakeConnectPhoneText]: connectPhoneToolName,
-  [fakeShowDevicesText]: showDevicesToolName,
+const fakeButtonOps: Readonly<Record<string, DeviceOp>> = {
+  [fakeConnectPhoneText]: "connect",
+  [fakeShowDevicesText]: "show",
 };
 
-const fakeButtonToolOf = (ownerText: string) =>
-  fakeButtonTools[ownerText.trim()];
+const fakeButtonOpOf = (ownerText: string) => fakeButtonOps[ownerText.trim()];
 
 export const isFakeConnectPhoneMessage = (ownerText: string) =>
-  fakeButtonToolOf(ownerText) !== undefined;
+  fakeButtonOpOf(ownerText) !== undefined;
 
 export const fakeConnectPhoneMessage = (
   ownerText: string,
   toolResult: string | undefined
 ) => {
-  const toolName = fakeButtonToolOf(ownerText) ?? connectPhoneToolName;
+  const op = fakeButtonOpOf(ownerText) ?? "connect";
   return toolResult === undefined
     ? {
         role: "assistant",
         content: null,
         tool_calls: [
           {
-            id: `call-${toolName}-1`,
+            id: `call-devices-${op}-1`,
             type: "function",
-            function: { name: toolName, arguments: "{}" },
+            function: {
+              name: devicesToolName,
+              arguments: JSON.stringify({ op }),
+            },
           },
         ],
       }

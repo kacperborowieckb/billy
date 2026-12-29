@@ -2,9 +2,7 @@ import { env, runInDurableObject } from "cloudflare:test";
 import { Effect } from "effect";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { listBackgroundJobsToolName } from "../src/background-job/list-background-jobs-tool-name.ts";
-import { messageBackgroundJobToolName } from "../src/background-job/message-background-job-tool-name.ts";
-import { showCurrentScreenToolName } from "../src/background-job/show-current-screen-tool-name.ts";
+import { backgroundJobsToolName } from "../src/background-job/background-jobs-tool-names.ts";
 import { startBackgroundJobToolName } from "../src/background-job/start-background-job-tool-name.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { withDeferredTools } from "../src/deferred-tools/deferred-tools.ts";
@@ -21,7 +19,10 @@ import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { systemPrompt } from "../src/personal-agent/system-prompt.ts";
 import { undoItemsRule } from "../src/personal-agent/undo-items-section.ts";
 import { updateProfileToolName } from "../src/profile/update-profile-tool.ts";
-import { undoReceiptItemToolName } from "../src/receipt/undo-output.ts";
+import {
+  changesToolName,
+  changesWith,
+} from "../src/receipt/changes-tool-names.ts";
 import {
   settingOps,
   settingsToolName,
@@ -52,10 +53,10 @@ const alwaysLoadedTokenLimit = 10_000;
 
 const toolsThatNeedAMessage: ReadonlySet<string> = new Set([
   startBackgroundJobToolName,
-  listBackgroundJobsToolName,
-  messageBackgroundJobToolName,
-  showCurrentScreenToolName,
 ]);
+
+const isBackgroundJobs = ({ name }: { readonly name: string }) =>
+  name === backgroundJobsToolName;
 
 const systemTextCharacterLimit = 38_450;
 
@@ -223,11 +224,15 @@ describe("The Deferred tools of the main Conversation", () => {
     ]);
   });
 
-  it("have each input of undo_receipt_item named in the undo line, because the model can call it with no load", async () => {
-    const schema = await offered[undoReceiptItemToolName]?.inputJsonSchema();
-    const inputs = Object.keys(schema?.properties ?? {});
+  it("have each input of an undo named in the undo line with its op, because the model can call it with no load", async () => {
+    const undo = offered[changesToolName]?.joined?.operations["undo"];
+    const schema = await undo?.inputJsonSchema();
+    const inputs = Object.keys(schema?.properties ?? {}).filter(
+      (input) => input !== "op"
+    );
 
     expect(inputs).not.toHaveLength(0);
+    expect(undoItemsRule).toContain(`call ${changesWith("undo")}`);
     for (const input of inputs) {
       expect(undoItemsRule).toContain(`as ${input}`);
     }
@@ -284,16 +289,6 @@ describe("The Deferred tools of the main Conversation", () => {
   });
 
   it.each([
-    {
-      tool: "undo_receipt_item",
-      named:
-        "with the id of the item from the list of changes that can be undone in your context as itemId",
-    },
-    { tool: "undo_receipt_item", named: "with its undoItemId as itemId" },
-    {
-      tool: "undo_receipt_item",
-      named: "the undoItemId of that habit as itemId",
-    },
     { tool: "read_page", named: "with its URL as url" },
     { tool: "withdraw_proposal", named: "with its id as pendingApprovalId" },
   ])(
@@ -309,6 +304,16 @@ describe("The Deferred tools of the main Conversation", () => {
       }
     }
   );
+
+  it("have the input of each undo named in the system text with its op, because the model can call it with no load", () => {
+    for (const named of [
+      "call changes with op undo and the id of the item from the list of changes that can be undone in your context as itemId",
+      "call changes with op undo and its undoItemId as itemId",
+      "changes with op undo and the undoItemId of that habit as itemId",
+    ]) {
+      expect(mainSystemText()).toContain(named);
+    }
+  });
 
   it("have each input of a change with settings named in the system text with its op, because the model can call it with no load", async () => {
     const schema = await offered[settingsToolName]?.inputJsonSchema();
@@ -384,16 +389,11 @@ describe("The Deferred tools of the main Conversation", () => {
 
   it("load once for each tool, name a Core tool as available, and give the groups for a word with no match", () => {
     expect(
-      toolsToLoad(offered, [
-        "list_grants",
-        " permissions",
-        "schedules",
-        "przypomnienie",
-      ])
+      toolsToLoad(offered, ["grants", " undo", "schedules", "przypomnienie"])
     ).toStrictEqual({
       loaded: [
-        { tool: "list_grants", by: "name" },
-        { tool: "ask_for_grant", by: "group" },
+        { tool: "grants", by: "name" },
+        { tool: "changes", by: "group" },
       ],
       alreadyAvailable: ["schedules"],
       noMatchCount: 1,
@@ -544,7 +544,7 @@ describe("A Turn that loads a Deferred tool", { timeout: 30_000 }, () => {
     }
   );
 
-  it("keeps the load and defers the same tools in the Turn after the tap on a card, which has no tool that needs a message of the Owner and no Work Log", async () => {
+  it("keeps the load and defers the same tools in the Turn after the tap on a card, which has no tool or Operation that needs a message of the Owner and no Work Log", async () => {
     const ownerId = await ownerInWarsaw(98_230);
     await ownerSays(98_230, {
       text: "keep the word car",
@@ -571,12 +571,19 @@ describe("A Turn that loads a Deferred tool", { timeout: 30_000 }, () => {
     });
 
     expect(fakeTool.kept).toStrictEqual(["car"]);
-    expect(lastCall().tools).toStrictEqual(
+    expect(
+      lastCall().tools?.filter((tool) => !isBackgroundJobs(tool))
+    ).toStrictEqual(
       beforeTap.tools?.filter(
-        ({ name }) =>
-          !toolsThatNeedAMessage.has(name) && name !== workLogToolName
+        (tool) =>
+          !toolsThatNeedAMessage.has(tool.name) &&
+          tool.name !== workLogToolName &&
+          !isBackgroundJobs(tool)
       )
     );
+    expect(lastCall().tools?.filter(isBackgroundJobs)).toMatchObject([
+      { inputSchema: { properties: { op: { enum: ["stop"] } } } },
+    ]);
     expect(toolResultsOf(lastCall(), loadToolsToolName)).toStrictEqual([
       {
         type: "json",

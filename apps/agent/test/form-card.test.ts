@@ -3,8 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { dateLineOf } from "../browser-trial/booking-site/booking-offer.ts";
 import type { SiteSwitch } from "../browser-trial/booking-site/booking-record.ts";
+import { backgroundJobsToolName } from "../src/background-job/background-jobs-tool-names.ts";
 import { finishJobToolName } from "../src/background-job/job-turn-tools.ts";
-import { stopBackgroundJobToolName } from "../src/background-job/stop-background-job-tool-name.ts";
 import { offerFormToolName } from "../src/form-send/form-tool-names.ts";
 import { resetJobModel } from "./fake-job-model.ts";
 import { fakeOwnerBrowser } from "./fake-owner-browser.ts";
@@ -331,7 +331,7 @@ describe("A Form Card of a job", { timeout: 60_000 }, () => {
     const ownerId = await startFormJob(9817, offered);
     const card = await cardNumber(1);
     scriptModel([
-      { callTool: stopBackgroundJobToolName, input: {} },
+      { callTool: backgroundJobsToolName, input: { op: "stop" } },
       { say: "It is stopped." },
     ]);
     await write(9817, "Stop the job");

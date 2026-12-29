@@ -15,9 +15,9 @@ import { OwnerPreferences } from "../preferences/owner-preferences.ts";
 import { Profile } from "../profile/profile.ts";
 import { ChangeUndos } from "../receipt/change-undos.ts";
 import type { RecordedUndo, UndoableItem } from "../receipt/change-undos.ts";
+import { changesWith } from "../receipt/changes-tool-names.ts";
 import { spokenName } from "../receipt/service-change-text.ts";
 import { isInverseStillValid } from "../receipt/undo-inverse-state.ts";
-import { undoReceiptItemToolName } from "../receipt/undo-output.ts";
 import { Routines } from "../routine/routines.ts";
 import { Schedules } from "../schedule/schedules.ts";
 import { WorkLog } from "../work-log/work-log.ts";
@@ -25,7 +25,7 @@ import type { Burst } from "./burst.ts";
 
 const undoPageSize = 50;
 
-export const undoItemsRule = `These changes can still be undone, also a change that the Owner asked for. When the Owner asks in words to undo one, call ${undoReceiptItemToolName} with its id as itemId. Code puts back exactly that change. Each line shows only the id and the kind of change. When the Owner does not say which change and more than one line fits, ask which one, and never guess an id:`;
+export const undoItemsRule = `These changes can still be undone, also a change that the Owner asked for. When the Owner asks in words to undo one, call ${changesWith("undo")} and its id as itemId. Code puts back exactly that change. Each line shows only the id and the kind of change. When the Owner does not say which change and more than one line fits, ask which one, and never guess an id:`;
 
 const itemLine = ({ itemId, ownerLine }: UndoableItem) =>
   `- ${itemId}: ${ownerLine}`;

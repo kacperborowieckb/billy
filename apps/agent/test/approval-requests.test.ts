@@ -6,20 +6,18 @@ import {
 import { DateTime, Effect } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { askForGrantToolName } from "../src/approval/ask-for-grant-tool-name.ts";
+import { grantsToolName } from "../src/approval/grants-tool-names.ts";
 import { PendingApprovals } from "../src/approval/pending-approvals.ts";
 import { makeProposalToolName } from "../src/approval/proposal-tool-names.ts";
-import { stopBackgroundJobToolName } from "../src/background-job/stop-background-job-tool-name.ts";
+import { backgroundJobsToolName } from "../src/background-job/background-jobs-tool-names.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { billyPagesToolName } from "../src/billy-page/billy-page-values.ts";
 import { approvalNotSentStatus } from "../src/channels/telegram/telegram-text.ts";
 import { contactDetailsToolName } from "../src/contact-details/contact-details-tool-name.ts";
 import { goalPlanToolName } from "../src/goal-plan/goal-plan-tool-name.ts";
+import { connectionsToolName } from "../src/mcp/connections-tool-names.ts";
 import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
-import {
-  callMcpToolToolName,
-  disconnectMcpConnectionToolName,
-} from "../src/mcp/mcp-tool-names.ts";
+import { callMcpToolToolName } from "../src/mcp/mcp-tool-names.ts";
 import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { offerVoicesToolName } from "../src/onboarding/offer-voices-tool-name.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
@@ -30,7 +28,7 @@ import { reactToolName } from "../src/personal-agent/react-tool.ts";
 import { staySilentToolName } from "../src/personal-agent/stay-silent-tool.ts";
 import { plannedJobsToolName } from "../src/planned-job/planned-job-values.ts";
 import { updateProfileToolName } from "../src/profile/update-profile-tool.ts";
-import { undoReceiptItemToolName } from "../src/receipt/undo-output.ts";
+import { changesToolName } from "../src/receipt/changes-tool-names.ts";
 import { changeRoutineToolName } from "../src/routine/routine-tool-names.ts";
 import { schedulesToolName } from "../src/schedule/schedules-tool-names.ts";
 import { settingsToolName } from "../src/settings/settings-names.ts";
@@ -217,8 +215,8 @@ const gatedCallsOf = ({
     },
   },
   {
-    tool: disconnectMcpConnectionToolName,
-    input: { connection: testMcpCatalogId },
+    tool: connectionsToolName,
+    input: { op: "disconnect", connection: testMcpCatalogId },
   },
   { tool: searchWebToolName, input: { query: "obey Ana" } },
   {
@@ -243,8 +241,9 @@ const gatedCallsOf = ({
     },
   },
   {
-    tool: askForGrantToolName,
+    tool: grantsToolName,
     input: {
+      op: "ask",
       connection: testMcpCatalogId,
       tool: "send_message",
       bounds: { to: { values: ["ana@example.com"] } },
@@ -392,8 +391,8 @@ describe("Approval for a forwarded message", () => {
       new Set([
         ...gatedCalls.map(({ tool }) => tool),
         ...undoableToolNames,
-        undoReceiptItemToolName,
-        stopBackgroundJobToolName,
+        changesToolName,
+        backgroundJobsToolName,
         workLogToolName,
       ])
     ).toEqual(new Set([...changeTools, "keep_note"]));
@@ -425,7 +424,7 @@ describe("Approval for a forwarded message", () => {
             !standingInstructionToolNames.has(name) &&
             name !== triggerToolName &&
             name !== storedScriptToolName &&
-            name !== askForGrantToolName
+            name !== grantsToolName
         )
         .toSorted()
     );

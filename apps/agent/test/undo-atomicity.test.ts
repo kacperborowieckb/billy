@@ -6,9 +6,9 @@ import { makeProposalToolName } from "../src/approval/proposal-tool-names.ts";
 import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { updateProfileToolName } from "../src/profile/update-profile-tool.ts";
 import { receiptItemIdOf } from "../src/receipt/change-undos.ts";
+import { changesToolName } from "../src/receipt/changes-tool-names.ts";
 import { UndoInverseJsonSchema } from "../src/receipt/undo-inverse.ts";
 import type { UndoInverse } from "../src/receipt/undo-inverse.ts";
-import { undoReceiptItemToolName } from "../src/receipt/undo-output.ts";
 import { changeRoutineToolName } from "../src/routine/routine-tool-names.ts";
 import { schedulesToolName } from "../src/schedule/schedules-tool-names.ts";
 import { settingsToolName } from "../src/settings/settings-names.ts";
@@ -385,13 +385,13 @@ describe("the transaction of an undoable change", { timeout: 60_000 }, () => {
     const { ownerId, itemId, records } = await closedLoopOwner(wordsUndoUserId);
     await failUndoneMark(ownerId);
     scriptModel([
-      { callTools: [{ tool: undoReceiptItemToolName, input: { itemId } }] },
+      { callTools: [{ tool: changesToolName, input: { op: "undo", itemId } }] },
       { say: "Cannot." },
     ]);
 
     await say(wordsUndoUserId, ownerId, "undo that");
 
-    expectModelSawCallOf(undoReceiptItemToolName);
+    expectModelSawCallOf(changesToolName);
     expect(await storedRecordsOf(ownerId)).toEqual(records);
   });
 

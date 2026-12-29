@@ -16,10 +16,11 @@ import type { AgentTools } from "../model-gateway/agent-tool.ts";
 import type { ModelStep } from "../model-gateway/model-step.ts";
 import { toolOfCall } from "../model-gateway/tool-of-call.ts";
 import { holdsUntrustedContent } from "../notes/note.ts";
+import { changesOperationKey } from "../receipt/changes-tool-names.ts";
 import { isShownWithButton } from "../receipt/message-with-changes.ts";
 import { savedOutsideAndNotDone, receiptItemsOf } from "../receipt/receipt.ts";
 import type { OutsideChangesOfRun, ReceiptItem } from "../receipt/receipt.ts";
-import { undoReceiptItemToolName } from "../receipt/undo-output.ts";
+import { callKeyOf } from "../run-tools/call-names.ts";
 import {
   reactToolName,
   reactionAfterFailureMessage,
@@ -113,7 +114,7 @@ const isReadCall = (
   callInput: CallInput
 ) => {
   const tool = toolOfCall(tools, call);
-  if (tool === undefined || call.toolName === undoReceiptItemToolName) {
+  if (tool === undefined || callKeyOf(call) === changesOperationKey("undo")) {
     return false;
   }
   return callInput === "exact"

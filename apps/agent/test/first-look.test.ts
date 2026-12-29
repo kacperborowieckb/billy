@@ -7,14 +7,12 @@ import {
   firstLookPromise,
   firstLookUnreadText,
 } from "../src/first-look/first-look-text.ts";
+import { connectionsToolName } from "../src/mcp/connections-tool-names.ts";
 import {
   secondTestMcpCatalogId,
   testMcpCatalogId,
 } from "../src/mcp/mcp-test-catalog.ts";
-import {
-  callMcpToolToolName,
-  connectMcpServerToolName,
-} from "../src/mcp/mcp-tool-names.ts";
+import { callMcpToolToolName } from "../src/mcp/mcp-tool-names.ts";
 import { settingsToolName } from "../src/settings/settings-names.ts";
 import {
   failModel,
@@ -154,8 +152,8 @@ describe("the first connect of a service", manyTurns, () => {
       const before = fakeTelegram.sent.length;
       scriptModel([
         {
-          callTool: connectMcpServerToolName,
-          input: { connection: testMcpCatalogId },
+          callTool: connectionsToolName,
+          input: { op: "connect", connection: testMcpCatalogId },
         },
         { say: "Here is the button." },
       ]);

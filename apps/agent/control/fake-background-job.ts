@@ -1,7 +1,5 @@
-import { listBackgroundJobsToolName } from "../src/background-job/list-background-jobs-tool-name.ts";
-import { messageBackgroundJobToolName } from "../src/background-job/message-background-job-tool-name.ts";
+import { backgroundJobsToolName } from "../src/background-job/background-jobs-tool-names.ts";
 import { startBackgroundJobToolName } from "../src/background-job/start-background-job-tool-name.ts";
-import { stopBackgroundJobToolName } from "../src/background-job/stop-background-job-tool-name.ts";
 import { maxPdfPages } from "../src/file/file-limits.ts";
 import { filesToolName } from "../src/file/file-tool-names.ts";
 import { notesToolName } from "../src/notes/notes-tool-names.ts";
@@ -99,7 +97,7 @@ const fakeJobStartMessage = (toolResult: string | undefined) =>
 
 const fakeJobStopMessage = (toolResult: string | undefined) =>
   toolResult === undefined
-    ? callOf(0, stopBackgroundJobToolName, {})
+    ? callOf(0, backgroundJobsToolName, { op: "stop" })
     : {
         role: "assistant",
         content: toolResult.includes('"stopped":true')
@@ -109,7 +107,10 @@ const fakeJobStopMessage = (toolResult: string | undefined) =>
 
 const fakeJobWordsMessage = (toolResult: string | undefined) =>
   toolResult === undefined
-    ? callOf(0, messageBackgroundJobToolName, { withMessageBefore: false })
+    ? callOf(0, backgroundJobsToolName, {
+        op: "message",
+        withMessageBefore: false,
+      })
     : {
         role: "assistant",
         content: toolResult.includes('"passedToJob":true')
@@ -119,7 +120,7 @@ const fakeJobWordsMessage = (toolResult: string | undefined) =>
 
 const fakeRunningJobsMessage = (toolResult: string | undefined) =>
   toolResult === undefined
-    ? callOf(0, listBackgroundJobsToolName, {})
+    ? callOf(0, backgroundJobsToolName, { op: "list" })
     : { role: "assistant", content: `Running jobs: ${toolResult}` };
 
 const textOfContent = (content: unknown) =>

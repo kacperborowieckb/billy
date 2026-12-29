@@ -6,8 +6,7 @@ import { forgetPreviewToolName } from "../src/forget/forget-preview-tool.ts";
 import type { MemoryReviewRequest } from "../src/night-review/memory-review-request.ts";
 import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { Notes } from "../src/notes/notes.ts";
-import { listChangesToolName } from "../src/receipt/list-changes-tool-name.ts";
-import { undoReceiptItemToolName } from "../src/receipt/undo-output.ts";
+import { changesToolName } from "../src/receipt/changes-tool-names.ts";
 import { earlierVersionSent } from "./earlier-undo-message.ts";
 import { useFakeClock } from "./fake-clock.ts";
 import {
@@ -144,8 +143,8 @@ const undoesInWords = async (
   );
   await says(userId, "undo that", [
     {
-      callTool: undoReceiptItemToolName,
-      input: { itemId: `u${undo?.sequence}` },
+      callTool: changesToolName,
+      input: { op: "undo", itemId: `u${undo?.sequence}` },
     },
     { say: "I undid it." },
   ]);
@@ -344,7 +343,7 @@ describe("the stored data of a close", { timeout: 60_000 }, () => {
     await execute(ownerId, ["UPDATE notes SET trust_level = 'untrusted'"]);
 
     await says(userId, "what did you change?", [
-      { callTool: listChangesToolName, input: {} },
+      { callTool: changesToolName, input: { op: "list" } },
       { say: "This." },
     ]);
 

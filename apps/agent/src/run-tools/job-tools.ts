@@ -8,21 +8,13 @@ import {
   keepWorkingTool,
   keepWorkingToolName,
 } from "../background-job/job-turn-tools.ts";
-import { listBackgroundJobsToolName } from "../background-job/list-background-jobs-tool-name.ts";
-import { listBackgroundJobsTool } from "../background-job/list-background-jobs-tool.ts";
-import { messageBackgroundJobToolName } from "../background-job/message-background-job-tool-name.ts";
-import { messageBackgroundJobTool } from "../background-job/message-background-job-tool.ts";
 import { refusalWithoutNewResult } from "../background-job/pages-of-job.ts";
 import { readApprovedResultToolName } from "../background-job/read-approved-result-tool-name.ts";
 import { readApprovedResultTool } from "../background-job/read-approved-result-tool.ts";
 import { sendPicturesToolName } from "../background-job/send-pictures-tool-name.ts";
 import { sendPicturesTool } from "../background-job/send-pictures-tool.ts";
-import { showCurrentScreenToolName } from "../background-job/show-current-screen-tool-name.ts";
-import { showCurrentScreenTool } from "../background-job/show-current-screen-tool.ts";
 import { startBackgroundJobToolName } from "../background-job/start-background-job-tool-name.ts";
 import { startBackgroundJobTool } from "../background-job/start-background-job-tool.ts";
-import { stopBackgroundJobToolName } from "../background-job/stop-background-job-tool-name.ts";
-import { stopBackgroundJobTool } from "../background-job/stop-background-job-tool.ts";
 import { refusalOfFirstTextBesideForms } from "../background-job/text-beside-settled-form.ts";
 import {
   waitUntilTool,
@@ -93,66 +85,6 @@ export const jobControlTools: readonly ToolDeclaration[] = [
     name: startBackgroundJobToolName,
     facts: { reads: [], changes: [], startsWork: true },
     make: () => handOverToJobTool,
-  },
-  {
-    name: listBackgroundJobsToolName,
-    facts: {
-      reads: ["Background Jobs"],
-      changes: [],
-      needsOwner: "wrote a message",
-    },
-    make: ({ services, eventId }) =>
-      listBackgroundJobsTool({
-        ...services,
-        ownerTimeZone: ownerTimeZoneOf(services),
-        eventId,
-      }),
-  },
-  {
-    name: stopBackgroundJobToolName,
-    facts: {
-      reads: ["Background Jobs"],
-      changes: ["Background Jobs"],
-      needsOwner: "in the chat",
-    },
-    make: ({ services, eventId, burst }) =>
-      stopBackgroundJobTool({
-        ...services,
-        burst,
-        ownerTimeZone: ownerTimeZoneOf(services),
-        eventId,
-        stopJob: (jobId, stoppedBy) =>
-          services.stopJob(services.behavior, jobId, stoppedBy),
-      }),
-  },
-  {
-    name: showCurrentScreenToolName,
-    facts: {
-      reads: ["Background Jobs"],
-      changes: [],
-      needsOwner: "wrote a message",
-    },
-    make: ({ services, eventId }) =>
-      showCurrentScreenTool({
-        ...services,
-        ownerTimeZone: ownerTimeZoneOf(services),
-        eventId,
-      }),
-  },
-  {
-    name: messageBackgroundJobToolName,
-    facts: {
-      reads: ["Background Jobs"],
-      changes: [],
-      needsOwner: "wrote a message",
-      startsWork: true,
-    },
-    make: (run) =>
-      messageBackgroundJobTool(
-        run.services,
-        justWrittenBurstOf(run),
-        run.eventId
-      ),
   },
 ];
 

@@ -1,14 +1,14 @@
-import { Effect, Option } from "effect";
+import { Effect, Option, Schema } from "effect";
 
 import type { Files } from "../file/files.ts";
-import { NoToolInput } from "../model-gateway/agent-tool.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type { RecordedToolServices } from "../personal-agent/recorded-tool.ts";
+import { backgroundJobsToolName } from "./background-jobs-tool-names.ts";
+import type { BackgroundJobOp } from "./background-jobs-tool-names.ts";
 import { keepCurrentScreen, screenSourceOfTurn } from "./current-screen.ts";
 import type { CurrentScreenServices } from "./current-screen.ts";
 import { listedRunningJobs } from "./list-background-jobs-tool.ts";
 import type { RunningJobsServices } from "./list-background-jobs-tool.ts";
-import { showCurrentScreenToolName } from "./show-current-screen-tool-name.ts";
 
 export const screenNotShownMessage =
   "The current screen could not be read. Tell the Owner that you cannot show it now.";
@@ -21,6 +21,10 @@ export const noBrowserNotice =
 
 export const noJobNotice =
   "No Background Job runs now, so there is no screen to show. Say so.";
+
+const ShowCurrentScreenInput = Schema.Struct({
+  op: Schema.Literal("show_screen" satisfies BackgroundJobOp),
+});
 
 type ShowScreenServices = RecordedToolServices &
   CurrentScreenServices &
@@ -38,14 +42,10 @@ export const showCurrentScreenTool = ({
   recordedTool(
     { eventId, progress, redactor },
     {
-      name: showCurrentScreenToolName,
-      ability: {
-        group: "Background Jobs",
-        hint: "Show the browser screen of a running job.",
-      },
+      name: backgroundJobsToolName,
       description:
-        "Take a new picture of the browser that a running Background Job uses now, when the Owner asks to see what you do, where you are, or the current screen. Code sends it after your reply. It does not stop or slow the job. When no browser is open, it lists the running jobs.",
-      inputSchema: NoToolInput,
+        "{}: send a new picture of the browser that a running job uses now, when the Owner asks what you do or where you are.",
+      inputSchema: ShowCurrentScreenInput,
       callClass: "Read",
       failureMessage: screenNotShownMessage,
       work: Effect.fnUntraced(function* work() {

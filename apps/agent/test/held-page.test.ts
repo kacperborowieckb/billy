@@ -3,10 +3,9 @@ import { Effect } from "effect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { bookingSiteUrl } from "../browser-trial/booking-site/booking-pages.ts";
+import { backgroundJobsToolName } from "../src/background-job/background-jobs-tool-names.ts";
 import { finishJobToolName } from "../src/background-job/job-turn-tools.ts";
-import { messageBackgroundJobToolName } from "../src/background-job/message-background-job-tool-name.ts";
 import { startBackgroundJobToolName } from "../src/background-job/start-background-job-tool-name.ts";
-import { stopBackgroundJobToolName } from "../src/background-job/stop-background-job-tool-name.ts";
 import { runBrowserTaskToolName } from "../src/browser-task/browser-task-names.ts";
 import { ownerComputerStepName } from "../src/browser/owner-computer-forget-step.ts";
 import { ForgetSteps } from "../src/forget/forget-steps.ts";
@@ -194,8 +193,8 @@ describe("The page of a prepared form", { timeout: 60_000 }, () => {
     const first = await cardNumber(1);
     scriptModel([
       {
-        callTool: messageBackgroundJobToolName,
-        input: { withMessageBefore: false },
+        callTool: backgroundJobsToolName,
+        input: { op: "message", withMessageBefore: false },
       },
       { say: "I look at 20:00." },
     ]);
@@ -224,7 +223,7 @@ describe("The page of a prepared form", { timeout: 60_000 }, () => {
     await cardNumber(1);
     oneOpenPage();
     scriptModel([
-      { callTool: stopBackgroundJobToolName, input: {} },
+      { callTool: backgroundJobsToolName, input: { op: "stop" } },
       { say: "It is stopped." },
     ]);
     await write(9956, "Stop the job");

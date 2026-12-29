@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { bookingSiteUrl } from "../browser-trial/booking-site/booking-pages.ts";
+import { backgroundJobsToolName } from "../src/background-job/background-jobs-tool-names.ts";
 import { finishJobToolName } from "../src/background-job/job-turn-tools.ts";
-import { messageBackgroundJobToolName } from "../src/background-job/message-background-job-tool-name.ts";
 import { formCardsText } from "../src/form-send/send-texts.ts";
 import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { resetJobModel, scriptJobModel } from "./fake-job-model.ts";
@@ -195,8 +195,8 @@ describe("A Form Card of own work", { timeout: 60_000 }, () => {
     await pauses(9966);
     scriptModel([
       {
-        callTool: messageBackgroundJobToolName,
-        input: { withMessageBefore: false },
+        callTool: backgroundJobsToolName,
+        input: { op: "message", withMessageBefore: false },
       },
       { say: "I look after you resume my own work." },
     ]);

@@ -1,10 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { connectionsToolName } from "../src/mcp/connections-tool-names.ts";
 import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
-import {
-  callMcpToolToolName,
-  disconnectMcpConnectionToolName,
-} from "../src/mcp/mcp-tool-names.ts";
+import { callMcpToolToolName } from "../src/mcp/mcp-tool-names.ts";
 import {
   fakeMcpServer,
   fakeReviewerModel,
@@ -31,15 +29,15 @@ const search = {
 };
 
 const disconnect = {
-  callTool: disconnectMcpConnectionToolName,
-  input: { connection: testMcpCatalogId },
+  callTool: connectionsToolName,
+  input: { op: "disconnect", connection: testMcpCatalogId },
 };
 
 const waitingReply = "waits for your Approval:";
 
 const askFor = async (
   userId: number,
-  calls: readonly (typeof trashPage | typeof disconnect)[]
+  calls: readonly (typeof trashPage | typeof search | typeof disconnect)[]
 ) => {
   scriptReviewer([{ answer: "allow" }]);
   scriptModel([...calls, { say: "It waits." }]);
@@ -97,7 +95,7 @@ describe(
       await askFor(100_843, [search, disconnect]);
 
       expect(await waitingToolsOf(ownerId)).toEqual([
-        { tool_name: disconnectMcpConnectionToolName, state: "pending" },
+        { tool_name: connectionsToolName, state: "pending" },
       ]);
       expect(fakeReviewerModel.doGenerateCalls).toEqual([]);
     });

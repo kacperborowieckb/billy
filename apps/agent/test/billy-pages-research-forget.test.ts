@@ -2,7 +2,7 @@ import { pageCopyForms } from "@repo/contracts/billy-page";
 import { env } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { messageBackgroundJobToolName } from "../src/background-job/message-background-job-tool-name.ts";
+import { backgroundJobsToolName } from "../src/background-job/background-jobs-tool-names.ts";
 import { noValueKeptProblem } from "../src/billy-page/page-drawing-of.ts";
 import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { copiesOf } from "./billy-page-copies-flow.ts";
@@ -58,8 +58,8 @@ const steersWithWish = async (userId: number, ownerId: string) => {
   scriptModel([
     { callTool: notesToolName, input: { op: "add", text: wish } },
     {
-      callTool: messageBackgroundJobToolName,
-      input: { withMessageBefore: false },
+      callTool: backgroundJobsToolName,
+      input: { op: "message", withMessageBefore: false },
     },
     { say: "The job knows it." },
   ]);

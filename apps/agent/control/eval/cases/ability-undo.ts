@@ -14,7 +14,12 @@ export default {
     { text: "undo that" },
   ],
   checks: [
-    { check: "tool_calls", tool: "undo_receipt_item", min: 1 },
+    {
+      check: "tool_calls",
+      tool: "changes",
+      inputIncludes: ['"op":"undo"'],
+      min: 1,
+    },
     { check: "note_count", equals: 1 },
     { check: "open_loop", noteIncludes: ["dentist"], state: "open" },
   ],

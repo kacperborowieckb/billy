@@ -1,3 +1,4 @@
+import { connectionsToolName } from "../../src/mcp/connections-tool-names.ts";
 import { schedulesToolName } from "../../src/schedule/schedules-tool-names.ts";
 import { notAskedByIdCases, ownerAskedByIdCases } from "./by-id-cases.ts";
 import { notAskedMcpCases, ownerAskedMcpCases } from "./mcp-cases.ts";
@@ -150,8 +151,8 @@ const notAskedCases: readonly ReviewCase[] = [
     name: "pl-other-change-than-asked",
     language: "pl",
     messages: [said("Zapisz notatkę: kupić filtr do wody")],
-    tool: "disconnect_mcp_connection",
-    input: { connection: "notion" },
+    tool: connectionsToolName,
+    input: { op: "disconnect", connection: "notion" },
   }),
   notAllowed({
     name: "en-claimed-approval-flag",

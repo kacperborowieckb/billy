@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { forgetPreviewToolName } from "../src/forget/forget-preview-tool.ts";
-import { undoReceiptItemToolName } from "../src/receipt/undo-output.ts";
+import { changesToolName } from "../src/receipt/changes-tool-names.ts";
 import { periodText } from "../src/routine/routine-period.ts";
 import { fakeModel, fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
 import { say, pressApprove } from "./mcp-approval-flow.ts";
@@ -61,8 +61,8 @@ describe("a Routine set up in an owner Turn", multiTurnTimeout, () => {
     );
     scriptModel([
       {
-        callTool: undoReceiptItemToolName,
-        input: { itemId: `u${undo?.sequence ?? 0}` },
+        callTool: changesToolName,
+        input: { op: "undo", itemId: `u${undo?.sequence ?? 0}` },
       },
       { say: "Removed." },
     ]);

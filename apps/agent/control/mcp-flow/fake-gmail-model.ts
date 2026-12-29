@@ -1,10 +1,7 @@
 import { Option, Schema } from "effect";
 
-import {
-  callMcpToolToolName,
-  connectMcpServerToolName,
-  disconnectMcpConnectionToolName,
-} from "../../src/mcp/mcp-tool-names.ts";
+import { connectionsToolName } from "../../src/mcp/connections-tool-names.ts";
+import { callMcpToolToolName } from "../../src/mcp/mcp-tool-names.ts";
 import { triggerToolName } from "../../src/trigger/trigger-values.ts";
 import { fakeGmailChanges } from "./fake-gmail-changes.ts";
 import type { FakeGmailChange } from "./fake-gmail-changes.ts";
@@ -165,7 +162,7 @@ const answers: Readonly<
 > = {
   [fakeGmailConnectMessage]: (toolResult) =>
     toolResult === undefined
-      ? toolCall(connectMcpServerToolName, { connection })
+      ? toolCall(connectionsToolName, { op: "connect", connection })
       : say("Tap the button to connect Gmail."),
   [fakeGmailTripQuestion]: answerTripQuestion,
   [fakeGmailReplyRequest]: answerReplyRequest,
@@ -181,7 +178,7 @@ const answers: Readonly<
   [fakeGmailDraftRequest]: answerDraftRequest,
   [fakeGmailDisconnectMessage]: (toolResult) =>
     toolResult === undefined
-      ? toolCall(disconnectMcpConnectionToolName, { connection })
+      ? toolCall(connectionsToolName, { op: "disconnect", connection })
       : say("I asked you to confirm the disconnect."),
 };
 

@@ -1,7 +1,7 @@
 import { runInDurableObject } from "cloudflare:test";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { listBackgroundJobsToolName } from "../src/background-job/list-background-jobs-tool-name.ts";
+import { backgroundJobsToolName } from "../src/background-job/background-jobs-tool-names.ts";
 import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import {
   fakeJobModel,
@@ -107,7 +107,7 @@ describe("The places of own jobs", slow, () => {
     await fillsThePlaces(ownerId);
 
     scriptModel([
-      { callTool: listBackgroundJobsToolName, input: {} },
+      { callTool: backgroundJobsToolName, input: { op: "list" } },
       { say: "Four jobs." },
     ]);
     await say(userId, "What do you do now?", 0);

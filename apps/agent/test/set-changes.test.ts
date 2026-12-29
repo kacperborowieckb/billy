@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { unaskedChangeLimitReason } from "../src/approval/tool-gate.ts";
 import { closeOnOwnInitiativeMessage } from "../src/notes/close-open-loop-tool.ts";
 import { notesToolName } from "../src/notes/notes-tool-names.ts";
-import { undoReceiptItemToolName } from "../src/receipt/undo-output.ts";
+import { changesToolName } from "../src/receipt/changes-tool-names.ts";
 import { partOfSetStaysMessage } from "../src/receipt/undo-put-back.ts";
 import { schedulesToolName } from "../src/schedule/schedules-tool-names.ts";
 import { undoesLast } from "./billy-page-change-flow.ts";
@@ -282,9 +282,7 @@ describe("the edges of a set", multiTurnTimeout, () => {
     expect(reminders && (await shownIn(ownerId, reminders))).toEqual(
       others.toSorted()
     );
-    expect(toolOutputOf(undoReceiptItemToolName)).toContain(
-      partOfSetStaysMessage(1)
-    );
+    expect(toolOutputOf(changesToolName)).toContain(partOfSetStaysMessage(1));
   });
 
   it("closes no set of Open Loops that Billy tidies up by itself", async () => {

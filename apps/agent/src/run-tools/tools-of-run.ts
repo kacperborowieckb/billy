@@ -1,15 +1,18 @@
 import type { AgentTool, AgentTools } from "../model-gateway/agent-tool.ts";
 import { joinedTool } from "../model-gateway/joined-tool.ts";
+import { backgroundJobsTool } from "./background-jobs-tool.ts";
 import { cardTools } from "./card-tools.ts";
+import { changesTool } from "./changes-tool.ts";
 import {
   conversationTools,
-  historyTools,
   ownerTools,
   proposalTools,
-  undoTools,
   watchTools,
 } from "./chat-tools.ts";
+import { connectionsTool } from "./connections-tool.ts";
+import { devicesTool } from "./devices-tool.ts";
 import { filesTool } from "./files-tool.ts";
+import { grantsTool } from "./grants-tool.ts";
 import { jobControlTools, longWorkTools, stepTools } from "./job-tools.ts";
 import { notesTool } from "./notes-tool.ts";
 import { serviceTools, webTools } from "./outside-tools.ts";
@@ -35,17 +38,20 @@ export const everyTool: readonly DeclaredTool[] = [
   ...ownerTools,
   schedulesTool,
   ...routineTools,
-  ...undoTools,
+  changesTool,
   ...serviceTools,
+  connectionsTool,
+  devicesTool,
   ...webTools,
   ...proposalTools,
   ...conversationTools,
   ...scriptTools,
   ...pageTools,
   ...watchTools,
-  ...historyTools,
+  grantsTool,
   workLogTool,
   ...jobControlTools,
+  backgroundJobsTool,
   ...longWorkTools,
   ...stepTools,
   ...cardTools,

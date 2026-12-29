@@ -1,16 +1,20 @@
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
 
 import { mcpEntryOf } from "../mcp/mcp-catalog.ts";
 import type { McpCatalog } from "../mcp/mcp-catalog.ts";
-import { NoToolInput } from "../model-gateway/agent-tool.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type { RecordedToolServices } from "../personal-agent/recorded-tool.ts";
 import { calledToolOfGrantKind } from "./grant.ts";
+import { grantsToolName } from "./grants-tool-names.ts";
+import type { GrantOp } from "./grants-tool-names.ts";
 import type { Grants } from "./grants.ts";
-import { listGrantsToolName } from "./list-grants-tool-name.ts";
 
 export const grantsNotListedMessage =
   "The list could not be read. Tell the Owner that you could not look at what is allowed without asking.";
+
+const ListGrantsInput = Schema.Struct({
+  op: Schema.Literal("list" satisfies GrantOp),
+});
 
 export interface ListGrantsToolServices extends RecordedToolServices {
   readonly grants: Grants["Service"];
@@ -47,14 +51,10 @@ export const listGrantsTool = ({
   recordedTool(
     { eventId, progress, redactor },
     {
-      name: listGrantsToolName,
-      ability: {
-        group: "Permissions",
-        hint: "Show what you can do in a connected service without asking, when the Owner asks that.",
-      },
+      name: grantsToolName,
       description:
-        "List what the Owner allowed you to do without asking: each permission for one kind of send to one target, with how often it was used. Code adds the list under your reply, with a Revoke button for each line, so do not repeat the lines. You cannot create or revoke a permission. An empty list means that each such call asks the Owner first.",
-      inputSchema: NoToolInput,
+        "{}: what the Owner allowed you to do without asking. Code adds the list under your reply, with a Revoke button for each line, so do not repeat the lines.",
+      inputSchema: ListGrantsInput,
       callClass: "Read",
       failureMessage: grantsNotListedMessage,
       work: () =>

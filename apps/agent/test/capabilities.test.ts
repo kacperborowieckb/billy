@@ -5,7 +5,10 @@ import { jobOnlyAbilitiesText } from "../src/background-job/job-only-abilities.t
 import { jobTurnSystemTextOf } from "../src/background-job/job-turn-context.ts";
 import { startBackgroundJobToolName } from "../src/background-job/start-background-job-tool-name.ts";
 import { scriptUseRule } from "../src/code-mode/script-use-rule.ts";
-import { connectMcpServerToolName } from "../src/mcp/mcp-tool-names.ts";
+import {
+  connectionsToolName,
+  connectionsWith,
+} from "../src/mcp/connections-tool-names.ts";
 import type { AgentTool, AgentTools } from "../src/model-gateway/agent-tool.ts";
 import { endOnboardingToolName } from "../src/onboarding/end-onboarding-tool.ts";
 import { readPageToolName } from "../src/page-read/page-read-names.ts";
@@ -232,7 +235,7 @@ describe("Capabilities in the system prompt", () => {
     }
   });
 
-  it("tells the model that only a call of connect_mcp_server sends the Connect button", async () => {
+  it("tells the model that only a call of connections with op connect sends the Connect button", async () => {
     await addOwner(8306);
     await telegramWebhook(
       textUpdate({ fromUserId: 8306, text: "connect the test server" })
@@ -243,16 +246,16 @@ describe("Capabilities in the system prompt", () => {
 
     const prompt = systemPromptOfFirstCall();
     expect(prompt).toContain(
-      `Code sends the Connect or Reconnect button of a service only after a call of ${connectMcpServerToolName} succeeded in this Turn`
+      `Code sends the Connect or Reconnect button of a service only after a call of ${connectionsWith("connect")} succeeded in this Turn`
     );
     expect(prompt).toContain(
       "never say that a Connect or Reconnect button comes"
     );
     expect(prompt).toContain("any service whose state is not ready");
     expect(prompt).toContain(
-      `call ${connectMcpServerToolName} first with the catalog id as connection`
+      `call ${connectionsWith("connect")} first and the catalog id as connection`
     );
-    expect(descriptionOfFirstCall(connectMcpServerToolName)).toContain(
+    expect(descriptionOfFirstCall(connectionsToolName)).toContain(
       "Code sends the button after your reply"
     );
   });

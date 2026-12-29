@@ -1,5 +1,6 @@
 import { Option, Schema } from "effect";
 
+import { connectionsToolName } from "../../src/mcp/connections-tool-names.ts";
 import { textAfterContextBlock } from "../../src/personal-agent/context-labels.ts";
 import { lastOwnerText } from "../fake-completion.ts";
 import type { ChatCompletionBodySchema } from "../fake-completion.ts";
@@ -72,7 +73,10 @@ type Step = (
 
 const connect: Step = (_rest, toolResult) =>
   toolResult === undefined
-    ? toolCall("notion-connect", "connect_mcp_server", { connection })
+    ? toolCall("notion-connect", connectionsToolName, {
+        op: "connect",
+        connection,
+      })
     : say("Tap the button to connect Notion.");
 
 const find: Step = (query, toolResult) =>
@@ -203,7 +207,8 @@ export const fakeNotionAnswerMessage = (toolResult: string | undefined) => {
 
 const disconnect: Step = (_rest, toolResult) => {
   if (toolResult === undefined) {
-    return toolCall("notion-disconnect", "disconnect_mcp_connection", {
+    return toolCall("notion-disconnect", connectionsToolName, {
+      op: "disconnect",
       connection,
     });
   }

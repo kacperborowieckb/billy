@@ -4,28 +4,34 @@ import { DateTime, Effect, Option, Schema } from "effect";
 import { pendingApprovals } from "../approval/pending-approvals-schema.ts";
 import { actionsOfOffer, ProposalOfferSchema } from "../approval/proposal.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
+import { callKeyOf, sentCallOf } from "../run-tools/call-names.ts";
+import type { NamedCall } from "../run-tools/call-names.ts";
 import {
   lookForWatchToolName,
   startWatchToolName,
 } from "../trigger/trigger-values.ts";
 import {
-  callMcpToolToolName,
-  disconnectMcpConnectionToolName,
-} from "./mcp-tool-names.ts";
+  connectionsOperationKey,
+  connectionsToolName,
+} from "./connections-tool-names.ts";
+import { callMcpToolToolName } from "./mcp-tool-names.ts";
 
 const connectionToolNames = [
   callMcpToolToolName,
-  disconnectMcpConnectionToolName,
+  connectionsToolName,
   lookForWatchToolName,
   startWatchToolName,
 ];
 
-const ConnectionCallSchema = Schema.Struct({ connection: Schema.String });
+const connectionCallKeys: ReadonlySet<string> = new Set([
+  callMcpToolToolName,
+  connectionsOperationKey("disconnect"),
+  lookForWatchToolName,
+  startWatchToolName,
+]);
 
-const decodeConnectionCall = Schema.decodeUnknownOption(ConnectionCallSchema);
-
-const decodeFrozenCall = Schema.decodeUnknownOption(
-  Schema.fromJsonString(ConnectionCallSchema)
+const decodeConnectionCall = Schema.decodeUnknownOption(
+  Schema.Struct({ connection: Schema.String })
 );
 
 const decodeOffer = Schema.decodeUnknownOption(
@@ -33,22 +39,33 @@ const decodeOffer = Schema.decodeUnknownOption(
 );
 
 interface StoredApproval {
+  readonly toolName: string | null;
   readonly frozenInput: string | null;
   readonly proposal: string | null;
 }
 
-const connectionCallsOf = ({ frozenInput, proposal }: StoredApproval) => [
-  decodeFrozenCall(frozenInput),
+const callsOf = ({
+  toolName,
+  frozenInput,
+  proposal,
+}: StoredApproval): readonly NamedCall[] => [
+  ...(toolName === null || frozenInput === null
+    ? []
+    : [sentCallOf({ name: toolName, input: frozenInput })]),
   ...Option.match(decodeOffer(proposal), {
     onNone: () => [],
     onSome: (offer) =>
-      actionsOfOffer(offer)
-        .filter(({ toolName }) =>
-          connectionToolNames.some((name) => name === toolName)
-        )
-        .map((action) => decodeConnectionCall(action.frozenInput)),
+      actionsOfOffer(offer).map((action) => ({
+        toolName: action.toolName,
+        input: action.frozenInput,
+      })),
   }),
 ];
+
+const connectionCallsOf = (approval: StoredApproval) =>
+  callsOf(approval)
+    .filter((call) => connectionCallKeys.has(callKeyOf(call)))
+    .map(({ input }) => decodeConnectionCall(input));
 
 const namesConnection = (approval: StoredApproval, catalogId: string) =>
   connectionCallsOf(approval).some((call) =>
@@ -62,6 +79,7 @@ export const makeApprovalsOfConnectionDue = Effect.fnUntraced(
     const open = yield* database
       .select({
         pendingApprovalId: pendingApprovals.pendingApprovalId,
+        toolName: pendingApprovals.toolName,
         frozenInput: pendingApprovals.frozenInput,
         proposal: pendingApprovals.proposal,
       })

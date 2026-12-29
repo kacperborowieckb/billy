@@ -1,12 +1,15 @@
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
 
-import { NoToolInput } from "../model-gateway/agent-tool.ts";
 import type { AgentTools } from "../model-gateway/agent-tool.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type { RecordedToolServices } from "../personal-agent/recorded-tool.ts";
-import { connectPhoneToolName } from "./connect-phone-tool-name.ts";
+import { devicesToolName, devicesWith } from "./devices-tool-names.ts";
+import type { DeviceOp } from "./devices-tool-names.ts";
 import type { PairingButtons } from "./pairing-buttons.ts";
-import { showDevicesToolName } from "./show-devices-tool-name.ts";
+
+const ConnectPhoneInput = Schema.Struct({
+  op: Schema.Literal("connect" satisfies DeviceOp),
+});
 
 export interface ConnectPhoneToolServices extends Omit<
   RecordedToolServices,
@@ -22,14 +25,10 @@ export const connectPhoneTool = (
   recordedTool(
     { eventId, progress, redactor },
     {
-      name: connectPhoneToolName,
-      ability: {
-        group: "Billy app",
-        hint: "Connect the Billy app on the Owner's iPhone to this chat.",
-      },
+      name: devicesToolName,
       description:
-        "Offer the Owner a Connect your phone button, which pairs the Billy app on an iPhone with this chat. It changes nothing. Code sends the button after your reply.",
-      inputSchema: NoToolInput,
+        "{}: offer a Connect your phone button, which pairs the Billy app on an iPhone with this chat. Code sends the button after your reply.",
+      inputSchema: ConnectPhoneInput,
       callClass: "Read",
       failureMessage: "The Connect your phone button could not be prepared.",
       work: () =>
@@ -42,18 +41,14 @@ export const connectPhoneTool = (
     }
   );
 
-export const withoutConnectPhoneUnlessShown = (
+export const withoutDevicesUnlessShown = (
   tools: AgentTools,
   showsOwnerProofLinks: boolean
 ): AgentTools => {
   if (showsOwnerProofLinks) {
     return tools;
   }
-  const {
-    [connectPhoneToolName]: _connectPhone,
-    [showDevicesToolName]: _showDevices,
-    ...shownTools
-  } = tools;
+  const { [devicesToolName]: _devices, ...shownTools } = tools;
   return shownTools;
 };
 
@@ -63,6 +58,6 @@ export const connectPhoneInstructionsFor = (
   showsOwnerProofLinks
     ? []
     : [
-        `This chat cannot show the Connect your phone button yet, so ${connectPhoneToolName} is not in your tools here and no such button comes. When the Owner asks to connect a phone, say that this chat cannot show that button yet, and that you can send it in Telegram when the Owner uses Telegram, or that the Operator can make a pairing code.`,
-        `This chat cannot show the Your devices button yet, so ${showDevicesToolName} is not in your tools here. When the Owner asks to see or revoke a paired device, say that the Billy app lists the devices in its settings, and that you can send the Your devices button in Telegram when the Owner uses Telegram.`,
+        `This chat cannot show the Connect your phone button yet, so ${devicesWith("connect")} is not in your tools here and no such button comes. When the Owner asks to connect a phone, say that this chat cannot show that button yet, and that you can send it in Telegram when the Owner uses Telegram, or that the Operator can make a pairing code.`,
+        `This chat cannot show the Your devices button yet, so ${devicesWith("show")} is not in your tools here. When the Owner asks to see or revoke a paired device, say that the Billy app lists the devices in its settings, and that you can send the Your devices button in Telegram when the Owner uses Telegram.`,
       ];

@@ -7,8 +7,7 @@ import { forgetPreviewToolName } from "../src/forget/forget-preview-tool.ts";
 import type { MemoryReviewRequest } from "../src/night-review/memory-review-request.ts";
 import { Notes } from "../src/notes/notes.ts";
 import { maxSearchLimit } from "../src/notes/search-notes-tool.ts";
-import { listChangesToolName } from "../src/receipt/list-changes-tool-name.ts";
-import { undoReceiptItemToolName } from "../src/receipt/undo-output.ts";
+import { changesToolName } from "../src/receipt/changes-tool-names.ts";
 import {
   fakeMemoryReviewModel,
   fakeModel,
@@ -104,11 +103,11 @@ const toolOutputOf = (toolName: string) => {
 
 const listedChanges = async (userId: number) => {
   await says(userId, "what did you change?", [
-    { callTool: listChangesToolName, input: {} },
+    { callTool: changesToolName, input: { op: "list" } },
     { say: "This." },
   ]);
   return (
-    toolOutputOf(listChangesToolName) as unknown as {
+    toolOutputOf(changesToolName) as unknown as {
       readonly changes: readonly { readonly undoItemId: string }[];
     }
   ).changes;
@@ -200,8 +199,8 @@ describe("a replace of the Night Review", { timeout: 60_000 }, () => {
 
     await says(userId, "undo that one", [
       {
-        callTool: undoReceiptItemToolName,
-        input: { itemId: change?.undoItemId },
+        callTool: changesToolName,
+        input: { op: "undo", itemId: change?.undoItemId },
       },
       { say: "It is back." },
     ]);

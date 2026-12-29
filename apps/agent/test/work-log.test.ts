@@ -9,7 +9,7 @@ import { runBrowserTaskToolName } from "../src/browser-task/browser-task-names.t
 import { loadToolsToolName } from "../src/deferred-tools/load-tools-names.ts";
 import { filesToolName } from "../src/file/file-tool-names.ts";
 import { notesToolName } from "../src/notes/notes-tool-names.ts";
-import { undoReceiptItemToolName } from "../src/receipt/undo-output.ts";
+import { changesToolName } from "../src/receipt/changes-tool-names.ts";
 import { schedulesToolName } from "../src/schedule/schedules-tool-names.ts";
 import { correctionNeedsOwnerWordsMessage } from "../src/work-log/work-log-chat-tools.ts";
 import { workLogToolName } from "../src/work-log/work-log-tool-names.ts";
@@ -600,7 +600,7 @@ describe("The Owner in the chat", slow, () => {
     });
 
     scriptModel([
-      { callTool: undoReceiptItemToolName, input: { itemId: "u2" } },
+      { callTool: changesToolName, input: { op: "undo", itemId: "u2" } },
       { say: "It is back." },
     ]);
     await say(userId, "undo the delete", sentTexts().length);

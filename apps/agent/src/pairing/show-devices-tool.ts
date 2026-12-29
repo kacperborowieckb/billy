@@ -1,10 +1,14 @@
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
 
-import { NoToolInput } from "../model-gateway/agent-tool.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type { RecordedToolServices } from "../personal-agent/recorded-tool.ts";
 import type { DevicesButtons } from "./devices-buttons.ts";
-import { showDevicesToolName } from "./show-devices-tool-name.ts";
+import { devicesToolName } from "./devices-tool-names.ts";
+import type { DeviceOp } from "./devices-tool-names.ts";
+
+const ShowDevicesInput = Schema.Struct({
+  op: Schema.Literal("show" satisfies DeviceOp),
+});
 
 export interface ShowDevicesToolServices extends Omit<
   RecordedToolServices,
@@ -20,14 +24,10 @@ export const showDevicesTool = (
   recordedTool(
     { eventId, progress, redactor },
     {
-      name: showDevicesToolName,
-      ability: {
-        group: "Billy app",
-        hint: "Show the Owner the iPhones that are paired with the Billy app.",
-      },
+      name: devicesToolName,
       description:
-        "Offer the Owner a Your devices button. It changes nothing. Code sends the button after your reply.",
-      inputSchema: NoToolInput,
+        "{}: offer a Your devices button, which opens the list of paired phones, where the Owner can revoke one. Code sends the button after your reply.",
+      inputSchema: ShowDevicesInput,
       callClass: "Read",
       failureMessage: "The Your devices button could not be prepared.",
       work: () =>

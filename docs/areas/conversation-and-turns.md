@@ -128,7 +128,7 @@ An Owner message Turn delivers exactly one outcome for its Burst: a text reply, 
 
 - An outcome tool ends the Turn with an outcome other than a text reply. It has no `execute` function, so the AI SDK loop stops at its call. The Model Gateway returns the pending call as `endedWith` and adds no result.
 - The outcome tools are `stay_silent` and `react`. Both are in the tool set of the main Conversation, in each Trust Level. A Side Session has neither.
-- `list_changes` is in the tool set of the main Conversation only. It lists [the changes that Billy made](receipts-and-undo.md#the-list-of-changes).
+- `changes` op `list` is in the tool set of the main Conversation only. It lists [the changes that Billy made](receipts-and-undo.md#the-list-of-changes).
 - `run_script` is in the tool set of the main Conversation, in each Trust Level, and of each other run whose facts permit it ([code mode](code-mode.md#the-run_script-tool)). Its text is fixed; the Tracker list that a Script needs is in the Owner Context Block.
 - **Code decides the call.** After the loop, code decides each pending outcome call with the whole Turn in view. A refusal becomes the tool result, and the Model Turn calls the model again with the earlier steps and the refusal, inside the step limit that is left.
 - An accepted call gets a fixed result too, so the stored Conversation has no tool call without a result.
@@ -141,7 +141,7 @@ Code refuses both `stay_silent` and `react`:
 
 - when a call of the Turn waits for Approval. That Turn replies with a short text and the Approval buttons;
 - in the reply Turn after an Approval answer. The Owner waits for the outcome of the approved call, so that Turn must answer with text;
-- when a changing tool call failed in the Turn, also in steps that a reset or a Restart replays. For a call of the current model run, a changing call is a call whose tool is not `read` for its exact input. For a call from Turn progress, it is a call whose tool is not `read` for every input. A call of `undo_receipt_item` is always a changing call;
+- when a changing tool call failed in the Turn, also in steps that a reset or a Restart replays. For a call of the current model run, a changing call is a call whose tool is not `read` for its exact input. For a call from Turn progress, it is a call whose tool is not `read` for every input. A call of `changes` op `undo` is always a changing call;
 - when the Turn has a Receipt item. A run with an item delivers a text message ([receipts-and-undo.md](receipts-and-undo.md));
 - when the card or the file of a Billy Page waits for the reply of the Turn ([Billy Pages](billy-pages.md#the-card)). Code sends both only after a text, so silence would lose them.
 

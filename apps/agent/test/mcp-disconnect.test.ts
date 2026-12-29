@@ -7,11 +7,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { fakeOAuthSecrets } from "../control/fake-oauth-server.ts";
 import { makeProposalToolName } from "../src/approval/proposal-tool-names.ts";
+import { connectionsToolName } from "../src/mcp/connections-tool-names.ts";
 import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
 import {
   callMcpToolToolName,
-  connectMcpServerToolName,
-  disconnectMcpConnectionToolName,
   findMcpToolsToolName,
 } from "../src/mcp/mcp-tool-names.ts";
 import { removeMcpConnection } from "../src/mcp/receive-mcp-copy.ts";
@@ -62,7 +61,7 @@ useFakeClock();
 
 beforeEach(() => {
   resetFakes();
-  fakeUntappedTools.add("disconnect_mcp_connection");
+  fakeUntappedTools.add(connectionsToolName);
   oauth.issueFreshTokens(true);
   oauth.requireToken(true);
 });
@@ -182,8 +181,8 @@ describe("disconnect in an owner Turn", () => {
       const { ownerId, telegramUserId } = await connectedOwner();
       scriptModel([
         {
-          callTool: disconnectMcpConnectionToolName,
-          input: { connection: testMcpCatalogId },
+          callTool: connectionsToolName,
+          input: { op: "disconnect", connection: testMcpCatalogId },
         },
         { say: "Disconnected." },
       ]);
@@ -227,8 +226,8 @@ describe("disconnect in an owner Turn", () => {
           },
         },
         {
-          callTool: disconnectMcpConnectionToolName,
-          input: { connection: testMcpCatalogId },
+          callTool: connectionsToolName,
+          input: { op: "disconnect", connection: testMcpCatalogId },
         },
         { say: "Waiting for your Approval." },
       ]);
@@ -268,8 +267,8 @@ describe("disconnect in an owner Turn", () => {
       oauth.failRevocationsWith(500);
       scriptModel([
         {
-          callTool: disconnectMcpConnectionToolName,
-          input: { connection: testMcpCatalogId },
+          callTool: connectionsToolName,
+          input: { op: "disconnect", connection: testMcpCatalogId },
         },
         { say: "Disconnected, but the service did not confirm." },
       ]);
@@ -460,8 +459,8 @@ describe("a Pending Approval for a disconnected server", () => {
 
       scriptModel([
         {
-          callTool: disconnectMcpConnectionToolName,
-          input: { connection: testMcpCatalogId },
+          callTool: connectionsToolName,
+          input: { op: "disconnect", connection: testMcpCatalogId },
         },
         { say: "Disconnected." },
       ]);
@@ -501,8 +500,8 @@ describe("a Turn that disconnects", () => {
       const { telegramUserId } = await connectedOwner();
       scriptModel([
         {
-          callTool: disconnectMcpConnectionToolName,
-          input: { connection: testMcpCatalogId },
+          callTool: connectionsToolName,
+          input: { op: "disconnect", connection: testMcpCatalogId },
         },
         {
           callTool: findMcpToolsToolName,
@@ -669,8 +668,8 @@ describe("a removal that is not acknowledged", () => {
       );
       scriptModel([
         {
-          callTool: connectMcpServerToolName,
-          input: { connection: testMcpCatalogId },
+          callTool: connectionsToolName,
+          input: { op: "connect", connection: testMcpCatalogId },
         },
         { say: "Tap the button." },
       ]);
@@ -814,8 +813,8 @@ describe("a Choice whose disconnect action a Restart cuts", () => {
       await openChoicesOf(ownerId, 1);
       await offerChoice(telegramUserId, [
         {
-          tool: disconnectMcpConnectionToolName,
-          input: { connection: testMcpCatalogId },
+          tool: connectionsToolName,
+          input: { op: "disconnect", connection: testMcpCatalogId },
         },
         {
           tool: updateProfileToolName,
@@ -857,8 +856,8 @@ describe("a Choice whose disconnect action a Restart cuts", () => {
 
       scriptModel([
         {
-          callTool: disconnectMcpConnectionToolName,
-          input: { connection: testMcpCatalogId },
+          callTool: connectionsToolName,
+          input: { op: "disconnect", connection: testMcpCatalogId },
         },
         { say: "Disconnected." },
       ]);

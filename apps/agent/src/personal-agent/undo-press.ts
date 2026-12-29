@@ -19,13 +19,14 @@ import {
   triggerIdOfStopOfferId,
 } from "../channels/undo-offer.ts";
 import type { AgentTools } from "../model-gateway/agent-tool.ts";
-import { toolNamed } from "../model-gateway/agent-tool.ts";
 import { runTappedCall } from "../model-gateway/call-runner.ts";
+import { toolOfCall } from "../model-gateway/tool-of-call.ts";
 import { ChangeUndos } from "../receipt/change-undos.ts";
+import { changesToolName } from "../receipt/changes-tool-names.ts";
+import type { ChangeOp } from "../receipt/changes-tool-names.ts";
 import { recordReceiptMetrics } from "../receipt/receipt-metrics.ts";
 import { everyChange, receiptOf } from "../receipt/receipt.ts";
 import type { Receipt } from "../receipt/receipt.ts";
-import { undoReceiptItemToolName } from "../receipt/undo-output.ts";
 import {
   alreadyUndoneMessage,
   changedSinceMessage,
@@ -82,6 +83,11 @@ const noticeOfFailure: Readonly<Record<string, string>> = {
 
 const undoPressCallId = "undo-press";
 
+const undoInputOf = (itemId: string) => ({
+  op: "undo" satisfies ChangeOp,
+  itemId,
+});
+
 interface UndoPressSettings {
   readonly behavior: BehaviorConfig;
   readonly tools: AgentTools;
@@ -97,8 +103,8 @@ const undoStepsOf = (
       {
         type: "tool-call",
         toolCallId: undoPressCallId,
-        toolName: undoReceiptItemToolName,
-        input: { itemId: receiptItemId },
+        toolName: changesToolName,
+        input: undoInputOf(receiptItemId),
       },
     ],
   },
@@ -108,7 +114,7 @@ const undoStepsOf = (
       {
         type: "tool-result",
         toolCallId: undoPressCallId,
-        toolName: undoReceiptItemToolName,
+        toolName: changesToolName,
         output: { type: "json", value: output as never },
       },
     ],
@@ -129,13 +135,17 @@ const runUndo = Effect.fnUntraced(function* runUndo(
       answeredBurst: Option.none(),
     }),
   };
-  const tool = toolNamed(turnTools, undoReceiptItemToolName);
+  const frozenInput = undoInputOf(receiptItemId);
+  const tool = toolOfCall(turnTools, {
+    toolName: changesToolName,
+    input: frozenInput,
+  });
   if (tool === undefined) {
     return yield* Effect.die(new Error("The undo tool is not registered"));
   }
   return yield* runTappedCall({
     tool,
-    frozenInput: { itemId: receiptItemId },
+    frozenInput,
     approved: {
       toolCallId: undoPressCallId,
       expectedFingerprint: undefined,

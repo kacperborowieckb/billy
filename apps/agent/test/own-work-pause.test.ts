@@ -216,8 +216,8 @@ describe("the buttons and the words", slow, () => {
     );
     await says(userId, "undo that", [
       {
-        callTool: "undo_receipt_item",
-        input: { itemId: `u${undo?.sequence}` },
+        callTool: "changes",
+        input: { op: "undo", itemId: `u${undo?.sequence}` },
       },
       { say: "Undone." },
     ]);

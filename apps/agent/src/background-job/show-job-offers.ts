@@ -7,8 +7,9 @@ import {
   isToolCall,
   toolOutputsOf,
 } from "../personal-agent/tool-steps.ts";
+import { callKeyOf } from "../run-tools/call-names.ts";
+import { backgroundJobsOperationKey } from "./background-jobs-tool-names.ts";
 import { BackgroundJobs } from "./background-jobs.ts";
-import { listBackgroundJobsToolName } from "./list-background-jobs-tool-name.ts";
 import { listedStarters } from "./list-background-jobs-tool.ts";
 
 export const showJobOffersOfStart = (startEventId: string) =>
@@ -33,7 +34,7 @@ export const listedOwnShowJobOffersOf = (steps: readonly ModelMessage[]) => {
   const outputs = toolOutputsOf(steps);
   const goals = steps
     .flatMap((message) => assistantPartsOf(message).filter(isToolCall))
-    .filter(({ toolName }) => toolName === listBackgroundJobsToolName)
+    .filter((call) => callKeyOf(call) === backgroundJobsOperationKey("list"))
     .flatMap(({ toolCallId }) => {
       const output = outputs.get(toolCallId);
       return output?.type === "json"
