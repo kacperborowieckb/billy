@@ -14,7 +14,7 @@ It changes these records:
 
 ## Decision
 
-1. **One tool for each object of the Owner.** A **joined tool** has a short text and its **Operations**. The input field `op` names the Operation. There are 11, in [the old names](#the-old-names). The other 31 tools that the model can see keep their names.
+1. **One tool for each object of the Owner.** A **joined tool** has a short text and its **Operations**. The input field `op` names the Operation. There are 11, in [the old names](#the-old-names). The other 31 tools that the model can see keep their names. This count leaves out the browser moves and the answer of the page look.
 2. **An Operation is a whole tool declaration.** It has its own Tool facts, call class, Owner tap, deciding values, undo, and Receipt rules. The gate, the Receipts, and the Traces ask the Operation of the call and never the joined tool. So an Operation asks the Owner exactly when its old tool asked.
 3. **Each run sees only the Operations that its facts permit.** The text, the input, and the line of the tool in the abilities list name no other one.
 4. **One shared way.** `joinedTool` picks the Operation for each joined tool. A joined tool brings its text, its ability group, its Operations with their hints, and its line in `ops-of-tools.ts`. The shared way does not change.

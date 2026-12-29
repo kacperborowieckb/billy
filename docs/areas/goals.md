@@ -22,7 +22,7 @@ The current rules for Goal Plans: the plan that Billy keeps for each goal of the
   - In a run that read no outside text, the change of all four notes is enough. That run cannot see the old notes: `goals` op `list` gives `untrusted` notes in the Untrusted Content marker, and that marker makes the run read outside text.
   - A change with no goal and no notes keeps the level, for example `stopHelp`, `startHelpAgain`, `webSearch`, or a pause. An undo puts back the earlier level.
   - After a tap on an Approval card, the Owner words are those of the question Turn. The tap itself does not make a text `owner`.
-- **Routines.** A plan holds the ids of its [Routines](routines.md) and no numbers. The Routine counts, and the model reads the numbers with the Routine tools.
+- **Routines.** A plan holds the ids of its [Routines](routines.md) and no numbers. The Routine counts, and the model reads the numbers with `routines`.
 - **Links.** A plan holds the ids of the Profile facts that name its goal. So an ended plan also stops a new plan from the same fact.
 - **Records.** The Journal Entries are `GoalPlanStarted`, `GoalPlanChanged`, and `GoalPlanQuestionAsked`, with ids and no text.
 
@@ -77,7 +77,7 @@ The news about goals does not need the Brief ([0152](../decisions/0152-the-brief
 
 A Quiet Look is a silent run in which Billy asks: what is new, and can I do something about a goal now? `runQuietLook` (`personal-agent/fired-quiet-look.ts`) is its interface.
 
-- **When.** Three Daily Schedules with the Action `QuietLook` and the slots `first`, `second`, and `third`, at 1/6, 3/6, and 5/6 of the time between two Quiet Hours (10:20, 15:00, and 19:40 with the default). Code sets them at the end of a run of the Inbox when the time zone is known and a plan is active, and moves them when the Quiet Hours or the time zone change. The Schedule tools do not change them.
+- **When.** Three Daily Schedules with the Action `QuietLook` and the slots `first`, `second`, and `third`, at 1/6, 3/6, and 5/6 of the time between two Quiet Hours (10:20, 15:00, and 19:40 with the default). Code sets them at the end of a run of the Inbox when the time zone is known and a plan is active, and moves them when the Quiet Hours or the time zone change. `schedules` does not change them.
 - **At most three.** A look starts only on the local day on which it was due, outside Quiet Hours, and when fewer than three looks started that day. When several looks are late together, only the last one runs. The table `quiet_looks` has one row for each started look. A look whose row exists makes no second model call: it ends as `interrupted`, or only finishes its send.
 - **What is new.** Code compares each source with `quiet_look_subjects`, the state that an earlier look saw:
   - an active plan with a new version, or one that no look worked on for `daysBetweenLooksAtAnUnchangedGoal` (7) days

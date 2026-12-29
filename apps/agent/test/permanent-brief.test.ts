@@ -86,7 +86,7 @@ useFakeClock();
 
 beforeEach(startMorning);
 
-describe("the Schedule tools and the Brief", { timeout: 40_000 }, () => {
+describe("schedules and the Brief", { timeout: 40_000 }, () => {
   it.each([
     {
       userId: 123_001,

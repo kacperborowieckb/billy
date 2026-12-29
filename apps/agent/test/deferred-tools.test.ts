@@ -29,7 +29,7 @@ import {
 } from "../src/settings/settings-names.ts";
 import { triggerToolName } from "../src/trigger/trigger-values.ts";
 import { workLogToolName } from "../src/work-log/work-log-tool-names.ts";
-import { everyToolSet } from "./every-tool-set.ts";
+import { alwaysLoadedTokenLimit, everyToolSet } from "./every-tool-set.ts";
 import {
   fakeModel,
   fakeModelRoute,
@@ -48,8 +48,6 @@ import {
   telegramWebhook,
   textUpdate,
 } from "./telegram-requests.ts";
-
-const alwaysLoadedTokenLimit = 10_000;
 
 const toolsThatNeedAMessage: ReadonlySet<string> = new Set([
   startBackgroundJobToolName,

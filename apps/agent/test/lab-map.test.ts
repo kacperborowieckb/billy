@@ -21,6 +21,7 @@ import { runFacts } from "../src/run-tools/run-facts.ts";
 import type { ToolDeclaration } from "../src/run-tools/tool-declaration.ts";
 import { everyTool } from "../src/run-tools/tools-of-run.ts";
 import { schedulesToolName } from "../src/schedule/schedules-tool-names.ts";
+import { alwaysLoadedTokenLimit, coreToolNames } from "./every-tool-set.ts";
 import { shippedMapState } from "./shipped-map-state.ts";
 
 const joinedToolNames = [
@@ -69,19 +70,6 @@ const otherToolNames = [
   "update_profile",
   "wait_until",
   "withdraw_proposal",
-];
-
-const coreToolNames = [
-  "call_mcp_tool",
-  "find_mcp_tools",
-  "learn_style",
-  "make_proposal",
-  "notes",
-  "react",
-  "schedules",
-  "search_web",
-  "start_background_job",
-  "stay_silent",
 ];
 
 const uncountedToolNames = new Set([
@@ -176,7 +164,7 @@ describe("The Map of Billy Lab", () => {
         (total, { estimatedTokens }) => total + estimatedTokens,
         0
       )
-    ).toBeLessThan(10_000);
+    ).toBeLessThan(alwaysLoadedTokenLimit);
   });
 
   it("reports a Model Task and a kind of run that it does not cover", () => {
