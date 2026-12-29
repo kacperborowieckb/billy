@@ -87,8 +87,6 @@ const drawingTimeoutMillis = 10_000;
 
 const framePollMillis = 25;
 
-const mostScreenGrowths = 16;
-
 const isInsideThePage = (address: string) =>
   address.startsWith("about:") || address.startsWith("chrome-error:");
 
@@ -317,34 +315,33 @@ const problemsAtFullWidth = async (body: Frame, fullWidth: number) => {
   return body.evaluate(() => document.documentElement.dataset["problems"]);
 };
 
+const heightsOf = (body: Frame) =>
+  body.evaluate(() => ({
+    shown: window.innerHeight,
+    hidden: document.documentElement.scrollHeight - window.innerHeight,
+  }));
+
 const showAllOfBody = async (page: Page, body: Frame) => {
   const screen = page.viewportSize();
   if (screen === null) {
     throw new Error("The page has no screen size");
   }
-  let { height } = screen;
-  for (let growth = 0; growth < mostScreenGrowths; growth += 1) {
-    // oxlint-disable-next-line no-await-in-loop
-    const { shown, hidden } = await body.evaluate(() => ({
-      shown: window.innerHeight,
-      hidden: document.documentElement.scrollHeight - window.innerHeight,
-    }));
-    if (hidden <= 0) {
-      return;
-    }
-    height += hidden;
-    // oxlint-disable-next-line no-await-in-loop
-    await page.setViewportSize({ ...screen, height });
-    // oxlint-disable-next-line no-await-in-loop
-    await body.waitForFunction(
-      (grown) => window.innerHeight >= grown,
-      shown + hidden,
-      { timeout: drawingTimeoutMillis }
+  const { shown, hidden } = await heightsOf(body);
+  if (hidden <= 0) {
+    return;
+  }
+  await page.setViewportSize({ ...screen, height: screen.height + hidden });
+  await body.waitForFunction(
+    (grown) => window.innerHeight >= grown,
+    shown + hidden,
+    { timeout: drawingTimeoutMillis }
+  );
+  const after = await heightsOf(body);
+  if (after.hidden > 0) {
+    throw new Error(
+      "The page has parts as high as a share of the screen, so one picture cannot show it. Draw it with --surface copy."
     );
   }
-  throw new Error(
-    "The page grows with the height of the screen, so one picture cannot show all of it. Draw it with --surface copy."
-  );
 };
 
 const wholePagePicture = async (

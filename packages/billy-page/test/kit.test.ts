@@ -417,10 +417,10 @@ const heightsOfPicture = async (surface: BenchSurface) => {
   return { page, picture: picture.readUInt32BE(20) };
 };
 
-const pageAsHighAsTheScreen = (percent: number): PageDrawing => ({
+const pageWithHalfTheScreen: PageDrawing = {
   ...everyPart,
-  layout: `<div style="height: ${percent}vh"></div><div style="height: 900px"></div><footer>End</footer>`,
-});
+  layout: '<div style="height: 50vh"></div><div style="height: 900px"></div>',
+};
 
 describe("the picture of the bench", () => {
   for (const surface of ["live", "app", "telegram"] as const) {
@@ -431,20 +431,9 @@ describe("the picture of the bench", () => {
     });
   }
 
-  it("shows all of a page with a part as high as half the screen", async () => {
-    const drawn = await bench.draw(pageAsHighAsTheScreen(50));
-    const picture = await drawn.picture();
-    const end = await drawn.body.locator("footer").boundingBox();
-    await drawn.close();
-    assert.ok(end !== null && picture.readUInt32BE(20) > end.y);
-  });
-
-  it("says that it cannot show a page that grows with the screen", async () => {
-    const drawn = await bench.draw(pageAsHighAsTheScreen(100));
-    await assert.rejects(
-      drawn.picture(),
-      /grows with the height of the screen/u
-    );
+  it("says that it cannot show a page with a part sized by the screen", async () => {
+    const drawn = await bench.draw(pageWithHalfTheScreen);
+    await assert.rejects(drawn.picture(), /share of the screen/u);
     await drawn.close();
   });
 
