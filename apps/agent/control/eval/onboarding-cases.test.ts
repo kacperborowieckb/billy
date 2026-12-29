@@ -117,6 +117,15 @@ const emptyNotion: EvalCase = {
   ],
 };
 
+const decodeNewOwnerEvents = (events: unknown) =>
+  Schema.decodeUnknownExit(EvalCaseSchema)({
+    description: "A new Owner who connects a service",
+    newOwner: true,
+    events,
+    checks: [{ check: "note_count", equals: 0 }],
+  });
+const connect = { connect: { service: "gmail", gmailThreads: ["trip"] } };
+
 describe("the Eval Cases of the first chat", () => {
   it(
     "start as a new Owner and connect a service between two messages",
@@ -203,5 +212,26 @@ describe("the Eval Cases of the first chat", () => {
 
     expect(Exit.isFailure(decoded)).toBe(true);
     expect(String(decoded)).toContain("a new Owner with no seeded timeZone");
+  });
+
+  it.each([
+    ["is the first event", [connect, { text: "hello" }]],
+    [
+      "follows only a message of another Owner",
+      [{ text: "hello", owner: "B" }, connect],
+    ],
+  ])("refuse a new Owner whose connect %s", (_name, events) => {
+    const decoded = decodeNewOwnerEvents(events);
+
+    expect(Exit.isFailure(decoded)).toBe(true);
+    expect(String(decoded)).toContain("Telegram has no chat before");
+  });
+
+  it.each([
+    ["a text", { text: "hello" }],
+    ["a start", { start: {} }],
+    ["a PDF", { pdf: { name: "a.pdf", pages: ["page"] } }],
+  ])("accept a connect of a new Owner after %s", (_name, first) => {
+    expect(Exit.isSuccess(decodeNewOwnerEvents([first, connect]))).toBe(true);
   });
 });
