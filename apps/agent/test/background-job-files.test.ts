@@ -15,6 +15,7 @@ import { readFilePagesToolName } from "../src/file/read-file-pages-tool-name.ts"
 import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
+import { jobToolNames } from "./every-tool-set.ts";
 import {
   resetJobModel,
   scriptJobModel,
@@ -359,36 +360,7 @@ describe("A Background Job with Files", { timeout: 60_000 }, () => {
     const offered = (fakeJobModel.doGenerateCalls[0]?.tools ?? []).map(
       (tool) => tool.name
     );
-    expect(offered.toSorted()).toEqual(
-      [
-        "billy_pages",
-        "call_mcp_tool",
-        "capture_note",
-        "change_routine",
-        "close_open_loop",
-        "complete_form_details",
-        "find_files",
-        "find_mcp_tools",
-        "finish_job",
-        "keep_working",
-        "list_linked_notes",
-        "list_open_loops",
-        "offer_form",
-        "read_file",
-        "read_file_pages",
-        "run_script",
-        "save_job_file",
-        "read_page",
-        "run_browser_task",
-        "search_notes",
-        "search_web",
-        "send_pictures",
-        "set_schedule",
-        "start_part",
-        "triggers",
-        "wait_until",
-      ].toSorted()
-    );
+    expect(offered.toSorted()).toEqual(jobToolNames.toSorted());
     expect(fakeMcpServer.calls.map(({ tool }) => tool)).toEqual([
       "search",
       "add_card",

@@ -163,6 +163,18 @@ Code mode is decided in [decision 0107](../decisions/0107-code-mode-and-read-onl
 
 The tool set of each run comes from declared facts ([Background Jobs](../areas/background-jobs.md#tools-of-a-run), [decision 0133](../decisions/0133-any-wake-starts-the-one-job-engine-and-tools-come-from-facts.md), catalog entry `run-tools`).
 
+After you add or change a tool, also run the tests that hold for all tools, in `apps/agent`:
+
+```sh
+pnpm exec vitest run $(grep -rl --include='*.test.ts' '/every-tool-set.ts"' test)
+```
+
+- The command runs each test file that imports `test/every-tool-set.ts`.
+- These tests have the tables and limits for all tools. Examples are the call class, the gate, the abilities list, and the size limits.
+- A failure shows the row that the new tool does not have.
+- `test/every-tool-set.ts` also has the tool names of the runs that tests list by hand.
+- Put each new table, limit, or tool list for all tools in a test that imports this file. If not, the command does not run the test.
+
 - `test/run-tools.test.ts` compares the tools of each run with the declared facts and prints a table with a reason for each missing tool. Show it with `pnpm vitest run --silent=false test/run-tools.test.ts` in `apps/agent`. It adds a test tool with one declaration and finds it in each run that its facts permit. It fails for a tool with no declaration, for a tool that code puts into a run by hand, for the browser outside a job, and for a Forget, a connection change, or a Standing Instruction change in a job.
 - `test/side-session-scripts.test.ts` runs one Script in a Scheduled Task, a Trigger Turn, a follow-up, the Brief, and a Quiet Look. An Intent of a tool that the run does not have is refused, and an Intent in a Quiet Look changes nothing and makes no card.
 

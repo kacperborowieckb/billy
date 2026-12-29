@@ -6,7 +6,6 @@ import { jobTurnEventIdPrefixOf } from "../src/background-job/job-turn-event-id.
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { runBrowserTaskToolName } from "../src/browser-task/browser-task-names.ts";
 import { partInputText, partSystemText } from "../src/job-part/part-context.ts";
-import { finishPartToolName } from "../src/job-part/part-values.ts";
 import {
   neverSentBriefMessage,
   partCardLineOf,
@@ -14,9 +13,9 @@ import {
 } from "../src/job-part/start-part-tool.ts";
 import { UsageLedger } from "../src/model-gateway/usage-ledger.ts";
 import { searchNotesToolName } from "../src/notes/search-notes-tool.ts";
-import { readPageToolName } from "../src/page-read/page-read-names.ts";
 import { ownerCurrentTimeText } from "../src/time/owner-current-time.ts";
 import { searchWebToolName } from "../src/web-search/web-search-names.ts";
+import { partToolNames } from "./every-tool-set.ts";
 import {
   partCallsOf,
   resetJobModel,
@@ -225,14 +224,7 @@ describe("The input of a Part", slow, () => {
       { role: "system", text: partSystemText },
       { role: "user", text: withoutClock(partInputText(cafe, timeText)) },
     ]);
-    expect(toolNamesOf(cafe)).toEqual(
-      [
-        finishPartToolName,
-        readPageToolName,
-        runBrowserTaskToolName,
-        searchWebToolName,
-      ].toSorted()
-    );
+    expect(toolNamesOf(cafe)).toEqual(partToolNames);
   });
 });
 
