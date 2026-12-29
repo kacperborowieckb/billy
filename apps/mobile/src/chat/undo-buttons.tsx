@@ -9,6 +9,7 @@ import type { ChatMessage } from "./messages";
 export interface UndoHandlers {
   readonly presses: UndoPresses;
   readonly onUndo: (itemId: string, receiptItemId: string) => void;
+  readonly onWatch: (jobId: string) => void;
 }
 
 export const UndoButtons = ({
@@ -34,12 +35,16 @@ export const UndoButtons = ({
         paddingTop: tokens.space["space-1"],
       }}
     >
-      {buttons.map(({ receiptItemId, label }) => (
+      {buttons.map(({ receiptItemId, label, watchedJobId }) => (
         <CardButton
           key={receiptItemId}
           text={label}
           disabled={isUndoPending(undo.presses, receiptItemId)}
-          onPress={() => undo.onUndo(message.id, receiptItemId)}
+          onPress={() =>
+            watchedJobId === undefined
+              ? undo.onUndo(message.id, receiptItemId)
+              : undo.onWatch(watchedJobId)
+          }
         />
       ))}
       {notice === undefined ? null : (

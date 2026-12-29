@@ -3705,7 +3705,7 @@ It needs a deploy and costs machine time, so it is a protected action ([decision
 
 ### The live view
 
-Issue [#1299](https://github.com/kacperborowieckb/billy/issues/1299), [decision 0171](../decisions/0171-the-live-view-of-a-browser-task.md).
+Issues [#1299](https://github.com/kacperborowieckb/billy/issues/1299) and [#1300](https://github.com/kacperborowieckb/billy/issues/1300), [decision 0171](../decisions/0171-the-live-view-of-a-browser-task.md).
 
 **Tests.**
 
@@ -3714,8 +3714,10 @@ Issue [#1299](https://github.com/kacperborowieckb/billy/issues/1299), [decision 
   - each missing, old, changed, and foreign proof, a pass after 10 minutes, a job of another Owner, an Owner who is suspended before a request or during its wait, and the refusal of each other message from a phone;
   - a look-up and a form send with no view, with a view, and with a view that drops all the time: the same model requests, the same requests to the site, one form, and one machine;
   - a phone number and an SMS code that the view showed: they are in the same places as with no view, and in no model request, File, or log.
+- `test/live-view-app.test.ts` goes through the Edge with the secret of a paired Device ([#1300](https://github.com/kacperborowieckb/billy/issues/1300)): the job on the button of the app, the running task, more requests than the limit of an address, a Stop, a Stop after the send started, a wrong secret, the Device of another Owner, and a revoke or a suspension while the view waits.
 - `test/unit/page-watch.test.ts` checks the pictures of a page: a new one, no change, one picture for all viewers, and a picture that hangs.
 - `packages/billy-page/test/live-view.test.ts` checks the page in Chrome at phone width with touch ([Billy Page guide](billy-page.md)).
+- `apps/mobile/test/live-view.test.mjs` checks the screen of the app ([Mobile guide](mobile.md)).
 
 **On this machine**, with a real Chrome and the booking site. The second command stops the job from the view:
 

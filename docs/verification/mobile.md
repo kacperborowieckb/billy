@@ -46,6 +46,18 @@ Run `pnpm --filter @repo/mobile verify`. It runs `tsc` (types), `map --check` (t
   - A new result of the same page version replaces the old one with its date. The phone does not say offline that Billy still looks again. A tap on Update shows the state that Billy answers, or that the Update did not start.
   - Share asks for a copy of the version, the read times, and the problems that the page shows, and says why there is no copy. The share sheet has no automatic check.
 - `test/transcript-state.test.mjs` checks that a page card shows its name and its picture, and names its page. `test/source.test.mjs` checks the settings of the web view: it loads only the page itself and keeps nothing on the phone.
+- `test/live-view.test.mjs` renders the screen of the [live view](../areas/mobile-channel.md#the-live-view) with `react-test-renderer` and a Billy that answers, refuses, or does not answer:
+  - Each new picture shows with its line, with the Device authorization on each request.
+  - The zoom goes past the full size of the page, and a new picture keeps the same zoom area.
+  - A view that opens before the browser becomes live by itself, and ends in words with no picture.
+  - Stop says what happened, also when the send of a form already started or when Billy did not answer.
+  - A 401 takes the picture away, and the end of the pairing closes the view.
+  - After a lost connection, and while the app is not active, the picture is faded and the view does not say "Live".
+  - The names and roles for VoiceOver, and no picture in the phone cache.
+  - Show me opens the view, and the button of an earlier message still sends a press.
+
+  `test/load-screens.mjs` lets Node load the screens, and `test/phone-parts.mjs` stands for the parts of iOS. They do not prove the look, the gesture, or VoiceOver on an iPhone.
+
 - `test/read-marker.test.mjs` checks the unread line and the banner:
   - A Proactive Message that came while the app was closed shows under the unread line, above its time separator.
   - An opening with nothing new shows no line, also for a later message.
@@ -111,6 +123,14 @@ Then check Billy Pages ([Billy Pages](../areas/billy-pages.md#the-app)) with the
 - Send `hostile page` and tap everything on that page: only the link of its data opens, in Safari.
 - Forget the Routine: the app shows no copy of the page after its next connect, also offline.
 - Check dark appearance when the app has it, a large text size, and VoiceOver on the card and the page.
+
+Then check the live view ([Mobile Channel](../areas/mobile-channel.md#the-live-view)) with the same local Worker and Google Chrome ([the agent guide](agent.md#the-live-view)):
+
+- Ask for a look-up that needs the browser, and tap Show me: the screen shows the page and the line about the step, and the picture changes.
+- Zoom in with two fingers and move the picture. The next pictures keep the zoom and the place.
+- Go to the home screen for some seconds and come back: the picture is faded until a new one comes.
+- Tap Stop: the view says that the work stopped.
+- With VoiceOver: the state and the line are read, and Stop is a button with its name.
 
 ### Live check on a real Instance
 

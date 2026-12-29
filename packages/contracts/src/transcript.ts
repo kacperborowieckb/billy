@@ -119,6 +119,7 @@ export const OwnerTextItemSchema = Schema.TaggedStruct("OwnerText", {
 export const ShownUndoButtonSchema = Schema.Struct({
   receiptItemId: Schema.String,
   label: Schema.String,
+  watchedJobId: Schema.optionalKey(Schema.String),
 });
 
 export type ShownUndoButton = typeof ShownUndoButtonSchema.Type;

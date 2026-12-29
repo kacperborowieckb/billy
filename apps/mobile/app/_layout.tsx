@@ -48,6 +48,10 @@ export default function RootLayout() {
               options={{ headerTitle: "Page" }}
             />
             <Stack.Screen
+              name="live/[job]"
+              options={{ headerTitle: "Live view" }}
+            />
+            <Stack.Screen
               name="progress"
               options={{ headerTitle: "Progress" }}
             />

@@ -61,6 +61,15 @@ export const presentedDeviceOf = Effect.fnUntraced(function* presentedDeviceOf(
   } satisfies PresentedDevice;
 });
 
+export const ownerOfDevice = (request: Request) =>
+  presentedDeviceOf(request).pipe(
+    Effect.map((device) =>
+      device._tag === "Active"
+        ? Option.some(device.ownerId)
+        : Option.none<OwnerId>()
+    )
+  );
+
 export interface DeviceLimit {
   readonly limiter: RateLimit;
   readonly keyPrefix: string;

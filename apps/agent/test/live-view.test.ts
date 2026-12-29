@@ -7,32 +7,15 @@ import { env } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { smsCode } from "../browser-trial/booking-site/booking-site.ts";
-import { testSitePath } from "../browser-trial/test-site/test-site.ts";
-import { finishJobToolName } from "../src/background-job/job-turn-tools.ts";
-import { startBackgroundJobToolName } from "../src/background-job/start-background-job-tool-name.ts";
-import { runBrowserTaskToolName } from "../src/browser-task/browser-task-names.ts";
-import {
-  fakeJobModel,
-  holdJobModel,
-  resetJobModel,
-  scriptJobModel,
-} from "./fake-job-model.ts";
-import type { ScriptedJobStep } from "./fake-job-model.ts";
+import { fakeJobModel, holdJobModel, resetJobModel } from "./fake-job-model.ts";
 import { fakeOwnerBrowser } from "./fake-owner-browser.ts";
-import { fakeModel, fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
+import { fakeModel, fakeTelegram, resetFakes } from "./fakes.ts";
 import { everyStoreText } from "./forget-test-agent.ts";
 import {
-  cardNumber,
-  endQuietly,
-  keepWorking,
-  offerForm,
   ownerDetails,
-  prepareBooking,
   receivedForms,
   rowsOf,
   sentTexts,
-  startFormJob,
-  step,
   tap,
   turnOn,
   waitFor,
@@ -43,27 +26,26 @@ import {
 import {
   answerTo,
   askLiveView,
+  endedText,
+  isHeldAt,
+  jobStatusOf,
   liveViewUrlOf,
   loginChangedTo,
   loginOf,
   loginOfOtherBot,
+  noSuchJob,
+  notAllowed,
   oldLoginOf,
   shownJobId,
+  startFlatsJob,
+  startHeldForm,
+  suspend,
   textInView,
   Viewer,
   viewerOf,
 } from "./live-view-flow.ts";
-import {
-  addOwner,
-  sendToEdge,
-  telegramWebhook,
-  textUpdate,
-} from "./telegram-requests.ts";
+import { addOwner, sendToEdge } from "./telegram-requests.ts";
 
-const flatsUrl = `https://site.test${testSitePath}/flats`;
-const flat = "Flat by the park: 2 rooms, 2800 zł";
-const endedText =
-  "This work ended. If it has a result, the result is in the chat.";
 const stoppedText = "This work was stopped.";
 
 const logged: string[] = [];
@@ -87,42 +69,6 @@ afterEach(() => {
   fakeOwnerBrowser.reset();
 });
 
-const flatsJob: readonly ScriptedJobStep[] = [
-  step(runBrowserTaskToolName, {
-    goal: "Find it on the site",
-    startUrl: flatsUrl,
-    locale: "en-GB",
-  }),
-  step("type_text", { element: 1, text: "3000" }),
-  step("click", { element: 3 }),
-  step("finish", { result: "found", quotes: [flat], answer: "2800 zł." }),
-  step(finishJobToolName, { result: "One flat fits." }),
-];
-
-const startFlatsJob = async (telegramUserId: number) => {
-  const ownerId = await addOwner(telegramUserId);
-  scriptJobModel(flatsJob);
-  scriptModel([
-    { callTool: startBackgroundJobToolName, input: {} },
-    { say: "I am on it." },
-  ]);
-  await telegramWebhook(
-    textUpdate({ fromUserId: telegramUserId, text: "Look at the flats" })
-  );
-  await waitForText("I am on it.");
-  return ownerId;
-};
-
-type Held = ReturnType<typeof fakeOwnerBrowser.holdNext>;
-
-const isHeldAt = (held: Held) =>
-  waitFor(() => expect(held.hasArrived()).toBe(true));
-
-const jobStatusOf = async (ownerId: string) => {
-  const [job] = await rowsOf(ownerId, "SELECT status FROM background_jobs");
-  return job?.["status"];
-};
-
 const waitForInstanceEnd = (ownerId: string) =>
   waitFor(async () => {
     const [job] = await rowsOf(
@@ -138,26 +84,6 @@ const viewWhere = (viewer: Viewer, part: string) =>
     expect(JSON.stringify(view)).toContain(part);
     return view;
   });
-
-const offered = [...prepareBooking(), offerForm(1), keepWorking];
-
-const startHeldForm = async (telegramUserId: number) => {
-  const ownerId = await startFormJob(telegramUserId, [
-    ...offered,
-    endQuietly(1),
-  ]);
-  return { ownerId, card: await cardNumber(1) };
-};
-
-const suspend = (ownerId: string) =>
-  env.DIRECTORY.prepare(
-    "UPDATE owners SET status = 'suspended' WHERE owner_id = ?"
-  )
-    .bind(ownerId)
-    .run();
-
-const notAllowed = { status: 401, body: { refusal: "not_allowed" } };
-const noSuchJob = { status: 404, body: { refusal: "no_such_job" } };
 
 const heldMillisOf = async (telegramUserId: number, isWatched: boolean) => {
   resetFakes();
@@ -235,6 +161,7 @@ describe("The live view in Telegram", { timeout: 60_000 }, () => {
     expect(await viewer.next()).toMatchObject({ _tag: "Live" });
     click.release();
     expect(await viewer.untilEnd()).toEqual({ _tag: "Ended", text: endedText });
+    await waitForText("One flat fits.");
   });
 
   it("stops the job as words do, one time", async () => {

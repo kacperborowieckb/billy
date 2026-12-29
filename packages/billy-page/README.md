@@ -73,7 +73,7 @@ When the nearest heading above a part has the same words as the label of the par
 
 ## The live view
 
-`liveViewDocument()` from `@repo/billy-page/live-view` is the page that shows the open browser of a Background Job ([decision 0171](../../docs/decisions/0171-the-live-view-of-a-browser-task.md)). It holds no data and no Billy Page. The code is in `src/live-view`: `live-requests` asks for the next picture, `picture-zoom` keeps the zoom and the place, and `live-screen` shows each state.
+`liveViewDocument()` from `@repo/billy-page/live-view` is the page that shows the open browser of a Background Job ([decision 0171](../../docs/decisions/0171-the-live-view-of-a-browser-task.md)). It holds no data and no Billy Page. The code is in `src/live-view`: `live-watch` holds the rules of the view (when a picture is old, what the view says, and Stop), which the app uses too (`@repo/billy-page/live-watch`), `live-requests` asks for the next picture, `picture-zoom` keeps the zoom and the place, and `live-screen` shows each state.
 
 `bench/watch-live-view.ts` opens it at phone width, writes a picture of each change, and records a video. `pnpm control request --live-view --live-view-out <folder>` runs it.
 
