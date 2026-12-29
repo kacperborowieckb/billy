@@ -29,4 +29,6 @@ export const TryWorkSchema = Schema.Struct({
 
 export type TryWork = typeof TryWorkSchema.Type;
 
+export const readyMessage = "ready";
+
 export const stopMessage = "stop";

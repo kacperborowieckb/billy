@@ -1,7 +1,11 @@
 import { Effect, Schema } from "effect";
 
 import { runSideOnce } from "../../../src/lab/try-run.ts";
-import { stopMessage, TryWorkSchema } from "../../../src/lab/try-work.ts";
+import {
+  readyMessage,
+  stopMessage,
+  TryWorkSchema,
+} from "../../../src/lab/try-work.ts";
 import type { TryWork } from "../../../src/lab/try-work.ts";
 
 declare const process: {
@@ -46,3 +50,5 @@ process.on("message", async (message) => {
   );
   process.disconnect();
 });
+
+process.send(readyMessage);

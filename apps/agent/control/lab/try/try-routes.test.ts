@@ -370,6 +370,29 @@ describe("a try of Billy Lab", () => {
   );
 
   it(
+    "calls no model when the stop comes before the first call",
+    async () => {
+      await withLab(
+        () => ({ text: "An answer" }),
+        async ({ call, requests }) => {
+          const { id } = await planOf(call, requestOf({}));
+          await call("POST /api/try-start", { body: { id } });
+          await call("POST /api/try-stop", { body: { id } });
+          const progress = await ended(call, id);
+
+          expect(progress).toMatchObject({
+            state: "stopped",
+            problem: null,
+            runs: [],
+          });
+          expect(requests).toHaveLength(0);
+        }
+      );
+    },
+    programLimitMillis
+  );
+
+  it(
     "shows a failed call as failed, calls the model one time, and gives no token",
     async () => {
       await withLab(

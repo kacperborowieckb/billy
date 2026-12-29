@@ -4,6 +4,8 @@ Status: accepted
 
 Date: 2026-12-29
 
+Partly superseded: [0175](0175-a-try-runs-no-tool.md): the Lab writes a Moment that the Operator keeps to disk (rule 6).
+
 Issue [#1335](https://github.com/kacperborowieckb/billy/issues/1335), of spec [#1333](https://github.com/kacperborowieckb/billy/issues/1333). The repository owner agreed on the spec. The mark **(chosen in this record)** shows a rule that the spec does not say. Terms follow [CONTEXT.md](../../CONTEXT.md). The current rules are in [Conversation and Turns](../areas/conversation-and-turns.md#billy-lab).
 
 Before this record, no Operator route gave text of the Owner, an input value, or a result. The reports and the Trace skeleton keep that rule.

@@ -256,7 +256,7 @@ The cap on the model cost of one Owner for all Turns. The reasons are in [decisi
 - Each step with a kept request has a link to the view Try. There the Operator changes the system text, the tools, the model, or the reasoning effort, and gets a [Variant](../../CONTEXT.md). A try sends the Moment as sent and with the Variant, some times each, and shows the two sides next to each other. One Variant can go to more than one Moment of the same Model Task ([decision 0175](../decisions/0175-a-try-runs-no-tool.md)).
 - A try runs no tool. A run ends at the first tool call that is not `load_tools`, which gives the definitions with the change of the Variant. A run makes at most three model calls.
 - Before the start, the Lab shows the change as a text diff, the parts that are not the exact sent ones, the number of model calls, and the estimated highest cost. `POST /api/try-start` takes only a plan that the server gave, one time. A stop starts no more runs.
-- The fake model answers, with no network and no cost. `pnpm control lab --real-model` uses the real model through AI Gateway, with `AI_GATEWAY_URL` and `AI_GATEWAY_TOKEN` from the environment.
+- The fake model answers, with no network and no cost. `pnpm control lab --real-model` uses the real model through AI Gateway, with `AI_GATEWAY_URL` and `AI_GATEWAY_TOKEN` from the environment or the local dev variables.
 - A kept Moment is a file in `$XDG_DATA_HOME/billy-lab/moments` (default `~/.local/share`), outside the repository. It can hold a Variant. A Forget does not reach it: the Operator deletes it in the Lab.
 - A view of the Lab is one `LabView` in `control/lab/page` and one route list in `control/lab`.
 
