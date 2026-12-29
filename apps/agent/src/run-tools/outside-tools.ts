@@ -75,6 +75,7 @@ export const serviceTools: readonly ToolDeclaration[] = [
       changes: ["connections and devices"],
       needsOwner: "in the chat",
     },
+    leftOutWhen: "the Channel cannot show its button",
     make: ({ services, eventId }) => connectPhoneTool(services, eventId),
   },
   {
@@ -84,6 +85,7 @@ export const serviceTools: readonly ToolDeclaration[] = [
       changes: ["connections and devices"],
       needsOwner: "in the chat",
     },
+    leftOutWhen: "the Channel cannot show its button",
     make: ({ services, eventId }) => showDevicesTool(services, eventId),
   },
 ];
@@ -93,6 +95,7 @@ export const webTools: readonly ToolDeclaration[] = [
     name: searchWebToolName,
     facts: { reads: ["web pages"], changes: [] },
     offerable: true,
+    leftOutWhen: "web search is off",
     make: ({ services: { webSearch, ...services }, eventId }) =>
       webSearch.isOn
         ? searchWebTool({ ...services, webSearch }, eventId)

@@ -39,3 +39,9 @@ export const runsRoutes: LabRoutes = {
       run: query.get("run") ?? "",
     }),
 };
+
+export const closedRunsRoutes = (reason: string): LabRoutes => {
+  const closed = () =>
+    Promise.resolve({ status: 503, json: JSON.stringify({ error: reason }) });
+  return { "GET /api/runs": closed, "GET /api/run": closed };
+};

@@ -20,7 +20,7 @@ const LookReport = Schema.Struct({
   ),
 });
 
-const lookTools: AgentTools = {
+export const pageLookTools: AgentTools = {
   [lookReportName]: outcomeTool({
     description: "Say what must change before the person gets the page.",
     inputSchema: effectInputSchema(LookReport),
@@ -29,7 +29,7 @@ const lookTools: AgentTools = {
 
 const lookHost: ToolHost = {
   ...noToolHost,
-  declarations: toolDeclarationsOf(lookTools),
+  declarations: toolDeclarationsOf(pageLookTools),
 };
 
 const decodeReport = Schema.decodeUnknownOption(

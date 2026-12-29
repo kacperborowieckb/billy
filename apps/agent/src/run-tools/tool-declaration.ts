@@ -58,6 +58,7 @@ export interface ToolDeclaration {
   readonly name: string;
   readonly facts: ToolFacts;
   readonly offerable?: true;
+  readonly leftOutWhen?: string;
   readonly make: (
     run: ToolRun,
     beside: ToolsBesideThis

@@ -40,12 +40,11 @@ import { ownerCurrentTimeText } from "../time/owner-current-time.ts";
 import type { Redactor } from "../tracing/redactor.ts";
 import type { TurnTraces } from "../tracing/turn-trace.ts";
 import { webSearchDestination } from "../web-search/web-search-names.ts";
-import { webSearchOffRulesFor } from "../web-search/web-search-off-rule.ts";
 import { FinishPartInputOf } from "./finish-part-tool.ts";
 import type { JobPart } from "./job-parts.ts";
 import {
   partInputText,
-  partSystemText,
+  partSystemOf,
   textThatAsksForPartEnding,
 } from "./part-context.ts";
 import { partEventIdOf } from "./part-ids.ts";
@@ -222,7 +221,7 @@ const runOfPart = Effect.fnUntraced(function* runOfPart(
     keepTrust: Effect.void,
     isRunning,
   });
-  const system = [partSystemText, ...webSearchOffRulesFor(tools)].join("\n");
+  const system = partSystemOf(tools);
   const turn: OpenPartTurn = {
     partRun,
     job,

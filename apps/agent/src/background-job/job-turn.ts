@@ -41,7 +41,6 @@ import { factsOfRunningJob } from "../run-tools/facts-of-run.ts";
 import { toolsOfRun } from "../run-tools/tools-of-run.ts";
 import type { Redactor } from "../tracing/redactor.ts";
 import type { TurnTraces } from "../tracing/turn-trace.ts";
-import { webSearchOffRulesFor } from "../web-search/web-search-off-rule.ts";
 import { WorkLog } from "../work-log/work-log.ts";
 import { leavesOutPartsOfReads } from "./approved-reads.ts";
 import { BackgroundJobs } from "./background-jobs.ts";
@@ -60,7 +59,7 @@ import { committedEnd } from "./job-turn-commit.ts";
 import {
   ownerWordsOfJob,
   jobTurnMessages,
-  jobTurnSystemTextOf,
+  jobTurnSystemOf,
   textThatAsksForEnding,
 } from "./job-turn-context.ts";
 import { endingOfReply } from "./job-turn-ending.ts";
@@ -350,10 +349,7 @@ export const openJobTurn = Effect.fnUntraced(function* openJobTurn({
     | TurnProgress
     | TurnTraces
   >();
-  const system = [
-    jobTurnSystemTextOf(facts),
-    ...webSearchOffRulesFor(tools),
-  ].join("\n");
+  const system = jobTurnSystemOf(facts, tools);
   const turn: OpenJobTurn = {
     job,
     parent: {

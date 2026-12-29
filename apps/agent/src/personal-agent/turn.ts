@@ -9,14 +9,9 @@ import { repliedCardSection } from "../form-send/replied-form-cards.ts";
 import { noTools } from "../model-gateway/agent-tool.ts";
 import type { AgentTools } from "../model-gateway/agent-tool.ts";
 import { ensureNightReviewScheduleWithoutFailing } from "../night-review/night-review-schedule.ts";
-import { withoutEndOnboardingUnlessOpen } from "../onboarding/end-onboarding-tool.ts";
 import { ownWorkSection } from "../own-work/own-work-section.ts";
 import { ownWorkState } from "../own-work/own-work-state.ts";
 import type { OwnerId } from "../owner-id.ts";
-import {
-  connectPhoneInstructionsFor,
-  withoutConnectPhoneUnlessShown,
-} from "../pairing/connect-phone-tool.ts";
 import { ProactiveMessages } from "../proactive/proactive-messages.ts";
 import type { RecordedOutcome } from "../proactive/proactive-outcomes.ts";
 import { ensureQuietLookSchedulesWithoutFailing } from "../quiet-look/quiet-look-schedule.ts";
@@ -47,7 +42,6 @@ import { fail, failWithNotice } from "./delivery.ts";
 import { handleFiredSchedule } from "./fired-schedule.ts";
 import { handleFiredTrigger } from "./fired-trigger.ts";
 import { Inbox } from "./inbox.ts";
-import { mainConversationInstructions } from "./main-conversation-instructions.ts";
 import { matchedWatchSection } from "./matched-watch-section.ts";
 import type { ModelTurnResult } from "./model-turn-result.ts";
 import { runModelTurn } from "./model-turn.ts";
@@ -66,6 +60,12 @@ import {
 import { warnWhenCloseToCostLimit } from "./owner-cost-limit-warning.ts";
 import { handleOwnerTap } from "./owner-tap.ts";
 import { readBurstFiles, recordBurstTextReads } from "./read-burst-files.ts";
+import {
+  replyInstructionsOf,
+  replyToolsOf,
+  unshapedTools,
+} from "./reply-request.ts";
+import type { ReplyToolSettings } from "./reply-request.ts";
 import { TurnProgress } from "./turn-progress.ts";
 import { traceOf } from "./turn-record.ts";
 import { ownerMessageRecovery, settleFromJournal } from "./turn-recovery.ts";
@@ -74,10 +74,8 @@ import { mainConversation } from "./turn-session.ts";
 import { repliedToIdsOf, undoItemsSection } from "./undo-items-section.ts";
 import { sendDueWatchNoticesWithoutFailing } from "./watch-notices.ts";
 
-interface TurnSettings {
+interface TurnSettings extends ReplyToolSettings {
   readonly behavior: BehaviorConfig;
-  readonly tools: AgentTools;
-  readonly shapeOwnerTools: (tools: AgentTools) => AgentTools;
 }
 
 const settleSilentBurst = Effect.fnUntraced(function* settleSilentBurst(
@@ -165,18 +163,19 @@ const answer = (
     const ownWork = yield* ownWorkSection(behavior);
     const onboarding = yield* openOnboardingSection(behavior);
     const fileNotices = fileNoticesOf(burst);
-    const ownerTools = withoutEndOnboardingUnlessOpen(
-      withoutConnectPhoneUnlessShown(
-        toolsOfRun({
-          facts: runFacts.ownerMessage,
-          eventId: turnEventOf(burst).eventId,
-          services: { ...toolServices, behavior },
-          burst: Option.some(burst),
-          answeredBurst: Option.some(burst),
-        }),
-        channel.showsOwnerProofLinks
-      ),
-      onboarding.length > 0
+    const replyTools = replyToolsOf(
+      { tools, shapeOwnerTools },
+      toolsOfRun({
+        facts: runFacts.ownerMessage,
+        eventId: turnEventOf(burst).eventId,
+        services: { ...toolServices, behavior },
+        burst: Option.some(burst),
+        answeredBurst: Option.some(burst),
+      }),
+      {
+        showsOwnerProofLinks: channel.showsOwnerProofLinks,
+        onboardingIsOpen: onboarding.length > 0,
+      }
     );
 
     yield* linkBurst(burst);
@@ -191,11 +190,8 @@ const answer = (
         event,
         replyTo,
         inputs: burstInputs(burst),
-        instructions: [
-          ...mainConversationInstructions(channel.reactionChoices),
-          ...connectPhoneInstructionsFor(channel.showsOwnerProofLinks),
-        ],
-        tools: shapeOwnerTools({ ...tools, ...ownerTools }),
+        instructions: replyInstructionsOf(channel),
+        tools: replyTools,
         trustLevel: trustLevelOfBurst(burst),
         ownerWords: ownerWordsOfBurst(burst),
         approvals: { _tag: "AskOwner" },
@@ -289,11 +285,9 @@ const answerBurst = (ownerId: OwnerId, settings: TurnSettings, burst: Burst) =>
     inChannel(turnEventOf(burst).channel)
   );
 
-export const unshapedTools = (tools: AgentTools) => tools;
-
 interface TurnOptions {
   readonly tools?: AgentTools;
-  readonly shapeOwnerTools?: TurnSettings["shapeOwnerTools"];
+  readonly shapeOwnerTools?: ReplyToolSettings["shapeOwnerTools"];
   readonly acknowledgedPresses?: Set<string>;
 }
 

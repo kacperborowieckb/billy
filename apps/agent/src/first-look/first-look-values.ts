@@ -1,3 +1,5 @@
+import type { BehaviorConfig } from "../behavior/behavior-config.ts";
+
 export const firstLookOutcomes = [
   "reported",
   "failed",
@@ -8,4 +10,9 @@ export const firstLookOutcomes = [
 
 export type FirstLookOutcome = (typeof firstLookOutcomes)[number];
 
-export const maxFirstLookOffers = 1;
+const maxFirstLookOffers = 1;
+
+export const firstLookBehaviorOf = (behavior: BehaviorConfig) => ({
+  ...behavior,
+  maxProposalsPerRun: maxFirstLookOffers,
+});

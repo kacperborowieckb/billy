@@ -22,6 +22,7 @@ export interface CallClassified {
   readonly callClassOf: (input: unknown) => CallClass;
   readonly ownerTapOf: (input: unknown) => OwnerTap | undefined;
   readonly readsForEveryInput: boolean;
+  readonly callClassDependsOnInput: boolean;
 }
 
 export interface InputCallClass<Input> {
@@ -64,6 +65,7 @@ export const callClassified = <Input>({
     readsForEveryInput:
       (callClass === "Read" || ownerTap === "InTheRun") &&
       callClassOfInput === undefined,
+    callClassDependsOnInput: callClassOfInput !== undefined,
   };
 };
 

@@ -22,7 +22,7 @@ import {
   firstLookFailureText,
   firstLookRequest,
 } from "../first-look/first-look-text.ts";
-import { maxFirstLookOffers } from "../first-look/first-look-values.ts";
+import { firstLookBehaviorOf } from "../first-look/first-look-values.ts";
 import type { FirstLookOutcome } from "../first-look/first-look-values.ts";
 import { mcpEntryOf } from "../mcp/mcp-catalog.ts";
 import { McpConnections } from "../mcp/mcp-connections.ts";
@@ -261,10 +261,7 @@ const takeFirstLook = Effect.fnUntraced(function* takeFirstLook(
 ) {
   const { behavior: ownerBehavior, event, schedule } = fired;
   const { action } = schedule;
-  const behavior = {
-    ...ownerBehavior,
-    maxProposalsPerRun: maxFirstLookOffers,
-  };
+  const behavior = firstLookBehaviorOf(ownerBehavior);
   const inbox = yield* Inbox;
   const progress = yield* TurnProgress;
   const marker = yield* progress.keepWriteBackMarker(
