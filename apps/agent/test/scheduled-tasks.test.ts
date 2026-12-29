@@ -24,6 +24,7 @@ import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
 import { localTimeOf } from "../src/time/local-time.ts";
 import { redactedMark } from "../src/tracing/redactor.ts";
 import { TurnTraces } from "../src/tracing/turn-trace.ts";
+import { scheduledTaskToolNames } from "./every-tool-set.ts";
 import { advanceUntil, advanceWhile, useFakeClock } from "./fake-clock.ts";
 import {
   failModel,
@@ -200,24 +201,7 @@ describe("the tools of a Scheduled Task Turn", () => {
     const { tools = [] } = lastModelCall();
     expect(JSON.stringify(tools)).not.toContain("deferLoading");
     const names = tools.map((tool) => tool.name);
-    expect(names.toSorted()).toEqual([
-      "call_mcp_tool",
-      "find_files",
-      "find_mcp_tools",
-      "list_linked_notes",
-      "list_open_loops",
-      "list_schedules",
-      "log_work",
-      "make_proposal",
-      "read_file",
-      "read_page",
-      "read_work_log",
-      "routines",
-      "run_script",
-      "search_notes",
-      "search_web",
-      "start_background_job",
-    ]);
+    expect(names.toSorted()).toEqual(scheduledTaskToolNames);
     expect(names).not.toContain("stay_silent");
     expect(names).not.toContain("react");
   });

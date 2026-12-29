@@ -18,6 +18,78 @@ import type {
 import { toolsOfRun } from "../src/run-tools/tools-of-run.ts";
 import { fakeTurnServicesOf } from "./worker.ts";
 
+export const proactiveToolNames = [
+  "call_mcp_tool",
+  "close_open_loop",
+  "find_files",
+  "find_mcp_tools",
+  "list_linked_notes",
+  "list_open_loops",
+  "list_schedules",
+  "make_proposal",
+  "read_file",
+  "read_page",
+  "run_script",
+  "search_notes",
+  "search_web",
+  "set_schedule",
+];
+
+export const scheduledTaskToolNames = [
+  "call_mcp_tool",
+  "find_files",
+  "find_mcp_tools",
+  "list_linked_notes",
+  "list_open_loops",
+  "list_schedules",
+  "log_work",
+  "make_proposal",
+  "read_file",
+  "read_page",
+  "read_work_log",
+  "routines",
+  "run_script",
+  "search_notes",
+  "search_web",
+  "start_background_job",
+];
+
+export const jobToolNames = [
+  "billy_pages",
+  "call_mcp_tool",
+  "capture_note",
+  "change_routine",
+  "close_open_loop",
+  "complete_form_details",
+  "find_files",
+  "find_mcp_tools",
+  "finish_job",
+  "keep_working",
+  "list_linked_notes",
+  "list_open_loops",
+  "offer_form",
+  "read_file",
+  "read_file_pages",
+  "run_script",
+  "save_job_file",
+  "read_page",
+  "run_browser_task",
+  "search_notes",
+  "search_web",
+  "send_pictures",
+  "set_schedule",
+  "start_part",
+  "triggers",
+  "wait_until",
+];
+
+export const partToolNames = [
+  "finish_part",
+  "read_page",
+  "run_browser_task",
+  "search_web",
+];
+
 const burstOf = (forwardOrigin?: string): Burst => [
   {
     _tag: "OwnerMessage",

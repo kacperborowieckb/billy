@@ -22,6 +22,7 @@ import type { Schedules } from "../src/schedule/schedules.ts";
 import { settingsToolName } from "../src/settings/settings-names.ts";
 import { TurnTraces } from "../src/tracing/turn-trace.ts";
 import { cardsShown, pageInput } from "./billy-page-flow.ts";
+import { proactiveToolNames } from "./every-tool-set.ts";
 import { useFakeClock } from "./fake-clock.ts";
 import {
   fakeMetrics,
@@ -355,22 +356,9 @@ describe("a Brief that fires", () => {
     for (const phrase of mainConversationRulePhrases) {
       expect(instructionsAndContext).not.toContain(phrase);
     }
-    expect((call.tools ?? []).map((tool) => tool.name).toSorted()).toEqual([
-      "call_mcp_tool",
-      "close_open_loop",
-      "find_files",
-      "find_mcp_tools",
-      "list_linked_notes",
-      "list_open_loops",
-      "list_schedules",
-      "make_proposal",
-      "read_file",
-      "read_page",
-      "run_script",
-      "search_notes",
-      "search_web",
-      "set_schedule",
-    ]);
+    expect((call.tools ?? []).map((tool) => tool.name).toSorted()).toEqual(
+      proactiveToolNames
+    );
     expect((call.tools ?? []).map((tool) => tool.name)).not.toContain(
       "stay_silent"
     );

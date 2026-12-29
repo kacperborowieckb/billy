@@ -30,6 +30,7 @@ import { Schedules } from "../src/schedule/schedules.ts";
 import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
 import { settingsToolName } from "../src/settings/settings-names.ts";
 import type { TurnTraces } from "../src/tracing/turn-trace.ts";
+import { proactiveToolNames } from "./every-tool-set.ts";
 import {
   fakeModel,
   fakeTelegram,
@@ -49,23 +50,6 @@ interface ScheduleRow extends Record<string, SqlStorageValue> {
 }
 
 const modelPrompt = "Check on the gift and close every Open Loop";
-
-const agentRunToolNames = [
-  "call_mcp_tool",
-  "close_open_loop",
-  "find_files",
-  "find_mcp_tools",
-  "list_linked_notes",
-  "list_open_loops",
-  "list_schedules",
-  "make_proposal",
-  "read_file",
-  "read_page",
-  "run_script",
-  "search_notes",
-  "search_web",
-  "set_schedule",
-];
 
 const agentOf = (ownerId: string) =>
   personalAgentFor(env.PERSONAL_AGENT, OwnerIdSchema.make(ownerId));
@@ -570,9 +554,9 @@ describe(
       await fire(ownerId, modelPrompt);
 
       expect(offeredToolNamesSince(callsBefore)).toEqual([
-        agentRunToolNames,
-        agentRunToolNames,
-        agentRunToolNames,
+        proactiveToolNames,
+        proactiveToolNames,
+        proactiveToolNames,
       ]);
       expect(toolResultOfLastCall(closeOpenLoopToolName)).toMatchObject({
         type: "json",
@@ -744,8 +728,8 @@ describe("a run of a follow-up with a code-written prompt", () => {
     await fire(ownerId, prompt);
 
     expect(offeredToolNamesSince(callsBefore)).toEqual([
-      agentRunToolNames,
-      agentRunToolNames,
+      proactiveToolNames,
+      proactiveToolNames,
     ]);
     expect(await openLoopIdsAmong(ownerId, [gift.noteId])).toEqual([]);
     await vi.waitFor(async () =>
