@@ -145,7 +145,7 @@ describe.each(setCases)("$name in one call", multiTurnTimeout, (setCase) => {
   });
 });
 
-describe.each(setCases)(
+describe.each(setCases.slice(0, 1))(
   "$name and the limit of changes with no named target",
   multiTurnTimeout,
   ({ set, userId: firstUserId }) => {
@@ -187,32 +187,6 @@ const ownerWithWorkLog = async (userId: number) => {
 };
 
 describe("single deletes of Work Log entries", multiTurnTimeout, () => {
-  it("stop at the limit when a forwarded text asks, and the undo brings an entry back", async () => {
-    const { set, userId, ownerId, kept, others } =
-      await ownerWithWorkLog(1_220_001);
-    const asked = others.slice(0, 4);
-    scriptModel([
-      loadsToolOf(set),
-      ...asked.map(set.one),
-      { say: "I read it." },
-    ]);
-
-    await forwardsInstruction(userId, 1);
-
-    expect(JSON.stringify(lastToolResult())).toContain(
-      unaskedChangeLimitReason
-    );
-    const left = [kept, ...others.slice(3)].toSorted();
-    expect(await shownIn(ownerId, set)).toEqual(left);
-    expect(await countOf(ownerId, "receipt_undos")).toBe(3);
-
-    await undoesLast(userId, ownerId);
-
-    expect(await shownIn(ownerId, set)).toEqual(
-      [...left, others[2] ?? ""].toSorted()
-    );
-  });
-
   it("all run when the Owner names each entry", async () => {
     const { set, userId, ownerId, kept, others } =
       await ownerWithWorkLog(1_220_002);

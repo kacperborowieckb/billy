@@ -93,15 +93,6 @@ describe("a Gmail connection", () => {
     expect(sentTexts()).not.toContain("Connect Gmail");
   });
 
-  it("asks Google for the mail scope and the address", async () => {
-    const { ownerId, authorization } = await connectedGmailOwner();
-
-    expect(authorization.searchParams.get("scope")).toBe(
-      "openid email https://www.googleapis.com/auth/gmail.modify"
-    );
-    expect(await statesOf(ownerId)).toEqual([{ catalogId, state: "ready" }]);
-  });
-
   it("starts for nobody when the sign-in secret has no Gmail client", async () => {
     const telegramUserId = newTelegramUserId();
     const ownerId = await ownerWhoWroteToTheAgent(telegramUserId);

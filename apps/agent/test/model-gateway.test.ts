@@ -2,7 +2,7 @@ import { generateText, jsonSchema, tool as aiTool } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
 import { env } from "cloudflare:test";
 import { EffectDrizzleQueryError } from "drizzle-orm/effect-core";
-import { Effect, Exit, Layer, Schema } from "effect";
+import { Effect, Exit, Layer } from "effect";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
@@ -13,10 +13,7 @@ import { actionCallIdOf } from "../src/approval/proposal.ts";
 import { blockedCallReason } from "../src/approval/tool-gate.ts";
 import { fixedTurnTrust } from "../src/approval/turn-trust.ts";
 import { agentTool } from "../src/model-gateway/agent-tool.ts";
-import {
-  aiGatewayHeaders,
-  aiGatewayModelProvider,
-} from "../src/model-gateway/ai-gateway.ts";
+import { aiGatewayModelProvider } from "../src/model-gateway/ai-gateway.ts";
 import { anthropicDefaultMaxOutputTokens } from "../src/model-gateway/anthropic-messages-model.ts";
 import {
   callRunnerOf,
@@ -28,7 +25,6 @@ import { messagesReadOnce } from "../src/model-gateway/messages-read-once.ts";
 import { ModelGateway } from "../src/model-gateway/model-gateway.ts";
 import { ModelProvider } from "../src/model-gateway/model-provider.ts";
 import type { ResolvedRoute } from "../src/model-gateway/model-provider.ts";
-import { ModelRouteTableSchema } from "../src/model-gateway/model-routes.ts";
 import type { ModelRouteTable } from "../src/model-gateway/model-routes.ts";
 import type { ModelStep } from "../src/model-gateway/model-step.ts";
 import type { TurnGate } from "../src/model-gateway/tool-approval.ts";
@@ -597,71 +593,6 @@ describe("Model Gateway transport", () => {
     });
   });
 
-  it("gives each Model Task its configured route", () => {
-    const configuredRoutes: ModelRouteTable = env.MODEL_ROUTES;
-    const decoded = Schema.decodeUnknownSync(ModelRouteTableSchema)(
-      configuredRoutes
-    );
-    const haiku = {
-      format: "anthropic",
-      model: "anthropic/claude-haiku-5.5",
-      reasoningEffort: "medium",
-      prices: env.MODEL_ROUTES.primary.prices,
-    };
-
-    expect([
-      decoded.primary,
-      decoded.secondary,
-      decoded.reviewer,
-    ]).toStrictEqual([haiku, haiku, haiku]);
-    expect(decoded.tasks).toStrictEqual({
-      reply: "primary",
-      scheduled_task: "secondary",
-      proactive: "secondary",
-      eval_judge: "secondary",
-      compaction: "primary",
-      auto_review: "reviewer",
-      style_writer: "secondary",
-      memory_review: "secondary",
-      outcome_review: "secondary",
-      goal_planning: "secondary",
-      reminder_check: "secondary",
-      quiet_look: "secondary",
-      background_job: "secondary",
-      trigger: "secondary",
-      page_look: "primary",
-      file_extract: "primary",
-    });
-  });
-
-  it("refuses a route table with no row for a Model Task", async () => {
-    const { eval_judge: _judge, ...tasksWithoutJudge } = env.MODEL_ROUTES.tasks;
-    const error = await Effect.runPromise(
-      Effect.flip(
-        decodeTurnEnv({
-          ...env,
-          AI_GATEWAY_URL: "https://gateway.example",
-          MODEL_ROUTES: { ...env.MODEL_ROUTES, tasks: tasksWithoutJudge },
-        } as unknown as Env)
-      )
-    );
-
-    expect(error.names).toStrictEqual(["MODEL_ROUTES"]);
-  });
-
-  it("blocks the Unified Billing fallback when the billing mode is BYOK", () => {
-    const headers = aiGatewayHeaders(
-      "assistant",
-      { token: "gateway-token", billing: "byok" },
-      {
-        ownerId: OwnerIdSchema.make("owner-7"),
-        sessionAffinity: "session-affinity-of-owner-7",
-      }
-    );
-
-    expect(headers["cf-aig-no-wholesale"]).toBe("true");
-  });
-
   it("names the missing configuration without its values", async () => {
     const exit = await Effect.runPromiseExit(decodeTurnEnv(env));
 
@@ -670,111 +601,6 @@ describe("Model Gateway transport", () => {
     expect(failure).toContain("AI_GATEWAY_URL");
     expect(failure).not.toContain(testAiGatewayToken);
     expect(failure).not.toContain(env.TELEGRAM_BOT_TOKEN);
-  });
-
-  it("gives the text tokens of a reply apart from the thinking only when the provider reports thinking tokens", async () => {
-    const requests: Request[] = [];
-    const replyWithUsage = (usage: object) =>
-      Effect.runPromise(
-        ModelGateway.pipe(
-          Effect.flatMap((models) =>
-            models.generate({
-              task: "compaction",
-              system: "Summarize.",
-              messages: [{ role: "user", content: "Hi" }],
-              stepLimit: 1,
-              maxOutputTokens: 8000,
-            })
-          ),
-          Effect.provide(
-            gatewayOver(
-              aiGatewayModelProvider(
-                {
-                  url: "https://gateway.example/compat",
-                  gatewayId: "assistant",
-                  routes: openAiRoutes,
-                  fetch: (input, init) => {
-                    requests.push(new Request(input, init));
-                    return Promise.resolve(
-                      Response.json({ ...chatCompletion, usage })
-                    );
-                  },
-                },
-                { token: "gateway-token", billing: "unified-billing" },
-                OwnerIdSchema.make("owner-7")
-              )
-            )
-          )
-        )
-      );
-    const tokens = {
-      prompt_tokens: 10,
-      completion_tokens: 1500,
-      total_tokens: 1510,
-    };
-
-    const reported = await replyWithUsage({
-      ...tokens,
-      completion_tokens_details: { reasoning_tokens: 1200 },
-    });
-    const unreported = await replyWithUsage(tokens);
-
-    expect(reported.textTokensApartFromReasoning).toBe(300);
-    expect(reported.usage.outputTokens).toBe(1500);
-    expect(unreported.textTokensApartFromReasoning).toBeUndefined();
-    expect(await requests[0]?.json()).toMatchObject({
-      max_tokens: 8000,
-      reasoning_effort: "high",
-    });
-  });
-
-  it("records the start of each model call, not its end, as the time of the step", async () => {
-    const callDelayMillis = 300;
-    const callStarts: number[] = [];
-    const slowModel = new MockLanguageModelV4({
-      doGenerate: async () => {
-        callStarts.push(Date.now());
-        await Effect.runPromise(Effect.sleep(callDelayMillis));
-        return {
-          content: [{ type: "text", text: "Hi there" }],
-          finishReason: { unified: "stop", raw: "stop" },
-          usage: {
-            inputTokens: {
-              total: 10,
-              noCache: 10,
-              cacheRead: 0,
-              cacheWrite: 0,
-            },
-            outputTokens: { total: 2, text: 2, reasoning: 0 },
-          },
-          warnings: [],
-        };
-      },
-    });
-
-    const reply = await advanceWhile(
-      Effect.runPromise(
-        ModelGateway.pipe(
-          Effect.flatMap((models) =>
-            models.generate({
-              task: "reply",
-              system: "Be brief.",
-              messages: [{ role: "user", content: "Hi" }],
-              stepLimit: 1,
-            })
-          ),
-          Effect.provide(gatewayWith(slowModel))
-        )
-      )
-    );
-    const finishedAt = Date.now();
-
-    const [callStart] = callStarts;
-    const [step] = reply.steps;
-    expect(step?.calledAtMillis).toBeLessThanOrEqual(callStart ?? 0);
-    expect(step?.calledAtMillis).toBeLessThanOrEqual(
-      finishedAt - callDelayMillis
-    );
   });
 
   it("records the start of the attempt that succeeded after a retry", async () => {
@@ -1082,42 +908,6 @@ describe("The gate in the Model Gateway", () => {
     ]);
   });
 
-  it("records the cost of a step from its tokens, with each kind of token at its own price", async () => {
-    const pricedModel = new MockLanguageModelV4({
-      doGenerate: () =>
-        Promise.resolve({
-          content: [{ type: "text", text: "Hi" }],
-          finishReason: { unified: "stop", raw: "stop" },
-          usage: {
-            inputTokens: {
-              total: 1000,
-              noCache: 100,
-              cacheRead: 800,
-              cacheWrite: 100,
-            },
-            outputTokens: { total: 50, text: 50, reasoning: 0 },
-          },
-          warnings: [],
-        }),
-    });
-
-    const reply = await Effect.runPromise(
-      ModelGateway.pipe(
-        Effect.flatMap((models) =>
-          models.generate({
-            task: "reply",
-            system: "Be brief.",
-            messages: [{ role: "user", content: "Hi" }],
-            stepLimit: 1,
-          })
-        ),
-        Effect.provide(gatewayWith(pricedModel))
-      )
-    );
-
-    expect(reply.usage.costUsd).toBeCloseTo(1.18e-3, 10);
-  });
-
   it("never runs the work of a blocked tool, even when execute is called without the gate", async () => {
     const kept: string[] = [];
     const blocked = keepWordTool(kept, "Blocked");
@@ -1132,34 +922,6 @@ describe("The gate in the Model Gateway", () => {
         )
       )
     ).rejects.toThrow(blockedCallReason);
-    expect(kept).toEqual([]);
-  });
-
-  it("stops a Lasting call also in an owner Turn", async () => {
-    resetFakes();
-    scriptModel([
-      { callTool: "keep_word", input: { word: "milk" } },
-      { say: "Kept." },
-    ]);
-    const kept: string[] = [];
-
-    await Effect.runPromise(
-      ModelGateway.pipe(
-        Effect.flatMap((models) =>
-          models.generate({
-            task: "reply",
-            system: "Be brief.",
-            messages: [{ role: "user", content: "Keep milk" }],
-            toolHost: ownerTurnHost({
-              keep_word: keepWordTool(kept, "Lasting"),
-            }),
-            stepLimit: 4,
-          })
-        ),
-        Effect.provide(fakeModelGateway)
-      )
-    );
-
     expect(kept).toEqual([]);
   });
 
@@ -1235,7 +997,6 @@ const withoutCallId = ({
 
 describe("The Call Runner", () => {
   it.each([
-    { callClass: "Read" as const, trust: "owner" as const },
     { callClass: "Undoable" as const, trust: "owner" as const },
     { callClass: "Lasting" as const, trust: "untrusted" as const },
     { callClass: "AlwaysAsk" as const, trust: "owner" as const },

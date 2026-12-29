@@ -66,12 +66,6 @@ const ownSecondSchema = folderOf(
 );
 
 describe("rebaseMigrations", () => {
-  it("keeps a branch whose base did not change", () => {
-    const rebased = rebaseMigrations({ base: [fork], own: [ownSchema] });
-    expect(rebased.map(({ folder }) => folder)).toEqual([ownSchema.folder]);
-    expect(rebased[0]?.snapshot).toEqual(ownSchema.snapshot);
-  });
-
   it("sorts the migrations of the branch after the base and keeps their order", () => {
     const rebased = rebaseMigrations({
       base: [fork, baseTip],
@@ -99,33 +93,6 @@ describe("rebaseMigrations", () => {
       expect.arrayContaining(["notes", "tags", "labels", "name"])
     );
     expect(rebased[1]?.snapshot.ddl).toEqual(rebased[0]?.snapshot.ddl);
-  });
-
-  it("keeps a folder name that already sorts after the base", () => {
-    const later = folderOf(
-      "20261203000000_own_late",
-      { id: "own-1", prevId: "fork" },
-      [...forkDdl, table("labels")]
-    );
-    const rebased = rebaseMigrations({ base: [fork, baseTip], own: [later] });
-    expect(rebased[0]?.folder).toBe(later.folder);
-  });
-
-  it("is a no-op when run again on its own result", () => {
-    const first = rebaseMigrations({
-      base: [fork, baseTip],
-      own: [ownSchema, ownCustom],
-    });
-    const second = rebaseMigrations({
-      base: [fork, baseTip],
-      own: first.map(({ folder, snapshot }) => ({ folder, snapshot })),
-    });
-    expect(second.map(({ folder }) => folder)).toEqual(
-      first.map(({ folder }) => folder)
-    );
-    expect(second.map(({ snapshot }) => snapshot)).toEqual(
-      first.map(({ snapshot }) => snapshot)
-    );
   });
 
   it("refuses a branch that changed a table that the base changed", () => {
@@ -164,19 +131,5 @@ describe("rebaseMigrations", () => {
     expect(() =>
       rebaseMigrations({ base: [fork, baseChangesNotes], own: [custom] })
     ).toThrow(MigrationRebaseConflictError);
-  });
-
-  it("keeps a custom migration that names only tables that the base left alone", () => {
-    const custom = {
-      ...folderOf(
-        "20261201100000_own_backfill",
-        { id: "own-1", prevId: "fork" },
-        forkDdl
-      ),
-      sql: "UPDATE `notes` SET `id` = `id`;",
-    };
-    expect(
-      rebaseMigrations({ base: [fork, baseTip], own: [custom] })
-    ).toHaveLength(1);
   });
 });

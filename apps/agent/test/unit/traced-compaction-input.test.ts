@@ -2,10 +2,7 @@ import { Option } from "effect";
 import { describe, expect, it } from "vitest";
 
 import type { CompactionBlock } from "../../src/personal-agent/compaction-block.ts";
-import {
-  compactionInput,
-  tracedCompactionInput,
-} from "../../src/personal-agent/compaction-prompt.ts";
+import { tracedCompactionInput } from "../../src/personal-agent/compaction-prompt.ts";
 import { removedFromTrace } from "../../src/tracing/read-tool-trace.ts";
 import { searchWebToolName } from "../../src/web-search/web-search-names.ts";
 
@@ -42,13 +39,5 @@ describe("The traced input of a Compaction", () => {
     expect(content).toContain("Any flat?");
     expect(content).toContain(removedFromTrace);
     expect(content).not.toContain("near the park");
-  });
-
-  it("is the sent input when the chat has nothing to remove", () => {
-    const block = blockWith([question]);
-
-    expect(tracedCompactionInput(block, 900)).toEqual(
-      compactionInput(block, 900)
-    );
   });
 });

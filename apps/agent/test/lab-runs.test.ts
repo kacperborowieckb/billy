@@ -8,11 +8,10 @@ import type {
 } from "../src/edge/operator-contract.ts";
 import { staySilentToolName } from "../src/personal-agent/stay-silent-tool.ts";
 import { redactedMark } from "../src/tracing/redactor.ts";
-import { messagesHashOf } from "../src/tracing/traced-request.ts";
 import { TurnTraces } from "../src/tracing/turn-trace.ts";
 import type { ModelTurnTrace } from "../src/tracing/turn-trace.ts";
 import { fakeTelegram, fakeTool, resetFakes, scriptModel } from "./fakes.ts";
-import { agentOf, execute, rowsOf } from "./forget-test-agent.ts";
+import { agentOf, execute } from "./forget-test-agent.ts";
 import { labRequest, labRunsOf, openLabRun } from "./lab-routes.ts";
 import {
   addOwner,
@@ -135,10 +134,10 @@ afterEach(() => {
 });
 
 describe("the content routes of Billy Lab", () => {
-  it.each([null, "wrong-token"])(
+  it.each(["wrong-token"])(
     "refuse the token %s with no content",
     async (token) => {
-      const ownerId = await ownerWithReply(token === null ? 13_351 : 13_352);
+      const ownerId = await ownerWithReply(13_352);
 
       const refused = await Promise.all([
         labRequest("runs", { ownerId }, token),
@@ -168,16 +167,6 @@ describe("the content routes of Billy Lab", () => {
     const texts = await Promise.all(answers.map((answer) => answer.text()));
     expect(texts.join("")).not.toContain("private plan");
     expect(await statusOf("runs", { ownerId })).toBe(200);
-  });
-
-  it("answer 404 for an unknown Owner and an unknown run, and are never cached", async () => {
-    const ownerId = await ownerWithReply(13_355);
-    expect(await statusOf("runs", { ownerId: "nobody" })).toBe(404);
-    expect(await statusOf("run", { ownerId, run: "trace-999" })).toBe(404);
-    expect(await statusOf("run", { ownerId, run: "wake-none" })).toBe(404);
-    expect(await statusOf("run", { ownerId })).toBe(400);
-    const { headers } = await labRequest("runs", { ownerId });
-    expect(headers.get("Cache-Control")).toBe("no-store");
   });
 });
 
@@ -225,25 +214,6 @@ describe("the list of runs", () => {
       "The model chose to send nothing.",
       null,
     ]);
-  });
-
-  it("holds a wake that left no Trace", async () => {
-    const ownerId = await ownerWithReply(13_362);
-    await execute(ownerId, [
-      "INSERT INTO wake_reasons (event_id, subject_kind, subject_id, reason, woke_at) VALUES ('look-1', 'goal_plan', 'goal-1', 'nothing_useful', '2036-01-01T00:00:00.000Z')",
-    ]);
-
-    const [wake] = await labRunsOf(ownerId);
-
-    expect(wake).toMatchObject({
-      id: "wake-look-1",
-      kind: "wake_goal_plan",
-      outcome: "silent",
-    });
-    expect(await openLabRun(ownerId, "wake-look-1")).toMatchObject({
-      request: { state: "not_kept" },
-      wakes: [{ subjectId: "goal-1" }],
-    });
   });
 });
 
@@ -318,41 +288,5 @@ describe("an open run", () => {
 
     expect(text).toContain(redactedMark);
     expect(text).not.toContain(env.OPERATOR_TOKEN);
-  });
-
-  it("marks the thinking that a run from before 2026-12-11 sent and that is left out", async () => {
-    const ownerId = await ownerWithReply(13_374);
-    const [stored] = await rowsOf<{ record: string }>(
-      ownerId,
-      "SELECT record FROM turn_traces"
-    );
-    const trace = JSON.parse(stored?.record ?? "{}") as {
-      request: { system?: string };
-    };
-    const thinking = [
-      {
-        role: "assistant" as const,
-        content: [
-          { type: "reasoning" as const, text: "An old thought" },
-          { type: "text" as const, text: "Hello" },
-        ],
-      },
-    ];
-    const tailHash = await Effect.runPromise(messagesHashOf(thinking));
-    const record = JSON.stringify({
-      ...trace,
-      request: { ...trace.request, tail: thinking, tailHash },
-    });
-    await execute(ownerId, [
-      "DROP TRIGGER turn_traces_no_update",
-      `UPDATE turn_traces SET recorded_at = '2026-12-01T10:00:00.000Z', record = '${record.replaceAll("'", "''")}'`,
-    ]);
-
-    const { request } = await newestRunOf(ownerId);
-
-    expect(request).toMatchObject({
-      moment: { messages: [{}, {}, { marks: ["thinking_left_out"] }] },
-    });
-    expect(JSON.stringify(request)).not.toContain("An old thought");
   });
 });

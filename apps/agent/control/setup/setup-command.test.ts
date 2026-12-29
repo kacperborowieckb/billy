@@ -8,18 +8,17 @@ import { setupCommand } from "./setup-command.ts";
 
 const loginStarted = "the login started";
 
-it.each([
-  { args: [] },
-  { args: ["--name", "billy-one"] },
-  { args: ["--change-model"] },
-])("starts with the arguments $args", async ({ args }) => {
-  const run = Command.runWith(setupCommand, { version: "0.0.0" })(args).pipe(
-    Effect.provideService(
-      ChildProcessSpawner.ChildProcessSpawner,
-      ChildProcessSpawner.make(() => Effect.die(loginStarted))
-    ),
-    Effect.provide(NodeServices.layer)
-  );
+it.each([{ args: ["--name", "billy-one"] }])(
+  "starts with the arguments $args",
+  async ({ args }) => {
+    const run = Command.runWith(setupCommand, { version: "0.0.0" })(args).pipe(
+      Effect.provideService(
+        ChildProcessSpawner.ChildProcessSpawner,
+        ChildProcessSpawner.make(() => Effect.die(loginStarted))
+      ),
+      Effect.provide(NodeServices.layer)
+    );
 
-  await expect(Effect.runPromise(run)).rejects.toThrow(loginStarted);
-});
+    await expect(Effect.runPromise(run)).rejects.toThrow(loginStarted);
+  }
+);

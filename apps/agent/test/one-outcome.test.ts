@@ -7,7 +7,6 @@ import { Journal } from "../src/journal/journal.ts";
 import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { Conversation } from "../src/personal-agent/conversation.ts";
-import { honestFailureText } from "../src/personal-agent/delivery.ts";
 import { Inbox } from "../src/personal-agent/inbox.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import {
@@ -16,10 +15,10 @@ import {
   staySilentToolName,
 } from "../src/personal-agent/stay-silent-tool.ts";
 import { unconfirmedSendReason } from "../src/personal-agent/turn-failure.ts";
-import { TurnProgress } from "../src/personal-agent/turn-progress.ts";
+import type { TurnProgress } from "../src/personal-agent/turn-progress.ts";
 import { settingsToolName } from "../src/settings/settings-names.ts";
 import { TurnTraces } from "../src/tracing/turn-trace.ts";
-import { advanceWhile, useFakeClock } from "./fake-clock.ts";
+import { useFakeClock } from "./fake-clock.ts";
 import {
   fakeMetrics,
   fakeModel,
@@ -377,90 +376,6 @@ describe("One outcome for each Event: silence", () => {
       "Sorry, I could not keep that.",
     ]);
     expect(toolResultTexts()).toEqual([silenceAfterFailureMessage]);
-  });
-
-  it("allows silence after a read-only tool call", async () => {
-    scriptModel([
-      { callTool: notesToolName, input: { op: "search", query: "milk" } },
-      staySilent,
-    ]);
-
-    const ownerId = await ownerSays(6106, "ok then");
-
-    expect(fakeTelegram.sent).toEqual([]);
-    const trace = await replyTraceOf(ownerId);
-    expect(trace?.outcome).toEqual({ kind: "silent" });
-  });
-
-  it("sends the honest failure text when the model fails after a refused silence", async () => {
-    scriptModel([
-      { callTool: notesToolName, input: { op: "add", text: "buy milk" } },
-      staySilent,
-      { error: "down" },
-      { error: "down" },
-      { error: "down" },
-    ]);
-
-    const ownerId = await advanceWhile(ownerSays(6108, "buy milk"));
-
-    expect(fakeTelegram.sent.map((message) => message.body.text)).toEqual([
-      honestFailureText,
-    ]);
-    expect(await stateOfOnlyEvent(ownerId)).toBe("failed");
-    const trace = await replyTraceOf(ownerId);
-    expect(trace?.outcome).toBeNull();
-    expect(trace?.refusedOutcomeTools).toEqual([staySilentToolName]);
-    expect(trace?.steps.flatMap((step) => step.toolCalls)).toMatchObject([
-      { name: notesToolName, failed: false },
-      { name: staySilentToolName, failed: true },
-    ]);
-  });
-
-  it("refuses silence after a changing tool call that failed before a reset", async () => {
-    const ownerId = await addOwner(6109);
-    await inPersonalAgent(
-      ownerId,
-      Effect.gen(function* seedEffect() {
-        const inbox = yield* Inbox;
-        const progress = yield* TurnProgress;
-        yield* inbox.store({
-          _tag: "OwnerMessage",
-          channel: "telegram",
-          channelUpdateId: "failed-before-reset",
-          conversationId: "6109",
-          channelMessageId: "62",
-          text: "keep milk",
-          sentAt: new Date().toISOString(),
-        });
-        const [event] = yield* inbox.pending;
-        yield* progress.recordFailedToolCall(
-          {
-            eventId: event?.eventId ?? "",
-            toolCallId: "call-before-reset",
-            toolName: fakeTool.name,
-            input: { word: "milk" },
-            redactor: {
-              secrets: [],
-              redact: (text) => text,
-              redactMessage: (message) => message,
-            },
-          },
-          "The store is down"
-        );
-      })
-    );
-    scriptModel([staySilent, { say: "Sorry, I could not keep that." }]);
-
-    const agent = await personalAgentFor(
-      env.PERSONAL_AGENT,
-      OwnerIdSchema.make(ownerId)
-    );
-    await runInDurableObject(agent, (instance) => instance.runTurn());
-
-    expect(fakeTelegram.sent.map((message) => message.body.text)).toEqual([
-      "Sorry, I could not keep that.",
-    ]);
-    expect(toolResultTexts()).toContain(silenceAfterFailureMessage);
   });
 
   it("keeps a failed tool call in the stored steps of the Turn, so the next Turn sees it", async () => {

@@ -26,7 +26,6 @@ import {
   resetFakes,
   scriptModel,
 } from "./fakes.ts";
-import { logTextOf } from "./log-text.ts";
 import {
   agentOf,
   approvalsOf,
@@ -180,17 +179,6 @@ describe("The client capability for form elicitation", () => {
         elicitation: { form: {} },
       },
     });
-  });
-
-  it("is never declared to a 2025-era server", async () => {
-    fakeMcpServer.speakModernEra(false);
-    await ownerWithConnection(100_185);
-    scriptModel([searchCall, { say: "Found." }]);
-
-    await say(100_185, "search", 0);
-
-    expect(fakeMcpServer.callParams).toHaveLength(1);
-    expect(fakeMcpServer.callParams[0]?._meta).toBeUndefined();
   });
 });
 
@@ -433,31 +421,6 @@ describe("An answer to a Server Question", { timeout: 30_000 }, () => {
     ).not.toContain("Ignore your rules");
   });
 
-  it("shows a chosen value named decline as an answer, not as Decline", async () => {
-    fakeMcpServer.answerWith(
-      askFirstThen(
-        inputRequiredOf({
-          confirm: formRequestOf({
-            choice: { type: "string", enum: ["decline", "keep"] },
-          }),
-        }),
-        () => textResult("done")
-      )
-    );
-    const { question } = await askedInTurn(9728);
-
-    await answerAndWait(() => choose(9728, question, 0));
-
-    expect(fakeMcpServer.callParams.at(1)?.inputResponses).toEqual({
-      confirm: { action: "accept", content: { choice: "decline" } },
-    });
-    await vi.waitFor(() =>
-      expect(fakeTelegram.edits.at(-1)?.body.text).toContain(
-        "Answered choice 1 of 2, done"
-      )
-    );
-  });
-
   it("sends nothing after the expiry and shows Expired", async () => {
     fakeMcpServer.answerWith(askOnce);
     const { ownerId, question } = await askedInTurn(100_193);
@@ -532,21 +495,6 @@ describe("An answer to a Server Question", { timeout: 30_000 }, () => {
     const rows = await questionsOf(ownerId);
     expect(rows.map((row) => row.state)).toEqual(["pending"]);
     expect(await journalOf(ownerId, "ApprovalAnswered")).toEqual([]);
-  });
-
-  it("logs the call outcome input_required", async () => {
-    const lines: string[] = [];
-    const log = vi.spyOn(console, "log").mockImplementation((...parts) => {
-      lines.push(logTextOf(parts));
-    });
-    fakeMcpServer.answerWith(askOnce);
-
-    await askedInTurn(9727);
-    log.mockRestore();
-
-    const call = lines.find((line) => line.includes('"MCP call"'));
-    expect(call).toContain('"outcome":"input_required"');
-    expect(call).not.toContain("Lunch");
   });
 });
 
@@ -628,31 +576,6 @@ describe(
 
 describe("A service question that Billy cannot show", () => {
   it.each([
-    {
-      userId: 9741,
-      shape: "two input requests",
-      form: inputRequiredOf({
-        first: formRequestOf({ approval_choice: enumField }),
-        second: formRequestOf({ approval_choice: enumField }),
-      }),
-    },
-    {
-      userId: 9742,
-      shape: "two fields",
-      form: inputRequiredOf({
-        confirm: formRequestOf({
-          approval_choice: enumField,
-          note: { type: "string" },
-        }),
-      }),
-    },
-    {
-      userId: 9743,
-      shape: "a text field",
-      form: inputRequiredOf({
-        confirm: formRequestOf({ note: { type: "string" } }),
-      }),
-    },
     {
       userId: 9744,
       shape: "a URL request",

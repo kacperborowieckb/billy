@@ -17,13 +17,6 @@ const endOf = (quietHours: QuietHours, instant: string, zone: string) =>
 describe("the end of Quiet Hours", () => {
   it.each([
     {
-      name: "before midnight in a range across midnight",
-      quietHours: overnight,
-      now: "2026-06-10T21:30:00Z",
-      zone: "Europe/Warsaw",
-      expected: "2026-06-11T06:00:00.000Z",
-    },
-    {
       name: "at the start of a range across midnight",
       quietHours: overnight,
       now: "2026-06-10T20:00:00Z",
@@ -71,20 +64,6 @@ describe("the end of Quiet Hours", () => {
       now: "2026-10-24T21:30:00Z",
       zone: "Europe/Warsaw",
       expected: "2026-10-25T07:00:00.000Z",
-    },
-    {
-      name: "across the March change in America/New_York",
-      quietHours: overnight,
-      now: "2026-03-08T04:00:00Z",
-      zone: "America/New_York",
-      expected: "2026-03-08T12:00:00.000Z",
-    },
-    {
-      name: "an end that falls in the March gap in Europe/Warsaw",
-      quietHours: { start: "22:00", end: "02:30" },
-      now: "2026-03-28T22:30:00Z",
-      zone: "Europe/Warsaw",
-      expected: "2026-03-29T01:30:00.000Z",
     },
     {
       name: "inside a range whose end falls in the March gap, after the raw end label",

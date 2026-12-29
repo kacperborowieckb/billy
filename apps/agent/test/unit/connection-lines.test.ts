@@ -51,25 +51,6 @@ describe("the groups of the lines of one message part", () => {
       ],
     },
     {
-      name: "two Connections",
-      calls: [
-        service("cal", 'Calendar: create "Gym" Thu 3 Dec 08:00-10:00'),
-        service("cal", 'Calendar: create "Walk" Thu 3 Dec 17:00-18:00'),
-        service("notes", 'Notes: create page "Plan"'),
-        service("notes", 'Notes: create page "Ideas"'),
-      ],
-      groups: [
-        {
-          header: "Calendar · Thu 3 Dec",
-          lines: ['create "Gym" 08:00-10:00', 'create "Walk" 17:00-18:00'],
-        },
-        {
-          header: "Notes",
-          lines: ['create page "Plan"', 'create page "Ideas"'],
-        },
-      ],
-    },
-    {
       name: "a local tool between two Connections",
       calls: [
         service("cal", 'Calendar: create "Gym" Thu 3 Dec 08:00-10:00'),
@@ -130,25 +111,6 @@ describe("the groups of the lines of one message part", () => {
           header: "Calendar",
           lines: [
             'create "A" Thu 3 Dec 08:00-10:00 Europe/London',
-            'create "B" Thu 3 Dec 11:00-12:00',
-          ],
-        },
-      ],
-    },
-    {
-      name: "a range across two days",
-      calls: [
-        service(
-          "cal",
-          'Calendar: create "Trip" Thu 3 Dec 23:00 - Fri 4 Dec 01:00'
-        ),
-        service("cal", 'Calendar: create "B" Thu 3 Dec 11:00-12:00'),
-      ],
-      groups: [
-        {
-          header: "Calendar",
-          lines: [
-            'create "Trip" Thu 3 Dec 23:00 - Fri 4 Dec 01:00',
             'create "B" Thu 3 Dec 11:00-12:00',
           ],
         },

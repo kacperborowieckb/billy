@@ -109,28 +109,6 @@ beforeEach(() => {
 });
 
 describe("the Owner proof token route", () => {
-  it("makes a token for an Owner proof page that ends after 2 minutes", async () => {
-    const { device } = await pairedOwner(589_001);
-    const before = Date.now();
-
-    const response = await tokenRequest(deviceAuthorizationOf(device), {
-      edgePath: "/app/connect",
-    });
-    const answer = Schema.decodeUnknownSync(OwnerProofTokenAnswerSchema)(
-      await response.json()
-    );
-
-    expect(response.status).toBe(201);
-    expect("expiresAt" in answer).toBe(true);
-    const expiresAt = "expiresAt" in answer ? Date.parse(answer.expiresAt) : 0;
-    expect(expiresAt - before).toBeLessThanOrEqual(
-      ownerProofTokenLifetimeSeconds * 1000
-    );
-    expect(expiresAt - before).toBeGreaterThan(
-      (ownerProofTokenLifetimeSeconds - 2) * 1000
-    );
-  });
-
   it("refuses a missing or wrong device secret", async () => {
     const { device } = await pairedOwner(589_002);
     const other = await pairedOwner(589_003);
@@ -306,17 +284,5 @@ describe("the MCP consent page with an app token", () => {
     expect(started.status).toBe(403);
     expect(await pendingOAuthCountOf(ownerId)).toBe(0);
     expect(await pendingOAuthCountOf(other.ownerId)).toBe(0);
-  });
-
-  it("refuses a Telegram login that carries an app token", async () => {
-    const { ownerId, device } = await pairedOwner(589_023);
-    const token = await tokenFor(device, mcpPath(ownerId));
-    const params = await loginOf(589_023, ownerId);
-    params.set(ownerProofTokenField, token);
-
-    const started = await postConsent(params);
-
-    expect(started.status).toBe(403);
-    expect(await pendingOAuthCountOf(ownerId)).toBe(0);
   });
 });

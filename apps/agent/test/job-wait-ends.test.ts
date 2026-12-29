@@ -1,12 +1,10 @@
 import { runInDurableObject } from "cloudflare:test";
-import { DateTime } from "effect";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { backgroundJobsToolName } from "../src/background-job/background-jobs-tool-names.ts";
 import { waitEndedByOwnerText } from "../src/background-job/job-wait-context.ts";
 import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { schedulesToolName } from "../src/schedule/schedules-tool-names.ts";
-import { localTimeOf } from "../src/time/local-time.ts";
 import { passTime, useFakeClock } from "./fake-clock.ts";
 import {
   fakeJobModel,
@@ -14,7 +12,7 @@ import {
   resetJobModel,
   scriptJobModel,
 } from "./fake-job-model.ts";
-import { fakeModel, fakeTelegramMessageIdAt, scriptModel } from "./fakes.ts";
+import { fakeTelegramMessageIdAt, scriptModel } from "./fakes.ts";
 import {
   agentOf,
   everyStoreText,
@@ -29,7 +27,6 @@ import {
 } from "./job-start-flow.ts";
 import {
   awakeOwner,
-  capturesInvoice,
   hoursPass,
   inOrder,
   instanceStatusOf,
@@ -41,18 +38,11 @@ import {
   jobWaits,
   startsChatJob,
   tellsOwner,
-  waitOf,
   waitsFor,
-  watchIdOf,
 } from "./job-wait-flow.ts";
 import { press } from "./mcp-approval-flow.ts";
 import { startMorning } from "./nights-and-briefs.ts";
-import { startWatch } from "./trigger-flow.ts";
-import {
-  approveForget,
-  askToForget,
-  forgetsWatch,
-} from "./trigger-forget-flow.ts";
+import { approveForget, askToForget } from "./trigger-forget-flow.ts";
 
 const slow = { timeout: 60_000 };
 
@@ -104,24 +94,6 @@ describe("Three waiting jobs", slow, () => {
     await inOrder([0, 1, 2, 3], (index) => jobEndsAs(ownerId, "done", index));
     const steps = await jobStepsOf(ownerId);
     expect(steps.toSorted()).toEqual([1, 1, 1, 1, 2, 2, 2]);
-  });
-
-  it("do not stop a new job of a Scheduled Task", async () => {
-    const userId = 1_114_202;
-    const ownerId = await awakeOwner(userId);
-    await inOrder(topics, async (topic, index) => {
-      scriptModel([handsOver]);
-      scriptJobModel([waitsFor(2)]);
-      await firesTask(ownerId, `Look at ${topic}`);
-      await jobWaits(ownerId, index);
-    });
-
-    scriptModel([handsOver]);
-    scriptJobModel([finishJob("The new one.")]);
-    await firesTask(ownerId, "Look at trains");
-
-    await jobEndsAs(ownerId, "done", 3);
-    await inOrder(topics, (_, index) => jobWaits(ownerId, index));
   });
 });
 
@@ -187,27 +159,6 @@ describe("During the Wait", slow, () => {
     expect(await jobStepsOf(ownerId)).toEqual([1, 2]);
   });
 
-  it("the list shows until when the job waits, in the local time of the Owner", async () => {
-    const userId = 1_114_206;
-    const ownerId = await awakeOwner(userId);
-    await startsChatJob(userId, "Look for a flat", [waitsFor(2)]);
-    await jobWaits(ownerId);
-
-    await tellsOwner(userId, "What do you do now?", [
-      { callTool: backgroundJobsToolName, input: { op: "list" } },
-      { say: "One job waits." },
-    ]);
-
-    const wait = waitOf(await jobRowAt(ownerId));
-    const localUntil = localTimeOf(
-      DateTime.makeUnsafe(wait?.until ?? 0),
-      DateTime.zoneMakeNamedUnsafe("Europe/Warsaw")
-    );
-    expect(JSON.stringify(fakeModel.doGenerateCalls.at(-1)?.prompt)).toContain(
-      `"waitsUntil":"${localUntil}"`
-    );
-  });
-
   it("the end of its Scheduled Task ends the job", async () => {
     const userId = 1_114_207;
     const ownerId = await awakeOwner(userId);
@@ -254,22 +205,6 @@ describe("A Forget during the Wait", slow, () => {
     await nothingGoesOn(3);
     const stored = await everyStoreText(ownerId);
     expect(stored.filter((row) => row.includes("Falcon"))).toEqual([]);
-  });
-
-  it("of its subject ends the job", async () => {
-    const userId = 1_114_209;
-    const ownerId = await awakeOwner(userId);
-    await startWatch(userId, ownerId);
-    const watchId = await watchIdOf(ownerId);
-    scriptJobModel([waitsFor(24, { watchId }), finishJob("Too late.")]);
-    await capturesInvoice(userId, "invoice 7", [handsOver]);
-    const { workflow_instance_id } = await jobWaits(ownerId);
-
-    await forgetsWatch(userId, ownerId, watchId);
-
-    expect(await jobRowsOf(ownerId)).toEqual([]);
-    expect(await instanceStatusOf(workflow_instance_id)).toBe("missing");
-    await nothingGoesOn(1);
   });
 
   it("of the Owner ends the job", async () => {

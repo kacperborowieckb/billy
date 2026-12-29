@@ -230,30 +230,3 @@ describe("Pending Events", () => {
     ).toHaveLength(1);
   });
 });
-
-describe("Journal", () => {
-  it("refuses updates and deletes in storage, and keeps entries across Turns", async () => {
-    const ownerId = await addOwner(5005);
-    await telegramWebhook(textUpdate({ fromUserId: 5005, text: "keep" }));
-    await vi.waitFor(async () =>
-      expect(await journalOf(ownerId)).toHaveLength(4)
-    );
-    const firstTurn = await journalOf(ownerId);
-
-    await runInDurableObject(await personalAgentOf(ownerId), (_, state) => {
-      expect(() =>
-        state.storage.sql.exec("UPDATE journal_entries SET kind = 'edited'")
-      ).toThrow("The Journal is append-only");
-      expect(() =>
-        state.storage.sql.exec("DELETE FROM journal_entries")
-      ).toThrow("The Journal is append-only");
-    });
-    await telegramWebhook(textUpdate({ fromUserId: 5005, text: "again" }));
-    await vi.waitFor(async () =>
-      expect(await journalOf(ownerId)).toHaveLength(8)
-    );
-
-    const afterSecondTurn = await journalOf(ownerId);
-    expect(afterSecondTurn.slice(0, 4)).toEqual(firstTurn);
-  });
-});

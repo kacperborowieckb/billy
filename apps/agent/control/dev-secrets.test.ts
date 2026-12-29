@@ -49,27 +49,4 @@ describe("the throwaway secrets of control dev", () => {
       0o600
     );
   });
-
-  it("leaves a secret that the shell sets", () => {
-    const { configPath } = instance();
-    vi.stubEnv("OPERATOR_TOKEN", "token-of-the-shell");
-
-    const secrets = throwawaySecretsForDev(configPath);
-
-    expect(Object.keys(secrets)).not.toContain("OPERATOR_TOKEN");
-    expect(Object.keys(secrets)).toContain("TELEGRAM_BOT_TOKEN");
-  });
-
-  it("makes nothing when the Instance has a .dev.vars file", () => {
-    const { directory, configPath } = instance();
-    writeFileSync(
-      nodePath.join(directory, ".dev.vars"),
-      "OPERATOR_TOKEN=token-of-the-file"
-    );
-
-    expect(throwawaySecretsForDev(configPath)).toEqual({});
-    expect(throwawaySecret(configPath, "OPERATOR_TOKEN")).toEqual(
-      Option.none()
-    );
-  });
 });

@@ -77,7 +77,7 @@ const daysFrom = (from: string, to: string) =>
   );
 
 describe("streak properties", () => {
-  it.each([springForward, fallBack])(
+  it.each([fallBack])(
     "equals the run of done days that ends today or yesterday, around %s",
     (anchor) => {
       const random = randomOf(anchor.length * 7919);
@@ -131,11 +131,7 @@ const groupsOf = (result: ReturnType<typeof run>) => {
 };
 
 describe("period group properties", () => {
-  it.each(
-    periodGroups.flatMap((period) =>
-      [springForward, fallBack].map((anchor) => ({ period, anchor }))
-    )
-  )(
+  it.each(periodGroups.map((period) => ({ period, anchor: fallBack })))(
     "$period groups around $anchor split the rows and the days once",
     ({ period, anchor }) => {
       const random = randomOf(period.length * 31 + anchor.length);

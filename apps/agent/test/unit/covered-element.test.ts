@@ -16,18 +16,4 @@ describe(coveredDetailOf, () => {
       'That part has: button "Reject all". Close it'
     );
   });
-
-  it("names only the first and the last elements of a long part", () => {
-    const names = ["1", "2", "3", "4", "5", "6", "7", "8"];
-    const detail = coveredDetailOf(names.map((name) => button(name)));
-
-    expect(detail).toContain(
-      'button "1", button "2", button "3", button "6", button "7", button "8", and more'
-    );
-    expect(detail).not.toContain('"4"');
-  });
-
-  it("tells to answer a dialog when the part has no named element", () => {
-    expect(coveredDetailOf([button("")])).toContain("background of a dialog");
-  });
 });

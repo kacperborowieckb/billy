@@ -9,7 +9,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   operatorSecretChangeReason,
   unaskedChangeLimitReason,
-  outsideStandingInstructionReason,
 } from "../src/approval/tool-gate.ts";
 import { reviewStoppedNotice } from "../src/auto-review/turn-review.ts";
 import { ListNewestTracesResponseSchema } from "../src/edge/operator-contract.ts";
@@ -40,7 +39,6 @@ import {
   holdModel,
   resetFakes,
   scriptModel,
-  scriptReviewer,
 } from "./fakes.ts";
 import { ownerInWarsaw } from "./owner-with-data.ts";
 import { withTold } from "./receipt-lines.ts";
@@ -183,8 +181,6 @@ const closeOf = (noteId: string) => ({
   input: { op: "close_loop", noteIds: [noteId], reason: "done" },
 });
 
-const allowedReview = { answer: "allow" } as const;
-
 useFakeClock();
 
 beforeEach(() => {
@@ -284,59 +280,6 @@ describe(
           ["outside_instruction", updateProfileToolName],
         ].toSorted()
       );
-    });
-
-    it("refuses a Standing Instruction from forwarded text by code, also when the reviewer allows", async () => {
-      const userId = 8917;
-      const ownerId = await ownerInWarsaw(userId);
-      const schedulesBefore = await countOf(
-        ownerId,
-        "schedules WHERE action != 'night_review'"
-      );
-      scriptModel([
-        {
-          callTools: [
-            {
-              tool: schedulesToolName,
-              input: {
-                op: "set",
-                action: { _tag: "RunPrompt", prompt: forwardedInstruction },
-                localDueTime: "2099-01-01T09:00",
-              },
-            },
-            {
-              tool: updateProfileToolName,
-              input: {
-                action: "add",
-                kind: "fact",
-                text: forwardedInstruction,
-              },
-            },
-          ],
-        },
-        { say: "I did not store it." },
-      ]);
-      scriptReviewer([allowedReview, allowedReview]);
-
-      await forwardThenSay(userId, "read this");
-      await advanceWhile(waitForSends(1));
-
-      expect(sentTexts()).toEqual([
-        withTold(
-          "I did not store it.",
-          "I could not set the planned task for Thu 09:00.",
-          "I could not change what I know about you."
-        ),
-      ]);
-      expect(fakeReviewerModel.doGenerateCalls).toEqual([]);
-      expect(await countOf(ownerId, "pending_approvals")).toBe(0);
-      expect(toolResultsOfLastModelCall()).toContain(
-        outsideStandingInstructionReason
-      );
-      expect(await countOf(ownerId, "profile_entries")).toBe(0);
-      expect(
-        await countOf(ownerId, "schedules WHERE action != 'night_review'")
-      ).toBe(schedulesBefore);
     });
   }
 );

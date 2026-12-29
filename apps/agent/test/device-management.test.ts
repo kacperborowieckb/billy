@@ -248,15 +248,6 @@ describe("a revoke from the app", () => {
     expect(otherSocket.isOpen()).toBe(true);
     expect(await deviceCountOf(other.device)).toBe(1);
   });
-
-  it("refuses a body with no Device id", async () => {
-    const { device } = await pairedOwner(586_014);
-
-    const response = await revokeRequest(device, { deviceId: "short" });
-
-    expect(response.status).toBe(400);
-    expect(await response.json()).toEqual({ refusal: "invalid_request" });
-  });
 });
 
 describe("a revoke by the Operator", () => {

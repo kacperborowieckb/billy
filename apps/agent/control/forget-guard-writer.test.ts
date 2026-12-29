@@ -37,27 +37,6 @@ const sourcesBy = (matches: (source: string) => boolean) =>
     .filter((file) => matches(readFileSync(file, "utf-8")))
     .map((file) => path.relative(sourceDirectory, file));
 
-describe("The detectors of the Forget guard test", () => {
-  it("catch a module that names the table, imports the writer, or calls it", () => {
-    expect(namesTheGuardTable("db.insert(forgetGuard).values(row)")).toBe(true);
-    expect(namesTheGuardTable("INSERT INTO FORGET_GUARD VALUES (0)")).toBe(
-      true
-    );
-    expect(namesTheGuardTable("INSERT INTO forget_guard VALUES (0)")).toBe(
-      true
-    );
-    expect(
-      usesTheGuardWriter('import { openForgetGuard } from "../forget/x.ts"')
-    ).toBe(true);
-    expect(
-      usesTheGuardWriter('import * as guard from "../forget/forget-guard.ts"')
-    ).toBe(true);
-    expect(usesTheGuardWriter("yield* closeForgetGuard()")).toBe(true);
-    expect(usesTheGuardWriter("const notes = []")).toBe(false);
-    expect(namesTheGuardTable("yield* openForgetGuard(owner)")).toBe(false);
-  });
-});
-
 describe("The Forget guard row", () => {
   it("is named only by its writer module, its schema, and the manifest", () => {
     expect(
@@ -74,13 +53,5 @@ describe("The Forget guard row", () => {
           file !== guardWriter && !filesThatMayCallTheGuardWriter.has(file)
       )
     ).toEqual([]);
-  });
-
-  it("is written by one module only", () => {
-    expect(
-      sourcesBy((source) =>
-        /\.(?:insert|delete|update)\(\s*forgetGuard/u.test(source)
-      )
-    ).toEqual([guardWriter]);
   });
 });

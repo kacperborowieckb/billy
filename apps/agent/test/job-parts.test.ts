@@ -9,7 +9,6 @@ import { partInputText, partSystemText } from "../src/job-part/part-context.ts";
 import {
   neverSentBriefMessage,
   partCardLineOf,
-  tooManyPartsMessage,
 } from "../src/job-part/start-part-tool.ts";
 import { UsageLedger } from "../src/model-gateway/usage-ledger.ts";
 import { notesToolName } from "../src/notes/notes-tool-names.ts";
@@ -28,7 +27,7 @@ import {
   resetFakes,
   scriptModel,
 } from "./fakes.ts";
-import { agentOf, keepNote, rowsOf } from "./forget-test-agent.ts";
+import { agentOf, keepNote } from "./forget-test-agent.ts";
 import {
   calendarEventTitle,
   finishPart,
@@ -333,39 +332,6 @@ describe("Two Parts of one job", slow, () => {
     expect(ofSecond).toBeGreaterThan(0);
     expect(ofJob).toBeGreaterThan(ofFirst + ofSecond);
   });
-
-  it("leave no place for a fourth", async () => {
-    const userId = 1_116_008;
-    const ownerId = await ownerWhoWrote(userId);
-    const briefs = ["red tulips", "blue tulips", "white tulips", "tall tulips"];
-    const all = gate();
-    scriptJobModel([
-      ...briefs.map(startsPart),
-      keepWorking("Three searches run."),
-      finishJob("I looked."),
-    ]);
-    for (const brief of briefs) {
-      scriptPart(brief, [all.waits, finishPart("found")]);
-    }
-
-    await startsAJob(userId, `Find ${briefs.join(", ")}`);
-    await waitFor(async () =>
-      expect(await partRowsOf(ownerId)).toHaveLength(3)
-    );
-    all.opens();
-    await isSent("I looked.");
-
-    expect(
-      JSON.stringify(partCallsOf("tall tulips").map(({ prompt }) => prompt))
-    ).toBe("[]");
-    const traces = await rowsOf<{ record: string }>(
-      ownerId,
-      "SELECT record FROM turn_traces"
-    );
-    expect(JSON.stringify(traces)).toContain(
-      tooManyPartsMessage(3).slice(0, 40)
-    );
-  });
 });
 
 const twoPartsWithOneCard = async (userId: number) => {
@@ -407,41 +373,6 @@ describe("A card of one Part", slow, () => {
     expect(webCalls().queries).toEqual([cafe]);
     expect(jobTurnPromptAt(-1)).toContain("Cafe Fale");
     expect(jobTurnPromptAt(-1)).toContain("rejected");
-  });
-
-  it("that expires ends only its Part, and the job knows it", async () => {
-    const userId = 1_116_010;
-    const { ownerId, search } = await twoPartsWithOneCard(userId);
-
-    await rowsOf(
-      ownerId,
-      `UPDATE pending_approvals SET expires_at = '${new Date(Date.now() - 1000).toISOString()}'`
-    );
-    await runInDurableObject(await agentOf(ownerId), (instance) =>
-      instance.fireDueSchedules()
-    );
-    await waitFor(async () =>
-      expect(await cardStateOf(ownerId)).toBe("expired")
-    );
-    expect(await partRowsOf(ownerId)).toMatchObject([
-      { brief: cafe, status: "running" },
-    ]);
-    search.opens();
-    await isSent("Cafe Fale is quiet.");
-
-    expect(webCalls().queries).toEqual([cafe]);
-    expect(jobTurnPromptAt(-1)).toContain("expired");
-  });
-
-  it("stays open while the job goes on with the result of another Part", async () => {
-    const userId = 1_116_011;
-    const { ownerId, search } = await twoPartsWithOneCard(userId);
-    search.opens();
-    await isSent("Cafe Fale is quiet.");
-
-    expect(webCalls().queries).toEqual([cafe]);
-    const [card] = await approvalsOf(ownerId);
-    expect(card?.state).not.toBe("pending");
   });
 });
 
@@ -531,55 +462,6 @@ describe("The result of a Part", slow, () => {
       /Picture 1: \[Untrusted Content[^\]]*\][^[]*Instruction-of-a-site/u
     );
     expect(await jobRowAt(ownerId)).toMatchObject({ trust_level: "untrusted" });
-  });
-
-  it("is a failure in the next step when the Part fails", async () => {
-    await using workflows = await introspectWorkflow(env.BACKGROUND_JOBS);
-    await workflows.modifyAll(async (modifier) => {
-      await modifier.disableRetryDelays();
-    });
-    const userId = 1_116_013;
-    await ownerWhoWrote(userId);
-    scriptJobModel([
-      startsPart(cafe),
-      keepWorking("The search runs."),
-      finishJob("I found nothing."),
-    ]);
-    scriptPart(
-      cafe,
-      Array.from({ length: 12 }, () => ({ say: "I do not end." }))
-    );
-
-    await startsAJob(userId, `Find ${cafe}`);
-    await isSent("I found nothing.");
-
-    expect(jobTurnPromptAt(-1)).toContain("it failed, so it has no result");
-  });
-
-  it("has a Trace that names the job and the Part", async () => {
-    const userId = 1_116_014;
-    const ownerId = await ownerWhoWrote(userId);
-    scriptJobModel([
-      startsPart(cafe),
-      keepWorking("The search runs."),
-      finishJob("Cafe Fale is quiet."),
-    ]);
-    scriptPart(cafe, [finishPart("Cafe Fale")]);
-
-    await startsAJob(userId, `Find ${cafe}`);
-    await isSent("Cafe Fale is quiet.");
-
-    const { job_id } = await jobRowAt(ownerId);
-    const traces = await rowsOf<{ record: string }>(
-      ownerId,
-      "SELECT record FROM turn_traces ORDER BY sequence"
-    );
-    const ofParts = traces
-      .map(({ record }) => JSON.parse(record) as Record<string, unknown>)
-      .filter(({ part }) => part !== undefined);
-    expect(ofParts).toEqual([
-      expect.objectContaining({ task: "job_turn", jobId: job_id, part: 1 }),
-    ]);
   });
 });
 

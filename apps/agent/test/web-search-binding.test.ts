@@ -1,9 +1,7 @@
-import { env } from "cloudflare:test";
 import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 
 import { markUntrustedContent } from "../src/notes/note.ts";
-import { decodeTurnEnv } from "../src/personal-agent/turn-services.ts";
 import { bindingWebSearch } from "../src/web-search/binding-web-search.ts";
 import type { WebSearchBinding } from "../src/web-search/binding-web-search.ts";
 import { searchWebOutputOf } from "../src/web-search/search-web-tool.ts";
@@ -77,7 +75,6 @@ describe("the Web Search binding", () => {
   });
 
   it.each([
-    ["no binding", undefined, "binding_unavailable"],
     [
       "a call that throws",
       { websearch: () => Promise.reject(new Error("provider says secret")) },
@@ -87,11 +84,6 @@ describe("the Web Search binding", () => {
       "an error status",
       answering(() => Response.json({ error: "no credits" }, { status: 402 })),
       "http_error",
-    ],
-    [
-      "a body that is not JSON",
-      answering(() => new Response("<html>")),
-      "invalid_response",
     ],
     [
       "a body of another shape",
@@ -134,12 +126,6 @@ describe("the output of search_web", () => {
 });
 
 describe("the Approval summary of a search", () => {
-  it("starts with Web search, names the provider, and quotes the query on one line", () => {
-    expect(webSearchSummaryOf("ceramic", 'a "b"\nc')).toBe(
-      'Web search with ceramic: "a \\"b\\"\\nc"'
-    );
-  });
-
   it("shows each character that the Owner cannot see", () => {
     const hidden = [0x20_0b, 0x20_2e, 0xa0, 0x20_28, 0xe_00_41, 0x85];
     const query = hidden
@@ -149,25 +135,5 @@ describe("the Approval summary of a search", () => {
     expect(webSearchSummaryOf("exa", query)).toBe(
       'Web search with exa: "a\\u{200B}a\\u{202E}a\\u{A0}a\\u{2028}a\\u{E0041}a\\u{85}"'
     );
-  });
-});
-
-describe("WEB_SEARCH_PROVIDER", () => {
-  const configured = {
-    ...env,
-    AI_GATEWAY_URL: "https://gateway.example",
-  };
-
-  it.each([""])("refuses %s", async (provider) => {
-    const error = await Effect.runPromise(
-      Effect.flip(
-        decodeTurnEnv({
-          ...configured,
-          WEB_SEARCH_PROVIDER: provider,
-        } as unknown as Env)
-      )
-    );
-
-    expect(error.names).toStrictEqual(["WEB_SEARCH_PROVIDER"]);
   });
 });

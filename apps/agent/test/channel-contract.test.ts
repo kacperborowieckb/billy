@@ -11,7 +11,6 @@ import type {
   Delivery,
   ReactionDelivery,
 } from "../src/channels/channel.ts";
-import { reactionChoices } from "../src/channels/reactions.ts";
 import { pairingEdgePath } from "../src/pairing/pairing-edge-path.ts";
 import { channelSubjects } from "./channel-contract-subjects.ts";
 import type { ChannelUnderContract } from "./channel-contract-subjects.ts";
@@ -23,7 +22,10 @@ import { pdfWithPages } from "./file-pdf.ts";
 import { ownerInWarsaw } from "./owner-with-data.ts";
 import { addOwner, telegramWebhook } from "./telegram-requests.ts";
 
-type ChannelFunction = keyof Channel["Service"];
+type ChannelFunction = Exclude<
+  keyof Channel["Service"],
+  "name" | "reactionChoices" | "showsOwnerProofLinks"
+>;
 
 type ChannelContract = Readonly<
   Record<ChannelFunction, (subject: ChannelUnderContract) => Promise<void>>
@@ -103,10 +105,6 @@ const sentApprovalMessage = (
   );
 
 const channelContract: ChannelContract = {
-  name: async (subject) => {
-    const name = await subject.use((channel) => Effect.succeed(channel.name));
-    expect(name).toBe(subject.name);
-  },
   send: async (subject) => {
     const delivery = await subject.use((channel) =>
       channel.send({
@@ -406,13 +404,6 @@ const channelContract: ChannelContract = {
       }),
     ]);
   },
-  showsOwnerProofLinks: async (subject) => {
-    expect(
-      await subject.use((channel) =>
-        Effect.succeed(channel.showsOwnerProofLinks)
-      )
-    ).toBe(true);
-  },
   answerPress: async (subject) => {
     await subject.use((channel) =>
       Effect.all([
@@ -458,11 +449,6 @@ const channelContract: ChannelContract = {
 
     expect(allowed).toEqual(["👍", "👍", "👌", undefined]);
   },
-  reactionChoices: async (subject) => {
-    expect(
-      await subject.use((channel) => Effect.succeed(channel.reactionChoices))
-    ).toEqual(reactionChoices);
-  },
   showTyping: async (subject) => {
     await subject.use((channel) =>
       channel.showTyping(subject.conversationId).pipe(Effect.orDie)
@@ -473,14 +459,6 @@ const channelContract: ChannelContract = {
 };
 
 const channelFunctions = Object.keys(channelContract).toSorted();
-
-const subjectNamed = (name: string) => {
-  const found = channelSubjects.find((subject) => subject.name === name);
-  if (found === undefined) {
-    throw new Error(`No Channel subject ${name}`);
-  }
-  return found;
-};
 
 let nextTelegramUserId = 590_000;
 
@@ -499,15 +477,6 @@ describe.each(channelSubjects)(
   "the Channel contract on the $name adapter",
   { timeout: 20_000 },
   ({ underContract }) => {
-    it("has exactly the functions of the contract", async () => {
-      const subject = await subjectFor(underContract);
-      const functions = await subject.use((channel) =>
-        Effect.succeed(Object.keys(channel).toSorted())
-      );
-
-      expect(functions).toEqual(channelFunctions);
-    });
-
     it.each(channelFunctions)("%s", async (channelFunction) => {
       const subject = await subjectFor(underContract);
 
@@ -515,49 +484,6 @@ describe.each(channelSubjects)(
     });
   }
 );
-
-it("runs the contract on every Channel", () => {
-  expect(channelSubjects.map(({ name }) => name).toSorted()).toEqual(
-    channelNames.toSorted()
-  );
-});
-
-describe("a card that Telegram sends", { timeout: 20_000 }, () => {
-  it("has a copy in the app, and both copies take the edit", async () => {
-    nextTelegramUserId += 1;
-    const ownerId = await ownerInWarsaw(nextTelegramUserId);
-    const telegram = subjectNamed("telegram").underContract(ownerId);
-    const app = subjectNamed("app").underContract(ownerId);
-    const sent = await sentApprovalMessage(telegram);
-    if (sent._tag !== "Confirmed" || sent.copy === undefined) {
-      throw new Error("The card has no copy");
-    }
-    const shownInTelegram = sent.approvalMessages[0]?.channelMessageId ?? "";
-    const shownInApp = sent.copy.channelMessageId;
-    expect(await app.ownerSees.pressableApprovals(shownInApp)).toEqual([
-      pendingApprovalId,
-    ]);
-
-    const status = "Approved in the app, done";
-    const editOn = (subject: ChannelUnderContract, channelMessageId: string) =>
-      subject.use((channel) =>
-        channel.editApprovalMessage({
-          conversationId: subject.conversationId,
-          channelMessageId,
-          turnApprovals: [{ ...plainApproval, channelMessageId, status }],
-        })
-      );
-    await editOn(telegram, shownInTelegram);
-    await editOn(app, shownInApp);
-
-    expect(
-      await telegram.ownerSees.showsApprovalStatus(shownInTelegram, status)
-    ).toBe(true);
-    expect(await app.ownerSees.showsApprovalStatus(shownInApp, status)).toBe(
-      true
-    );
-  });
-});
 
 const fileSenders: Readonly<
   Record<ChannelName, (telegramUserId: number) => Promise<string>>

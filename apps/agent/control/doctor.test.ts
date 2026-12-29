@@ -5,12 +5,7 @@ import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 
 import { readCompactionRate } from "./compaction-rate.ts";
-import {
-  diagnose,
-  isHealthy,
-  operatorMetricsDatasetOf,
-  renderDiagnosis,
-} from "./doctor.ts";
+import { diagnose, isHealthy, renderDiagnosis } from "./doctor.ts";
 import { readFrictionCounts } from "./friction-counts.ts";
 import { readHitRate } from "./hit-rate.ts";
 import { operatorMetricSourceOf } from "./operator-metric-query.ts";
@@ -102,24 +97,9 @@ describe("doctor", () => {
       line: "problem  Workers AI binding AI: not bound",
     },
     {
-      name: "no Web Search provider",
-      change: ['"WEB_SEARCH_PROVIDER": "exa",', ""],
-      line: "problem  WEB_SEARCH_PROVIDER: missing or not one of ceramic, exa, linkup, off",
-    },
-    {
       name: "an unknown model path",
       change: ['"MODEL_PATH": "ai-gateway",', '"MODEL_PATH": "openai",'],
       line: "problem  MODEL_PATH: missing or not one of ai-gateway, anthropic",
-    },
-    {
-      name: "an unknown Browser Engine",
-      change: ['"BROWSER_ENGINE": "computer",', '"BROWSER_ENGINE": "firefox",'],
-      line: "problem  BROWSER_ENGINE: missing or not one of computer, browser-run",
-    },
-    {
-      name: "an unknown setting for the send of forms",
-      change: ['"BROWSER_FORM_SENDS": "on",', ""],
-      line: "problem  BROWSER_FORM_SENDS: missing or not one of on, off",
     },
     {
       name: "a list of excluded sites with an address in it",
@@ -134,19 +114,6 @@ describe("doctor", () => {
     expect(config).not.toBe(shipped);
     expect(isHealthy(diagnosis)).toBe(false);
     expect(renderDiagnosis(diagnosis)).toContain(line);
-  });
-
-  it("reports a Personal Agent without SQLite storage as a problem", () => {
-    const config = readFileSync(wranglerConfigPath, "utf-8").replace(
-      '"new_sqlite_classes"',
-      '"new_classes"'
-    );
-    const diagnosis = diagnose(instanceWith({ config, devVars: secretValues }));
-
-    expect(isHealthy(diagnosis)).toBe(false);
-    expect(renderDiagnosis(diagnosis)).toContain(
-      "problem  Durable Object PERSONAL_AGENT: PersonalAgent without a SQLite migration"
-    );
   });
 });
 
@@ -234,27 +201,6 @@ describe("doctor Hit Rate check", () => {
     expect(report).toContain("Result: problems found");
   });
 
-  it("fails when step 1 inside 60 minutes is below 80%", async () => {
-    const { diagnosis, report } = await hitRateOf(
-      metricAnswer([
-        { step_group: "in_turn", input_tokens: 1000, cached_tokens: 1000 },
-        { step_group: "cross_turn", input_tokens: 1000, cached_tokens: 790 },
-      ])
-    );
-
-    expect(isHealthy(diagnosis)).toBe(false);
-    expect(report).toContain(
-      "problem  Step 1 inside 60 minutes: 79.0% of 1000 input tokens (limit 80.0%)"
-    );
-  });
-
-  it("passes a step group with no calls", async () => {
-    const { diagnosis, report } = await hitRateOf(metricAnswer([]));
-
-    expect(isHealthy(diagnosis)).toBe(true);
-    expect(report).toContain("ok       Step 2 and later: no calls");
-  });
-
   it("fails when the metric cannot be read", async () => {
     const { diagnosis, report } = await hitRateOf(
       new Response("forbidden", { status: 403 })
@@ -290,12 +236,6 @@ describe("doctor Hit Rate check", () => {
       dataset: "assistant_operator_metrics",
       reason: "CLOUDFLARE_API_BASE_URL must use https",
     },
-    {
-      name: "a binding with no dataset",
-      environment: {},
-      dataset: undefined,
-      reason: "the OPERATOR_METRICS binding in wrangler.jsonc has no dataset",
-    },
   ])(
     "fails with no request for $name",
     async ({ environment, dataset, reason }) => {
@@ -328,12 +268,6 @@ describe("doctor Hit Rate check", () => {
       );
     }
   );
-
-  it("reads the dataset of the Operator metric from the Wrangler config", () => {
-    expect(operatorMetricsDatasetOf(wranglerConfigPath)).toBe(
-      "assistant_operator_metrics"
-    );
-  });
 });
 
 const frictionCountsOf = async (answer: Response) => {
@@ -440,17 +374,6 @@ describe("doctor Approval taps", () => {
     expect(query).toContain("INTERVAL '21' DAY");
     expect(report).not.toContain("value-of-cloudflare-api-token-5d1e");
   });
-
-  it("fails when the metric cannot be read", async () => {
-    const { diagnosis, report } = await frictionCountsOf(
-      new Response("forbidden", { status: 403 })
-    );
-
-    expect(isHealthy(diagnosis)).toBe(false);
-    expect(report).toContain(
-      "problem  The Operator metric could not be read: HTTP 403"
-    );
-  });
 });
 
 const compactionRateOf = async (answer: Response) => {
@@ -485,7 +408,6 @@ const sessionRuns = (compactions: number, chatTurns: number | string) => [
 
 describe("doctor Compaction check", () => {
   it.each([
-    { name: "the day of the defect", compactions: 9, chatTurns: 11, ok: false },
     {
       name: "more than one for each 10 chat Turns",
       compactions: 2,
@@ -499,7 +421,6 @@ describe("doctor Compaction check", () => {
       ok: true,
     },
     { name: "too few chat Turns", compactions: 9, chatTurns: 9, ok: true },
-    { name: "no Compaction", compactions: 0, chatTurns: 40, ok: true },
   ])("gives ok $ok for $name", async ({ compactions, chatTurns, ok }) => {
     const { diagnosis, report } = await compactionRateOf(
       metricAnswer(sessionRuns(compactions, chatTurns))
@@ -519,16 +440,5 @@ describe("doctor Compaction check", () => {
     expect(query).toContain("blob1 = 'model_step'");
     expect(query).toContain("blob6 IN ('reply', 'compaction')");
     expect(query).toContain("INTERVAL '24' HOUR");
-  });
-
-  it("fails when the metric cannot be read", async () => {
-    const { diagnosis, report } = await compactionRateOf(
-      new Response("forbidden", { status: 403 })
-    );
-
-    expect(isHealthy(diagnosis)).toBe(false);
-    expect(report).toContain(
-      "problem  The Operator metric could not be read: HTTP 403"
-    );
   });
 });

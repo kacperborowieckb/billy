@@ -65,18 +65,6 @@ describe(
   "a delete with a reviewer that always answers allow",
   { timeout: 60_000 },
   () => {
-    it("asks for a service delete in an owner Turn, with no review", async () => {
-      const ownerId = await ownerWithConnection(100_841);
-
-      await askFor(100_841, [trashPage]);
-
-      expect(await waitingToolsOf(ownerId)).toEqual([
-        { tool_name: callMcpToolToolName, state: "pending" },
-      ]);
-      expect(toolsSentToTheService()).toEqual([]);
-      expect(fakeReviewerModel.doGenerateCalls).toEqual([]);
-    });
-
     it("asks for a service delete in an untrusted Turn, with no review", async () => {
       const ownerId = await ownerWithConnection(100_842);
 

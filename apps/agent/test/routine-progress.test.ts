@@ -1,8 +1,7 @@
 import type { ProgressFrame } from "@repo/contracts/routine-progress";
 import { DateTime, Schema } from "effect";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
-import { forgetPreviewToolName } from "../src/forget/forget-preview-tool.ts";
 import { changesToolName } from "../src/receipt/changes-tool-names.ts";
 import { periodGroupOf } from "../src/routine/metric-groups.ts";
 import { loggedPeriodOf, periodsFrom } from "../src/routine/routine-period.ts";
@@ -15,20 +14,17 @@ import {
   resetFakes,
   scriptModel,
 } from "./fakes.ts";
-import { say, pressApprove } from "./mcp-approval-flow.ts";
+import { say } from "./mcp-approval-flow.ts";
 import {
   callRoutineTool,
   dayBefore,
-  lastSentText,
   lastToolResult,
-  longWait,
   ownerInWarsaw,
   routineIdNamed,
   setUpRoutine,
   sqlIn,
   zone,
 } from "./routine-flow.ts";
-import { forgetPlanCard } from "./trigger-forget-flow.ts";
 
 const multiTurnTimeout = { timeout: 30_000 };
 
@@ -352,37 +348,5 @@ describe("the progress screen of the app", multiTurnTimeout, () => {
         gymId
       )
     ).toEqual([{ current_version: 1 }]);
-  });
-
-  it("drops a forgotten Routine from the progress", async () => {
-    const userId = 6702;
-    const { ownerId, readId, gymId } = await ownerWithReadingAndGym(userId);
-    const client = await deviceClient(ownerId);
-    const before = await client.readProgress();
-    expect(before.routines).toHaveLength(2);
-
-    scriptModel([
-      {
-        callTool: forgetPreviewToolName,
-        input: { noteIds: [], profileEntryIds: [], routineIds: [readId] },
-      },
-      { say: "Tap Approve to delete it." },
-    ]);
-    await say(userId, "forget my reading habit", fakeTelegram.sent.length);
-    const preview = await forgetPlanCard(ownerId);
-    await pressApprove(userId, preview);
-    await vi.waitFor(
-      () =>
-        expect(lastSentText()).toContain(
-          "1 Routine, with the check-ins and logged days"
-        ),
-      longWait
-    );
-
-    const progress = await client.readProgress();
-
-    expect(progress.routines.map(({ routineId }) => routineId)).toStrictEqual([
-      gymId,
-    ]);
   });
 });

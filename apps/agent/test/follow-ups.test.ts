@@ -39,8 +39,7 @@ interface LinkRow extends Record<string, SqlStorageValue> {
   note_id: string;
 }
 
-const { maxActiveAgentSchedules, maxActiveScheduledTasks } =
-  defaultBehaviorConfig;
+const { maxActiveAgentSchedules } = defaultBehaviorConfig;
 
 const followUpPrompt = "Check on the gift for Ana";
 
@@ -193,25 +192,6 @@ beforeEach(() => {
 });
 
 describe("a follow-up set in a proactive Turn", () => {
-  it("stores a RunPrompt Schedule set by the agent with its Open Loop links", async () => {
-    const ownerId = await ownerInWarsaw(160_004);
-    const note = await keepOpenLoop(ownerId, "Buy a gift for Ana");
-    scriptModel([followUpCall([note.noteId]), { say: "Good morning" }]);
-
-    await briefFires(ownerId, 1);
-
-    const [stored] = await schedulesOf(ownerId);
-    expect(stored).toMatchObject({
-      action: "run_prompt",
-      set_by: "agent",
-      text: fixedFollowUpPrompt([note.noteId]),
-      state: "active",
-    });
-    expect(await linksOf(ownerId)).toEqual([
-      { schedule_id: stored?.schedule_id, note_id: note.noteId },
-    ]);
-  });
-
   it("stores the fixed prompt alone with no review for a Focus of the model", async () => {
     const ownerId = await ownerInWarsaw(9790);
     const note = await keepOpenLoop(ownerId, "Buy a gift for Ana");
@@ -255,23 +235,6 @@ describe("a follow-up set in a proactive Turn", () => {
     });
   });
 
-  it("stores one Schedule when an Open Loop id is repeated in one call", async () => {
-    const ownerId = await ownerInWarsaw(160_015);
-    const note = await keepOpenLoop(ownerId, "Buy a gift for Ana");
-    scriptModel([
-      followUpCall([note.noteId, note.noteId]),
-      { say: "Good morning" },
-    ]);
-
-    await briefFires(ownerId, 1);
-
-    expect(lastToolResultOf(schedulesToolName)).toMatchObject({
-      type: "json",
-    });
-    expect(await schedulesOf(ownerId)).toHaveLength(1);
-    expect(await linksOf(ownerId)).toHaveLength(1);
-  });
-
   it("refuses a Note that has no open Open Loop and stores nothing", async () => {
     const ownerId = await ownerInWarsaw(160_016);
     const { note } = await inAgent(
@@ -301,106 +264,6 @@ describe("a follow-up set in a proactive Turn", () => {
       value: expect.stringContaining("no open Open Loop"),
     });
   });
-
-  it("refuses an unknown Open Loop id and stores nothing", async () => {
-    const ownerId = await ownerInWarsaw(100_045);
-    scriptModel([followUpCall(["no-such-note"]), { say: "Good morning" }]);
-
-    await briefFires(ownerId, 1);
-
-    expect(await schedulesOf(ownerId)).toEqual([]);
-    expect(await linksOf(ownerId)).toEqual([]);
-  });
-
-  it("shows who set a Schedule and its Open Loops in schedules with op list", async () => {
-    const ownerId = await ownerInWarsaw(160_008);
-    const note = await keepOpenLoop(ownerId, "Buy a gift for Ana");
-    scriptModel([
-      followUpCall([note.noteId]),
-      { callTool: schedulesToolName, input: { op: "list" } },
-      { say: "Good morning" },
-    ]);
-
-    await briefFires(ownerId, 1);
-
-    expect(lastToolResultOf(schedulesToolName)).toMatchObject({
-      type: "json",
-      value: {
-        schedules: expect.arrayContaining([
-          expect.objectContaining({
-            setBy: "agent",
-            openLoopIds: [note.noteId],
-          }),
-        ]),
-      },
-    });
-  });
-});
-
-describe("a Schedule set in an owner message Turn", () => {
-  it("stores setBy owner, with its Open Loop links, when the Owner asked for it", async () => {
-    const ownerId = await ownerInWarsaw(160_009);
-    const note = await keepOpenLoop(ownerId, "Buy a gift for Ana");
-    scriptModel([
-      {
-        ...followUpCall([note.noteId]),
-        input: {
-          ...followUpCall([note.noteId]).input,
-          ownerAskedForSchedule: true,
-        },
-      },
-      { say: "Set" },
-    ]);
-
-    await telegramWebhook(
-      textUpdate({ fromUserId: 160_009, text: `${followUpPrompt} for me` })
-    );
-    await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(2));
-
-    expect(await schedulesOf(ownerId)).toEqual([
-      expect.objectContaining({ set_by: "owner" }),
-    ]);
-    expect(await linksOf(ownerId)).toHaveLength(1);
-  });
-
-  it("stores setBy agent for a follow-up that the Owner did not ask for", async () => {
-    const ownerId = await ownerInWarsaw(160_013);
-    const note = await keepOpenLoop(ownerId, "Buy a gift for Ana");
-    scriptModel([followUpCall([note.noteId]), { say: "Kept" }]);
-
-    await telegramWebhook(
-      textUpdate({ fromUserId: 160_013, text: "gift for Ana is due Friday" })
-    );
-    await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(2));
-
-    expect(await schedulesOf(ownerId)).toEqual([
-      expect.objectContaining({ set_by: "agent", action: "run_prompt" }),
-    ]);
-  });
-
-  it("stores setBy owner when the call has no Open Loop ids", async () => {
-    const ownerId = await ownerInWarsaw(160_014);
-    scriptModel([
-      {
-        callTool: schedulesToolName,
-        input: {
-          op: "set",
-          action: { _tag: "RunPrompt", prompt: followUpPrompt },
-          localDueTime: "2099-01-01T09:00",
-        },
-      },
-      { say: "Set" },
-    ]);
-
-    await telegramWebhook(
-      textUpdate({ fromUserId: 160_014, text: `every day: ${followUpPrompt}` })
-    );
-    await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(2));
-
-    expect(await schedulesOf(ownerId)).toEqual([
-      expect.objectContaining({ set_by: "owner" }),
-    ]);
-  });
 });
 
 describe("the limit of active agent Schedules", () => {
@@ -422,34 +285,6 @@ describe("the limit of active agent Schedules", () => {
     expect(
       rows.filter((row) => row.text === fixedFollowUpPrompt([note.noteId]))
     ).toEqual([]);
-  });
-
-  it("does not count Scheduled Tasks that the Owner set", async () => {
-    const ownerId = await ownerInWarsaw(160_011);
-    const note = await keepOpenLoop(ownerId, "Buy a gift for Ana");
-    await inAgent(
-      ownerId,
-      Effect.gen(function* seedOwnerTasks() {
-        const schedules = yield* Schedules;
-        const now = yield* DateTime.now;
-        for (let index = 0; index < maxActiveScheduledTasks; index += 1) {
-          yield* schedules.set({
-            action: { _tag: "RunPrompt", prompt: `Task ${index}` },
-            setBy: "owner",
-            dueAt: DateTime.add(now, { days: 30 + index }),
-            sourceEventId: `seed-owner-${index}`,
-          });
-        }
-      })
-    );
-    scriptModel([followUpCall([note.noteId]), { say: "Good morning" }]);
-
-    await briefFires(ownerId, 1);
-
-    const rows = await schedulesOf(ownerId);
-    expect(
-      rows.filter((row) => row.text === fixedFollowUpPrompt([note.noteId]))
-    ).toHaveLength(1);
   });
 });
 

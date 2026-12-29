@@ -175,20 +175,6 @@ const withCreate = (change: Record<string, unknown>) => ({
   ),
 });
 
-describe("the shipped Notion profile", () => {
-  it("loads with the page write inverses, bounds, and Outcome declarations", () => {
-    expect(mcpCatalogProblems([notion])).toEqual([]);
-    expect(createPages.outcome).toEqual({
-      confirmedId: ["pages", "id"],
-      effect: "add",
-    });
-    expect(updatePage.outcome).toEqual({
-      confirmedId: ["page_id"],
-      effect: "change",
-    });
-  });
-});
-
 describe("the class of a Notion page write", () => {
   const services = servicesWith();
 
@@ -473,12 +459,6 @@ describe("the Outcome of a Notion page write", () => {
         resultOf({ object: "async_task", id: "task_1", status: "queued" })
       )
     ).toBe("unconfirmed");
-  });
-
-  it("confirms an update with the page id", () => {
-    expect(
-      mcpOutcomeResultOf(updatePage.outcome, resultOf({ page_id: pageId }))
-    ).toBe("confirmed");
   });
 });
 

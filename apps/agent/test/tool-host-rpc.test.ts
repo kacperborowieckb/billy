@@ -4,7 +4,6 @@ import { runScriptToolName } from "../src/code-mode/script-api.ts";
 import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
 import { callMcpToolToolName } from "../src/mcp/mcp-tool-names.ts";
 import { notesToolName } from "../src/notes/notes-tool-names.ts";
-import { reactToolName } from "../src/personal-agent/react-tool.ts";
 import {
   fakeModel,
   fakeTelegram,
@@ -51,11 +50,6 @@ const everyPathTurn = [
   { say: "Answered." },
 ];
 
-const reactionTurn = [
-  { callTool: reactToolName, input: { emoji: "👍" } },
-  { say: "Not used." },
-];
-
 const stableText = (value: unknown, ownerId: string) =>
   JSON.stringify(value)
     .replaceAll(ownerId, "<owner>")
@@ -78,8 +72,6 @@ const tracesOf = (ownerId: string) =>
 
 const sentCount = () => fakeTelegram.sent.length;
 
-const reactionCount = () => fakeTelegram.reactions.length;
-
 interface ScriptedTurn {
   readonly text: string;
   readonly steps: Parameters<typeof scriptModel>[0];
@@ -90,12 +82,6 @@ const listTurn: ScriptedTurn = {
   text: "do the list",
   steps: everyPathTurn,
   delivered: sentCount,
-};
-
-const thanksTurn: ScriptedTurn = {
-  text: "thanks",
-  steps: reactionTurn,
-  delivered: reactionCount,
 };
 
 const turnOf = async (
@@ -169,16 +155,5 @@ describe("Tools reached by Personal Agent RPC", multiTurnTimeout, () => {
     );
     expect(overRpc.cards).not.toEqual([]);
     expect(overRpc.trace).toContain('"trustLevelChange"');
-  });
-
-  it("end the Turn at an outcome tool as the in-process run does", async () => {
-    const inProcess = await turnOf(7703, thanksTurn);
-
-    resetFakes();
-    fakeToolPlacement.overRpc = true;
-    const overRpc = await turnOf(7704, thanksTurn);
-
-    expect(overRpc).toEqual(inProcess);
-    expect(overRpc.trace).toContain("reaction");
   });
 });

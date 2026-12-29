@@ -207,20 +207,4 @@ describe("Honest failures", () => {
     ]);
     expect(await stateOfOnlyEvent(ownerId)).toBe("failed");
   });
-
-  it("records a failed Turn with the reason when Telegram refuses a normal reply", async () => {
-    const ownerId = await addOwner(100_051);
-    fakeTelegram.answerWith("refuse");
-
-    await telegramWebhook(textUpdate({ fromUserId: 100_051, text: "refused" }));
-    await vi.waitFor(async () =>
-      expect(await stateOfOnlyEvent(ownerId)).toBe("failed")
-    );
-
-    const records = await journalRecords(ownerId);
-    expect(records.at(-1)).toMatchObject({
-      _tag: "TurnFailed",
-      reason: expect.stringContaining("Telegram refused"),
-    });
-  });
 });

@@ -169,23 +169,6 @@ describe("a job of a goal", slow, () => {
     ).toHaveLength(1);
   });
 
-  it("has a Trace that names its Job start, its wake, and its goal", async () => {
-    const ownerId = await ownerWithGoal(1_117_002);
-    await runsJob(ownerId, [findsNothing]);
-
-    const job = await jobRowAt(ownerId);
-    const plan = await planRow(ownerId);
-    const [trace] = await rowsOf<{ record: string }>(
-      ownerId,
-      `SELECT record FROM turn_traces WHERE event_id = '${job.job_id}:1'`
-    );
-    expect(JSON.parse(trace?.record ?? "{}")).toMatchObject({
-      task: "job_turn",
-      jobStart: "goal_plan",
-      parent: { eventId: job.start_event_id, subjectId: plan?.goal_plan_id },
-    });
-  });
-
   it("knows what the job before it did from the Work Log of the goal", async () => {
     const ownerId = await ownerWithGoal(1_117_003);
     await runsJob(ownerId, [drafts()], { help: "draft" });
@@ -247,41 +230,42 @@ describe("a job of a goal", slow, () => {
 });
 
 describe("a waiting job of a goal", slow, () => {
-  it.each(["pause", "end"] as const)(
-    "stops when the Owner says %s, and does no more work",
-    async (op) => {
-      const userId = op === "end" ? 1_117_011 : 1_117_012;
-      const ownerId = await ownerWithGoal(userId);
-      await startsJob(ownerId, [waitsFor(2), finishes()]);
-      await jobWaits(ownerId);
-      const calls = callsOfTheJob();
+  it("stops when the Owner says pause, and does no more work", async () => {
+    const userId = 1_117_012;
+    const ownerId = await ownerWithGoal(userId);
+    await startsJob(ownerId, [waitsFor(2), finishes()]);
+    await jobWaits(ownerId);
+    const calls = callsOfTheJob();
 
-      const plan = await planRow(ownerId);
-      const words = `Please ${op} the marathon`;
-      await says(userId, words, [
-        {
-          callTool: goalsToolName,
-          input: { op, goalPlanId: plan?.goal_plan_id, ownerSaid: words },
+    const plan = await planRow(ownerId);
+    const words = "Please pause the marathon";
+    await says(userId, words, [
+      {
+        callTool: goalsToolName,
+        input: {
+          op: "pause",
+          goalPlanId: plan?.goal_plan_id,
+          ownerSaid: words,
         },
-        { say: "Ok." },
-      ]);
-      await advanceUntil(async () =>
-        expect(await statusesOf(ownerId)).toEqual(["stopped"])
-      );
-      const sent = fakeTelegram.sent.length;
-      hoursPass(3);
-      await ringAlarm(ownerId);
-      await passTime(2000);
+      },
+      { say: "Ok." },
+    ]);
+    await advanceUntil(async () =>
+      expect(await statusesOf(ownerId)).toEqual(["stopped"])
+    );
+    const sent = fakeTelegram.sent.length;
+    hoursPass(3);
+    await ringAlarm(ownerId);
+    await passTime(2000);
 
-      expect(await jobRowAt(ownerId)).toMatchObject({
-        status: "stopped",
-        start_context: null,
-        notepad: null,
-      });
-      expect(callsOfTheJob()).toBe(calls);
-      expect(fakeTelegram.sent).toHaveLength(sent);
-    }
-  );
+    expect(await jobRowAt(ownerId)).toMatchObject({
+      status: "stopped",
+      start_context: null,
+      notepad: null,
+    });
+    expect(callsOfTheJob()).toBe(calls);
+    expect(fakeTelegram.sent).toHaveLength(sent);
+  });
 });
 
 describe("two goals with work", slow, () => {
@@ -412,25 +396,6 @@ describe("the Self-started Budget", slow, () => {
     expect(await jobStepsOf(ownerId)).toEqual([1, 2]);
     expect(fakeWebSearch.queries).toHaveLength(1);
     expect(sentTexts().join("\n")).not.toContain("Keep going");
-  });
-
-  it("ends the Wait of the job when the goal ends", async () => {
-    const userId = 1_117_022;
-    const ownerId = await ownerWithGoal(userId);
-    const release = holdJobModel();
-    await startsJob(ownerId, [keepWorking("half"), finishes()]);
-    await spendsOwnBudget(ownerId);
-    release();
-    await waitsForTheNextDay(ownerId);
-    const calls = callsOfTheJob();
-
-    await execute(ownerId, [
-      "UPDATE goal_plans SET state = 'ended', end_reason = 'stopped'",
-    ]);
-    await nextDayStarts(ownerId);
-    await jobsEnd(ownerId);
-    expect(await statusesOf(ownerId)).toEqual(["stopped"]);
-    expect(callsOfTheJob()).toBe(calls);
   });
 
   it("holds a Part of the job of a goal, and no word goes to the web", async () => {

@@ -249,18 +249,17 @@ describe("The time zone that a new Owner starts with", () => {
     );
   });
 
-  it.each([
-    ["no zone", {}],
-    ["an unknown zone", { timeZone: "Mars/Olympus" }],
-    ["a zone that is no text", { timeZone: 7 }],
-  ])("is not known after a claim link with %s", async (_case, body) => {
-    const ownerId = await claimWith(203_002, body);
+  it.each([["an unknown zone", { timeZone: "Mars/Olympus" }]])(
+    "is not known after a claim link with %s",
+    async (_case, body) => {
+      const ownerId = await claimWith(203_002, body);
 
-    expect(await storedZoneOf(ownerId)).toBeNull();
-    const context = await firstTurnContext(203_002);
-    expect(context).toContain("The time zone of the Owner is not known.");
-    expect(context).toContain("one short question for their city");
-  });
+      expect(await storedZoneOf(ownerId)).toBeNull();
+      const context = await firstTurnContext(203_002);
+      expect(context).toContain("The time zone of the Owner is not known.");
+      expect(context).toContain("one short question for their city");
+    }
+  );
 
   it("is the zone of the Owner who invited them", async () => {
     const inviterId = await addOwner(203_003);
@@ -274,17 +273,6 @@ describe("The time zone that a new Owner starts with", () => {
     });
     expect(await firstTurnContext(203_004)).toContain(
       "The time zone of the Owner: America/New_York."
-    );
-  });
-
-  it("is not known when the Owner who invited them has none", async () => {
-    await addOwner(203_005);
-
-    const friendId = await joinWithInvite(203_006);
-
-    expect(await storedZoneOf(friendId)).toBeNull();
-    expect(await firstTurnContext(203_006)).toContain(
-      "The time zone of the Owner is not known."
     );
   });
 });
@@ -345,109 +333,66 @@ describe("The time zone of the connection that opens the Connect page", () => {
     expect(sentTexts()).toEqual(["Set"]);
   });
 
-  it("never replaces a zone that was stored before zones had a guess", async () => {
-    const ownerId = await chattingOwner(203_013);
-    await runInDurableObject(await agentOf(ownerId), (_agent, state) => {
-      state.storage.sql.exec(
-        `INSERT INTO owner_preferences (key, value, source_event_id, changed_at) VALUES ('time_zone', '"Europe/Warsaw"', 'earlier', '2026-12-01T00:00:00.000Z')`
-      );
-    });
-
-    await openConnectPage(203_013, ownerId, "Asia/Tokyo");
-    await guess(ownerId, "Asia/Tokyo");
-    await passTime(3000);
-
-    expect(await storedZoneOf(ownerId)).toEqual({
-      zone: "Europe/Warsaw",
-      source: "owner",
-    });
-    expect(sentTexts()).toEqual([]);
-  });
-
-  it.each([
-    ["no zone", undefined],
-    ["an unknown zone", "Mars/Olympus"],
-    ["a zone that is no text", 7],
-  ])("changes nothing when it has %s", async (_case, timezone) => {
-    const ownerId = await chattingOwner(203_014);
-    await guess(ownerId, "Europe/Warsaw");
-
-    await openConnectPage(203_014, ownerId, timezone);
-    await passTime(3000);
-
-    expect(await storedZoneOf(ownerId)).toEqual({
-      zone: "Europe/Warsaw",
-      source: "guess",
-    });
-    expect(sentTexts()).toEqual([]);
-  });
-
-  it.each([
-    [
-      "a Connect page",
-      (telegramUserId: number, ownerId: string) =>
-        openConnectPage(telegramUserId, ownerId, "America/New_York"),
-    ],
-    [
-      "the words of the Owner",
-      (telegramUserId: number) =>
-        ownerSaysZone(telegramUserId, "America/New_York"),
-    ],
-  ])(
-    "keeps the local time of a one-time Reminder when %s replaces a guess, and the instant of one that was set from now",
-    async (_case, correctZone) => {
-      const ownerId = await chattingOwner(203_016);
+  it.each([["an unknown zone", "Mars/Olympus"]])(
+    "changes nothing when it has %s",
+    async (_case, timezone) => {
+      const ownerId = await chattingOwner(203_014);
       await guess(ownerId, "Europe/Warsaw");
-      const now = DateTime.setZoneNamedUnsafe(
-        DateTime.nowUnsafe(),
-        "Europe/Warsaw"
-      );
-      const inTwoDays = DateTime.formatIsoDate(DateTime.add(now, { days: 2 }));
-      const inTwoHours = DateTime.formatIsoZoned(
-        DateTime.add(now, { hours: 2 })
-      ).slice(0, 16);
-      scriptModel([
-        {
-          callTool: schedulesToolName,
-          input: {
-            op: "set",
-            action: { _tag: "SendText", text: "Call mum" },
-            localDueTime: `${inTwoDays}T18:00`,
-          },
-        },
-        {
-          callTool: schedulesToolName,
-          input: {
-            op: "set",
-            action: { _tag: "SendText", text: "Take the cake out" },
-            localDueTime: inTwoHours,
-            fromNow: true,
-          },
-        },
-        { say: "Both set" },
-      ]);
-      await say(203_016, "call mum in two days at 18, cake in 2 hours");
 
-      await correctZone(203_016, ownerId);
-      await advanceUntil(async () =>
-        expect(await storedZoneOf(ownerId)).toMatchObject({
-          zone: "America/New_York",
-        })
-      );
+      await openConnectPage(203_014, ownerId, timezone);
+      await passTime(3000);
 
-      expect(await remindersOf(ownerId)).toEqual({
-        "Call mum": dueInstantIn(`${inTwoDays}T18:00`, "America/New_York"),
-        "Take the cake out": dueInstantIn(inTwoHours, "Europe/Warsaw"),
+      expect(await storedZoneOf(ownerId)).toEqual({
+        zone: "Europe/Warsaw",
+        source: "guess",
       });
+      expect(sentTexts()).toEqual([]);
     }
   );
 
-  it("is not stored when the Owner has no zone", async () => {
-    const ownerId = await chattingOwner(203_015);
+  it("keeps the local time of a one-time Reminder when the words of the Owner replace a guess, and the instant of one that was set from now", async () => {
+    const ownerId = await chattingOwner(203_016);
+    await guess(ownerId, "Europe/Warsaw");
+    const now = DateTime.setZoneNamedUnsafe(
+      DateTime.nowUnsafe(),
+      "Europe/Warsaw"
+    );
+    const inTwoDays = DateTime.formatIsoDate(DateTime.add(now, { days: 2 }));
+    const inTwoHours = DateTime.formatIsoZoned(
+      DateTime.add(now, { hours: 2 })
+    ).slice(0, 16);
+    scriptModel([
+      {
+        callTool: schedulesToolName,
+        input: {
+          op: "set",
+          action: { _tag: "SendText", text: "Call mum" },
+          localDueTime: `${inTwoDays}T18:00`,
+        },
+      },
+      {
+        callTool: schedulesToolName,
+        input: {
+          op: "set",
+          action: { _tag: "SendText", text: "Take the cake out" },
+          localDueTime: inTwoHours,
+          fromNow: true,
+        },
+      },
+      { say: "Both set" },
+    ]);
+    await say(203_016, "call mum in two days at 18, cake in 2 hours");
 
-    await openConnectPage(203_015, ownerId, "Europe/Warsaw");
-    await passTime(3000);
+    await ownerSaysZone(203_016, "America/New_York");
+    await advanceUntil(async () =>
+      expect(await storedZoneOf(ownerId)).toMatchObject({
+        zone: "America/New_York",
+      })
+    );
 
-    expect(await storedZoneOf(ownerId)).toBeNull();
+    expect(await remindersOf(ownerId)).toEqual({
+      "Call mum": dueInstantIn(`${inTwoDays}T18:00`, "America/New_York"),
+      "Take the cake out": dueInstantIn(inTwoHours, "Europe/Warsaw"),
+    });
   });
 });

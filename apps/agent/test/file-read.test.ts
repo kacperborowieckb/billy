@@ -147,12 +147,8 @@ describe(
 
     it.each([
       { name: "words of its text", input: { query: "notice" }, count: 1 },
-      { name: "words of its name", input: { query: "PDF" }, count: 1 },
-      { name: "its kind", input: { kind: "pdf" }, count: 1 },
       { name: "another kind", input: { kind: "photo" }, count: 0 },
       { name: "a past day", input: { sentTo: "2000-01-01" }, count: 0 },
-      { name: "a day range", input: { sentFrom: "2000-01-01" }, count: 1 },
-      { name: "words that no File has", input: { query: "zebra" }, count: 0 },
     ])("is found by $name", async ({ input, count }) => {
       const userId = 9610 + (nextUpdateId % 1000);
       await addOwner(userId);

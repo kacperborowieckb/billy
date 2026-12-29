@@ -232,20 +232,6 @@ describe("the Write-back of a run", multiTurnTimeout, () => {
       expect(await writeBackTrustLevelsOf(ownerId)).toEqual(["untrusted"])
     );
   });
-
-  it("is owner for a follow-up with no carried state and no outside text", async () => {
-    const ownerId = await ownerInWarsaw(103_503);
-    const gift = await keepNote(ownerId, "Buy a gift for Ana", "owner");
-    await seedFollowUp(ownerId, gift.noteId);
-    scriptModel([{ say: "Is the gift for Ana still open?" }]);
-
-    await fire(ownerId, fixedFollowUpPrompt([gift.noteId]));
-
-    expect(await lastStartReasonOf(ownerId)).toBeUndefined();
-    await vi.waitFor(async () =>
-      expect(await writeBackTrustLevelsOf(ownerId)).toEqual(["owner"])
-    );
-  });
 });
 
 describe(

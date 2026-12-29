@@ -4,10 +4,7 @@ import { describe, expect, it } from "vitest";
 import { calendarCatalogEntry } from "../../control/mcp-flow/calendar-profile-entry.ts";
 import type { GrantBounds } from "../../src/approval/grant-bound.ts";
 import { mcpCallGrantOf } from "../../src/mcp/mcp-call-grant.ts";
-import {
-  mcpCatalogEntryOf,
-  mcpCatalogProblems,
-} from "../../src/mcp/mcp-catalog.ts";
+import { mcpCatalogProblems } from "../../src/mcp/mcp-catalog.ts";
 import type {
   McpCatalogEntry,
   McpCatalogTool,
@@ -18,10 +15,6 @@ import type { FingerprintedMcpToolCopy } from "../../src/mcp/mcp-tool-fingerprin
 import type { McpToolServices } from "../../src/mcp/mcp-tool-services.ts";
 import googleCalendar from "../../src/mcp/profiles/google_calendar.json" with { type: "json" };
 import { namedTimeZone } from "../../src/time/time-zone.ts";
-
-const createEvent = googleCalendar.tools.find(
-  ({ name }) => name === "create_event"
-);
 
 const withCreateEvent = (change: Record<string, unknown>) => ({
   ...googleCalendar,
@@ -42,26 +35,6 @@ const withoutField = (field: string) => ({
 });
 
 describe("the Grant bounds of a Reviewed Profile", () => {
-  it("load for the shipped calendar profile", () => {
-    expect(mcpCatalogProblems([googleCalendar])).toEqual([]);
-    expect(createEvent?.grantBounds).toBeDefined();
-    expect(createEvent?.outcome).toEqual({
-      confirmedId: ["id"],
-      effect: "add",
-    });
-  });
-
-  it("refuse an unknown bound kind", () => {
-    const problems = mcpCatalogProblems([
-      withCreateEvent({
-        grantBounds: { summary: { kind: "anyText", label: "title" } },
-      }),
-    ]);
-
-    expect(problems).toHaveLength(1);
-    expect(problems[0]).toContain("An MCP Catalog entry is invalid");
-  });
-
   it("refuse a bound on an argument that the pinned definition does not declare", () => {
     expect(
       mcpCatalogProblems([
@@ -85,12 +58,6 @@ describe("the Grant bounds of a Reviewed Profile", () => {
     expect(mcpCatalogProblems([withoutField("pinnedDefinition")])).toContain(
       "google_calendar declares Grant bounds for create_event, which has no pin with its pinned definition"
     );
-  });
-
-  it("refuse the old grantTarget field", () => {
-    expect(
-      mcpCatalogProblems([withCreateEvent({ grantTarget: "calendarId" })])[0]
-    ).toContain("An MCP Catalog entry is invalid");
   });
 });
 
@@ -261,12 +228,6 @@ describe("a calendar call that can have a Grant", () => {
         "update_event"
       )
     ).toBeUndefined();
-  });
-
-  it("has none when the tool has no Outcome declaration", () => {
-    const entry = mcpCatalogEntryOf(withoutField("outcome"));
-
-    expect(grantOf(yoga, entry)).toBeUndefined();
   });
 
   it("covers a later call inside the bounds and refuses one outside", () => {

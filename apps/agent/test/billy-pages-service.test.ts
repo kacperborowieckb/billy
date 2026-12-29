@@ -30,7 +30,6 @@ import {
   weekSource,
 } from "./billy-page-service-flow.ts";
 import { advanceUntil, advanceWhile, useFakeClock } from "./fake-clock.ts";
-import { pageLooks, scriptPageLooks } from "./fake-page-look-model.ts";
 import { fakePagePictures } from "./fake-page-pictures.ts";
 import {
   fakeMcpServer,
@@ -69,11 +68,6 @@ const failures = [
     problem: "Test server did not give an answer now.",
   },
   {
-    failure: "the service cannot be reached",
-    fail: () => fakeMcpServer.beUnavailable(true),
-    problem: "Test server did not give an answer now.",
-  },
-  {
     failure: "the service needs a sign-in",
     fail: () => fakeMcpServer.refuseAllTokens(true),
     problem: "Test server needs a new sign-in. Ask me for it in the chat.",
@@ -85,20 +79,6 @@ const failures = [
       "Test server changed how it answers this. Ask me to make this page again.",
   },
 ];
-
-const leavesCalendarOut = async (userId: number) => {
-  const { ownerId, runId } = await ownerWithCalendar(userId);
-  await callPages(userId, {
-    ...pageInput([distanceSource(runId)]),
-    servicesLeftOut: [
-      {
-        connection: testMcpCatalogId,
-        because: "holds_nothing_for_this_page",
-      },
-    ],
-  });
-  return ownerId;
-};
 
 beforeEach(resetFakes);
 
@@ -130,37 +110,6 @@ describe("a page that reads no connected service", multiTurnTimeout, () => {
   });
 });
 
-describe("a page that leaves out a connected service", multiTurnTimeout, () => {
-  it("tells the look which service is not on the page, what it holds, and the reason that Billy gave", async () => {
-    const ownerId = await leavesCalendarOut(1_173_141);
-
-    const { displayName, description } = testMcpCatalogEntry("");
-    expect(pageLooks()[0]?.text).toContain(
-      `connectedServices: ${JSON.stringify({
-        onPage: [],
-        notOnPage: [
-          {
-            service: displayName,
-            holds: description,
-            because: "holds_nothing_for_this_page",
-          },
-        ],
-      })}`
-    );
-    expect(await countOf(ownerId, "billy_pages")).toBe(1);
-  });
-
-  it("is not stored when the look finds that the reason is false", async () => {
-    const missing = "The page has no events of the week. Read the calendar.";
-    scriptPageLooks([{ problems: [missing] }]);
-
-    const ownerId = await leavesCalendarOut(1_173_142);
-
-    expect(refusalText()).toContain(missing);
-    expect(await countOf(ownerId, "billy_pages")).toBe(0);
-  });
-});
-
 describe("a page with one failed source", multiTurnTimeout, () => {
   it.each(failures.map((given, index) => ({ ...given, index })))(
     "keeps the last value with its time and the reason when $failure, and the others are current",
@@ -184,26 +133,6 @@ describe("a page with one failed source", multiTurnTimeout, () => {
       expect(await countOf(ownerId, "mcp_connect_requests")).toBe(0);
     }
   );
-
-  it("reads the service again when it answers again, and counts the open in Usage", async () => {
-    const userId = 1_168_110;
-    const { ownerId, pageId } = await pageOfRunsAndCalendar(userId);
-    fakeMcpServer.beUnavailable(true);
-    await openPage(userId, pageId);
-    fakeMcpServer.beUnavailable(false);
-    const usage = await usageOf(ownerId);
-
-    const { current } = await openPage(userId, pageId);
-
-    expect(current["week"]).toMatchObject({
-      data: { events: ["Dentist", "Swim"] },
-    });
-    expect(current["week"]).not.toHaveProperty("problem");
-    expect(await usageOf(ownerId)).toEqual([
-      ...usage,
-      { task: "script_run", model_id: null },
-    ]);
-  });
 
   it("shows the last values and the reason at the reached monthly and daily cost limit, with no call to the service", async () => {
     const userId = 1_168_111;

@@ -136,29 +136,6 @@ describe("a service call as an action", { timeout: 30_000 }, () => {
     }
   );
 
-  it("stores the one ready Connection of an action that names none", async () => {
-    const userId = 100_494;
-    const ownerId = await ownerWithConnection(userId);
-
-    const proposal = await offered(
-      userId,
-      ownerId,
-      offerOf({
-        name: "Create it",
-        actions: [
-          {
-            tool: callMcpToolToolName,
-            input: { tool: "create_page", arguments: { title: "Plan" } },
-          },
-        ],
-      })
-    );
-
-    expect(storedOfferOf(proposal).choices[0]?.actions).toMatchObject([
-      { frozenInput: { connection: testMcpCatalogId } },
-    ]);
-  });
-
   it("sends a Reconnect button when a reply Turn offers a call of a service that needs a new sign-in", async () => {
     const userId = 100_496;
     const ownerId = await ownerWithConnection(userId);

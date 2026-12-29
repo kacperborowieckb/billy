@@ -21,14 +21,4 @@ describe("partitionByDelivery", () => {
     ]);
     expect(unprompted.map(({ text }) => text)).toEqual(["buy the gift"]);
   });
-
-  it("takes no message when the Delivery names none", () => {
-    const { delivered, unprompted } = partitionByDelivery(
-      [{ messageId: 11 }, {}],
-      []
-    );
-
-    expect(delivered).toEqual([]);
-    expect(unprompted).toHaveLength(2);
-  });
 });

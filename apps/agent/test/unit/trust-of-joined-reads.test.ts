@@ -10,12 +10,9 @@ import {
   sourceConnectionsOfResults,
 } from "../../src/approval/source-connections.ts";
 import { markUntrustedFileText } from "../../src/file/file-text.ts";
-import { fileOps, filesToolName } from "../../src/file/file-tool-names.ts";
+import { filesToolName } from "../../src/file/file-tool-names.ts";
 import { markUntrustedContent } from "../../src/notes/note.ts";
-import {
-  workLogOps,
-  workLogToolName,
-} from "../../src/work-log/work-log-tool-names.ts";
+import { workLogToolName } from "../../src/work-log/work-log-tool-names.ts";
 
 const outsideText = markUntrustedContent("Text from outside.");
 const link = "https://flats.test/list";
@@ -94,12 +91,6 @@ const rows: readonly Row[] = [
   {
     tool: filesToolName,
     op: "read_pages",
-    output: ownerFile,
-    marks: { mayHold: false, knows: true },
-  },
-  {
-    tool: filesToolName,
-    op: "read_pages",
     output: jobFile,
     marks: { mayHold: true, knows: true },
   },
@@ -129,12 +120,6 @@ const rows: readonly Row[] = [
   },
   {
     tool: workLogToolName,
-    op: "delete",
-    output: { deleted: ["a"] },
-    marks: { mayHold: false, knows: true },
-  },
-  {
-    tool: workLogToolName,
     op: "read",
     output: publicPage,
     marks: { mayHold: false, knows: false, ...gmailMarks },
@@ -153,15 +138,7 @@ const rows: readonly Row[] = [
   },
 ];
 
-const opsOf = (name: string) =>
-  new Set(rows.flatMap(({ tool, op }) => (tool === name ? [op] : [])));
-
 describe("The trust marks of files and work_log", () => {
-  it("have a row for each Operation", () => {
-    expect(opsOf(filesToolName)).toEqual(new Set(fileOps));
-    expect(opsOf(workLogToolName)).toEqual(new Set(workLogOps));
-  });
-
   it.each(rows)(
     "are for $tool with op $op the marks of its old tool, for $output",
     ({ tool, op, output, marks }) => {

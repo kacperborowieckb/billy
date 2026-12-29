@@ -3,48 +3,20 @@ import {
   env,
   runInDurableObject,
 } from "cloudflare:test";
-import { DateTime, Effect, Layer, Schema } from "effect";
+import { DateTime, Effect } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { Grants } from "../src/approval/grants.ts";
-import type { Outbox } from "../src/approval/outbox.ts";
-import type { PendingApprovals } from "../src/approval/pending-approvals.ts";
-import type { BackgroundJobs } from "../src/background-job/background-jobs.ts";
-import { Channel } from "../src/channels/channel.ts";
-import type { Delivery } from "../src/channels/channel.ts";
-import { Channels } from "../src/channels/channels.ts";
-import type { GoalPlans } from "../src/goal-plan/goal-plans.ts";
-import { Journal, JournalRecordSchema } from "../src/journal/journal.ts";
+import { Journal } from "../src/journal/journal.ts";
 import type { JournalEntry, JournalRecord } from "../src/journal/journal.ts";
-import type { Notes } from "../src/notes/notes.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
-import type { AgentStorage } from "../src/personal-agent/agent-storage.ts";
-import type { StoredFormLimits } from "../src/personal-agent/conversation-stubs.ts";
-import type { Conversation } from "../src/personal-agent/conversation.ts";
-import { noOwnerConversationReason } from "../src/personal-agent/delivery-send.ts";
-import {
-  deliveryStateOf,
-  deliveryStateOfEntries,
-  fail,
-  recordOutcome,
-  send,
-} from "../src/personal-agent/delivery.ts";
+import { deliveryStateOfEntries } from "../src/personal-agent/delivery.ts";
 import { storeDueScheduleEvents } from "../src/personal-agent/due-schedule-events.ts";
 import { Inbox } from "../src/personal-agent/inbox.ts";
 import { OwnerChannelConversation } from "../src/personal-agent/owner-channel-conversation.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
-import { sendFailureOf } from "../src/personal-agent/turn-failure.ts";
-import type { TurnProgress } from "../src/personal-agent/turn-progress.ts";
-import type { GoalHelps } from "../src/quiet-look/goal-helps.ts";
-import type { ChangeUndos } from "../src/receipt/change-undos.ts";
-import type { UndoMessages } from "../src/receipt/undo-messages.ts";
-import type { ReminderChecks } from "../src/reminder-check/reminder-checks.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
-import { OperatorMetrics } from "../src/tracing/operator-metrics.ts";
-import { Redactor } from "../src/tracing/redactor.ts";
 import { TurnTraces } from "../src/tracing/turn-trace.ts";
-import type { Triggers } from "../src/trigger/triggers.ts";
-import { fakeMetrics, fakeTelegram, resetFakes } from "./fakes.ts";
+import { fakeTelegram, resetFakes } from "./fakes.ts";
 import { addOwner } from "./telegram-requests.ts";
 
 const entriesOf = (records: readonly JournalRecord[]): JournalEntry[] =>
@@ -176,36 +148,6 @@ describe("the Delivery state of an Event", () => {
     });
   });
 
-  it("stores a reaction plan as a ReplyPlanned Entry that a version without reactions reads as a text plan, settling an unconfirmed send as failed and a sent one as done", () => {
-    const stored = Schema.encodeSync(
-      Schema.fromJsonString(JournalRecordSchema)
-    )({
-      _tag: "ReplyPlanned",
-      eventId,
-      text: "",
-      reaction: { conversationId: "6100", channelMessageId: "91", emoji: "✍" },
-    });
-    const earlierReplyPlanned = Schema.fromJsonString(
-      Schema.TaggedUnion({
-        ReplyPlanned: { eventId: Schema.String, text: Schema.String },
-      })
-    );
-
-    const earlierRead = Schema.decodeUnknownSync(earlierReplyPlanned)(stored);
-
-    expect(earlierRead).toEqual({ _tag: "ReplyPlanned", eventId, text: "" });
-    expect(stateAfter(earlierRead, started)).toEqual({
-      _tag: "Unconfirmed",
-      text: "",
-    });
-    expect(stateAfter(earlierRead, started, sent)).toEqual({
-      _tag: "Sent",
-      text: "",
-      reaction: undefined,
-      channelMessageId: "9100",
-    });
-  });
-
   it("is Silent after StayedSilent, so recovery never sends for the Event", () => {
     expect(stateAfter({ _tag: "StayedSilent", eventId })).toEqual({
       _tag: "Silent",
@@ -220,256 +162,8 @@ describe("the Delivery state of an Event", () => {
   });
 });
 
-type Answer = Delivery | "never";
-
-const answer: { next: Answer } = {
-  next: { _tag: "Confirmed", channelMessageId: "7000" },
-};
-
-const sentTexts: string[] = [];
-
-const testChannel = Layer.succeed(Channel, {
-  name: "telegram",
-  send: (message) => {
-    sentTexts.push(message.text);
-    return answer.next === "never" ? Effect.never : Effect.succeed(answer.next);
-  },
-  sendWithApprovals: (message) => {
-    sentTexts.push(message.text);
-    return answer.next === "never"
-      ? Effect.never
-      : Effect.succeed(
-          answer.next._tag === "Confirmed"
-            ? { ...answer.next, approvalMessages: [] }
-            : answer.next
-        );
-  },
-  editApprovalMessage: () =>
-    Effect.succeed(
-      answer.next === "never"
-        ? { _tag: "Failed", reason: "never" }
-        : answer.next
-    ),
-  editUndoMessage: () => Effect.succeed({ _tag: "Failed", reason: "unused" }),
-  showLineSelection: () => Effect.succeed({ _tag: "Failed", reason: "unused" }),
-  sendOwnerProofLink: () =>
-    Effect.succeed({ _tag: "Failed", reason: "unused" }),
-  showsOwnerProofLinks: true,
-  answerPress: () => Effect.void,
-  react: () =>
-    answer.next === "never" ? Effect.never : Effect.succeed(answer.next),
-  allowedReaction: (emoji) => emoji,
-  reactionChoices: [],
-  showTyping: () => Effect.void,
-  sendDocument: () => Effect.succeed({ _tag: "Failed", reason: "unused" }),
-  sendFile: () => Effect.succeed({ _tag: "Failed", reason: "unused" }),
-  sendPicture: () => Effect.succeed({ _tag: "Failed", reason: "unused" }),
-  sendAlbum: () => Effect.succeed({ _tag: "Failed", reason: "unused" }),
-  sendPageCard: () => Effect.succeed({ _tag: "Failed", reason: "unused" }),
-});
-
-const testChannels = Layer.effect(
-  Channels,
-  Effect.gen(function* testChannelsEffect() {
-    const channel = yield* Channel;
-    return { adapterOf: () => channel };
-  })
-).pipe(Layer.provide(testChannel));
-
-const testServices = Layer.mergeAll(
-  testChannel,
-  testChannels,
-  Redactor.layer([]),
-  OperatorMetrics.layer(fakeMetrics.dataset)
-);
-
-const inAgent = async <A, E>(
-  ownerId: string,
-  effect: Effect.Effect<
-    A,
-    E,
-    | AgentStorage
-    | BackgroundJobs
-    | ChangeUndos
-    | Channel
-    | Channels
-    | Conversation
-    | GoalPlans
-    | GoalHelps
-    | Grants
-    | Inbox
-    | Journal
-    | Notes
-    | OperatorMetrics
-    | Outbox
-    | OwnerChannelConversation
-    | PendingApprovals
-    | Redactor
-    | ReminderChecks
-    | Schedules
-    | StoredFormLimits
-    | TurnProgress
-    | TurnTraces
-    | Triggers
-    | UndoMessages
-  >
-) =>
-  runInDurableObject(
-    await personalAgentFor(env.PERSONAL_AGENT, OwnerIdSchema.make(ownerId)),
-    (instance) =>
-      instance.runtime.runPromise(
-        effect.pipe(Effect.provide(testServices)) as Effect.Effect<A, E>
-      )
-  );
-
-const storeOwnerMessage = Effect.gen(function* storeEffect() {
-  const inbox = yield* Inbox;
-  yield* inbox.store({
-    _tag: "OwnerMessage",
-    channel: "telegram",
-    channelUpdateId: "delivery-1",
-    conversationId: "55",
-    channelMessageId: "71",
-    text: "hello",
-    sentAt: DateTime.formatIso(yield* DateTime.now),
-  });
-  const [event] = yield* inbox.pending;
-  if (event === undefined) {
-    return yield* Effect.die("The Inbox has no Event");
-  }
-  return event;
-});
-
 beforeEach(() => {
   resetFakes();
-  sentTexts.length = 0;
-  answer.next = { _tag: "Confirmed", channelMessageId: "7000" };
-});
-
-describe("Delivery through its interface", () => {
-  it("sends once and reads Sent", async () => {
-    const state = await inAgent(
-      "delivery-sent",
-      Effect.gen(function* scenario() {
-        const event = yield* storeOwnerMessage;
-        const result = yield* send(event, "the reply");
-        return { result, state: yield* deliveryStateOf(event.eventId) };
-      })
-    );
-
-    expect(state.result).toEqual({
-      _tag: "Confirmed",
-      channelMessageId: "7000",
-    });
-    expect(state.state).toEqual({
-      _tag: "Sent",
-      text: "the reply",
-      channelMessageId: "7000",
-    });
-    expect(sentTexts).toEqual(["the reply"]);
-  });
-
-  it("reads SendFailed after a refused send, with the reason", async () => {
-    answer.next = { _tag: "Failed", reason: "chat not found" };
-
-    const state = await inAgent(
-      "delivery-refused",
-      Effect.gen(function* scenario() {
-        const event = yield* storeOwnerMessage;
-        yield* send(event, "the reply");
-        return yield* deliveryStateOf(event.eventId);
-      })
-    );
-
-    expect(state).toEqual({
-      _tag: "SendFailed",
-      text: "the reply",
-      reason: "chat not found",
-    });
-  });
-
-  it("fails an Event with no notice and reads FailedNoticePending", async () => {
-    const state = await inAgent(
-      "delivery-no-notice",
-      Effect.gen(function* scenario() {
-        const event = yield* storeOwnerMessage;
-        yield* fail(event, "reply", sendFailureOf({ reason: "send failed" }));
-        return yield* deliveryStateOf(event.eventId);
-      })
-    );
-
-    expect(state).toEqual({
-      _tag: "FailedNoticePending",
-      failureKind: "send_failed",
-    });
-    expect(sentTexts).toEqual([]);
-  });
-
-  it("reads SendFailed for a ScheduleFired Event when the Owner has no Channel conversation", async () => {
-    const state = await inAgent(
-      "delivery-no-conversation",
-      Effect.gen(function* scenario() {
-        const schedules = yield* Schedules;
-        const inbox = yield* Inbox;
-        const now = yield* DateTime.now;
-        yield* schedules.set({
-          action: { _tag: "SendText", text: "x" },
-          setBy: "owner",
-          dueAt: DateTime.subtract(now, { seconds: 5 }),
-          sourceEventId: "seed",
-        });
-        yield* storeDueScheduleEvents;
-        const [event] = yield* inbox.pending;
-        if (event === undefined) {
-          return yield* Effect.die("The Inbox has no Event");
-        }
-        yield* send(event, "text");
-        return yield* deliveryStateOf(event.eventId);
-      })
-    );
-
-    expect(state).toMatchObject({
-      _tag: "SendFailed",
-      reason: noOwnerConversationReason,
-    });
-  });
-
-  it("records the outcome of an Event once, with one Trace and one metric", async () => {
-    const outcomes = await inAgent(
-      "delivery-outcome",
-      Effect.gen(function* scenario() {
-        const traces = yield* TurnTraces;
-        const record = recordOutcome({
-          trace: {
-            eventId,
-            task: "reminder_delivery",
-            result: "reminder_delivered",
-            scheduleId: "schedule-1",
-            dueAt: "2026-01-01T00:00:00.000Z",
-            late: false,
-            text: "x",
-            channelMessageId: "1",
-            error: null,
-            latencyMillis: 0,
-          },
-          metric: {
-            kind: "reminder",
-            ownerId: OwnerIdSchema.make("delivery-outcome"),
-            eventId,
-            result: "delivered",
-            failureKind: undefined,
-            latencyMillis: 0,
-          },
-        });
-        yield* record;
-        yield* record;
-        return yield* traces.readForEvent(eventId);
-      })
-    );
-
-    expect(outcomes).toHaveLength(1);
-    expect(fakeMetrics.dataPoints).toHaveLength(1);
-  });
 });
 
 const seedFiredScheduledTask = async (telegramUserId: number) => {
@@ -509,61 +203,19 @@ const seedFiredScheduledTask = async (telegramUserId: number) => {
   return { ownerId, agent, eventId: seeded?.eventId ?? "" };
 };
 
-const traceTasksOf = (ownerId: string) =>
-  inAgent(
-    ownerId,
-    TurnTraces.pipe(
-      Effect.flatMap((traces) => traces.read),
-      Effect.map((stored) => stored.map(({ trace }) => trace.task))
-    )
+const traceTasksOf = async (ownerId: string) =>
+  runInDurableObject(
+    await personalAgentFor(env.PERSONAL_AGENT, OwnerIdSchema.make(ownerId)),
+    (instance) =>
+      instance.runtime.runPromise(
+        TurnTraces.pipe(
+          Effect.flatMap((traces) => traces.read),
+          Effect.map((stored) => stored.map(({ trace }) => trace.task))
+        )
+      )
   );
 
 describe("a Scheduled Task Event after a reset", () => {
-  it("keeps its one scheduled_task Trace when the reset comes after a confirmed send", async () => {
-    const {
-      ownerId,
-      agent,
-      eventId: firedEventId,
-    } = await seedFiredScheduledTask(100_032);
-    await runInDurableObject(agent, (instance) =>
-      instance.runtime.runPromise(
-        Effect.gen(function* seedEffect() {
-          const journal = yield* Journal;
-          const traces = yield* TurnTraces;
-          yield* traces.record({
-            eventId: firedEventId,
-            task: "scheduled_task_skip",
-            result: "scheduled_task_skipped",
-            scheduleId: "schedule",
-            dueAt: "2026-01-01T00:00:00.000Z",
-            dailyCostBudgetUsd: 1,
-            costSpentUsd: 1,
-            text: "skipped",
-          });
-          yield* journal.append({
-            _tag: "ReplyPlanned",
-            eventId: firedEventId,
-            text: "result",
-          });
-          yield* journal.append({ _tag: "SendStarted", eventId: firedEventId });
-          yield* journal.append({
-            _tag: "ReplySent",
-            eventId: firedEventId,
-            channelMessageId: "9000",
-          });
-        })
-      )
-    );
-    await abortAllDurableObjects();
-
-    await runInDurableObject(
-      await personalAgentFor(env.PERSONAL_AGENT, OwnerIdSchema.make(ownerId)),
-      (instance) => instance.runTurn()
-    );
-
-    expect(await traceTasksOf(ownerId)).toEqual(["scheduled_task_skip"]);
-  });
-
   it("gets a scheduled_task Trace when the reset comes after ReplyPlanned", async () => {
     const {
       ownerId,

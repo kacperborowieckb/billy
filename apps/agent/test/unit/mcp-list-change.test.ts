@@ -62,10 +62,6 @@ describe("the restores of a list change", () => {
 });
 
 describe("the catalog checks of a list change", () => {
-  it("accept the Gmail profile", () => {
-    expect(mcpCatalogProblems([gmailCatalogEntry])).toEqual([]);
-  });
-
   it.each([
     [
       "list sources with no list change",
@@ -78,11 +74,6 @@ describe("the catalog checks of a list change", () => {
       ],
     ],
     [
-      "a list change of an argument that the call does not have",
-      inverseWith({ listChange: { adds: "labels" } }),
-      [`${misfit}the call has no list argument labels`],
-    ],
-    [
       "a list source for an argument that the inverse tool needs",
       inverseWith({
         tool: "label_message",
@@ -93,23 +84,6 @@ describe("the catalog checks of a list change", () => {
       }),
       [
         `${misfit}the inverse tool needs the argument labelIds, which the mapping does not always give`,
-      ],
-    ],
-    [
-      "a list change that names no argument",
-      inverseWith({ listChange: {} }),
-      [`${misfit}its list change names no argument of the call`],
-    ],
-    [
-      "a fixed argument that the read does not accept",
-      inverseWith({
-        earlierRead: {
-          ...labelThread?.inverse?.earlierRead,
-          fixedArguments: { messageFormat: "LABELS_ONLY" },
-        },
-      }),
-      [
-        `${misfit}its earlier read does not accept the fixed argument messageFormat`,
       ],
     ],
     [

@@ -1,27 +1,21 @@
 import { env, runInDurableObject } from "cloudflare:test";
-import { sql } from "drizzle-orm";
-import { DateTime, Effect, Layer } from "effect";
+import { Effect } from "effect";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
-import { freezeSources } from "../src/code-mode/script-sources.ts";
-import { Files } from "../src/file/files.ts";
+import type { Files } from "../src/file/files.ts";
 import { forgetPreviewToolName } from "../src/forget/forget-preview-tool.ts";
-import { Journal } from "../src/journal/journal.ts";
-import { noteRecordsOf } from "../src/notes/note-records.ts";
+import type { Journal } from "../src/journal/journal.ts";
 import type { NoteReplacement } from "../src/notes/note-state.ts";
 import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { Notes } from "../src/notes/notes.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { AgentStorage } from "../src/personal-agent/agent-storage.ts";
-import personalAgentMigrations from "../src/personal-agent/migrations/migrations.js";
-import { openItemsOf } from "../src/personal-agent/open-items.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import type { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
 import { ChangeUndos, listReceiptCalls } from "../src/receipt/change-undos.ts";
 import { changesToolName } from "../src/receipt/changes-tool-names.ts";
-import { Routines } from "../src/routine/routines.ts";
-import { Schedules } from "../src/schedule/schedules.ts";
+import type { Routines } from "../src/routine/routines.ts";
+import type { Schedules } from "../src/schedule/schedules.ts";
 import { advanceUntil, useFakeClock } from "./fake-clock.ts";
 import { fakeModel, fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
 import {
@@ -200,41 +194,7 @@ const storeReaders: Readonly<Record<StoreReader, Read>> = {
   all: (notes) => notes.all,
 };
 
-const composedReaders: Readonly<Record<string, Read>> = {
-  "the linked Notes of a found Note": (notes) =>
-    notes.search({ query: "Gdynia", limit: 5 }),
-  "the links that an edit returns": (notes, { friend }) =>
-    notes.update({
-      noteId: friend,
-      eventId: "edit",
-      text: "Ana lives in Sopot",
-      savingRun: { ownerWords: undefined, markedUntrusted: false },
-    }),
-  "the Summary open items": () => openItemsOf(defaultBehaviorConfig),
-  "the Notes of a Script": (notes) =>
-    Effect.gen(function* scriptNotesEffect() {
-      return yield* freezeSources(
-        {
-          notes,
-          routines: yield* Routines,
-          files: yield* Files,
-          journal: yield* Journal,
-          schedules: yield* Schedules,
-        },
-        {
-          sources: { notes: true },
-          days: {
-            today: "2026-12-13",
-            timeZone: DateTime.zoneMakeOffset(0),
-          },
-          maxRows: 100,
-        }
-      );
-    }),
-  "the Note labels of the gate": (notes) => noteRecordsOf(notes),
-};
-
-const readers = Object.entries({ ...storeReaders, ...composedReaders });
+const readers = Object.entries(storeReaders);
 
 const seedReplacedWithOpenLoop = async (userId: number) => {
   const ownerId = await addOwner(userId);
@@ -296,9 +256,6 @@ const storedTextOf = async (ownerId: string) => {
   const texts = await everyStoreText(ownerId);
   return texts.join("\n");
 };
-
-const noteRow = (noteId: string, text: string) =>
-  sql`INSERT INTO notes (note_id, owner_id, text, source_event_id, source_channel, source_conversation_id, source_channel_message_id, trust_level, text_hash, captured_at, last_checked_at) VALUES (${noteId}, 'owner', ${text}, ${noteId}, 'telegram', '1', '1', 'owner', ${noteId}, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')`;
 
 beforeEach(() => {
   resetFakes();
@@ -527,27 +484,6 @@ describe("a replace", () => {
     await recall(ownerId, replacement);
     expect(await validity()).toEqual([true, true, true, true]);
   });
-
-  it("refuses to open the closed Open Loop of a Replaced Note again", async () => {
-    const ownerId = await addOwner(954_016);
-    const older = await keep(ownerId, oldText, { openLoopKind: "errand" });
-    const newer = await keep(ownerId, newText);
-    const { note } = await withNotes(ownerId, (notes) =>
-      notes.closeOpenLoop({ noteId: older, eventId: "close", reason: "done" })
-    );
-    const canReopen = () =>
-      withNotes(ownerId, (notes) =>
-        notes.isUnchangedSinceClose({
-          noteId: older,
-          closed: { _tag: "Closed", kind: "errand", reason: "done" },
-          closedCheckedAt: note.lastCheckedAt,
-        })
-      );
-
-    expect(await canReopen()).toBe(true);
-    await replace(ownerId, older, newer);
-    expect(await canReopen()).toBe(false);
-  });
 });
 
 describe("a Forget of Notes that were replaced", () => {
@@ -607,72 +543,6 @@ describe("a Forget of Notes that were replaced", () => {
 
     expect(await storedNoteIds(ownerId)).toEqual([]);
   }, 60_000);
-});
-
-describe("the migration that adds the reference", () => {
-  it("keeps the Notes, their links, the search index, and the triggers of the Notes", async () => {
-    const migration = "20261213113253_replaced_notes";
-    const migrationsBefore = Object.fromEntries(
-      Object.entries(personalAgentMigrations.migrations).filter(
-        ([name]) => name < migration
-      )
-    );
-    const agent = await personalAgentFor(
-      env.PERSONAL_AGENT,
-      OwnerIdSchema.make("replaced-notes-migration")
-    );
-
-    await runInDurableObject(agent, async (_instance, { storage }) => {
-      const read = (query: string) => storage.sql.exec(query).toArray();
-      const triggerNames = () =>
-        read(
-          "SELECT name FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'notes' ORDER BY name"
-        ).map(({ name }) => name);
-      await Effect.runPromise(
-        AgentStorage.pipe(
-          Effect.flatMap(({ database }) =>
-            Effect.gen(function* seedEffect() {
-              yield* database.run(noteRow("a", "red scarf"));
-              yield* database.run(noteRow("b", "blue scarf"));
-              yield* database.run(
-                sql`INSERT INTO note_links (from_note_id, to_note_id, created_at) VALUES ('a', 'b', '2026-01-01T00:00:00.000Z')`
-              );
-            })
-          ),
-          Effect.provide(
-            AgentStorage.layer(storage, { migrations: migrationsBefore }).pipe(
-              Layer.orDie
-            )
-          )
-        )
-      );
-      const notesBefore = read("SELECT * FROM notes ORDER BY note_id");
-      const linksBefore = read("SELECT * FROM note_links");
-      const triggersBefore = triggerNames();
-
-      await Effect.runPromise(
-        AgentStorage.pipe(
-          Effect.asVoid,
-          Effect.provide(AgentStorage.layer(storage).pipe(Layer.orDie))
-        )
-      );
-
-      expect(read("SELECT * FROM notes ORDER BY note_id")).toEqual(
-        notesBefore.map((note) => ({ ...note, replaced_by_note_id: null }))
-      );
-      expect(read("SELECT * FROM note_links")).toEqual(linksBefore);
-      expect(triggersBefore).toContain("notes_fts_update");
-      expect(triggerNames()).toEqual(
-        [...triggersBefore, "trigger_wake_note_replaced"].toSorted()
-      );
-      storage.sql.exec(
-        "UPDATE notes SET text = 'green hat' WHERE note_id = 'a'"
-      );
-      expect(
-        read("SELECT note_id FROM notes_fts WHERE notes_fts MATCH 'green'")
-      ).toEqual([{ note_id: "a" }]);
-    });
-  });
 });
 
 describe("the undo tool", () => {

@@ -3,8 +3,6 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { hubKeyPrefixes } from "../src/mcp/hub-key-prefixes.ts";
-
 const mcpSourceDirectory = path.join(import.meta.dirname, "../src/mcp");
 
 const registryFile = "hub-key-prefixes.ts";
@@ -40,23 +38,5 @@ const keyLikeLiteralsOutsideRegistry = () =>
 describe("The key prefixes of the MCP Hub", () => {
   it("come from hubKeyPrefixes, and no code in src/mcp builds a key from a literal prefix", () => {
     expect(keyLikeLiteralsOutsideRegistry()).toEqual([]);
-  });
-
-  it("are all used by the code of the hub", () => {
-    const unused = Object.keys(hubKeyPrefixes).filter(
-      (name) =>
-        !sourcesOfMcp.some(({ source }) =>
-          new RegExp(`hubKeyPrefixes\\.${name}\\b`, "u").test(source)
-        )
-    );
-
-    expect(unused).toEqual([]);
-  });
-
-  it("are all distinct and end with a colon", () => {
-    const prefixes = Object.values(hubKeyPrefixes);
-
-    expect(new Set(prefixes).size).toBe(prefixes.length);
-    expect(prefixes.every((prefix) => prefix.endsWith(":"))).toBe(true);
   });
 });

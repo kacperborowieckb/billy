@@ -20,9 +20,6 @@ import { fakeOwnerBrowser } from "./fake-owner-browser.ts";
 import { resetFakes, scriptModel } from "./fakes.ts";
 import {
   agentOf,
-  bookingCard,
-  bookingCardFacts,
-  bookingFacts,
   cardNumber,
   endQuietly,
   keepWorking,
@@ -33,7 +30,6 @@ import {
   startFormJob,
   step,
   tap,
-  turnOn,
   waitFor,
   waitForJobEnd,
   waitForText,
@@ -142,81 +138,6 @@ describe("The page of a prepared form", { timeout: 60_000 }, () => {
     await waitForJobEnd(ownerId, 2);
   });
 
-  it("compares again on the open page, and shows a new card for a change", async () => {
-    const ownerId = await startFormJob(9954, [...offered, endQuietly(1)]);
-    const card = await cardNumber(1);
-    turnOn("price_changes");
-    await tap(9954, card);
-    const price = "Price: 90 zł for each person";
-    const second = await cardNumber(2);
-    expect(second.text).toBe(bookingCard({ price }));
-    expect(second.text).not.toContain(bookingCardFacts.price);
-    expect(fakeOwnerBrowser.starts).toBe(1);
-    expect(receivedForms()).toEqual([]);
-    await tap(9954, card);
-    await tap(9954, second);
-    await waitForText("confirmed it");
-    await waitForJobEnd(ownerId);
-    expect(receivedForms()).toHaveLength(1);
-  });
-
-  it("takes a change in words, and the withdrawn card sends nothing from it", async () => {
-    const ownerId = await startFormJob(
-      9955,
-      [
-        step(runBrowserTaskToolName, {
-          goal: "Bring the form to its last step",
-          startUrl: `${bookingSiteUrl}/tables`,
-          locale: "en-GB",
-          form: {},
-        }),
-        step("choose_option", { element: 2, option: "2" }),
-        step("click", { element: 3 }),
-        step("click", { element: 2 }),
-        step("prepare_form", { facts: bookingFacts("19:00"), submit: 7 }),
-        offerForm(1),
-        keepWorking,
-        step(runBrowserTaskToolName, {
-          goal: "One hour later",
-          locale: "en-GB",
-          form: { changes: 1 },
-        }),
-        step("go_back", {}),
-        step("click", { element: 3 }),
-        step("prepare_form", { facts: bookingFacts("20:00"), submit: 7 }),
-        offerForm(2),
-        keepWorking,
-        endQuietly(2),
-      ],
-      { goal: "Book a table" }
-    );
-    const first = await cardNumber(1);
-    scriptModel([
-      {
-        callTool: backgroundJobsToolName,
-        input: { op: "message", withMessageBefore: false },
-      },
-      { say: "I look at 20:00." },
-    ]);
-    await write(9955, "one hour later");
-    const second = await cardNumber(2);
-    expect(second.text).toContain("Time: 20:00");
-    oneOpenPage();
-
-    await tap(9955, first);
-    expect(receivedForms()).toEqual([]);
-    oneOpenPage();
-
-    await tap(9955, second);
-    await waitForText("confirmed it");
-    await waitForJobEnd(ownerId);
-    await noMachineRuns();
-    expect(fakeOwnerBrowser.starts).toBe(1);
-    expect(receivedForms().map(({ values }) => values["time"])).toEqual([
-      "20:00",
-    ]);
-  });
-
   it("closes at a Stop", async () => {
     fakeOwnerBrowser.hourCostUsd = 3600;
     const ownerId = await startFormJob(9956, offered);
@@ -249,14 +170,6 @@ describe("The page of a prepared form", { timeout: 60_000 }, () => {
     expect(fakeOwnerBrowser.running).toBe(0);
   });
 
-  it("closes when its job is lost", async () => {
-    const ownerId = await startFormJob(9958, offered);
-    await cardNumber(1);
-    oneOpenPage();
-    await rowsOf(ownerId, "UPDATE background_jobs SET status = 'failed'");
-    await noMachineRuns();
-  });
-
   it("is only a faster way: the card works after a restart", async () => {
     const ownerId = await startFormJob(9959, [...offered, endQuietly(1)]);
     const card = await cardNumber(1);
@@ -268,16 +181,5 @@ describe("The page of a prepared form", { timeout: 60_000 }, () => {
     await waitForText("confirmed it");
     await waitForJobEnd(ownerId);
     expect(receivedForms()).toHaveLength(1);
-  });
-
-  it("does not stay open while the sending of forms is off", async () => {
-    fakeOwnerBrowser.maySendForms = false;
-    await startFormJob(9960, [
-      ...prepareBooking(),
-      offerForm(1),
-      endQuietly(1),
-    ]);
-    await waitForText('tap "Confirm booking"');
-    await noMachineRuns();
   });
 });

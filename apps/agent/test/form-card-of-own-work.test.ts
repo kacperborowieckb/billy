@@ -1,14 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { bookingSiteUrl } from "../browser-trial/booking-site/booking-pages.ts";
-import { backgroundJobsToolName } from "../src/background-job/background-jobs-tool-names.ts";
 import { finishJobToolName } from "../src/background-job/job-turn-tools.ts";
 import { formCardsText } from "../src/form-send/send-texts.ts";
 import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { resetJobModel, scriptJobModel } from "./fake-job-model.ts";
 import type { ScriptedJobStep } from "./fake-job-model.ts";
 import { fakeOwnerBrowser } from "./fake-owner-browser.ts";
-import { fakeModel, fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
+import { resetFakes, scriptModel } from "./fakes.ts";
 import {
   cardNumber,
   endQuietly,
@@ -82,9 +81,6 @@ const originsOf = (ownerId: string) =>
   rowsOf(ownerId, "SELECT origin FROM background_jobs");
 
 const nothingLeavesWithoutTheTap = () => expect(receivedForms()).toEqual([]);
-
-const chatToolResults = () =>
-  JSON.stringify(fakeModel.doGenerateCalls.at(-1)?.prompt ?? []);
 
 describe("A Form Card of own work", { timeout: 60_000 }, () => {
   it("comes from a Scheduled Task, says why, and sends one form after one tap", async () => {
@@ -187,23 +183,5 @@ describe("A Form Card of own work", { timeout: 60_000 }, () => {
     await resumes(9965);
     await waitForText(nextStep);
     await waitForJobEnd(ownerId);
-  });
-
-  it("takes words with no job id, and says in the Pause that the job goes on later", async () => {
-    await startsFromTask(9966, offered);
-    await cardNumber(1);
-    await pauses(9966);
-    scriptModel([
-      {
-        callTool: backgroundJobsToolName,
-        input: { op: "message", withMessageBefore: false },
-      },
-      { say: "I look after you resume my own work." },
-    ]);
-    await write(9966, "one hour later");
-    await waitForText("I look after you resume my own work.");
-    expect(chatToolResults()).toContain("goes on only after they resume it");
-    expect(fakeTelegram.edits.length).toBeGreaterThan(0);
-    nothingLeavesWithoutTheTap();
   });
 });

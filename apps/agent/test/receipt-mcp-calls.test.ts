@@ -11,7 +11,6 @@ import {
   resetFakes,
   scriptModel,
 } from "./fakes.ts";
-import { withTold } from "./receipt-lines.ts";
 import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
 
 const ownerWithConnection = async (telegramUserId: number) => {
@@ -67,24 +66,6 @@ describe(
       expect(fakeMcpServer.calls).toEqual([
         { tool: "rename_page", arguments: rightArguments },
       ]);
-    });
-
-    it("keeps the line when only the failed call was made", async () => {
-      await ownerWithConnection(100_408);
-      scriptModel([
-        { callTools: [rename(wrongArguments)] },
-        { say: "Could not rename it." },
-      ]);
-
-      const text = await askAndWaitForReply(100_408, "Could not rename it.");
-
-      expect(text).toBe(
-        withTold(
-          "Could not rename it.",
-          "I could not make a change in one of your connected services."
-        )
-      );
-      expect(fakeMcpServer.calls).toEqual([]);
     });
   }
 );

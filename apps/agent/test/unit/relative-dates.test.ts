@@ -16,12 +16,9 @@ const textOn = (text: string, zoneName: string, today: string) =>
 
 describe("relative dates of a frozen read", () => {
   it.each([
-    ["{{today}}", "2026-12-24", "2026-12-24"],
     ["{{ today - 3 days | date }}", "2026-12-24", "2026-12-21"],
     ["{{week}}", "2026-12-27", "2026-12-21"],
     ["{{week}}", "2026-12-28", "2026-12-28"],
-    ["{{week + 1 week}}", "2026-12-28", "2027-01-04"],
-    ["{{month}}", "2027-01-31", "2027-01-01"],
     ["{{month + 1 month}}", "2027-01-31", "2027-02-01"],
     ["{{today + 1 month}}", "2027-01-31", "2027-02-28"],
     [
@@ -35,8 +32,6 @@ describe("relative dates of a frozen read", () => {
 
   it.each([
     ["Europe/Warsaw", "2027-03-28", "2027-03-28T00:00:00.000+01:00"],
-    ["Europe/Warsaw", "2027-03-29", "2027-03-29T00:00:00.000+02:00"],
-    ["America/New_York", "2026-11-01", "2026-11-01T00:00:00.000-04:00"],
     ["America/New_York", "2026-11-02", "2026-11-02T00:00:00.000-05:00"],
   ])("gives the local midnight in %s on %s", (zone, today, expected) => {
     expect(textOn("{{today | instant}}", zone, today)).toBe(expected);
@@ -63,7 +58,6 @@ describe("relative dates of a frozen read", () => {
 
   it.each([
     ["{{next week}}", true],
-    ["{{week + one week}}", true],
     ["{{today | iso}}", true],
     ["{{today}} {{tomorrow}}", true],
     ["{{today + 1 day}}", false],

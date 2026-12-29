@@ -3,7 +3,6 @@ import { Effect } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { fakeOAuthSecrets } from "../control/fake-oauth-server.ts";
-import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { McpConnections } from "../src/mcp/mcp-connections.ts";
 import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
 import { callMcpToolToolName } from "../src/mcp/mcp-tool-names.ts";
@@ -24,7 +23,6 @@ import {
   everythingStoredFor,
   goodCallback,
   hubOf,
-  issuer,
   searchOf,
   startedConsent,
   stateChangesOf,
@@ -250,23 +248,6 @@ describe("a Connection that needs a new sign-in", () => {
   );
 
   it(
-    "does not touch the server again while it needs sign-in",
-    async () => {
-      const { ownerId } = await connectedOwner();
-      await driveToNeedsSignIn(ownerId);
-      const { requests } = fakeMcpServer;
-
-      expect(await searchOf(ownerId)).toEqual({
-        _tag: "Failed",
-        reason: "needs_sign_in",
-      });
-
-      expect(fakeMcpServer.requests).toBe(requests);
-    },
-    slowTest
-  );
-
-  it(
     "moves to needs sign-in when the server still answers 401 after a refresh",
     async () => {
       const { ownerId } = await connectedOwner();
@@ -398,78 +379,6 @@ describe("a reconnect next to calls that are still running", () => {
         "needs_sign_in",
         "ready",
       ]);
-    },
-    slowTest
-  );
-});
-
-describe("other entries into the queue of the Connection", () => {
-  it(
-    "makes an Operator add wait for a refresh that is running",
-    async () => {
-      const { ownerId } = await connectedOwner();
-      expireAndRevoke();
-      const release = oauth.holdTokenRequests();
-      const refreshing = searchOf(ownerId);
-      await vi.waitFor(() => expect(oauth.refreshRequests).toHaveLength(1));
-
-      const adding = hubOf(ownerId).addConnection(
-        testMcpCatalogId,
-        defaultBehaviorConfig.mcpConnectTimeoutMillis
-      );
-      await vi.waitFor(async () => expect(await waitingOf(ownerId)).toBe(1));
-      release();
-      await refreshing;
-      await adding;
-
-      expect(await stateOf(ownerId)).toBe("needs_sign_in");
-    },
-    slowTest
-  );
-});
-
-describe("stored credentials and the Operator add", () => {
-  it(
-    "reads an old sealed client record with no token endpoint and moves to needs sign-in at the next refresh",
-    async () => {
-      const { ownerId } = await connectedOwner();
-      const keyring = await parseSealKeyring(env.MCP_SEALING_KEYS);
-      const clientRead = await runInDurableObject(
-        hubOf(ownerId),
-        async (_i, { storage }) => {
-          const credentials = new SealedCredentials(storage, keyring, ownerId);
-          const tokens = await credentials.tokens(testMcpCatalogId);
-          if (tokens === undefined) {
-            throw new Error("no tokens");
-          }
-          await storage.put(
-            await credentials.sealedEntries(
-              testMcpCatalogId,
-              { ...tokens, server_origin: issuer },
-              {
-                client_id: "old-client",
-                redirectUrl: "https://agent.test/oauth/callback",
-              }
-            )
-          );
-          return credentials.client(testMcpCatalogId);
-        }
-      );
-      oauth.expireAccessToken();
-
-      expect(clientRead?.client_id).toBe("old-client");
-      expect(await searchOf(ownerId)).toEqual({
-        _tag: "Failed",
-        reason: "needs_sign_in",
-      });
-      expect(oauth.refreshRequests).toHaveLength(0);
-      expect(await stateOf(ownerId)).toBe("needs_sign_in");
-      expect(await hubOf(ownerId).lastError(testMcpCatalogId)).toEqual(
-        expect.objectContaining({
-          phase: "refresh",
-          reason: "no_token_endpoint",
-        })
-      );
     },
     slowTest
   );

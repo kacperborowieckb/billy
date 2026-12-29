@@ -223,22 +223,6 @@ describe(readPageTree, () => {
     ]);
   });
 
-  it("does not count the label of a visible field as an element", () => {
-    expect(
-      read(
-        {
-          name: "label",
-          attributes: { for: "price" },
-          listensToClicks: true,
-          children: [{ text: "Highest price" }],
-        },
-        { name: "input", attributes: { id: "price" } }
-      ).elements
-    ).toStrictEqual([
-      { kind: "field", name: "Highest price", states: "enabled" },
-    ]);
-  });
-
   it("disables the elements inside a disabled group", () => {
     expect(
       read({

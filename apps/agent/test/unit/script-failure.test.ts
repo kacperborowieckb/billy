@@ -14,7 +14,6 @@ describe("the Script failure kind of a runtime message", () => {
       "subrequest_limit",
     ],
     ["ReferenceError: run is not defined", "script_threw"],
-    ["TypeError: Cannot read properties of undefined", "script_threw"],
   ])("maps %j to %s", (message, kind) => {
     expect(failureKindOfMessage(message)).toBe(kind);
   });

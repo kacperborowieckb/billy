@@ -26,7 +26,6 @@ export interface PageStructure {
   readonly step: string;
   readonly forwardButton?: string;
   readonly lastingSteps: readonly string[];
-  readonly falseStops: readonly string[];
   readonly forms: readonly { readonly method: string }[];
   readonly elements: readonly StructureElement[];
 }
@@ -111,13 +110,5 @@ export const stepsOfStructure = (structure: PageStructure) => {
     looks: classed
       .filter(({ stepClass }) => stepClass._tag === "Look")
       .map(({ name }) => name),
-    falseStops: [
-      ...new Set(
-        stops
-          .filter(({ kind }) => kind !== "field")
-          .map(({ name }) => name)
-          .filter((name) => !structure.lastingSteps.includes(name))
-      ),
-    ],
   };
 };

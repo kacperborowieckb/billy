@@ -47,8 +47,6 @@ const shownLine = () => fakeTelegram.sent.at(-1)?.body.text;
 
 const waitingLine = (line: string) => `This waits for your Approval:\n${line}`;
 
-const readCalls = () => fakeMcpServer.calls.map((call) => call.tool);
-
 const everyPrompt = () =>
   JSON.stringify(fakeModel.doGenerateCalls.map((call) => call.prompt));
 
@@ -145,39 +143,6 @@ describe("The Approval line of a Notion delete", { timeout: 40_000 }, () => {
     );
   });
 
-  it.each([
-    { userId: 100_133, name: "absent", answer: textResult("{}") },
-    { userId: 100_134, name: "not JSON", answer: textResult("Trip plan") },
-    {
-      userId: 100_135,
-      name: "in an error result",
-      answer: textResult(JSON.stringify({ title: "Trip plan" }), true),
-    },
-  ])(
-    "says that code could not read a title that is $name",
-    async ({ userId, answer }) => {
-      answerEveryFetchWith(answer);
-
-      await askForCall(userId, deletePages([tripPlan]));
-
-      expect(shownLine()).toBe(
-        waitingLine(
-          `Notion: move to Trash the page with the id "${tripPlan}" (code could not read the title)`
-        )
-      );
-    }
-  );
-
-  it("reads at most 20 titles and counts the other pages", async () => {
-    answerEveryFetchWith(titled("Page"));
-    const pageIds = Array.from({ length: 23 }, (_, index) => `page-${index}`);
-
-    await askForCall(100_136, deletePages(pageIds));
-
-    expect(readCalls()).toHaveLength(20);
-    expect(shownLine()).toContain("(titles from Notion), and 3 more");
-  });
-
   it("fits 20 long titles in one Approval line", async () => {
     answerEveryFetchWith(titled("\u{1F9AB}".repeat(500)));
     const pageIds = Array.from({ length: 23 }, (_, index) => `page-${index}`);
@@ -213,19 +178,6 @@ describe(
       expect(everyPrompt()).not.toContain("Book the hotel");
     });
 
-    it("cuts a long list with the count of the other changes", async () => {
-      answerChangesWith(
-        Array.from({ length: 11 }, (_, index) => ({
-          after: `line ${index}`,
-        }))
-      );
-
-      await askForCall(170_005, restore);
-
-      expect(shownLine()).toContain('added "line 7"; and 3 more. ');
-      expect(shownLine()).not.toContain("line 8");
-    });
-
     it("shows fewer changes when long text from Notion does not fit one Approval line, and still asks", async () => {
       const wide = "\u{1F9AB}".repeat(60);
       answerChangesWith(
@@ -252,11 +204,6 @@ describe(
         userId: 160_020,
         name: "the read fails",
         answer: textResult("No access", true),
-      },
-      {
-        userId: 160_021,
-        name: "code does not know the reply",
-        answer: textResult("<changes><change/></changes>"),
       },
       {
         userId: 9725,

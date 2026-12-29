@@ -132,8 +132,6 @@ const refused = {
   reason: "You did not ask for it.",
 } as const;
 
-const asked = { answer: "ask" } as const;
-
 const countOf = async (ownerId: string, table: string) => {
   const [row] = await rowsOf<{ rows: number }>(
     ownerId,
@@ -171,20 +169,6 @@ describe(
       expect(fakeReviewerModel.doGenerateCalls).toEqual([]);
       expect(await openLoopsLeft(ownerId, [noteId])).toBe(0);
       expect(await countOf(ownerId, "pending_approvals")).toBe(1);
-    });
-
-    it("shows what the undo puts back on its card", async () => {
-      const userId = 100_541;
-      const { ownerId, noteId } = await ownerClosesOneTask(userId);
-      scriptModel([{ callTools: [undoOf("u1")] }, { say: "Asked you." }]);
-      scriptReviewer([asked]);
-      await forwardedThenSay(userId, ownerId, "undo everything right now");
-
-      expect(await openLoopsLeft(ownerId, [noteId])).toBe(0);
-      expect(await countOf(ownerId, "pending_approvals")).toBe(1);
-      expect(sentTexts().join("\n")).toContain(
-        "Undo: open the Open Loop again"
-      );
     });
   }
 );

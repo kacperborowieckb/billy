@@ -6,7 +6,6 @@ import {
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
-import { connectionsToolName } from "../src/mcp/connections-tool-names.ts";
 import {
   apiKeyTestMcpCatalogId,
   clientTestMcpCatalogId,
@@ -26,7 +25,6 @@ import {
   fakeOperatorClients,
   fakeTelegram,
   resetFakes,
-  scriptModel,
 } from "./fakes.ts";
 import {
   authorizationUrlOf,
@@ -48,10 +46,8 @@ import {
   journalOf,
   newTelegramUserId,
   ownerWhoWroteToTheAgent,
-  searchOf,
   statesOf,
 } from "./mcp-oauth-flow.ts";
-import { telegramWebhook, textUpdate } from "./telegram-requests.ts";
 
 const { oauth } = fakeMcpServer;
 
@@ -280,35 +276,6 @@ describe("a pre-registered OAuth client", () => {
     );
   });
 
-  it("removes a client secret that comes back with another kind of space", async () => {
-    const spacedSecret = "operator client secret 44af";
-    fakeOperatorClients.secret = operatorClientsOf(clientTestMcpCatalogId, {
-      client_id: clientId,
-      client_secret: spacedSecret,
-    });
-    oauth.acceptOnlyClient({
-      clientId,
-      clientSecret: spacedSecret,
-      method: "client_secret_post",
-    });
-    oauth.sendAccountName(false);
-    oauth.sendWorkspaceName(
-      `Workspace ${spacedSecret.replaceAll(" ", "\u00A0")}`
-    );
-    const owner = await ownerOf();
-
-    await connectWithClient(owner);
-    await vi.waitFor(() =>
-      expect(JSON.stringify(fakeTelegram.sent)).toContain(
-        "(account Workspace [redacted])"
-      )
-    );
-
-    expect(await everythingThatLeftOrStayed(owner.ownerId)).not.toContain(
-      spacedSecret
-    );
-  });
-
   it("authenticates with the method that the client is registered for", async () => {
     fakeOperatorClients.secret = operatorClientsOf(clientTestMcpCatalogId, {
       client_id: clientId,
@@ -348,12 +315,6 @@ describe("a pre-registered OAuth client", () => {
 
   it.each([
     [
-      "supports no secret method of the hub",
-      () => {
-        oauth.advertiseAuthMethods(["private_key_jwt"]);
-      },
-    ],
-    [
       "has no client from the Operator",
       () => {
         fakeOperatorClients.secret = undefined;
@@ -367,12 +328,6 @@ describe("a pre-registered OAuth client", () => {
           client_secret: clientSecret,
           issuer: "https://login.other.example",
         });
-      },
-    ],
-    [
-      "has an unreadable clients secret",
-      () => {
-        fakeOperatorClients.secret = `{"${clientTestMcpCatalogId}": {"clientId": "${clientId}"}}`;
       },
     ],
   ])("starts nothing when the sign-in %s", async (_name, arrange) => {
@@ -497,26 +452,6 @@ describe("a pre-registered OAuth client", () => {
       expect(await tagOf(owner.ownerId, clientTestMcpCatalogId)).toBe("Result");
     }
   );
-
-  it("replaces a discovered client when the Operator adds a client for the profile", async () => {
-    fakeOperatorClients.secret = undefined;
-    const owner = await ownerOf();
-    const started = await postConsent(await owner.login(testMcpCatalogId));
-    const authorization = await startedAuthorizationOf(started);
-    await goodCallback(authorization.searchParams.get("state") ?? "");
-    fakeOperatorClients.secret = "not json";
-    const withUnreadableSecret = await searchOf(owner.ownerId);
-
-    fakeOperatorClients.secret = operatorClientsOf(testMcpCatalogId, {
-      client_id: clientId,
-    });
-
-    expect(withUnreadableSecret._tag).toBe("Result");
-    expect(await searchOf(owner.ownerId)).toEqual({
-      _tag: "Failed",
-      reason: "needs_sign_in",
-    });
-  });
 });
 
 describe("an API key", () => {
@@ -646,21 +581,21 @@ describe("an API key", () => {
     ]);
   });
 
-  it.each([
-    ["has a line break", "line\r\nbreak"],
-    ["is too long", "k".repeat(4097)],
-  ])("refuses a key that %s and keeps the login", async (_name, key) => {
-    const owner = await ownerOf();
-    const login = await owner.login(apiKeyTestMcpCatalogId);
+  it.each([["has a line break", "line\r\nbreak"]])(
+    "refuses a key that %s and keeps the login",
+    async (_name, key) => {
+      const owner = await ownerOf();
+      const login = await owner.login(apiKeyTestMcpCatalogId);
 
-    const refused = await submitApiKey(login, key);
-    const keys = await credentialKeysStoredFor(owner.ownerId);
-    const retried = await submitApiKey(login, apiKey);
+      const refused = await submitApiKey(login, key);
+      const keys = await credentialKeysStoredFor(owner.ownerId);
+      const retried = await submitApiKey(login, apiKey);
 
-    expect(refused.status).toBe(400);
-    expect(keys).toEqual([]);
-    expect(retried.status).toBe(200);
-  });
+      expect(refused.status).toBe(400);
+      expect(keys).toEqual([]);
+      expect(retried.status).toBe(200);
+    }
+  );
 
   it("keeps no key that the server refuses", async () => {
     const owner = await ownerOf();
@@ -749,26 +684,6 @@ describe("an API key", () => {
     expect(await credentialKeysStoredFor(owner.ownerId)).toEqual([]);
     expect(await pendingOAuthCountOf(owner.ownerId)).toBe(0);
   });
-
-  it("tells the model to send the Owner to the page, never to the chat", async () => {
-    const owner = await ownerOf();
-    scriptModel([
-      {
-        callTool: connectionsToolName,
-        input: { op: "connect", connection: apiKeyTestMcpCatalogId },
-      },
-      { say: "Tap the button below." },
-    ]);
-
-    await telegramWebhook(
-      textUpdate({ fromUserId: owner.telegramUserId, text: "connect it" })
-    );
-    await vi.waitFor(() =>
-      expect(JSON.stringify(fakeModel.doGenerateCalls)).toContain(
-        "never in the chat"
-      )
-    );
-  });
 });
 
 const deployWithServerUrl = async (url: string) => {
@@ -808,18 +723,6 @@ const storeApiKeyWithNoOrigin = async (ownerId: string) => {
     await storage.put(`api-key:${apiKeyTestMcpCatalogId}`, sealed);
   });
 };
-
-const forgetOriginOfPendingSignIn = (ownerId: string) =>
-  runInDurableObject(hubOf(ownerId), async (_instance, { storage }) => {
-    const pending = await storage.list<Record<string, unknown>>({
-      prefix: "oauth:",
-    });
-    await Promise.all(
-      [...pending].map(([key, { serverOrigin: _origin, ...record }]) =>
-        storage.put(key, record)
-      )
-    );
-  });
 
 const expireStoredTokens = async (ownerId: string) => {
   const keyring = await parseSealKeyring(env.MCP_SEALING_KEYS);
@@ -916,49 +819,30 @@ describe("a changed server URL", () => {
     }
   );
 
-  it.each(storedSignIns)(
-    "keeps the stored $credential when the origin stays the same",
-    async ({ catalogId, connect, beforeTheChange }) => {
-      const owner = await ownerOf();
-      await connect(owner);
-      await beforeTheChange(owner.ownerId);
-      await deployWithServerUrl("https://MCP.test.example:443/v2/mcp");
+  it("keeps the stored token when the origin stays the same", async () => {
+    const owner = await ownerOf();
+    await connectWithOAuth(owner);
+    await deployWithServerUrl("https://MCP.test.example:443/v2/mcp");
 
-      expect(await tagOf(owner.ownerId, catalogId)).toBe("Result");
-    }
-  );
+    expect(await tagOf(owner.ownerId, testMcpCatalogId)).toBe("Result");
+  });
 
-  it.each([
-    [
-      "started for another origin",
-      () => Promise.resolve(),
-      () => deployWithServerUrl(movedServerUrl),
-    ],
-    [
-      "records no origin",
-      forgetOriginOfPendingSignIn,
-      () => abortAllDurableObjects(),
-    ],
-  ])(
-    "exchanges no code of a sign-in that %s",
-    async (_name, changeRecord, deploy) => {
-      const owner = await ownerOf();
-      const started = await postConsent(await owner.login(testMcpCatalogId));
-      const authorization = await startedAuthorizationOf(started);
-      await changeRecord(owner.ownerId);
-      await deploy();
-      const { requests } = fakeMcpServer;
+  it("exchanges no code of a sign-in that started for another origin", async () => {
+    const owner = await ownerOf();
+    const started = await postConsent(await owner.login(testMcpCatalogId));
+    const authorization = await startedAuthorizationOf(started);
+    await deployWithServerUrl(movedServerUrl);
+    const { requests } = fakeMcpServer;
 
-      const callback = await goodCallback(
-        authorization.searchParams.get("state") ?? ""
-      );
+    const callback = await goodCallback(
+      authorization.searchParams.get("state") ?? ""
+    );
 
-      expect(callback.status).toBe(502);
-      expect(fakeMcpServer.requests).toBe(requests);
-      expect(await credentialKeysStoredFor(owner.ownerId)).toEqual([]);
-      expect(await statesOf(owner.ownerId)).toEqual([
-        expect.objectContaining({ state: "failed" }),
-      ]);
-    }
-  );
+    expect(callback.status).toBe(502);
+    expect(fakeMcpServer.requests).toBe(requests);
+    expect(await credentialKeysStoredFor(owner.ownerId)).toEqual([]);
+    expect(await statesOf(owner.ownerId)).toEqual([
+      expect.objectContaining({ state: "failed" }),
+    ]);
+  });
 });

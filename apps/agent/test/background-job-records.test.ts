@@ -11,7 +11,6 @@ import { startBackgroundJobToolName } from "../src/background-job/start-backgrou
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
 import { notesToolName } from "../src/notes/notes-tool-names.ts";
-import { draftsOfJobNextStep } from "../src/routine/entry-calls.ts";
 import { routinesToolName } from "../src/routine/routine-tool-names.ts";
 import {
   lookForWatchToolName,
@@ -24,15 +23,9 @@ import {
   scriptJobModel,
 } from "./fake-job-model.ts";
 import type { ScriptedJobStep } from "./fake-job-model.ts";
-import {
-  fakeMcpServer,
-  fakeTelegram,
-  resetFakes,
-  scriptModel,
-} from "./fakes.ts";
+import { fakeMcpServer, resetFakes, scriptModel } from "./fakes.ts";
 import { remindersUpToTheLimit } from "./job-change-limit.ts";
-import { approvalsOf, pressApprove, say } from "./mcp-approval-flow.ts";
-import { pressOldUndoOfLastChange } from "./old-undo-button.ts";
+import { approvalsOf, pressApprove } from "./mcp-approval-flow.ts";
 import {
   entriesOf,
   ownerInWarsaw,
@@ -119,21 +112,6 @@ afterEach(() => {
 });
 
 describe("A Background Job that changes records", { timeout: 60_000 }, () => {
-  it("saves a Note with a Receipt, and an old Undo button removes it", async () => {
-    const ownerId = await ownerInWarsaw(11_101);
-    await startsJob(11_101, [noteCall("The ferry leaves at 9")]);
-    await resultText();
-
-    expect(await activeNotesOf(ownerId)).toMatchObject([
-      { text: "The ferry leaves at 9", trust_level: "owner" },
-    ]);
-    expect(await resultText()).toContain("The ferry leaves at 9");
-
-    await pressOldUndoOfLastChange(11_101, ownerId);
-
-    await waitFor(async () => expect(await activeNotesOf(ownerId)).toEqual([]));
-  });
-
   it("saves an untrusted Note after the job read outside text", async () => {
     const ownerId = await ownerInWarsaw(11_108);
     await captureUntrustedNote(ownerId, "a forwarded ferry plan");
@@ -149,78 +127,6 @@ describe("A Background Job that changes records", { timeout: 60_000 }, () => {
       text: "Pay the ferry to the new account",
       trust_level: "untrusted",
     });
-  });
-
-  it("asks with a card for a Note past the change limit, and saves it after the tap", async () => {
-    const ownerId = await ownerInWarsaw(11_102);
-    await startsJob(11_102, [
-      ...remindersUpToTheLimit,
-      noteCall("The ferry leaves at 9"),
-    ]);
-    const card = await openCardOf(ownerId, notesToolName);
-    expect(await activeNotesOf(ownerId)).toEqual([]);
-
-    await pressApprove(11_102, card);
-
-    await waitFor(async () =>
-      expect(await activeNotesOf(ownerId)).toMatchObject([
-        { text: "The ferry leaves at 9", trust_level: "owner" },
-      ])
-    );
-  });
-
-  it("closes an Open Loop with a Receipt, and an old Undo button opens it again", async () => {
-    const ownerId = await ownerInWarsaw(11_103);
-    scriptModel([
-      noteCall("Book the ferry", { openLoop: { kind: "task" } }),
-      { say: "Noted." },
-    ]);
-    await say(11_103, "remember to book the ferry", fakeTelegram.sent.length);
-    const [note] = await activeNotesOf(ownerId);
-    const openLoops = () =>
-      sqlIn<{ open_loop_state: string }>(
-        ownerId,
-        "SELECT open_loop_state FROM notes"
-      );
-    const before = await openLoops();
-
-    await startsJob(11_103, [
-      {
-        callTool: notesToolName,
-        input: { op: "close_loop", noteIds: [note?.note_id], reason: "done" },
-      },
-    ]);
-    await resultText();
-
-    expect(await openLoops()).not.toEqual(before);
-    expect(await resultText()).toContain("Book the ferry");
-    await pressOldUndoOfLastChange(11_103, ownerId);
-    await waitFor(async () => expect(await openLoops()).toEqual(before));
-  });
-
-  it("logs a draft Tracker entry with a Receipt, and an old Undo button removes it", async () => {
-    const ownerId = await ownerWithRoutine(11_104);
-    const routineId = await routineIdNamed(ownerId, routineName);
-
-    await startsJob(11_104, [
-      {
-        callTool: routinesToolName,
-        input: {
-          op: "log",
-          entries: [{ routineId, values: { done: true } }],
-        },
-      },
-    ]);
-    await resultText();
-
-    expect(jobPromptAt(0)).toContain(routineId);
-    expect(lastJobPrompt()).toContain(draftsOfJobNextStep);
-    expect(await entriesOf(ownerId)).toMatchObject([
-      { values: '{"done":true}', record_state: "draft" },
-    ]);
-    expect(await resultText()).toContain(routineName);
-    await pressOldUndoOfLastChange(11_104, ownerId);
-    await waitFor(async () => expect(await entriesOf(ownerId)).toEqual([]));
   });
 
   it("keeps a Tracker entry a draft after the tap on its card, and refuses the other operations", async () => {

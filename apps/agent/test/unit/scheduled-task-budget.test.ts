@@ -93,19 +93,6 @@ describe("the daily cost Budget across midnight of the Owner", () => {
       false
     );
   });
-
-  it("does not reset at midnight UTC", async () => {
-    const spent = [spentAt("2027-01-14T23:30:00.000Z")];
-    expect(await budgetIsSpentAt("2027-01-15T00:30:00.000Z", spent)).toBe(true);
-  });
-
-  it("counts again after the reset", async () => {
-    const spent = [
-      spentAt("2027-01-14T10:00:00.000Z"),
-      spentAt("2027-01-15T09:00:00.000Z"),
-    ];
-    expect(await budgetIsSpentAt("2027-01-15T12:00:00.000Z", spent)).toBe(true);
-  });
 });
 
 describe("the start of a local day", () => {

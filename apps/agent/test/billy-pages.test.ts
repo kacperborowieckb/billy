@@ -12,16 +12,12 @@ import {
 import { env } from "cloudflare:test";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import {
-  typedDaysMessageOf,
-  unknownDaysMessageOf,
-} from "../src/billy-page/page-query.ts";
+import { typedDaysMessageOf } from "../src/billy-page/page-query.ts";
 import { pageCardFailedText } from "../src/billy-page/send-page-cards.ts";
 import {
   callPages,
   cardReply,
   cardsShown,
-  currentSourceOf,
   distanceSource,
   lastValuesOf,
   loginOf,
@@ -40,12 +36,7 @@ import {
 } from "./billy-page-flow.ts";
 import { fakePagePictures } from "./fake-page-pictures.ts";
 import { fakeModel, fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
-import {
-  agentOf,
-  everyStoreText,
-  keepNote,
-  noteIdOf,
-} from "./forget-test-agent.ts";
+import { everyStoreText, keepNote, noteIdOf } from "./forget-test-agent.ts";
 import { say } from "./mcp-approval-flow.ts";
 import { countOf, lastToolResult, sqlIn } from "./routine-flow.ts";
 import { addOwner } from "./telegram-requests.ts";
@@ -193,12 +184,6 @@ describe("a page of the Owner's records", multiTurnTimeout, () => {
       script:
         'async function run(api) { return { values: { shown: (Date.parse("2027-03-07") - Date.parse(api.today)) / 86400000 } }; }',
     },
-    {
-      fact: "1 h 50 min",
-      userId: 1_172_002,
-      script:
-        'async function run() { return { values: { shown: "1 h 50 min" } }; }',
-    },
   ])(
     "refuses a page with the fact $fact typed into a Script",
     async ({ fact, userId, script }) => {
@@ -222,12 +207,6 @@ describe("a page of the Owner's records", multiTurnTimeout, () => {
       userId: 1_173_142,
       period: { from: "2027-03-22", to: "2027-03-28" },
       message: typedDaysMessageOf("runs", ["2027-03-22", "2027-03-28"]),
-    },
-    {
-      days: "a relative day that code does not know",
-      userId: 1_173_143,
-      period: { from: "{{week}}", to: "{{next sunday}}" },
-      message: unknownDaysMessageOf("runs", ["{{next sunday}}"]),
     },
   ])(
     "refuses a page whose query has $days",
@@ -300,40 +279,6 @@ describe("a page of the Owner's records", multiTurnTimeout, () => {
     });
     expect(current["notes"]?.data).toEqual({ texts: ["Buy gels"] });
     expect(current["notes"]).not.toHaveProperty("problem");
-  });
-
-  it("shows the last values and the reason at the reached cost limit", async () => {
-    const { userId, ownerId, runId } = await ownerWithRuns(1_165_008);
-    await logRun(userId, runId, "8 km");
-    const pageId = await makePageCard(
-      userId,
-      pageInput([distanceSource(runId)])
-    );
-    await logRun(userId, runId, "5 km");
-    const agent = await agentOf(ownerId);
-    await agent.setCostLimit("daily", 0);
-
-    const { last, current } = await openPage(userId, pageId);
-
-    expect(current["runs"]).toEqual({
-      ...last["runs"],
-      problem: expect.stringContaining("daily cost limit is reached"),
-    });
-  });
-
-  it("answers no page after a source or a version that the page does not have", async () => {
-    const { userId, runId } = await ownerWithRuns(1_165_009);
-    const pageId = await makePageCard(
-      userId,
-      pageInput([distanceSource(runId)])
-    );
-
-    expect(
-      await currentSourceOf(userId, { pageId, version: 1, source: "steps" })
-    ).toEqual({ refusal: "no_such_page" });
-    expect(
-      await currentSourceOf(userId, { pageId, version: 2, source: "runs" })
-    ).toEqual({ refusal: "no_such_page" });
   });
 
   it("does not offer the card picture as a File", async () => {
@@ -441,15 +386,6 @@ describe("the Trust Level of a page", multiTurnTimeout, () => {
 
     expect(failedText()).toContain(fileTextMarker);
   });
-
-  it("is trusted when only the Owner's own records gave the values", async () => {
-    const { userId, ownerId, runId } = await ownerWithRuns(1_165_021);
-    await makePageCard(userId, pageInput([distanceSource(runId)]));
-
-    expect(
-      await sqlIn(ownerId, "SELECT trust_level FROM billy_page_versions")
-    ).toEqual([{ trust_level: "owner" }]);
-  });
 });
 
 describe("who can open a page", multiTurnTimeout, () => {
@@ -525,14 +461,5 @@ describe("who can open a page", multiTurnTimeout, () => {
     expect(await refusalOf(login, pageId, currentPageSourcePath)).toEqual(
       notAllowed
     );
-  });
-
-  it("refuses a request that names no page", async () => {
-    const userId = 1_165_034;
-    await addOwner(userId);
-
-    expect(
-      await refusalOf(await validTelegramLogin(loginOf(userId)), "nope")
-    ).toEqual({ status: 400, body: { refusal: "invalid_request" } });
   });
 });

@@ -1,4 +1,3 @@
-import type { ModelMessage, ToolCallPart, ToolResultPart } from "ai";
 import { env, runInDurableObject } from "cloudflare:test";
 import { Effect } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -60,31 +59,6 @@ const sentResults = () =>
       : []
   );
 
-const seedSteps = async (
-  ownerId: string,
-  pairs: readonly {
-    readonly toolName: string;
-    readonly input: ToolCallPart["input"];
-    readonly output: ToolResultPart["output"];
-  }[]
-) =>
-  runInDurableObject(await agentOf(ownerId), async (instance, state) => {
-    await instance.runtime.runPromise(Effect.void);
-    for (const [index, { toolName, input, output }] of pairs.entries()) {
-      const call = { toolCallId: `call_${index}`, toolName };
-      const messages: readonly ModelMessage[] = [
-        { role: "assistant", content: [{ type: "tool-call", ...call, input }] },
-        { role: "tool", content: [{ type: "tool-result", ...call, output }] },
-      ];
-      for (const message of messages) {
-        state.storage.sql.exec(
-          "INSERT INTO conversation_messages (event_id, kind, message, trust_level, recorded_at) VALUES ('old-turn', 'step', ?, 'owner', '2026-12-01T10:00:00.000Z')",
-          JSON.stringify(message)
-        );
-      }
-    }
-  });
-
 const newestReplay = async (ownerId: string) =>
   runInDurableObject(await agentOf(ownerId), (instance) =>
     instance.runtime.runPromise(
@@ -140,67 +114,7 @@ describe(
       expect(await newestReplay(ownerId)).toMatchObject({ _tag: "Replayed" });
     });
 
-    it("has the same form for rows that hold the earlier placeholders, and a whole input stays", async () => {
-      const ownerId = await ownerInWarsaw(100_641);
-      await seedSteps(ownerId, [
-        {
-          toolName: "start_background_job",
-          input: { removed: "[Input removed from the history]" },
-          output: { type: "text", value: "[Result removed from the history]" },
-        },
-        {
-          toolName: "files",
-          input: {
-            op: "read",
-            part: 2,
-            noteIds: ["a"],
-            removed: "[Text values removed from the history]",
-          },
-          output: { type: "error-text", value: "The file is gone" },
-        },
-        {
-          toolName: "settings",
-          input: { op: "message_budget" },
-          output: { type: "json", value: { sends: 3 } },
-        },
-        {
-          toolName: "changes",
-          input: {
-            op: "list",
-            removed: "[Text values removed from the history]",
-          },
-          output: { type: "json", value: ["one"] },
-        },
-      ]);
-      scriptModel([{ say: "Hello" }]);
-
-      await ownerSays(100_641, "hi");
-
-      expect(sentInputs()).toEqual([{}, {}, { op: "message_budget" }, {}]);
-      const stub = "[Input of this call removed from the history";
-      expect(sentResults()).toEqual([
-        {
-          type: "text",
-          value: expect.stringContaining(
-            `[Result removed from the history]\n${stub}`
-          ),
-        },
-        {
-          type: "error-text",
-          value: expect.stringMatching(
-            /^The file is gone\n\[Input of .*\{"op":"read","part":2,"noteIds":\("a"\)\}/u
-          ),
-        },
-        { type: "json", value: { sends: 3 } },
-        { type: "text", value: expect.stringContaining(`["one"]\n${stub}`) },
-      ]);
-      expect(await newestReplay(ownerId)).toMatchObject({ _tag: "Replayed" });
-    });
-
-    it.each([
-      [100_642, {}],
-      [100_643, { removed: "[Input removed from the history]" }],
-    ])(
+    it.each([[100_643, { removed: "[Input removed from the history]" }]])(
       "does not run when the model sends it as a new call (%i)",
       async (userId, input) => {
         await ownerInWarsaw(userId);

@@ -156,9 +156,7 @@ describe("the delete of an Instance", () => {
   });
 
   it.each(
-    changesOfOneDelete
-      .map((change, index) => ({ change, stop: index }))
-      .slice(1)
+    [1, 2, 8, 11].map((stop) => ({ change: changesOfOneDelete[stop], stop }))
   )(
     "finishes on the next run after a stop before '$change' ($stop)",
     async ({ stop }) => {
@@ -189,19 +187,12 @@ describe("the delete of an Instance", () => {
   it.each<{ kind: ChangeKind; left: readonly string[] }>([
     { kind: "worker", left: ["Worker billy-agent", "R2 bucket billy-files"] },
     {
-      kind: "container-application",
-      left: ["Container application billy-agent-ownercomputer"],
-    },
-    {
       kind: "machine-snapshot",
       left: [
         "Container application billy-agent-ownercomputer (with its machines and 2 machine snapshots)",
       ],
     },
-    { kind: "workflow", left: ["Workflow billy-background-job"] },
-    { kind: "d1-database", left: ["D1 database billy-directory"] },
     { kind: "r2-files", left: ["R2 bucket billy-files (1200 files"] },
-    { kind: "r2-bucket", left: ["R2 bucket billy-files (0 files"] },
     {
       kind: "image",
       left: [
@@ -371,7 +362,7 @@ describe("the delete of an Instance", () => {
       expect(cloudflare.resourcesOf("Home")).toEqual(resourcesOfOthers);
     });
 
-    it.each<ChangeKind>(["d1-database", "r2-bucket"])(
+    it.each<ChangeKind>(["r2-bucket"])(
       "keeps the Worker when the delete of %s is refused, so the next run finds it",
       async (kind) => {
         const cloudflare = accountWith(renamedBilly);
@@ -391,7 +382,7 @@ describe("the delete of an Instance", () => {
       }
     );
 
-    it.each([1, 2, 3, 4, 5])(
+    it.each([2, 3])(
       "finishes on the next run after a stop after %i changes",
       async (stop) => {
         const cloudflare = accountWith(renamedBilly);

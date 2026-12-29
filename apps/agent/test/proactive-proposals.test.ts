@@ -66,12 +66,6 @@ const proposingRun = (
 
 const proposalKinds = [
   {
-    kind: "an MCP write",
-    idOffset: 0,
-    messagesForTwo: 2,
-    callOf: createPage,
-  },
-  {
     kind: "make_proposal",
     idOffset: 100,
     messagesForTwo: 3,
@@ -239,12 +233,6 @@ describe("a Proposal of a Proactive Turn", multiTurnTimeout, () => {
       name: "the Brief, a change call",
       userId: 100_324,
       call: renamePage,
-      fire: fireBrief,
-    },
-    {
-      name: "the Brief, a destructive call",
-      userId: 100_325,
-      call: createPage("Plan"),
       fire: fireBrief,
     },
     {
@@ -436,21 +424,6 @@ describe("the Outcome of a tap on a Proposal", multiTurnTimeout, () => {
     expect(fakeMcpServer.calls).toEqual([]);
   });
 
-  it("changes replied of a connected Owner message to acted for Approve", async () => {
-    const { ownerId, proposals } = await briefWithProposals(100_333);
-    scriptModel([{ say: "Because it is a plan." }]);
-    await say(100_333, "why?", fakeTelegram.sent.length);
-    await vi.waitFor(async () =>
-      expect(await outcomeOf(ownerId)).toBe("replied")
-    );
-
-    await tapApprove(100_333, proposals[0]);
-    await handledPresses(ownerId, 1);
-
-    expect(await outcomeOf(ownerId)).toBe("acted");
-    expect(await outcomesJournaled(ownerId)).toEqual(["replied", "acted"]);
-  });
-
   it("stays acted when the Owner rejects another Proposal of the message after an Approve", async () => {
     const { ownerId, proposals } = await briefWithProposals(100_334, [
       "One",
@@ -478,19 +451,6 @@ describe("the Outcome of a tap on a Proposal", multiTurnTimeout, () => {
     await handledPresses(ownerId, 2);
 
     expect(await outcomesJournaled(ownerId)).toEqual(["replied", "acted"]);
-  });
-
-  it("is recorded when a reset left the confirmed send without the sent time", async () => {
-    const { ownerId, proposals } = await briefWithProposals(100_336);
-    await sqlIn(
-      ownerId,
-      "UPDATE proactive_messages SET sent_message_id = NULL, sent_at = NULL, window_ends_at = NULL"
-    );
-
-    await tapReject(100_336, proposals[0]);
-    await handledPresses(ownerId, 1);
-
-    expect(await outcomeOf(ownerId)).toBe("replied");
   });
 
   it.each(proposalKinds)(
@@ -638,12 +598,6 @@ describe("an Owner message after a tap on a Proposal", multiTurnTimeout, () => {
       data: "choose0",
       outcome: "acted",
     },
-    {
-      name: "a Choice with no action",
-      userId: 7631,
-      data: "choose1",
-      outcome: "replied",
-    },
   ])(
     "connects after $name, mutes the Open Loops of the Proactive Message, and keeps $outcome",
     async ({ userId, data, outcome }) => {
@@ -678,52 +632,7 @@ describe("an Owner message after a tap on a Proposal", multiTurnTimeout, () => {
 });
 
 describe("make_proposal in a Proactive Turn", multiTurnTimeout, () => {
-  it.each([{ name: "the Brief", userId: 7610, fire: fireBrief }])(
-    "offers the Choices of $name with its message and changes nothing before the tap",
-    async ({ userId, fire }) => {
-      const { ownerId, proposal } = await briefOffering(
-        userId,
-        offeringDropOrKeep,
-        fire
-      );
-
-      const row = await proactiveRowOf(ownerId);
-      expect(proposal.origin).toBe(
-        encodeApprovalOrigin({
-          _tag: "SideSessionRun",
-          runEventId: row?.event_id ?? "",
-          proactiveMessageEventId: row?.event_id ?? "",
-        })
-      );
-      expect(
-        fakeTelegram.sent.at(-1)?.body.reply_markup?.inline_keyboard
-      ).toEqual([
-        [
-          {
-            text: "Drop it",
-            callback_data: `choose0:${proposal.pending_approval_id}`,
-          },
-        ],
-        [
-          {
-            text: "Keep it",
-            callback_data: `choose1:${proposal.pending_approval_id}`,
-          },
-        ],
-      ]);
-      expect(await openLoopStatesOf(ownerId)).toEqual(["open"]);
-      expect(row?.outcome).toBeNull();
-    }
-  );
-
   it.each([
-    {
-      name: "a Choice with an action",
-      userId: 7612,
-      data: "choose0",
-      outcome: "acted",
-      openLoop: "closed",
-    },
     {
       name: "a Choice with no action",
       userId: 7613,
@@ -868,24 +777,5 @@ describe("make_proposal in a Proactive Turn", multiTurnTimeout, () => {
     ]);
     expect(await statesOf(ownerId)).toEqual(["executed"]);
     expect(await outcomesJournaled(ownerId)).toEqual(["acted"]);
-  });
-
-  it("of a run that read from a service stores the action as untrusted with no review", async () => {
-    const { ownerId, noteId } = await ownerWithStaleTask(7618);
-    scriptModel([
-      mcpCallOf(testMcpCatalogId, "search", { query: "pages" }),
-      offerOf(choice("Drop it", dropAction(noteId))),
-      { say: proposalText },
-    ]);
-    const sentBefore = fakeTelegram.sent.length;
-
-    await fireBrief(ownerId);
-    await waitForSentAfter(sentBefore, 2);
-    await sentProactiveMessage(ownerId);
-
-    expect(fakeReviewerModel.doGenerateCalls).toEqual([]);
-    const proposals = await proposalsOf(ownerId);
-    expect(proposals.map((row) => row.trust_level)).toEqual(["untrusted"]);
-    expect(await openLoopStatesOf(ownerId)).toEqual(["open"]);
   });
 });

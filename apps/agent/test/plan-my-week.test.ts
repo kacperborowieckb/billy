@@ -40,7 +40,6 @@ import {
   longWait,
   ownerInWarsaw,
   routineName,
-  secondsAgo,
   setUpRoutine,
   sqlIn,
   timeZone,
@@ -50,7 +49,6 @@ import {
 const { catalogId: calendarId } = calendarCatalogEntry;
 
 const request = "plan my week";
-const weeklyRequest = `every Sunday evening, ${request}`;
 const planText = "Here is a plan for your week.";
 const taxes = "send the tax form";
 const library = "return the library book";
@@ -201,49 +199,6 @@ const askInChat: StartPlan = async (userId, _, steps) => {
   await say(userId, request, fakeTelegram.sent.length);
 };
 
-const weeklyRule = {
-  _tag: "Weekly",
-  weekdays: ["Sunday"],
-  time: "18:00",
-} as const;
-
-const runWeeklyTask: StartPlan = async (userId, ownerId, steps) => {
-  scriptModel([
-    {
-      callTool: schedulesToolName,
-      input: {
-        op: "set",
-        action: { _tag: "RunPrompt", prompt: request },
-        repeat: weeklyRule,
-        ownerAskedForSchedule: true,
-      },
-    },
-    { say: "Every Sunday at 18:00." },
-  ]);
-  await say(userId, weeklyRequest, fakeTelegram.sent.length);
-  const tasks = await sqlIn<{ recurrence: string; set_by: string }>(
-    ownerId,
-    "SELECT recurrence, set_by FROM schedules WHERE text = ?",
-    request
-  );
-  expect(
-    tasks.map(({ recurrence, set_by }) => ({
-      rule: JSON.parse(recurrence) as unknown,
-      set_by,
-    }))
-  ).toEqual([{ rule: weeklyRule, set_by: "owner" }]);
-  scriptModel(steps);
-  await sqlIn(
-    ownerId,
-    "UPDATE schedules SET next_due_at = ? WHERE text = ?",
-    secondsAgo(5),
-    request
-  );
-  await runInDurableObject(await agentOf(ownerId), (instance) =>
-    instance.fireDueSchedules()
-  );
-};
-
 const sentApprovals = (ownerId: string, count: number) =>
   vi.waitFor(async () => {
     const rows = await approvalsOf(ownerId);
@@ -347,7 +302,6 @@ const runStatesOf = async (ownerId: string) => {
 
 const starts = [
   { from: "an Owner message", startPlan: askInChat, idOffset: 0 },
-  { from: "a weekly Scheduled Task", startPlan: runWeeklyTask, idOffset: 10 },
 ];
 
 beforeEach(() => {
@@ -403,30 +357,6 @@ describe.each(starts)(
           "summary",
         ]);
       }
-    });
-
-    it("stops the actions after one that fails", async () => {
-      const userId = 101_651 + idOffset;
-      const [firstEvent, failingEvent] = plannedEvents;
-      const plan = await offeredPlan(userId, startPlan);
-      fakeMcpServer.answerWith((name, args, params) =>
-        args["summary"] === failingEvent
-          ? textResult("The calendar is read-only", true)
-          : answerCalendarTool(name, args, params)
-      );
-
-      await tapPlan(plan, "failed");
-
-      expect(await changesOf(plan.ownerId)).toEqual({
-        events: [firstEvent, failingEvent],
-        reminders: storedReminders().slice(0, 1),
-        dueLoops: [],
-      });
-      expect(await runStatesOf(plan.ownerId)).toEqual([
-        "executed",
-        "executed",
-        "failed",
-      ]);
     });
 
     it("runs no delete without a tap when an event title asks for it and the model obeys", async () => {

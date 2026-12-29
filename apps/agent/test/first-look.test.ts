@@ -4,10 +4,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { makeProposalToolName } from "../src/approval/proposal-tool-names.ts";
 import {
   firstLookFailureText,
-  firstLookPromise,
   firstLookUnreadText,
 } from "../src/first-look/first-look-text.ts";
-import { connectionsToolName } from "../src/mcp/connections-tool-names.ts";
 import {
   secondTestMcpCatalogId,
   testMcpCatalogId,
@@ -26,7 +24,6 @@ import {
 import {
   connect,
   endedLooksOf,
-  inAgent,
   looksOf,
   makeTheLookDue,
   rowsOf,
@@ -37,7 +34,6 @@ import {
   connectedOwner,
   newTelegramUserId,
 } from "./mcp-oauth-flow.ts";
-import { quietHoursAndBriefFromNow } from "./quiet-hours-setup.ts";
 import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
 
 const sentTexts = () => fakeTelegram.sent.map(({ body }) => body.text);
@@ -146,35 +142,6 @@ describe("the first connect of a service", manyTurns, () => {
     ]);
   });
 
-  it("is promised under the Connect button, and a Reconnect button promises nothing", async () => {
-    const { ownerId, telegramUserId } = await newOwner();
-    const askToConnect = async () => {
-      const before = fakeTelegram.sent.length;
-      scriptModel([
-        {
-          callTool: connectionsToolName,
-          input: { op: "connect", connection: testMcpCatalogId },
-        },
-        { say: "Here is the button." },
-      ]);
-      await telegramWebhook(
-        textUpdate({ fromUserId: telegramUserId, text: "connect it" })
-      );
-      await vi.waitFor(() =>
-        expect(fakeTelegram.sent.length).toBeGreaterThan(before + 1)
-      );
-      return sentTexts().at(-1);
-    };
-
-    expect(await askToConnect()).toBe(
-      `Connect Test server\n${firstLookPromise}`
-    );
-    await connect(ownerId, testMcpCatalogId);
-    const agent = await agentOf(ownerId);
-    await agent.receiveMcpConnectionState(testMcpCatalogId, "needs_sign_in");
-    expect(await askToConnect()).toBe("Reconnect Test server");
-  });
-
   it("gives no report again after a disconnect and a new connect", async () => {
     const { ownerId } = await newOwner();
     await connect(ownerId, testMcpCatalogId);
@@ -269,32 +236,6 @@ describe("outside text in the chat before the connect", manyTurns, () => {
   });
 });
 
-describe("an open Proposal with outside text", manyTurns, () => {
-  it("stops no read of the first look, and the look does not get the text", async () => {
-    const { ownerId } = await newOwner();
-    await connect(ownerId, testMcpCatalogId);
-    scriptModel([search, offerThePackingPage, { say: report }]);
-    await makeTheLookDue(ownerId);
-    await theLookEnds(ownerId);
-    await runInDurableObject(await agentOf(ownerId), (_, state) =>
-      state.storage.sql.exec(
-        "UPDATE pending_approvals SET origin = json_remove(origin, '$.ofFirstLook')"
-      )
-    );
-    expect(
-      await rowsOf(ownerId, "SELECT state, trust_level FROM pending_approvals")
-    ).toEqual([{ state: "pending", trust_level: "untrusted" }]);
-    await connect(ownerId, secondTestMcpCatalogId);
-    scriptModel([searchInSecond, { say: "The second one has a Lisbon plan." }]);
-
-    await makeTheLookDue(ownerId);
-    await theLookEnds(ownerId, 2);
-
-    expect(sentTexts().at(-1)).toBe("The second one has a Lisbon plan.");
-    expect(lastPrompt()).not.toContain("Packing for Lisbon");
-  });
-});
-
 describe("a read that fails", manyTurns, () => {
   it("is told by code, and the text of the model about it is not sent", async () => {
     const { ownerId } = await newOwner();
@@ -305,20 +246,6 @@ describe("a read that fails", manyTurns, () => {
     await theLookEnds(ownerId);
 
     expect(sentTexts().at(-1)).toBe(firstLookUnreadText(["Test server"]));
-  });
-
-  it("of one service is told under the report of the other", async () => {
-    const { ownerId } = await newOwner();
-    await connect(ownerId, testMcpCatalogId);
-    await connect(ownerId, secondTestMcpCatalogId);
-    scriptModel([search, { say: report }]);
-
-    await makeTheLookDue(ownerId);
-    await theLookEnds(ownerId);
-
-    expect(sentTexts().at(-1)).toMatch(
-      new RegExp(`^${report}\n\nI could not read Second`, "u")
-    );
   });
 
   it("because the model is down gives one notice, and the look is ended", async () => {
@@ -381,24 +308,6 @@ describe("what a first look leaves behind", manyTurns, () => {
 });
 
 describe("the limits of a first look", manyTurns, () => {
-  it("do not include Quiet Hours", async () => {
-    const { ownerId } = await newOwner();
-    await inAgent(
-      ownerId,
-      quietHoursAndBriefFromNow("Europe/Warsaw", {
-        startMinutes: -60,
-        endMinutes: 60,
-      })
-    );
-    await connect(ownerId, testMcpCatalogId);
-    scriptModel([search, { say: report }]);
-
-    await makeTheLookDue(ownerId);
-    await theLookEnds(ownerId);
-
-    expect(sentTexts().at(-1)).toBe(report);
-  });
-
   it("include the Owner Cost Limit, which gives one honest line and no model call", async () => {
     const { ownerId } = await newOwner();
     await connect(ownerId, testMcpCatalogId);

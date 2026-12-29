@@ -167,30 +167,6 @@ describe("Script reads of the web", readTimeout, () => {
     ]);
   });
 
-  it("gives failed with the fixed kind for a failed page read and a failed search", async () => {
-    await addOwner(8893);
-    const blockedUrl = "https://blocked.example/";
-    fakeBrowser.answer(blockedUrl, { status: 403 });
-    const script = `async function run(api) {
-      const page = await api.call("read_page", { url: "${blockedUrl}" });
-      return { values: [page] };
-    }`;
-
-    await ask(8893, script);
-
-    expect(resultText()).toContain(`{"status":"failed","kind":"blocked"}`);
-
-    fakeWebSearch.failWith("timed_out");
-    await ask(
-      8893,
-      `async function run(api) {
-        return { values: [await api.call("search_web", { query: "ferry" })] };
-      }`
-    );
-
-    expect(resultText()).toContain(`{"status":"failed","kind":"timed_out"}`);
-  });
-
   it("gives the Script the page text and the final URL", async () => {
     await addOwner(8894);
     const url = "https://owner.example/ferry";

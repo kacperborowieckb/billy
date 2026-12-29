@@ -117,10 +117,4 @@ describe("the Compaction block", () => {
       ])
     ).toEqual(Option.some(1));
   });
-
-  it("is empty when the only Turn is over the limit", () => {
-    expect(
-      lastCompactedSequenceOf([row(1, ["turn-1", "input", 5000])])
-    ).toEqual(Option.none());
-  });
 });

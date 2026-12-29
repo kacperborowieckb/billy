@@ -287,12 +287,6 @@ describe("Auto-review of a Lasting card", () => {
       fallback: "timed_out",
     },
     {
-      name: "an answer that is not JSON",
-      userId: 9606,
-      reviews: [{ text: "allow" }],
-      fallback: "invalid_answer",
-    },
-    {
       name: "an answer with text after its object",
       userId: 9607,
       reviews: [

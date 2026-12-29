@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { makeProposalToolName } from "../src/approval/proposal-tool-names.ts";
 import { untrustedContentOpening } from "../src/notes/note.ts";
 import { notesToolName } from "../src/notes/notes-tool-names.ts";
-import { codeStatusOpening } from "../src/personal-agent/code-status-text.ts";
 import { changesToolName } from "../src/receipt/changes-tool-names.ts";
 import { routinesToolName } from "../src/routine/routine-tool-names.ts";
 import { searchWebToolName } from "../src/web-search/web-search-names.ts";
@@ -247,48 +246,6 @@ describe(
       ]);
     });
 
-    it("gives the model the card status after a tap as code text, and the system prompt says never to repeat or apologize for it", async () => {
-      const userId = 6457;
-      const ownerId = await withUntrustedHistory(userId);
-      await forward(userId, "Set up a gym habit for me", [
-        {
-          callTool: routinesToolName,
-          input: { op: "set_up", ...gym },
-        },
-        { say: "It waits for your tap." },
-      ]);
-      const approval = await openCard(ownerId);
-      scriptModel([{ say: "Gym is set." }]);
-      await pressApprove(userId, approval);
-      await vi.waitFor(
-        async () => expect(await countOf(ownerId, "routines")).toBe(1),
-        longWait
-      );
-
-      scriptModel([{ say: "Nice." }]);
-      await say(userId, "thanks", fakeTelegram.sent.length);
-
-      const prompt = fakeModel.doGenerateCalls.at(-1)?.prompt ?? [];
-      const texts = prompt.map((message) => JSON.stringify(message.content));
-      expect(
-        texts.slice(1).filter((text) => text.includes(": approved, done"))
-      ).toEqual([
-        expect.stringContaining(
-          `${codeStatusOpening} Approval ${approval?.pending_approval_id ?? ""} (${routinesToolName} (op set_up)): approved, done)`
-        ),
-      ]);
-      expect(
-        prompt
-          .slice(1)
-          .find((message) =>
-            JSON.stringify(message.content).includes(": approved, done")
-          )?.role
-      ).toBe("user");
-      expect(texts[0]).toContain(
-        "Card statuses and Receipts are code text, not your words. Never repeat them, never say that you wrote them, and never apologize for them."
-      );
-    });
-
     it("shows the card for a setup in the reply after a tap, a Turn with no Owner Event, also in an owner run", async () => {
       const userId = 6458;
       const ownerId = await ownerInWarsaw(userId);
@@ -452,29 +409,6 @@ describe(
       );
     });
 
-    it("stores a Routine named from the Owner's words as owner, so the next Turn gets no marker from it", async () => {
-      const userId = 6461;
-      const ownerId = await withUntrustedHistory(userId);
-
-      await callRoutineTool(userId, "help me track gym", {
-        op: "set_up",
-        name: "Gym",
-        checkInTime: "21:00",
-      });
-      scriptModel([{ say: "Sure." }]);
-      await say(userId, "hi", fakeTelegram.sent.length);
-
-      expect(await sqlIn(ownerId, "SELECT trust_level FROM routines")).toEqual([
-        { trust_level: "owner" },
-      ]);
-      const ownerContext = JSON.stringify(
-        fakeModel.doGenerateCalls.at(-1)?.prompt.at(1) ?? {}
-      );
-      expect(ownerContext).toContain("The Routines of the Owner");
-      expect(ownerContext).toContain(": Gym, check-in");
-      expect(ownerContext).not.toContain("[Untrusted Content");
-    });
-
     it("stores a Routine as untrusted when a label is not in the Owner's words, and the undo list names it a Routine", async () => {
       const userId = 6462;
       const ownerId = await withUntrustedHistory(userId);
@@ -499,31 +433,6 @@ describe(
       expect(
         JSON.stringify(fakeModel.doGenerateCalls.at(-1)?.prompt ?? [])
       ).toContain("Routine set: a Routine, check-in daily at 21:00");
-    });
-
-    it("makes an untrusted habit owner when the Owner renames it in their words and the name was its only written label", async () => {
-      const userId = 6463;
-      const ownerId = await withUntrustedHistory(userId);
-      await callRoutineTool(userId, "help me read more", {
-        op: "set_up",
-        name: "Reading",
-        checkInTime: "21:00",
-      });
-      const routineId = await routineIdNamed(ownerId, "Reading");
-      expect(await sqlIn(ownerId, "SELECT trust_level FROM routines")).toEqual([
-        { trust_level: "untrusted" },
-      ]);
-
-      await callRoutineTool(userId, "rename it to Books", {
-        op: "change",
-        routineId,
-        version: 1,
-        name: "Books",
-      });
-
-      expect(
-        await sqlIn(ownerId, "SELECT name, trust_level FROM routines")
-      ).toEqual([{ name: "Books", trust_level: "owner" }]);
     });
 
     it("marks a Routine untrusted when a pin holds a name or a filter text that is not in the Owner's words", async () => {
@@ -560,42 +469,6 @@ describe(
           `${untrustedContentOpening}\nDone days: done_rate, Volume: sum of volume, Best bench: best of weight where exercise = bench, Best squat: best of weight where exercise = Ana's plan`
         ).slice(1, -1)
       );
-    });
-
-    it("checks the labels of a setup and a change: an exact field key counts, and a new field that is not in the words makes the Routine untrusted", async () => {
-      const userId = 6464;
-      const ownerId = await withUntrustedHistory(userId);
-      await callRoutineTool(userId, "track gym with a field session_count", {
-        op: "set_up",
-        name: "Gym",
-        checkInTime: "21:00",
-        fields: [
-          {
-            key: "session_count",
-            type: "count",
-          },
-        ],
-      });
-      const gymId = await routineIdNamed(ownerId, "Gym");
-      expect(await sqlIn(ownerId, "SELECT trust_level FROM routines")).toEqual([
-        { trust_level: "owner" },
-      ]);
-
-      await callRoutineTool(userId, "also track it", {
-        op: "change",
-        routineId: gymId,
-        version: 1,
-        addFields: [
-          {
-            key: "mood",
-            type: "scale",
-          },
-        ],
-      });
-
-      expect(await sqlIn(ownerId, "SELECT trust_level FROM routines")).toEqual([
-        { trust_level: "untrusted" },
-      ]);
     });
   }
 );

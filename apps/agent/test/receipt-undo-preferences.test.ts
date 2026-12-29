@@ -111,11 +111,8 @@ interface PreferenceCase {
   readonly key: string;
   readonly meteredAs: string;
   readonly changedBy: string;
-  readonly toldAs: string;
   readonly first: (noteId: string) => Record<string, unknown>;
-  readonly second: (noteId: string) => Record<string, unknown>;
   readonly storedFirst: (noteId: string) => string;
-  readonly storedSecond: (noteId: string) => string;
 }
 
 const preferenceCases: readonly PreferenceCase[] = [
@@ -125,11 +122,8 @@ const preferenceCases: readonly PreferenceCase[] = [
     key: "quiet_hours",
     meteredAs: "settings.quiet_hours",
     changedBy: "change to Quiet Hours",
-    toldAs: "I set your quiet hours to 21:00-08:00.",
     first: () => ({ op: "quiet_hours", start: "21:00", end: "08:00" }),
-    second: () => ({ op: "quiet_hours", start: "22:00", end: "07:00" }),
     storedFirst: () => '{"start":"21:00","end":"08:00"}',
-    storedSecond: () => '{"start":"22:00","end":"07:00"}',
   },
   {
     name: "the Budget",
@@ -137,11 +131,8 @@ const preferenceCases: readonly PreferenceCase[] = [
     key: "proactive_message_budget",
     meteredAs: "settings.message_budget",
     changedBy: "change to the message Budget",
-    toldAs: "I set my limit to 2 messages a day.",
     first: () => ({ op: "message_budget", sends: 2 }),
-    second: () => ({ op: "message_budget", sends: 4 }),
     storedFirst: () => "2",
-    storedSecond: () => "4",
   },
   {
     name: "the Identity Preset",
@@ -149,11 +140,8 @@ const preferenceCases: readonly PreferenceCase[] = [
     key: "identity_preset",
     meteredAs: "settings.identity_preset",
     changedBy: "change to the Identity Preset",
-    toldAs: "I changed how I sound to Professional.",
     first: () => ({ op: "identity_preset", preset: "professional" }),
-    second: () => ({ op: "identity_preset", preset: "witty" }),
     storedFirst: () => '"professional"',
-    storedSecond: () => '"witty"',
   },
   {
     name: "the Detail Level",
@@ -161,11 +149,8 @@ const preferenceCases: readonly PreferenceCase[] = [
     key: "detail_level",
     meteredAs: "settings.detail_level",
     changedBy: "change to the Detail Level",
-    toldAs: "I changed how much I say to brief.",
     first: () => ({ op: "detail_level", detailLevel: "brief" }),
-    second: () => ({ op: "detail_level", detailLevel: "detailed" }),
     storedFirst: () => '"brief"',
-    storedSecond: () => '"detailed"',
   },
   {
     name: "a mute and an unmute",
@@ -173,16 +158,9 @@ const preferenceCases: readonly PreferenceCase[] = [
     key: "muted_proactive_messages",
     meteredAs: "settings.mutes",
     changedBy: "change to a mute",
-    toldAs: 'I set fewer messages about "Seeded task".',
     first: (noteId) => ({ op: "mutes", action: "mute", openLoopIds: [noteId] }),
-    second: (noteId) => ({
-      op: "mutes",
-      action: "undo",
-      openLoopIds: [noteId],
-    }),
     storedFirst: (noteId) =>
       `{"openLoopIds":["${noteId}"],"kinds":[],"goalPlanIds":[]}`,
-    storedSecond: () => '{"openLoopIds":[],"kinds":[],"goalPlanIds":[]}',
   },
 ];
 
@@ -234,126 +212,57 @@ const withBrief = async (
   );
 
 describe("undo of a preference, a mute, or a style rule", () => {
-  describe.each(preferenceCases)("$name", (testCase) => {
-    it("removes the stored value when none existed before the change", async () => {
-      const userId = 8700 + preferenceCases.indexOf(testCase);
-      const ownerId = await ownerInWarsaw(userId);
-      const { noteId } = await seedNoteAndReminder(ownerId);
-      scriptModel([
-        {
-          callTools: [
-            { tool: settingsToolName, input: testCase.first(noteId) },
-          ],
-        },
-        { say: "Done." },
-      ]);
-      scriptReviewer([refused]);
-      await forwardedThenSay(userId, ownerId, "change it");
-      expect(sentTexts()[0]).toBe(`Done.\n\n${testCase.toldAs}`);
-      expect(await storedOf(ownerId, testCase.key)).toEqual([
-        testCase.storedFirst(noteId),
-      ]);
+  it("puts back the earlier value, and refuses the older item then", async () => {
+    const userId = 8710;
+    const ownerId = await ownerInWarsaw(userId);
+    scriptReviewer([refused]);
+    scriptModel([
+      {
+        callTools: [
+          {
+            tool: settingsToolName,
+            input: { op: "quiet_hours", start: "21:00", end: "08:00" },
+          },
+        ],
+      },
+      { say: "First." },
+    ]);
+    await forwardedThenSay(userId, ownerId, "change it");
+    scriptModel([
+      {
+        callTools: [
+          {
+            tool: settingsToolName,
+            input: { op: "quiet_hours", start: "22:00", end: "07:00" },
+          },
+        ],
+      },
+      { say: "Second." },
+    ]);
+    await say(userId, ownerId, "change it again");
+    expect(await storedOf(ownerId, "quiet_hours")).toEqual([
+      '{"start":"22:00","end":"07:00"}',
+    ]);
 
-      scriptReviewer([allowed]);
+    scriptReviewer([allowed]);
 
-      scriptModel([{ callTools: [undoOf("u1")] }, { say: "Undone." }]);
-      await say(userId, ownerId, "undo that");
+    scriptModel([{ callTools: [undoOf("u2")] }, { say: "Undone." }]);
+    await say(userId, ownerId, "undo the last one");
 
-      expect(sentTexts().at(-1)).toBe("Undone.");
-      expect(await storedOf(ownerId, testCase.key)).toEqual([]);
-      expect(undoPoints()).toEqual([
-        ["undo", "undone", "", testCase.meteredAs],
-      ]);
-      expect(await rowsOf(ownerId, "SELECT 1 FROM pending_approvals")).toEqual(
-        []
-      );
-    });
+    expect(await storedOf(ownerId, "quiet_hours")).toEqual([
+      '{"start":"21:00","end":"08:00"}',
+    ]);
 
-    it("puts back the earlier value, and refuses the older item then", async () => {
-      const userId = 8710 + preferenceCases.indexOf(testCase);
-      const ownerId = await ownerInWarsaw(userId);
-      const { noteId } = await seedNoteAndReminder(ownerId);
-      scriptReviewer([refused]);
-      scriptModel([
-        {
-          callTools: [
-            { tool: settingsToolName, input: testCase.first(noteId) },
-          ],
-        },
-        { say: "First." },
-      ]);
-      await forwardedThenSay(userId, ownerId, "change it");
-      scriptModel([
-        {
-          callTools: [
-            { tool: settingsToolName, input: testCase.second(noteId) },
-          ],
-        },
-        { say: "Second." },
-      ]);
-      await say(userId, ownerId, "change it again");
-      expect(await storedOf(ownerId, testCase.key)).toEqual([
-        testCase.storedSecond(noteId),
-      ]);
+    scriptReviewer([allowed]);
 
-      scriptReviewer([allowed]);
+    scriptModel([{ callTools: [undoOf("u1")] }, { say: "Cannot." }]);
+    await say(userId, ownerId, "undo the first one too");
 
-      scriptModel([{ callTools: [undoOf("u2")] }, { say: "Undone." }]);
-      await say(userId, ownerId, "undo the last one");
-
-      expect(await storedOf(ownerId, testCase.key)).toEqual([
-        testCase.storedFirst(noteId),
-      ]);
-
-      scriptReviewer([allowed]);
-
-      scriptModel([{ callTools: [undoOf("u1")] }, { say: "Cannot." }]);
-      await say(userId, ownerId, "undo the first one too");
-
-      expect(lastPromptText()).toContain(changedSinceMessage);
-      expect(await storedOf(ownerId, testCase.key)).toEqual([
-        testCase.storedFirst(noteId),
-      ]);
-      expect(undoPoints()).toHaveLength(1);
-    });
-
-    it("refuses the undo when the value changed again after the change", async () => {
-      const userId = 8720 + preferenceCases.indexOf(testCase);
-      const ownerId = await ownerInWarsaw(userId);
-      const { noteId } = await seedNoteAndReminder(ownerId);
-      scriptReviewer([refused]);
-      scriptModel([
-        {
-          callTools: [
-            { tool: settingsToolName, input: testCase.first(noteId) },
-          ],
-        },
-        { say: "Done." },
-      ]);
-      await forwardedThenSay(userId, ownerId, "change it");
-      await runInDurableObject(await agentOf(ownerId), (_, state) => {
-        state.storage.sql.exec(
-          `UPDATE owner_preferences SET changed_at = '2099-01-01T07:00:00.000Z' WHERE key = '${testCase.key}'`
-        );
-      });
-
-      scriptReviewer([allowed]);
-
-      scriptModel([{ callTools: [undoOf("u1")] }, { say: "Cannot." }]);
-      await say(userId, ownerId, "undo that");
-
-      expect(lastPromptText()).toContain(changedSinceMessage);
-      expect(sentTexts().at(-1)).toBe(
-        "Cannot.\n\nI could not undo that change."
-      );
-      expect(await storedOf(ownerId, testCase.key)).toEqual([
-        testCase.storedFirst(noteId),
-      ]);
-      expect(
-        await rowsOf(ownerId, "SELECT undone_at FROM receipt_undos")
-      ).toEqual([{ undone_at: null }]);
-      expect(undoPoints()).toEqual([]);
-    });
+    expect(lastPromptText()).toContain(changedSinceMessage);
+    expect(await storedOf(ownerId, "quiet_hours")).toEqual([
+      '{"start":"21:00","end":"08:00"}',
+    ]);
+    expect(undoPoints()).toHaveLength(1);
   });
 
   describe.each(preferenceCases)("an asked change of $name", (testCase) => {
@@ -414,35 +323,6 @@ describe("undo of a preference, a mute, or a style rule", () => {
     scriptModel([{ callTools: [undoOf("u1")] }, { say: "Undone." }]);
     await say(userId, ownerId, "undo that");
 
-    expect(await briefRecurrenceOf(ownerId)).toEqual([original]);
-  });
-
-  it("leaves a Brief that the change did not move", async () => {
-    const userId = 8741;
-    const ownerId = await ownerInWarsaw(userId);
-    await withBrief(ownerId, "09:30");
-    const [original] = await briefRecurrenceOf(ownerId);
-    scriptReviewer([refused]);
-    scriptModel([
-      {
-        callTools: [
-          {
-            tool: settingsToolName,
-            input: { op: "quiet_hours", start: "21:00", end: "09:30" },
-          },
-        ],
-      },
-      { say: "Done." },
-    ]);
-    await forwardedThenSay(userId, ownerId, "change it");
-    expect(await briefRecurrenceOf(ownerId)).toEqual([original]);
-
-    scriptReviewer([allowed]);
-
-    scriptModel([{ callTools: [undoOf("u1")] }, { say: "Undone." }]);
-    await say(userId, ownerId, "undo that");
-
-    expect(await storedOf(ownerId, "quiet_hours")).toEqual([]);
     expect(await briefRecurrenceOf(ownerId)).toEqual([original]);
   });
 

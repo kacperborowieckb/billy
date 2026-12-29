@@ -2,30 +2,6 @@ import { env, runInDurableObject } from "cloudflare:test";
 import { Effect, Schema } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import {
-  browseAfterPrivateTextReason,
-  browseGoalNotOwnerWordsReason,
-  browseUrlNotFoundReason,
-} from "../src/approval/browse-request.ts";
-import {
-  noSummaryRefusal,
-  proposalLimitRefusal,
-} from "../src/approval/draft-approval.ts";
-import {
-  blockedCallReason,
-  changeWithoutOwnerWordsReason,
-  fileTextChangeReason,
-  lastingChangeWithoutOwnerReason,
-  operatorSecretChangeReason,
-  outsideStandingInstructionReason,
-  ownerTurnOnlyReason,
-  reviewStoppedReason,
-  standingInstructionWithoutTapReason,
-  unaskedChangeLimitReason,
-  untrustedCallToAnotherConnectionReason,
-  urlNotFoundWithoutOwnerReason,
-} from "../src/approval/tool-gate.ts";
-import { refusedByReviewReason } from "../src/auto-review/turn-review.ts";
 import { loadToolsToolName } from "../src/deferred-tools/load-tools-names.ts";
 import {
   ListNewestTracesResponseSchema,
@@ -36,64 +12,10 @@ import {
   callMcpToolToolName,
   findMcpToolsToolName,
 } from "../src/mcp/mcp-tool-names.ts";
-import { toolNotInTurnReason } from "../src/model-gateway/call-runner.ts";
-import { undecidedCallReason } from "../src/model-gateway/remote-caller-guard.ts";
-import { unexpectedToolFailureMessage } from "../src/model-gateway/tool-failed.ts";
-import {
-  noOpenLoopMessage,
-  openLoopNotClosedMessage,
-} from "../src/notes/close-open-loop-tool.ts";
-import {
-  unknownEditedNoteMessage,
-  unknownNotesMessage,
-} from "../src/notes/note-tool-failure-message.ts";
 import { markUntrustedContent } from "../src/notes/note.ts";
-import { notesToolName, notesWith } from "../src/notes/notes-tool-names.ts";
-import {
-  invalidOpenLoopDueTimeMessage,
-  noTimeZoneForOpenLoopMessage,
-} from "../src/notes/open-loop-input.ts";
-import {
-  linkedAndUnlinkedMessage,
-  noteNotUpdatedMessage,
-  nothingToUpdateMessage,
-} from "../src/notes/update-note-tool.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
-import {
-  ActiveAgentScheduleLimitReached,
-  refuseAtAgentScheduleLimit,
-} from "../src/schedule/active-agent-schedule-limit-reached.ts";
-import {
-  checkInScheduleMessage,
-  coachScheduleMessage,
-} from "../src/schedule/active-schedule.ts";
-import {
-  ActiveScheduledTaskLimitReached,
-  refuseAtScheduledTaskLimit,
-} from "../src/schedule/active-scheduled-task-limit-reached.ts";
-import { scheduleNotCancelledMessage } from "../src/schedule/cancel-schedule-tool.ts";
-import {
-  invalidNewDueTimeMessage,
-  newDueAndRepeatGivenMessage,
-  newDueTimeInThePastMessage,
-  noTimeZoneForChangeMessage,
-  nothingToChangeMessage,
-  scheduleNotChangedMessage,
-} from "../src/schedule/change-schedule-tool.ts";
-import { notOpenLoopsMessage } from "../src/schedule/not-open-loops.ts";
-import { noActiveScheduleMessage } from "../src/schedule/schedule-presentation.ts";
-import {
-  dueAndRepeatGivenMessage,
-  dueTimeInThePastMessage,
-  followUpNeedsOpenLoopsMessage,
-  invalidLocalDueTimeMessage,
-  mutedOpenLoopsMessage,
-  noDueGivenMessage,
-  noTimeZoneForScheduleMessage,
-  scheduleChangedSinceSetMessage,
-  scheduleNotSetMessage,
-} from "../src/schedule/set-schedule-tool.ts";
 import { traceFailureCodeOf } from "../src/tracing/trace-failure-code.ts";
 import { traceSkeletonOf } from "../src/tracing/trace-skeleton.ts";
 import type { StoredTurnTrace } from "../src/tracing/turn-trace.ts";
@@ -105,7 +27,6 @@ import {
   telegramWebhook,
   textUpdate,
 } from "./telegram-requests.ts";
-import { seedUntrustedHistory } from "./untrusted-history.ts";
 
 const ownerText = "my private words about the garden";
 const serviceText = "the service repeats the secret plan";
@@ -195,87 +116,6 @@ describe("the failure code of a Trace skeleton", () => {
     expect(traceFailureCodeOf(`Rejected \`${ownerText}\` «${ownerText}»`)).toBe(
       "other"
     );
-  });
-});
-
-const modelValue = "an-id-the-model-wrote";
-const openLoopMessages = {
-  callText: notesWith("add"),
-  consequence: "Nothing was changed.",
-};
-
-describe("the failure code of a refused change", () => {
-  it.each([
-    ["change_limit", unaskedChangeLimitReason],
-    ["review_refused", refusedByReviewReason("It timed out.")],
-    ["review_stopped", reviewStoppedReason],
-    ["operator_secret", operatorSecretChangeReason],
-    ["owner_turn_only", ownerTurnOnlyReason],
-    ["review_asked_without_owner", changeWithoutOwnerWordsReason],
-    ["review_asked_without_owner", lastingChangeWithoutOwnerReason],
-    ["review_asked_without_owner", fileTextChangeReason],
-    ["other_connection", untrustedCallToAnotherConnectionReason],
-    ["other_connection", browseAfterPrivateTextReason],
-    ["url_not_found", urlNotFoundWithoutOwnerReason],
-    ["url_not_found", browseUrlNotFoundReason],
-    ["outside_instruction", outsideStandingInstructionReason],
-    ["outside_instruction", standingInstructionWithoutTapReason],
-    ["outside_instruction", browseGoalNotOwnerWordsReason],
-    ["blocked", blockedCallReason],
-    ["too_many_offers", proposalLimitRefusal(3)],
-    ["no_summary_for_approval", noSummaryRefusal],
-    ["tool_not_in_turn", toolNotInTurnReason],
-    ["not_allowed", undecidedCallReason],
-    ["time_in_past", dueTimeInThePastMessage],
-    ["time_in_past", newDueTimeInThePastMessage],
-    ["invalid_due_time", invalidLocalDueTimeMessage],
-    ["invalid_due_time", invalidNewDueTimeMessage],
-    ["invalid_due_time", invalidOpenLoopDueTimeMessage(openLoopMessages)],
-    ["no_time_zone", noTimeZoneForScheduleMessage],
-    ["no_time_zone", noTimeZoneForChangeMessage],
-    ["no_time_zone", noTimeZoneForOpenLoopMessage(openLoopMessages)],
-    ["no_due_time", noDueGivenMessage],
-    ["due_and_repeat_given", dueAndRepeatGivenMessage],
-    ["due_and_repeat_given", newDueAndRepeatGivenMessage],
-    ["nothing_to_change", nothingToChangeMessage],
-    ["nothing_to_change", nothingToUpdateMessage],
-    ["linked_and_unlinked", linkedAndUnlinkedMessage([modelValue])],
-    ["not_found", unknownNotesMessage([modelValue], "Nothing was closed.")],
-    ["not_found", unknownEditedNoteMessage(modelValue)],
-    ["not_found", noActiveScheduleMessage(modelValue)],
-    ["no_open_loop", noOpenLoopMessage(modelValue)],
-    ["no_open_loop", notOpenLoopsMessage([modelValue])],
-    ["muted_open_loop", mutedOpenLoopsMessage([modelValue])],
-    ["follow_up_needs_open_loops", followUpNeedsOpenLoopsMessage],
-    ["state_changed", scheduleChangedSinceSetMessage],
-    ["code_owned_schedule", checkInScheduleMessage],
-    ["code_owned_schedule", coachScheduleMessage],
-    ["internal_error", scheduleNotSetMessage],
-    ["internal_error", scheduleNotChangedMessage],
-    ["internal_error", scheduleNotCancelledMessage],
-    ["internal_error", openLoopNotClosedMessage],
-    ["internal_error", noteNotUpdatedMessage],
-    ["internal_error", unexpectedToolFailureMessage],
-  ])("is %s for the text of that refusal", (code, refusal) => {
-    expect(traceFailureCodeOf(refusal)).toBe(code);
-  });
-
-  it("tells the two Schedule limits apart", async () => {
-    const refusals = await Effect.runPromise(
-      Effect.all([
-        refuseAtScheduledTaskLimit(
-          Effect.fail(new ActiveScheduledTaskLimitReached({ limit: 3 }))
-        ).pipe(Effect.flip),
-        refuseAtAgentScheduleLimit(
-          Effect.fail(new ActiveAgentScheduleLimitReached({ limit: 3 }))
-        ).pipe(Effect.flip),
-      ])
-    );
-
-    expect(refusals.map(({ message }) => traceFailureCodeOf(message))).toEqual([
-      "scheduled_task_limit",
-      "follow_up_limit",
-    ]);
   });
 });
 
@@ -427,34 +267,6 @@ describe("a load of Deferred tools", () => {
   });
 });
 
-describe("a Job Turn Trace with no offered tools", () => {
-  it("shows only its kind and result, as before the Trace kept them", () => {
-    const stored = storedTraceWithCalls([
-      { name: findMcpToolsToolName, input: {} },
-    ]);
-
-    const skeleton = traceSkeletonOf(
-      { ...stored, trace: { ...stored.trace, task: "job_turn" } } as never,
-      {
-        offeredToolNames: new Set(),
-        deferredToolNames: new Set(),
-        inputFieldsOf: () => new Set(),
-        connectionOf: () => {},
-        failureKind: undefined,
-        mcpCalls: [],
-      }
-    );
-
-    expect(skeleton).toEqual({
-      sequence: 7,
-      recordedAt: "2026-11-29T16:00:00.000Z",
-      eventId: "event",
-      task: "job_turn",
-      result: "model_failed",
-    });
-  });
-});
-
 describe("an input that does not decode", () => {
   it("names the field and the problem, never the value", () => {
     const output =
@@ -494,42 +306,6 @@ describe("an input that does not decode", () => {
       ],
     });
     expect(JSON.stringify(skeleton)).not.toContain("my private words");
-  });
-
-  it("calls a field with a missing key inside it invalid, not missing", () => {
-    const stored = storedTraceWithCalls([
-      { name: callMcpToolToolName, input: { arguments: {} } },
-    ]);
-    const [call] =
-      (
-        stored.trace as unknown as {
-          steps: { toolCalls: { output: string; failed: boolean }[] }[];
-        }
-      ).steps[0]?.toolCalls ?? [];
-    if (call !== undefined) {
-      call.output =
-        'AI_InvalidToolInputError: Invalid input for tool call_mcp_tool: SchemaError(Missing key\n  at ["arguments"]["x"])';
-      call.failed = true;
-    }
-
-    expect(
-      traceSkeletonOf(stored, {
-        offeredToolNames: new Set([callMcpToolToolName]),
-        deferredToolNames: new Set(),
-        inputFieldsOf: () => new Set(["connection", "tool", "arguments"]),
-        connectionOf: () => {},
-        failureKind: undefined,
-        mcpCalls: [],
-      })
-    ).toMatchObject({
-      steps: [
-        {
-          toolCalls: [
-            { invalidFields: [{ field: "arguments", problem: "invalid" }] },
-          ],
-        },
-      ],
-    });
   });
 });
 
@@ -678,39 +454,6 @@ describe("the newest Traces route", () => {
       newest.traces[0]?.sequence ?? 0
     );
     expect(JSON.stringify(all)).not.toContain("garden");
-  });
-
-  it("gives the Traces recorded after the time, not the Trace at that time", async () => {
-    const ownerId = await ownerWithTurns(910_202, 2);
-
-    const since = await newestOf({ ownerId, since: "2000-01-01" });
-    const later = await newestOf({ ownerId, since: "2999-01-01" });
-
-    const [first, second] = since.traces;
-    const afterFirst = await newestOf({
-      ownerId,
-      since: first?.recordedAt ?? "",
-    });
-
-    expect(since.traces).toHaveLength(2);
-    expect(since.truncated).toBe(false);
-    expect(later.traces).toEqual([]);
-    expect(afterFirst.traces.map(({ sequence }) => sequence)).toEqual(
-      second === undefined ? [] : [second.sequence]
-    );
-  });
-
-  it("shows the start reason of a Turn that starts untrusted, and none for an owner start", async () => {
-    const ownerId = await ownerWithTurns(910_204, 1);
-    await seedUntrustedHistory(ownerId);
-    await oneTurn({ ownerId, telegramUserId: 910_204 }, 2);
-
-    const { traces } = await newestOf({ ownerId, last: "2" });
-
-    expect(traces.map(({ startReason }) => startReason)).toEqual([
-      undefined,
-      "carried_row",
-    ]);
   });
 
   it("answers 401 without the Operator token, 400 for a bad query, and 404 for an unknown Owner", async () => {

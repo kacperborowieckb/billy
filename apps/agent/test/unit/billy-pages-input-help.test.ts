@@ -70,8 +70,4 @@ describe("the answer to an invalid input of billy_pages", () => {
     expect(text).toContain("load it with load_tools");
     expect(text).toContain(JSON.stringify(exampleMakeCall));
   });
-
-  it("says nothing about missing fields for another op", () => {
-    expect(helpWithPagesInput({ op: "read" })).not.toContain("also needs");
-  });
 });

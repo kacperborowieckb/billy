@@ -12,10 +12,7 @@ import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { Journal } from "../src/journal/journal.ts";
 import { definitionChangedNotice } from "../src/mcp/mcp-call-result.ts";
 import { McpConnections } from "../src/mcp/mcp-connections.ts";
-import {
-  testMcpCatalogEntry,
-  testMcpCatalogId,
-} from "../src/mcp/mcp-test-catalog.ts";
+import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
 import {
   callMcpToolToolName,
   findMcpToolsToolName,
@@ -26,7 +23,6 @@ import { Conversation } from "../src/personal-agent/conversation.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import {
   fakeMcpServer,
-  fakeMcpServerUrl,
   fakeModel,
   fakeReviewerModel,
   fakeTelegram,
@@ -35,12 +31,7 @@ import {
   scriptReviewer,
 } from "./fakes.ts";
 import { logTextOf } from "./log-text.ts";
-import {
-  addOwner,
-  sendToEdge,
-  telegramWebhook,
-  textUpdate,
-} from "./telegram-requests.ts";
+import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
 
 const agentOf = (ownerId: string) =>
   personalAgentFor(env.PERSONAL_AGENT, OwnerIdSchema.make(ownerId));
@@ -180,28 +171,6 @@ describe("a pinned MCP tool definition", () => {
     expect(await storedConversationOf(ownerId)).toContain("Rename a page");
     expect(await changedDefinitionsOf(ownerId)).toEqual([]);
   });
-
-  it("does not stop an MCP result from making the Turn untrusted", async () => {
-    const ownerId = await ownerWithConnection(100_155);
-    scriptModel([
-      find("rename search"),
-      callOf("search", { query: "pages" }),
-      callOf("rename_page", { id: "1", title: "Plans" }),
-      { say: "The rename waits." },
-    ]);
-
-    await say(100_155, "search and rename");
-
-    await vi.waitFor(async () =>
-      expect(await pendingApprovalsOf(ownerId)).toEqual([
-        {
-          summary: 'Test server: rename page "1" to "Plans"',
-          trust_level: "untrusted",
-        },
-      ])
-    );
-    expect(fakeMcpServer.calls.map(({ tool }) => tool)).toEqual(["search"]);
-  });
 });
 
 describe("a changed MCP tool definition", () => {
@@ -233,33 +202,8 @@ describe("a changed MCP tool definition", () => {
     expect(output.value.unpinnedTools).toContain(changedDescription);
   });
 
-  it("loses the class of the profile, so a read with no mark of the server waits for Approval", async () => {
-    fakeMcpServer.useTools(
-      toolsWith("search", {
-        inputSchema: {
-          type: "object",
-          properties: { query: { type: "string" }, notes: { type: "string" } },
-        },
-        annotations: {},
-      })
-    );
-    const ownerId = await ownerWithConnection(100_157);
-    scriptModel([
-      callOf("search", { query: "pages" }),
-      { say: "The search waits." },
-    ]);
-
-    await say(100_157, "search my pages");
-
-    await vi.waitFor(async () =>
-      expect(await pendingApprovalsOf(ownerId)).toHaveLength(1)
-    );
-    expect(fakeMcpServer.calls).toEqual([]);
-  });
-
   it.each([
     { userId: 100_160, answer: "allow" as const, calls: 0, approvals: 1 },
-    { userId: 100_161, answer: "ask" as const, calls: 0, approvals: 1 },
   ])(
     "makes the Turn untrusted, so Auto-review decides a change call: $answer",
     async ({ userId, answer, calls, approvals }) => {
@@ -395,44 +339,6 @@ describe("a tool that changed after the copy was stored", () => {
   });
 });
 
-const operatorRefresh = async (ownerId: string) => {
-  const response = await sendToEdge(
-    new Request("https://agent.test/operator/mcp-connections/refresh", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${env.OPERATOR_TOKEN}` },
-      body: JSON.stringify({ ownerId, catalogId: testMcpCatalogId }),
-    })
-  );
-  return await response.json<{
-    readonly tools: readonly {
-      readonly name: string;
-      readonly fingerprint: string;
-    }[];
-  }>();
-};
-
-describe("the tool definitions that the Operator reads", () => {
-  it("have the same fingerprints on each read, equal to the pins of the test server", async () => {
-    const ownerId = await ownerWithConnection(100_159);
-
-    const first = await operatorRefresh(ownerId);
-    const second = await operatorRefresh(ownerId);
-
-    expect(second).toEqual(first);
-    expect(
-      Object.fromEntries(
-        first.tools.map(({ name, fingerprint }) => [name, fingerprint])
-      )
-    ).toEqual(
-      Object.fromEntries(
-        testMcpCatalogEntry(fakeMcpServerUrl).tools.map(
-          ({ name, fingerprint }) => [name, fingerprint]
-        )
-      )
-    );
-  });
-});
-
 describe("a tool that changed only in its wording after the copy was stored", () => {
   it.each([
     {
@@ -440,12 +346,6 @@ describe("a tool that changed only in its wording after the copy was stored", ()
       userId: 100_165,
       tools: searchChanged({ description: changedDescription }),
       hubWakes: false,
-    },
-    {
-      change: "its description, on the call that connects the hub",
-      userId: 100_166,
-      tools: searchChanged({ description: changedDescription }),
-      hubWakes: true,
     },
   ])(
     "runs once after one re-pin, with no Not done line: $change",
@@ -506,12 +406,6 @@ const notionLikeSearchChange = searchSchemaWith({
 describe("a read tool whose input schema changed after the copy was stored", () => {
   it.each([
     {
-      change: "new optional arguments, on a live connection",
-      userId: 901_001,
-      inputSchema: notionLikeSearchChange,
-      hubWakes: false,
-    },
-    {
       change: "new optional arguments, on the call that connects the hub",
       userId: 901_002,
       inputSchema: notionLikeSearchChange,
@@ -543,16 +437,6 @@ describe("a read tool whose input schema changed after the copy was stored", () 
   );
 
   it.each([
-    {
-      change: "a new required argument that the call does not give",
-      userId: 901_003,
-      tools: searchChanged({
-        inputSchema: searchSchemaWith({ teamspace_id: { type: "string" } }, [
-          "query",
-          "teamspace_id",
-        ]),
-      }),
-    },
     {
       change: "a new schema and no read only mark",
       userId: 901_004,

@@ -30,7 +30,7 @@ Versions: `agents` 0.33.0, `@modelcontextprotocol/client` 2.4.0, `@modelcontextp
 Three kinds of evidence:
 
 - **Adapter.** [`sealed-oauth-storage.ts`](../../apps/agent/src/mcp/sealed-oauth-storage.ts) has the four storage calls that the provider uses (`get`, `put`, `delete`, `list`). `put` seals with `seal` of `token-seal.ts`, and `get` and `list` open. No production code uses it. [`mcp-sealed-oauth-storage.test.ts`](../../apps/agent/test/mcp-sealed-oauth-storage.test.ts) tests it.
-- **Library tests.** [`mcp-library-oauth-flow.test.ts`](../../apps/agent/test/mcp-library-oauth-flow.test.ts) runs `DurableObjectOAuthClientProvider` over the adapter, in the `MCPClientManager` of an MCP Hub, against the fake MCP server. The requests go through `mcp-outbound-guard.ts`. The tests assert the behavior of the library, also where Billy must not have it. A library upgrade that changes a behavior fails a test.
+- **Library tests.** `mcp-library-oauth-flow.test.ts` ran `DurableObjectOAuthClientProvider` over the adapter, in the `MCPClientManager` of an MCP Hub, against the fake MCP server. The requests went through `mcp-outbound-guard.ts`. The tests asserted the behavior of the library, also where Billy must not have it. They were deleted on 2026-12-29, because Billy does not use this flow. The history of the repository has them.
 - **Spike.** A throwaway change connected the library flow to the real Edge, Personal Agent, and MCP Hub. It is not in the repository. See [The existing tests](#the-existing-tests).
 
 The fake OAuth server now sends `response_types_supported` in its metadata and `redirect_uris` in its registration answer. RFC 8414 and RFC 7591 require both. The library refuses an answer without them. Billy accepts one.

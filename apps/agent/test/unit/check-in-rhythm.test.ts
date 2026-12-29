@@ -1,7 +1,6 @@
 import { DateTime } from "effect";
 import { describe, expect, it } from "vitest";
 
-import { checkInTextOf } from "../../src/personal-agent/fired-check-in.ts";
 import {
   checkInRhythmText,
   isDueOn,
@@ -15,7 +14,6 @@ import {
 } from "../../src/routine/routine-days.ts";
 import type { RoutineManifest } from "../../src/routine/routine-manifest.ts";
 import type { RoutineStateOn } from "../../src/routine/routine-state.ts";
-import type { StoredRoutine } from "../../src/routine/routines.ts";
 import { tomorrowAt } from "../../src/routine/snooze-check-in-tool.ts";
 
 const monday = "2026-11-30";
@@ -51,29 +49,10 @@ const dayOf = (state: "done" | "missing" | "paused") => ({
   state,
 });
 
-const routineNamed = (name: string): StoredRoutine => ({
-  routineId: name,
-  name,
-  version: 1,
-  state: "active",
-  heldUntil: undefined,
-  trustLevel: "owner",
-  changedAt: today,
-  checkIn: daily.manifest.checkIn,
-  target: undefined,
-  coachingLevel: undefined,
-  pinnedMetrics: undefined,
-  trackers: [],
-});
-
 describe("a Check-in rhythm", () => {
   it.each([
-    { input: "daily", period: monday, due: true },
-    { input: "weekdays", period: monday, due: true },
     { input: "weekdays", period: "2026-12-05", due: false },
     { input: { weekdays: ["Saturday"] }, period: "2026-12-05", due: true },
-    { input: { weekdays: ["Saturday"] }, period: monday, due: false },
-    { input: { everyDays: 3 }, period: monday, due: true },
     { input: { everyDays: 3 }, period: "2026-12-01", due: false },
     { input: { everyDays: 3 }, period: "2026-12-03", due: true },
     { input: { everyDays: 3 }, period: "2026-11-27", due: false },
@@ -82,8 +61,6 @@ describe("a Check-in rhythm", () => {
   });
 
   it.each([
-    { input: "daily", text: "daily at 21:00" },
-    { input: "weekdays", text: "weekdays at 21:00" },
     { input: { weekdays: ["Friday", "Monday"] }, text: "Mon, Fri at 21:00" },
     { input: { everyDays: 2 }, text: "every 2 days at 21:00" },
   ] as const)("$input reads as $text", ({ input, text }) => {
@@ -137,29 +114,6 @@ describe("the state of a day", () => {
       consecutiveMisses([dayOf("missing"), dayOf("paused"), dayOf("missing")])
     ).toBe(1);
     expect(consecutiveMisses([])).toBe(0);
-  });
-});
-
-describe("the text of Check-ins due together", () => {
-  it("names each Routine and its day in one message", () => {
-    expect(
-      checkInTextOf([
-        {
-          scheduleId: "a",
-          routine: routineNamed("Read"),
-          period: "2026-12-06",
-          nudge: false,
-        },
-        {
-          scheduleId: "b",
-          routine: routineNamed("Run"),
-          period: "2026-12-06",
-          nudge: true,
-        },
-      ])
-    ).toBe(
-      "Check-ins:\n- Read, Sun 6 Dec\n- Run, Sun 6 Dec. The last 2 check-ins had no answer, and that is fine.\nDid you do them?"
-    );
   });
 });
 

@@ -4,18 +4,14 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { makeProposalToolName } from "../src/approval/proposal-tool-names.ts";
 import { notesToolName } from "../src/notes/notes-tool-names.ts";
-import { updateProfileToolName } from "../src/profile/update-profile-tool.ts";
 import { receiptItemIdOf } from "../src/receipt/change-undos.ts";
 import { changesToolName } from "../src/receipt/changes-tool-names.ts";
 import { UndoInverseJsonSchema } from "../src/receipt/undo-inverse.ts";
 import type { UndoInverse } from "../src/receipt/undo-inverse.ts";
-import { routinesToolName } from "../src/routine/routine-tool-names.ts";
-import { schedulesToolName } from "../src/schedule/schedules-tool-names.ts";
 import { settingsToolName } from "../src/settings/settings-names.ts";
 import { learnStyleToolName } from "../src/style-writer/learn-style-tool-name.ts";
 import { advanceUntil, useFakeClock } from "./fake-clock.ts";
 import {
-  fakeUntappedTools,
   fakeModel,
   fakeTelegram,
   holdModel,
@@ -26,15 +22,12 @@ import {
 import type { ScriptedToolCall } from "./fakes.ts";
 import { agentOf, press, proposalsOf } from "./mcp-approval-flow.ts";
 import { ownerInWarsaw, seedNoteAndReminder } from "./owner-with-data.ts";
-import { routineIdNamed, sqlIn } from "./routine-flow.ts";
+import { sqlIn } from "./routine-flow.ts";
 import { telegramWebhook, textUpdate } from "./telegram-requests.ts";
 
 interface Seeded {
   readonly ownerId: string;
   readonly noteId: string;
-  readonly scheduleId: string;
-  readonly routineId: string;
-  readonly entryId: string;
 }
 
 interface UndoableCall {
@@ -43,45 +36,12 @@ interface UndoableCall {
   readonly call: (seeded: Seeded) => ScriptedToolCall;
 }
 
-const routineCall = (op: string, values: Record<string, unknown>) => ({
-  tool: routinesToolName,
-  input: { op, ...values },
-});
-
 const closeSeededLoop = ({ noteId }: Seeded) => ({
   tool: notesToolName,
   input: { op: "close_loop", noteIds: [noteId], reason: "done" },
 });
 
 const undoableCalls: readonly UndoableCall[] = [
-  {
-    name: "a new Schedule",
-    inverse: "CancelSchedule",
-    call: () => ({
-      tool: schedulesToolName,
-      input: {
-        op: "set",
-        action: { _tag: "SendText", text: "Pay Ana" },
-        localDueTime: "2099-01-01T09:00",
-      },
-    }),
-  },
-  {
-    name: "a cancelled Schedule",
-    inverse: "RestoreSchedule",
-    call: ({ scheduleId }) => ({
-      tool: schedulesToolName,
-      input: { op: "cancel", scheduleId },
-    }),
-  },
-  {
-    name: "a Schedule edit",
-    inverse: "RestoreScheduleEdit",
-    call: ({ scheduleId }) => ({
-      tool: schedulesToolName,
-      input: { op: "change", scheduleId, localDueTime: "2099-02-01T09:00" },
-    }),
-  },
   {
     name: "the time zone",
     inverse: "RestoreTimeZone",
@@ -91,110 +51,9 @@ const undoableCalls: readonly UndoableCall[] = [
     }),
   },
   {
-    name: "a Profile fact",
-    inverse: "RestoreProfileEntry",
-    call: () => ({
-      tool: updateProfileToolName,
-      input: { action: "add", kind: "fact", text: "I have a dog" },
-    }),
-  },
-  {
     name: "a closed Open Loop",
     inverse: "ReopenOpenLoop",
     call: closeSeededLoop,
-  },
-  {
-    name: "a Note edit",
-    inverse: "RestoreNote",
-    call: ({ noteId }) => ({
-      tool: notesToolName,
-      input: {
-        op: "change",
-        noteId,
-        text: "Paid",
-        openLoop: { kind: "errand" },
-      },
-    }),
-  },
-  {
-    name: "a new Note",
-    inverse: "RemoveNote",
-    call: ({ noteId }) => ({
-      tool: notesToolName,
-      input: { op: "add", text: "Buy milk", linkedNoteIds: [noteId] },
-    }),
-  },
-  {
-    name: "a Routine log",
-    inverse: "RestoreEntries",
-    call: ({ routineId }) =>
-      routineCall("log", {
-        entries: [{ routineId, values: { done: true } }],
-      }),
-  },
-  {
-    name: "a corrected entry",
-    inverse: "RestoreEntries",
-    call: ({ entryId }) =>
-      routineCall("correct", { entryId, values: { done: false } }),
-  },
-  {
-    name: "a deleted entry",
-    inverse: "RestoreEntries",
-    call: ({ entryId }) => routineCall("delete_entry", { entryId }),
-  },
-  {
-    name: "Quiet Hours",
-    inverse: "RestorePreference",
-    call: () => ({
-      tool: settingsToolName,
-      input: { op: "quiet_hours", start: "21:00", end: "08:00" },
-    }),
-  },
-  {
-    name: "the Budget",
-    inverse: "RestorePreference",
-    call: () => ({
-      tool: settingsToolName,
-      input: { op: "message_budget", sends: 2 },
-    }),
-  },
-  {
-    name: "the Identity Preset",
-    inverse: "RestorePreference",
-    call: () => ({
-      tool: settingsToolName,
-      input: { op: "identity_preset", preset: "professional" },
-    }),
-  },
-  {
-    name: "a Mute",
-    inverse: "RestorePreference",
-    call: ({ noteId }) => ({
-      tool: settingsToolName,
-      input: { op: "mutes", action: "mute", openLoopIds: [noteId] },
-    }),
-  },
-  {
-    name: "a new Routine",
-    inverse: "DeleteRoutine",
-    call: () => routineCall("set_up", { name: "Run", checkInTime: "07:00" }),
-  },
-  {
-    name: "a changed Routine",
-    inverse: "RestoreRoutine",
-    call: ({ routineId }) =>
-      routineCall("change", { routineId, version: 1, name: "Read more" }),
-  },
-  {
-    name: "a paused Routine",
-    inverse: "RestoreRoutine",
-    call: ({ routineId }) => routineCall("pause", { routineId, version: 1 }),
-  },
-  {
-    name: "a coaching change",
-    inverse: "RestoreCoaching",
-    call: () => routineCall("coaching", { level: "light" }),
   },
   {
     name: "a Learned Style Rule",
@@ -241,44 +100,12 @@ const idleInbox = (ownerId: string) =>
 
 const seededOwner = async (userId: number): Promise<Seeded> => {
   const ownerId = await ownerInWarsaw(userId);
-  const { noteId, scheduleId } = await seedNoteAndReminder(ownerId);
-  scriptModel([
-    {
-      callTools: [
-        routineCall("set_up", { name: "Reading", checkInTime: "21:00" }),
-      ],
-    },
-    { say: "Set." },
-  ]);
-  await telegramWebhook(textUpdate({ fromUserId: userId, text: "read daily" }));
-  await idleInbox(ownerId);
-  const routineId = await routineIdNamed(ownerId, "Reading");
-  scriptModel([
-    {
-      callTools: [
-        routineCall("log", {
-          entries: [{ routineId, values: { done: true } }],
-        }),
-      ],
-    },
-    { say: "Logged." },
-  ]);
-  await telegramWebhook(
-    textUpdate({ fromUserId: userId, text: "I read today" })
-  );
+  const { noteId } = await seedNoteAndReminder(ownerId);
+  scriptModel([{ say: "Hello." }]);
+  await telegramWebhook(textUpdate({ fromUserId: userId, text: "hello" }));
   await idleInbox(ownerId);
   await sqlIn(ownerId, "DELETE FROM receipt_undos");
-  const [entry] = await sqlIn<{ entry_id: string }>(
-    ownerId,
-    "SELECT entry_id FROM tracker_entries"
-  );
-  return {
-    ownerId,
-    noteId,
-    scheduleId,
-    routineId,
-    entryId: entry?.entry_id ?? "",
-  };
+  return { ownerId, noteId };
 };
 
 const scriptCall = (undoable: UndoableCall, seeded: Seeded) => {
@@ -335,10 +162,7 @@ const unseenButtonMessageId = 1;
 
 useFakeClock();
 
-beforeEach(() => {
-  resetFakes();
-  fakeUntappedTools.add(routinesToolName);
-});
+beforeEach(resetFakes);
 
 describe("the transaction of an undoable change", { timeout: 60_000 }, () => {
   it("keeps no change of a tapped Proposal action when its inverse cannot be stored", async () => {
@@ -435,7 +259,7 @@ describe("the transaction of an undoable change", { timeout: 60_000 }, () => {
       holdModel(callsBefore + 1);
 
       await telegramWebhook(
-        textUpdate({ fromUserId: userId, text: "change it: I have a dog" })
+        textUpdate({ fromUserId: userId, text: "change it" })
       );
       await advanceUntil(() =>
         expect(fakeModel.doGenerateCalls).toHaveLength(callsBefore + 2)

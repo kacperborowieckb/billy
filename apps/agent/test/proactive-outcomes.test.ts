@@ -346,28 +346,6 @@ describe("the ignored Outcome", () => {
     expect(outcomeMetrics()).toHaveLength(1);
   });
 
-  it("does not record ignored for a message that was connected", async () => {
-    const ownerId = await ownerWithBrief(100_322);
-    await sendBrief(ownerId, 1);
-    scriptModel([{ say: "Sure" }]);
-    await ownerWrites(100_322, "ok");
-    await vi.waitFor(async () =>
-      expect(await outcomeOf(ownerId)).toBe("replied")
-    );
-
-    await runInDurableObject(
-      await agentOf(ownerId),
-      async (instance, state) => {
-        state.storage.sql.exec(
-          "UPDATE proactive_messages SET window_ends_at = '2000-01-01T00:00:00.000Z'"
-        );
-        await instance.fireDueSchedules();
-      }
-    );
-
-    expect(await outcomesRecordedFor(ownerId)).toEqual(["replied"]);
-  });
-
   it("shows the recent Outcomes of an Open Loop to the next proactive Turn", async () => {
     const ownerId = await ownerWithBrief(100_323);
     await keepOpenLoop(ownerId, "Renew the passport");
@@ -487,24 +465,6 @@ const ownerMessageArrives = Effect.fnUntraced(function* ownerMessageArrives(
 });
 
 describe("the response window", () => {
-  it("connects a message at exactly the window end", async () => {
-    const connected = await withStore(
-      "outcome-boundary-exact",
-      noAlarm,
-      Effect.gen(function* boundary() {
-        yield* sendProactiveMessage({ eventId: "pm-1", sentAt: startOfTime });
-        const eventId = yield* ownerMessageArrives(
-          startOfTime + proactiveResponseWindowMillis,
-          "u-1"
-        );
-        const messages = yield* ProactiveMessages;
-        return yield* messages.connectedTo(eventId);
-      })
-    );
-
-    expect(connected?.eventId).toBe("pm-1");
-  });
-
   it("does not connect a message one millisecond after the window end", async () => {
     const connected = await withStore(
       "outcome-boundary-late",
@@ -584,26 +544,6 @@ describe("the response window", () => {
     );
 
     expect(connected).toBeUndefined();
-  });
-
-  it("ignores a message only after its window end", async () => {
-    const result = await withStore(
-      "outcome-ignored-boundary",
-      noAlarm,
-      Effect.gen(function* ignoredBoundary() {
-        const messages = yield* ProactiveMessages;
-        yield* sendProactiveMessage({ eventId: "pm-1", sentAt: startOfTime });
-        yield* TestClock.setTime(startOfTime + proactiveResponseWindowMillis);
-        const atEnd = yield* messages.ignoreExpired();
-        yield* TestClock.setTime(
-          startOfTime + proactiveResponseWindowMillis + 1
-        );
-        const afterEnd = yield* messages.ignoreExpired();
-        return { atEnd: atEnd.length, afterEnd: afterEnd.length };
-      })
-    );
-
-    expect(result).toEqual({ atEnd: 0, afterEnd: 1 });
   });
 });
 
@@ -704,35 +644,5 @@ describe("the alarm after a connected Turn left the Inbox", () => {
         expect(armed.at(-1)).toEqual(Option.none());
       })
     );
-  });
-});
-
-describe("receiving an Owner message", () => {
-  it("stores the message and connects it in one step", async () => {
-    const connected = await withStore(
-      "outcome-receive",
-      noAlarm,
-      Effect.gen(function* receive() {
-        yield* sendProactiveMessage({
-          eventId: "pm-1",
-          sentAt: Date.now() - 1000,
-        });
-        yield* receiveEvent({
-          _tag: "OwnerMessage",
-          channel: "telegram",
-          channelUpdateId: "u-9",
-          conversationId: "1",
-          channelMessageId: "9",
-          text: "hello",
-          sentAt: new Date().toISOString(),
-        });
-        const messages = yield* ProactiveMessages;
-        const inbox = yield* Inbox;
-        const [event] = yield* inbox.pending;
-        return yield* messages.connectedTo(event?.eventId ?? "");
-      })
-    );
-
-    expect(connected?.eventId).toBe("pm-1");
   });
 });

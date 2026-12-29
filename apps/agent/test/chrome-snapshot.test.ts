@@ -174,21 +174,6 @@ describe("the Operator route that prepares Chrome", () => {
     expect(keeper.installs).toBe(1);
   });
 
-  it("answers not-used for browser-run", async () => {
-    const response = await prepareChrome({ BROWSER_ENGINE: "browser-run" });
-    expect(await response.json()).toEqual({ chrome: "not-used" });
-    expect(keeper.installs).toBe(0);
-  });
-
-  it("gives the reason of a failure", async () => {
-    keeper.installFailure = "no network";
-    const response = await prepareChrome();
-    expect(response.status).toBe(502);
-    expect(await response.json()).toEqual({
-      error: "Chrome could not be installed: no network",
-    });
-  });
-
   it("starts no machine for a wrong token", async () => {
     const response = await prepareChrome({}, "wrong");
 

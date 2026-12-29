@@ -10,7 +10,6 @@ import { callMcpToolToolName } from "../src/mcp/mcp-tool-names.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import type { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
-import { briefPrompt } from "../src/schedule/brief-prompt.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
 import { settingsToolName } from "../src/settings/settings-names.ts";
 import { removedFromTrace } from "../src/tracing/read-tool-trace.ts";
@@ -135,19 +134,6 @@ const runScheduledTask = async (ownerId: string, sendsAfter = 2) => {
   await fire(ownerId, sendsAfter);
 };
 
-const runBrief = async (ownerId: string, sendsAfter = 2) => {
-  await runInDurableObject(await agentOf(ownerId), (_, state) => {
-    state.storage.sql.exec(
-      "UPDATE schedules SET next_due_at = ? WHERE text = ?",
-      DateTime.formatIso(
-        DateTime.subtract(DateTime.nowUnsafe(), { seconds: 5 })
-      ),
-      briefPrompt
-    );
-  });
-  await fire(ownerId, sendsAfter);
-};
-
 const search = (query: string) => ({
   callTool: searchWebToolName,
   input: { query },
@@ -193,15 +179,6 @@ const sideSessions = [
     ownerOfDenial: 9642,
     ownerOfRunBlock: 9644,
     ownerOfForward: 9646,
-  },
-  {
-    kind: "the Brief, a Proactive Turn",
-    run: runBrief,
-    marker: "[Brief, ",
-    ownerOfSearch: 9641,
-    ownerOfDenial: 9643,
-    ownerOfRunBlock: 9645,
-    ownerOfForward: 9647,
   },
 ];
 

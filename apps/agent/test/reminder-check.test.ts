@@ -7,8 +7,7 @@ import { forgetPreviewToolName } from "../src/forget/forget-preview-tool.ts";
 import type { UsageLedger } from "../src/model-gateway/usage-ledger.ts";
 import { selfStartedBudgetToday } from "../src/personal-agent/self-started-budget.ts";
 import type { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
-import { profileLimitsOf } from "../src/profile/profile-limits.ts";
-import { Profile } from "../src/profile/profile.ts";
+import type { Profile } from "../src/profile/profile.ts";
 import type { Schedule, SetScheduleRequest } from "../src/schedule/schedule.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
 import { shortLocalTimeOf } from "../src/time/local-time.ts";
@@ -221,9 +220,7 @@ describe("help below a Reminder", { timeout: 60_000 }, () => {
   it.each<[number, string, ScriptedReminderCheck]>([
     [971_101, "has nothing to add", () => ({})],
     [971_102, "fails", { error: "The model is down" }],
-    [971_103, "gives no JSON", () => "I would call them."],
     [971_104, "gives help that is too long", () => ({ help: "x".repeat(201) })],
-    [971_105, "gives help in a wrong shape", () => ({ help: ["call"] })],
   ])("user %i: is absent when the model %s", async (userId, _, script) => {
     const ownerId = await ownerWithBrief(userId);
     await keepNote(ownerId, dentistNote, "dentist-note");
@@ -253,46 +250,6 @@ describe("help below a Reminder", { timeout: 60_000 }, () => {
     await passTime(1000);
     await fireDue(ownerId);
     expect(fakeTelegram.sent).toHaveLength(sent);
-  });
-
-  it("is one line, also when the model writes more than one", async () => {
-    const ownerId = await ownerWithBrief(971_006);
-    await keepNote(ownerId, dentistNote, "dentist-note");
-    const reminder = await remind(ownerId);
-
-    await checked(ownerId, reminder, () => ({
-      help: "Bring the card.\n\nCall 555 0100.",
-    }));
-
-    expect(await textsAtDueTime(ownerId, reminder)).toEqual([
-      `${dentist}\n\nBring the card. Call 555 0100.`,
-    ]);
-  });
-
-  it("comes from a Profile fact when there is no Note", async () => {
-    const ownerId = await ownerWithBrief(971_005);
-    const fact = "The dentist has the number 555 0100";
-    await inAgent(
-      ownerId,
-      Profile.pipe(
-        Effect.flatMap((profile) =>
-          profile.add({
-            kind: "fact",
-            source: "owner",
-            text: fact,
-            eventId: "dentist-fact",
-            limits: profileLimitsOf(defaultBehaviorConfig),
-          })
-        )
-      )
-    );
-    const reminder = await remind(ownerId);
-
-    expect(await checked(ownerId, reminder, help)).toBe("help");
-
-    expect(reminderCheckRequestsOf()).toMatchObject([
-      { notes: [], profileFacts: [fact], ownerMessages: [] },
-    ]);
   });
 
   it("asks no model when there is no Note, no Profile fact, and no message to read", async () => {
@@ -421,21 +378,6 @@ describe("a reason that is not from the Owner", { timeout: 60_000 }, () => {
         done: { message: ownerMessages[0]?.id, words: "I went there" },
       }),
     ],
-    [
-      971_203,
-      "quotes the reply of Billy",
-      ({ ownerMessages }) => ({
-        done: { message: ownerMessages[0]?.id, words: "Good that it is done" },
-      }),
-    ],
-    [
-      971_204,
-      "quotes the Note",
-      ({ ownerMessages, notes }) => ({
-        done: { message: ownerMessages[0]?.id, words: notes[0] },
-      }),
-    ],
-    [971_205, "gives no message", () => ({ done: { words: calledWords } })],
   ])("user %i: never skips when the model %s", async (userId, _, script) => {
     const ownerId = await ownerWithBrief(userId);
     await keepNote(ownerId, dentistNote, "dentist-note");

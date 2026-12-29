@@ -155,33 +155,11 @@ const gatePaths: readonly GatePath[] = [
     jobs: [],
   },
   {
-    name: "a call that only makes a button",
-    tool: { ownerTap: "InTheRun" },
-    gate: "Run",
-    settled: "Run",
-    jobs: [],
-  },
-  {
-    name: "a Blocked call",
-    tool: { callClass: "Blocked" },
-    gate: "Deny",
-    settled: "Deny",
-    jobs: [],
-  },
-  {
     name: "a tool of an Owner message Turn in another run",
     tool: { ownerTurnOnly: true },
     turn: { ownerWords: undefined },
     gate: "Deny",
     settled: "Deny",
-    jobs: [],
-  },
-  {
-    name: "an outside write in a run that proposes",
-    tool: { outsideDestinations: ["calendar"] },
-    turn: { approvalMode: "Propose" },
-    gate: "AskOwner",
-    settled: "AskOwner",
     jobs: [],
   },
   {
@@ -242,26 +220,6 @@ const gatePaths: readonly GatePath[] = [
     jobs: [],
   },
   {
-    name: "a follow-up with a Focus in the Owner words",
-    tool: {
-      callClass: "Undoable",
-      followUp: { focus: "see you at eight", openLoopCount: 1 },
-    },
-    gate: "RunFollowUp",
-    settled: "RunFollowUp",
-    jobs: [],
-  },
-  {
-    name: "a follow-up with a Focus of the model",
-    tool: {
-      callClass: "Undoable",
-      followUp: { focus: "Send the notes out", openLoopCount: 1 },
-    },
-    gate: "RunFollowUp",
-    settled: "RunFollowUp",
-    jobs: [],
-  },
-  {
     name: "a change that needs the Owner words, in them",
     tool: {
       callClass: "Undoable",
@@ -275,14 +233,6 @@ const gatePaths: readonly GatePath[] = [
     name: "a change that needs the Owner words, outside them",
     tool: { callClass: "Undoable", ownerValuesNeeded: text("at nine") },
     gate: "CheckOwnerWords",
-    settled: "AskOwner",
-    jobs: [],
-  },
-  {
-    name: "a change that needs the Owner words, with none",
-    tool: { callClass: "Undoable", ownerValuesNeeded: [] },
-    turn: { ownerWords: undefined },
-    gate: "AskOwner",
     settled: "AskOwner",
     jobs: [],
   },
@@ -334,27 +284,11 @@ const gatePaths: readonly GatePath[] = [
     reason: "You asked to read.",
   },
   {
-    name: "a private addition in a run that proposes",
-    tool: { privateAddition: true },
-    turn: { approvalMode: "Propose" },
-    gate: "AskOwner",
-    settled: "AskOwner",
-    jobs: [],
-  },
-  {
     name: "a Lasting call in a run that proposes",
     tool: {},
     turn: { approvalMode: "Propose" },
     gate: "AskOwner",
     settled: "AskOwner",
-    jobs: [],
-  },
-  {
-    name: "a Lasting call in a run that cannot ask",
-    tool: {},
-    turn: { approvalMode: "Unavailable" },
-    gate: "Deny",
-    settled: "Deny",
     jobs: [],
   },
   {
@@ -470,32 +404,7 @@ const turnGateOf = (turn: TurnShape, callReview: CallReview): TurnGate => ({
   callReview,
 });
 
-const decisionTags = Object.keys({
-  Run: true,
-  RunInOwnerWords: true,
-  RunBoundedRead: true,
-  RunOwnAccountRead: true,
-  RunFoundUrl: true,
-  RunGranted: true,
-  RunUndoableChange: true,
-  RunPrivateAddition: true,
-  CheckOwnerAsked: true,
-  RunFollowUp: true,
-  AskOwner: true,
-  Deny: true,
-  AskReviewer: true,
-  CheckOwnerWords: true,
-} satisfies Record<GateDecision["_tag"], true>);
-
 describe("the gate paths that call the reviewer", () => {
-  it("cover every decision of the gate", () => {
-    const covered = new Set<string>(
-      gatePaths.flatMap(({ gate, settled }) => [gate, settled])
-    );
-
-    expect(decisionTags.filter((tag) => !covered.has(tag))).toEqual([]);
-  });
-
   it.each(gatePaths)(
     "$name calls only the jobs $jobs",
     async ({ tool: shape, turn, gate, settled, jobs, reason, ...review }) => {

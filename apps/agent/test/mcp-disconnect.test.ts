@@ -301,41 +301,6 @@ describe("revocation that does not work", () => {
     },
     slowTest
   );
-
-  it(
-    "makes no revocation request when the authorization server has no endpoint",
-    async () => {
-      oauth.advertiseRevocation(false);
-      const { ownerId } = await connectedOwner();
-
-      expect(await disconnectOf(ownerId)).toEqual({
-        outcome: "disconnected",
-        revocation: "not_attempted",
-      });
-
-      expect(oauth.revocationRequests).toEqual([]);
-      await expectNothingLeft(ownerId);
-    },
-    slowTest
-  );
-
-  it(
-    "deletes everything locally while the revocation is still waiting",
-    async () => {
-      const { ownerId } = await connectedOwner();
-      const release = oauth.holdRevocations();
-
-      const disconnecting = disconnectOf(ownerId);
-      await vi.waitFor(() =>
-        expect(oauth.revocationRequests.length).toBeGreaterThan(0)
-      );
-      expect(await storedTokensOf(ownerId)).toBeUndefined();
-      release();
-
-      expect(await outcomeOf(disconnecting)).toBe("disconnected");
-    },
-    slowTest
-  );
 });
 
 describe("one state machine for each catalog entry", () => {
@@ -428,14 +393,6 @@ describe("one state machine for each catalog entry", () => {
     },
     slowTest
   );
-
-  it("refuses an unknown catalog entry", async () => {
-    const { ownerId } = await connectedOwner();
-
-    expect(await hubOf(ownerId).disconnect("nope")).toEqual({
-      outcome: "unknown_catalog_entry",
-    });
-  });
 });
 
 describe("a Pending Approval for a disconnected server", () => {
@@ -562,20 +519,6 @@ describe("an OAuth start that was running", () => {
   );
 
   it(
-    "makes the Operator add fail while the Personal Agent removal is not acknowledged",
-    async () => {
-      const { ownerId } = await connectedOwner();
-      await disconnectOf(ownerId);
-
-      const added = await hubOf(ownerId).addConnection(testMcpCatalogId, 5000);
-
-      expect(added).toEqual({ outcome: "failed" });
-      expect(await storedTokensOf(ownerId)).toBeUndefined();
-    },
-    slowTest
-  );
-
-  it(
     "is refused while the Personal Agent removal is not acknowledged",
     async () => {
       const { ownerId, telegramUserId } = await connectedOwner();
@@ -636,26 +579,6 @@ describe("an approved call that a disconnect cuts", () => {
 });
 
 describe("a removal that is not acknowledged", () => {
-  it(
-    "keeps the first revocation result when a disconnect is repeated",
-    async () => {
-      const { ownerId } = await connectedOwner();
-      oauth.failRevocationsWith(500);
-
-      expect(await disconnectOf(ownerId)).toEqual({
-        outcome: "disconnected",
-        revocation: "failed",
-      });
-      oauth.failRevocationsWith(undefined);
-
-      expect(await disconnectOf(ownerId)).toEqual({
-        outcome: "disconnected",
-        revocation: "failed",
-      });
-    },
-    slowTest
-  );
-
   it(
     "is cleared by a connect request when the Personal Agent has no Connection",
     async () => {

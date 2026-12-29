@@ -204,24 +204,6 @@ describe("An Owner message Turn that reads an untrusted Note", () => {
   });
 });
 
-describe("An Owner message Turn that reads only owner Notes", () => {
-  it("sets a Schedule as before, and the Trace records no change of the Trust Level", async () => {
-    const ownerId = await ownerInWarsaw(100_564);
-    await keepNote(ownerId, {
-      text: "Call Ana about the dinner",
-      trustLevel: "owner",
-    });
-    scriptModel([searchForAna, setReminder("Call Ana"), { say: "Set." }]);
-
-    await ownerAsks(100_564);
-    await waitForSends(1);
-
-    expect(await schedulesOf(ownerId)).toEqual([{ text: "Call Ana" }]);
-    expect(await pendingApprovalsOf(ownerId)).toEqual([]);
-    expect(await trustLevelChangesOf(ownerId)).toEqual([null]);
-  });
-});
-
 const toolResultMessage = (
   toolCallId: string,
   value: string

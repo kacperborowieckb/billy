@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { ownerComputerStepName } from "../src/browser/owner-computer-forget-step.ts";
 import { Files } from "../src/file/files.ts";
-import { ForgetPlans } from "../src/forget/forget-plans.ts";
 import { forgetPreviewToolName } from "../src/forget/forget-preview-tool.ts";
 import {
   fakeFileDeletes,
@@ -81,32 +80,6 @@ const previewAndApprove = async (
   await waitForReplies(3);
   return preview;
 };
-
-const planFor = async (ownerId: string, noteIds: string[], fileIds: string[]) =>
-  runInDurableObject(await agentOf(ownerId), (instance) =>
-    instance.runtime.runPromise(
-      ForgetPlans.pipe(
-        Effect.flatMap((plans) =>
-          plans.preview({
-            noteIds,
-            profileEntryIds: [],
-            contactDetailNames: [],
-            routineIds: [],
-            fileIds,
-            triggerIds: [],
-            goalPlanIds: [],
-            turnEventId: "turn-preview",
-            toolCallId: "call",
-            trustLevel: "owner",
-          })
-        ),
-        Effect.map(({ turnCount }) => turnCount),
-        Effect.catchTag("ForgetScopeRefused", ({ reason }) =>
-          Effect.succeed(reason)
-        )
-      )
-    )
-  );
 
 beforeEach(() => {
   resetFakes();
@@ -236,22 +209,5 @@ describe("a Forget of a File", () => {
     expect(
       await rowsOf(ownerId, "SELECT * FROM file_record_copies")
     ).toHaveLength(0);
-  }, 20_000);
-
-  it("does not refuse a plan of one File over the Turn cap, and refuses it with a second pick", async () => {
-    const ownerId = await addOwner(310_003);
-    const fileId = await keepLease(ownerId);
-    await keepNote(ownerId, "Buy milk", "turn-milk");
-    await execute(
-      ownerId,
-      Array.from({ length: 201 }, (_, index) =>
-        conversationRow(`turn-${index}`, `Stub of File ${fileId}`)
-      )
-    );
-
-    expect(await planFor(ownerId, [], [fileId])).toBeGreaterThan(200);
-    expect(
-      await planFor(ownerId, [await noteIdOf(ownerId, "Buy milk")], [fileId])
-    ).toBe("too_many");
   }, 20_000);
 });

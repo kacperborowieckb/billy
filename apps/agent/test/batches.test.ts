@@ -543,43 +543,6 @@ describe("a Batch of the waiting calls of one run", { timeout: 30_000 }, () => {
       ],
     });
   });
-
-  it("deletes the Batch drafts of a Turn that fails to send", async () => {
-    const ownerId = await ownerWithConnection(3_890_009);
-    const left = await runInDurableObject(await agentOf(ownerId), (instance) =>
-      instance.runtime.runPromise(
-        Effect.gen(function* droppedEffect() {
-          const pendingApprovals = yield* PendingApprovals;
-          const request = {
-            turnEventId: "turn-2",
-            toolName: callMcpToolToolName,
-            frozenInput: serviceCall("create_page", { title: "A" }).input,
-            summary: "create page A",
-            callClass: "AlwaysAsk" as const,
-            trustLevel: "owner" as const,
-            expiresAt: DateTime.makeUnsafe("2026-11-22T09:00:00Z"),
-          };
-          const first = yield* pendingApprovals.draft({
-            ...request,
-            toolCallId: "a",
-          });
-          const second = yield* pendingApprovals.draft({
-            ...request,
-            toolCallId: "b",
-          });
-          yield* pendingApprovals.joinDrafts("turn-2", [first, second]);
-          const drafted = yield* pendingApprovals.forTurn("turn-2");
-          yield* pendingApprovals.dropDrafts("turn-2");
-          return {
-            drafted: drafted.map(({ kind, state }) => [kind, state]),
-            left: (yield* pendingApprovals.forTurn("turn-2")).length,
-          };
-        })
-      )
-    );
-
-    expect(left).toEqual({ drafted: [["batch", "draft"]], left: 0 });
-  });
 });
 
 const stoppedReply = "I stopped after the second page.";

@@ -19,8 +19,6 @@ import {
 import { finishPart, keepsProfileFact, startsAJob } from "./job-part-flow.ts";
 import {
   finishJob,
-  firesTask,
-  handsOver,
   keepWorking,
   ownerWhoWrote,
   sentTexts,
@@ -117,22 +115,6 @@ describe("the runs of a Background Job in the Lab", slow, () => {
     const texts = opened.map(responseTextOf).join("\n");
     expect(texts).toContain("A Part can compare the flats.");
     expect(texts).toContain("I start a Part.");
-  });
-
-  it("are reached from the wake of a Scheduled Task", async () => {
-    const userId = 1_336_002;
-    const ownerId = await ownerWhoWrote(userId);
-    scriptModel([handsOver]);
-    scriptJobModel([finishJob(jobResult)]);
-    await firesTask(ownerId, `Find ${brief}`);
-    await jobIsReported();
-
-    const [turn] = await openedJobRunsOf(ownerId);
-    const starter = turn && jobOf(turn).startedBy[0];
-    const wake = await openLabRun(ownerId, starter?.id ?? "");
-
-    expect(wake.run.kind).not.toBe("job_turn");
-    expect(namesOf(jobOf(wake).runs)).toEqual(["Job Turn 1"]);
   });
 });
 

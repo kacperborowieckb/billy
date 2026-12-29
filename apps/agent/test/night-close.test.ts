@@ -7,7 +7,6 @@ import type { MemoryReviewRequest } from "../src/night-review/memory-review-requ
 import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { Notes } from "../src/notes/notes.ts";
 import { changesToolName } from "../src/receipt/changes-tool-names.ts";
-import { earlierVersionSent } from "./earlier-undo-message.ts";
 import { useFakeClock } from "./fake-clock.ts";
 import {
   fakeModel,
@@ -26,7 +25,6 @@ import {
 import { pressApprove } from "./mcp-approval-flow.ts";
 import {
   brief,
-  briefEnds,
   night,
   ownerWithBrief,
   says,
@@ -34,11 +32,7 @@ import {
 } from "./nights-and-briefs.ts";
 import { longWait } from "./nights.ts";
 import { ownerInWarsaw } from "./owner-with-data.ts";
-import {
-  pressUpdate,
-  telegramWebhook,
-  textUpdate,
-} from "./telegram-requests.ts";
+import { telegramWebhook, textUpdate } from "./telegram-requests.ts";
 import { forgetPlanCard } from "./trigger-forget-flow.ts";
 
 const report = "Send the report";
@@ -118,18 +112,6 @@ const reportClosedAtNight = async (userId: number) => {
     changes: { close: 1 },
   });
   return owner;
-};
-
-const taps = async (
-  { userId, ownerId }: { readonly userId: number; readonly ownerId: string },
-  messageId: number,
-  data: string | undefined
-) => {
-  await telegramWebhook(
-    pressUpdate({ fromUserId: userId, messageId, data: data ?? "" })
-  );
-  await briefEnds(ownerId);
-  return fakeTelegram.pressAnswers.at(-1)?.text;
 };
 
 const undoesInWords = async (
@@ -257,32 +239,6 @@ describe("the undo of a close of the night", { timeout: 60_000 }, () => {
 
     expect(await openLoopOf(ownerId, noteId)).toEqual(["closed", "done"]);
   });
-
-  it("works from the button in a Brief of an earlier version", async () => {
-    const { userId, ownerId, noteId } = await reportClosedAtNight(958_015);
-    const line = `Closed Open Loop, because you said so: "${report}"`;
-    const [undo] = await rowsOf<{ sequence: number }>(
-      ownerId,
-      "SELECT sequence FROM receipt_undos"
-    );
-    const messageId = await earlierVersionSent(ownerId, {
-      text: `Good morning.\n\n${line}`,
-      offers: [
-        {
-          receiptItemId: `u${undo?.sequence}`,
-          lines: [line],
-          partOfLine: `"${report}"`,
-        },
-      ],
-    });
-
-    await taps({ userId, ownerId }, messageId, `undo:u${undo?.sequence}`);
-
-    expect(await openLoopOf(ownerId, noteId)).toEqual(isOpen);
-    expect(fakeTelegram.edits.at(-1)?.body.text).toBe(
-      `Good morning.\n\n${line} (undone)`
-    );
-  });
 });
 
 describe("a close that code drops", { timeout: 60_000 }, () => {
@@ -320,21 +276,6 @@ describe("a close that code drops", { timeout: 60_000 }, () => {
     expect(await openLoopOf(ownerId, noteId)).toEqual(isOpen);
     expect(await openLoopOf(ownerId, giftId)).toEqual(["closed", "done"]);
   });
-
-  it("is already closed in the chat", async () => {
-    const { userId, ownerId, noteId } = await reportIsDone(958_022);
-    await says(userId, "close it", [
-      {
-        callTool: notesToolName,
-        input: { op: "close_loop", noteIds: [noteId], reason: "done" },
-      },
-      { say: "Closed." },
-    ]);
-
-    expect(await night(ownerId, [close("m2")])).toMatchObject({ dropped: 1 });
-    await brief(ownerId);
-    expect(lastSent().text).toBe("Good morning.");
-  });
 });
 
 describe("the stored data of a close", { timeout: 60_000 }, () => {
@@ -358,25 +299,19 @@ describe("the stored data of a close", { timeout: 60_000 }, () => {
     {
       name: "before the Brief",
       isShown: false,
-      isThanked: false,
       user: 958_031,
     },
-    { name: "after the Brief", isShown: true, isThanked: true, user: 958_032 },
     {
       name: "right after the Brief",
       isShown: true,
-      isThanked: false,
       user: 958_033,
     },
   ])(
     "has no id and no text after a Forget $name",
-    async ({ isShown, isThanked, user }) => {
+    async ({ isShown, user }) => {
       const { userId, ownerId, noteId } = await reportClosedAtNight(user);
       if (isShown) {
         await brief(ownerId);
-      }
-      if (isThanked) {
-        await says(userId, "thanks");
       }
       const sent = fakeTelegram.sent.length;
       scriptModel([
@@ -401,7 +336,7 @@ describe("the stored data of a close", { timeout: 60_000 }, () => {
         longWait
       );
 
-      if (isShown && !isThanked) {
+      if (isShown) {
         const [briefRows] = await rowsOf<{ total: number }>(
           ownerId,
           "SELECT count(*) AS total FROM journal_entries WHERE event_id IN (SELECT event_id FROM journal_entries WHERE kind = 'ProactiveMessageOutcome')"

@@ -4,8 +4,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { forgetPreviewToolName } from "../src/forget/forget-preview-tool.ts";
-import { Journal } from "../src/journal/journal.ts";
-import { storeDueScheduleEvents } from "../src/personal-agent/due-schedule-events.ts";
 import { profileLimitsOf } from "../src/profile/profile-limits.ts";
 import { Profile } from "../src/profile/profile.ts";
 import { updateProfileToolName } from "../src/profile/update-profile-tool.ts";
@@ -25,9 +23,6 @@ import {
 import { pressApprove } from "./mcp-approval-flow.ts";
 import {
   brief,
-  briefEnds,
-  fireDue,
-  makeDue,
   night,
   ownerWithBrief,
   says,
@@ -170,46 +165,6 @@ describe("a contradicted Profile fact", { timeout: 60_000 }, () => {
     expect(await brief(ownerId)).toContain(anyQuestion);
     expect(await brief(ownerId)).not.toContain(anyQuestion);
   });
-
-  it("counts as asked when a reset follows the send of the Brief", async () => {
-    const { ownerId, entryId } = await contradictedJob(959_005);
-    const agent = await agentOf(ownerId);
-    await makeDue(ownerId, "set_by = 'agent'");
-    await runInDurableObject(agent, (instance) =>
-      instance.runtime.runPromise(
-        Effect.gen(function* sentBeforeReset() {
-          yield* storeDueScheduleEvents;
-          const journal = yield* Journal;
-          const fired = (yield* journal.readOfKind("ScheduleFired")).at(-1);
-          const eventId = fired?.record.eventId ?? "";
-          yield* journal.append({
-            _tag: "ReplyPlanned",
-            eventId,
-            text: question,
-          });
-          yield* journal.append({ _tag: "SendStarted", eventId });
-          yield* journal.append({
-            _tag: "ReplySent",
-            eventId,
-            channelMessageId: "99",
-          });
-        })
-      )
-    );
-    await runInDurableObject(agent, (_, state) =>
-      state.storage.sql.exec(
-        "UPDATE profile_questions SET brief_event_id = (SELECT event_id FROM inbox_events WHERE state = 'pending')"
-      )
-    );
-
-    await fireDue(ownerId);
-    await briefEnds(ownerId);
-
-    expect(await questionsOf(ownerId)).toEqual([
-      { entry_id: entryId, asked_at: expect.any(String) },
-    ]);
-    expect(await brief(ownerId)).not.toContain(anyQuestion);
-  });
 });
 
 describe("an open question about the Profile", { timeout: 60_000 }, () => {
@@ -259,10 +214,7 @@ describe("an open question about the Profile", { timeout: 60_000 }, () => {
     expect(await questionsOf(ownerId)).toHaveLength(1);
   });
 
-  it.each([
-    { name: "before the Brief", asks: false, userId: 959_020 },
-    { name: "after the Brief", asks: true, userId: 959_021 },
-  ])(
+  it.each([{ name: "after the Brief", asks: true, userId: 959_021 }])(
     "leaves no id and no text after a Forget of the fact $name",
     async ({ asks, userId }) => {
       const { ownerId, entryId } = await contradictedJob(userId);

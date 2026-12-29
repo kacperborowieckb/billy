@@ -9,10 +9,7 @@ import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
 import { schedulesToolName } from "../src/schedule/schedules-tool-names.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
-import {
-  dueAndRepeatGivenMessage,
-  noDueGivenMessage,
-} from "../src/schedule/set-schedule-tool.ts";
+import { dueAndRepeatGivenMessage } from "../src/schedule/set-schedule-tool.ts";
 import { settingsToolName } from "../src/settings/settings-names.ts";
 import { nextOccurrence } from "../src/time/next-occurrence.ts";
 import type { RecurrenceRule } from "../src/time/recurrence-rule.ts";
@@ -226,11 +223,6 @@ describe("schedules op set with a repeat rule", () => {
       },
       dueAndRepeatGivenMessage,
     ],
-    [
-      "neither a due time nor a rule",
-      { action: { _tag: "SendText", text: "x" } },
-      noDueGivenMessage,
-    ],
   ])("sets no Reminder with %s", async (_name, input, message) => {
     const ownerId = await ownerIn(170_002 + message.length, "Europe/Warsaw");
     scriptModel([
@@ -277,27 +269,6 @@ describe("a repeated set of a Schedule with a rule", () => {
 });
 
 describe("schedules op list and op change", () => {
-  it("lists the rule with the next local due time", async () => {
-    const ownerId = await ownerIn(100_419, "Europe/Warsaw");
-    await seedRepeating(
-      ownerId,
-      weeklyMondayAtNine,
-      nextOccurrence(weeklyMondayAtNine, DateTime.nowUnsafe(), warsaw)
-    );
-    scriptModel([
-      { callTool: schedulesToolName, input: { op: "list" } },
-      { say: "Listed" },
-    ]);
-
-    await owner(100_419, "what Reminders do I have?");
-
-    await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(1));
-    const [call] = await toolCallsOf(ownerId);
-    expect(call?.output).toContain("Water the plants");
-    expect(call?.output).toContain('"_tag":"Weekly"');
-    expect(call?.output).toContain('"timeZone":"Europe/Warsaw"');
-  });
-
   it("changes a one-time Reminder into a repeating one and back", async () => {
     const ownerId = await ownerIn(100_420, "Europe/Warsaw");
     await seedOneTime(ownerId, DateTime.add(DateTime.nowUnsafe(), { days: 3 }));

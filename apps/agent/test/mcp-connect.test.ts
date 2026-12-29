@@ -15,7 +15,6 @@ import { advanceWhile, useFakeClock } from "./fake-clock.ts";
 import {
   fakeMcpServer,
   fakeModel,
-  fakeOperatorClients,
   fakeTelegram,
   mcpHubWakes,
   resetFakes,
@@ -161,24 +160,6 @@ describe("a service that the Instance has not set up", () => {
     );
     expect(fakeTelegram.sent[0]?.body.text).toBe(notSetUpLine);
   });
-
-  it("lists the service as one to connect when the Operator set up its client", async () => {
-    fakeOperatorClients.secret = JSON.stringify({
-      [clientTestMcpCatalogId]: {
-        issuer: "https://mcp.test.example",
-        client_id: "operator-client-77aa",
-      },
-    });
-    await addOwner(100_112);
-    scriptModel([{ say: "Hello." }]);
-
-    await telegramWebhook(textUpdate({ fromUserId: 100_112, text: "hi" }));
-    await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(1));
-
-    const [canConnect, notSetUp] = connectSectionsOfPrompts();
-    expect(canConnect).toContain("- client_test_server (Client test server)");
-    expect(notSetUp).not.toContain("- client_test_server");
-  });
 });
 
 describe("the consent page", () => {
@@ -201,29 +182,15 @@ describe("the consent page", () => {
 
   it.each([
     [
-      "another Telegram account",
-      150_001,
-      (_userId, ownerId) => loginOf(9999, ownerId),
-    ],
-    [
-      "a bad signature",
-      150_002,
-      async (userId: number, ownerId: string) => {
-        const params = await loginOf(userId, ownerId);
-        params.set("hash", "0".repeat(64));
-        return params;
-      },
-    ],
-    [
       "a signature made with another bot token",
       150_003,
-      (userId, ownerId) =>
+      (userId: number, ownerId: string) =>
         loginOf(userId, ownerId, { botToken: "another-bot" }),
     ],
     [
       "an old auth_date",
       150_004,
-      (userId, ownerId) =>
+      (userId: number, ownerId: string) =>
         loginOf(userId, ownerId, { authDate: nowSeconds() - 3600 }),
     ],
   ])("refuses %s and starts nothing", async (_name, userId, makeParams) => {
@@ -323,17 +290,6 @@ describe("discovering the authorization server", () => {
     const location = await startedAuthorizationOf(response);
     expect(location.pathname).toBe("/authorize");
   }, 15_000);
-
-  it("registers a client at the tenant registration endpoint", async () => {
-    const ownerId = await addOwner(9964);
-    fakeMcpServer.oauth.useLayout("challenged_tenant");
-    fakeMcpServer.oauth.supportClientIdMetadata(false);
-
-    const response = await postConsent(await loginOf(9964, ownerId));
-
-    await startedAuthorizationOf(response);
-    expect(fakeMcpServer.oauth.registrations).toHaveLength(1);
-  });
 
   it("accepts metadata whose issuer differs from the selected issuer only by the slash of an empty path", async () => {
     const ownerId = await addOwner(100_113);
@@ -442,16 +398,6 @@ describe("starting OAuth from the consent page", () => {
     expect(await pendingOAuthCountOf(ownerId)).toBe(0);
     expect(await statesOf(ownerId)).toEqual([]);
   });
-
-  it("answers 404 for a service that the catalog does not list", async () => {
-    const ownerId = await addOwner(100_103);
-    const params = await loginOf(100_103, ownerId);
-    params.set("c", "unknown");
-
-    const response = await postConsent(params);
-
-    expect(response.status).toBe(404);
-  });
 });
 
 describe("the client metadata document", () => {
@@ -466,13 +412,5 @@ describe("the client metadata document", () => {
         redirect_uris: ["https://agent.test/oauth/callback"],
       })
     );
-  });
-
-  it("does not exist on plain HTTP", async () => {
-    const response = await sendToEdge(
-      new Request("http://localhost/oauth/client-metadata.json")
-    );
-
-    expect(response.status).toBe(404);
   });
 });

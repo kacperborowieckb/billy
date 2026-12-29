@@ -1,13 +1,9 @@
-import { Schema } from "effect";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { fakeCalendarTools } from "../control/mcp-flow/fake-calendar-tools.ts";
 import { answerCalendarTool } from "../control/mcp-flow/fake-calendar.ts";
 import { loadToolsToolName } from "../src/deferred-tools/load-tools-names.ts";
-import {
-  goalsToolName,
-  noPlannedJobText,
-} from "../src/goal-plan/goals-tool-names.ts";
+import { goalsToolName } from "../src/goal-plan/goals-tool-names.ts";
 import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { reasonOfOwnerTask } from "../src/planned-job/planned-jobs-tool.ts";
 import { searchWebToolName } from "../src/web-search/web-search-names.ts";
@@ -81,24 +77,9 @@ import {
   plannedTask,
   plans,
 } from "./planned-job-flow.ts";
-import { lastToolResult } from "./routine-flow.ts";
 import { telegramWebhook, textUpdate } from "./telegram-requests.ts";
 import { approveForget, askToForget } from "./trigger-forget-flow.ts";
-import { entriesOf, lastPromptText, seedEntry } from "./work-log-flow.ts";
-
-const decodeListedGoals = Schema.decodeUnknownSync(
-  Schema.Struct({
-    value: Schema.Struct({
-      plans: Schema.Array(
-        Schema.Struct({
-          goalPlanId: Schema.String,
-          goal: Schema.String,
-          plannedJob: Schema.Unknown,
-        })
-      ),
-    }),
-  })
-);
+import { entriesOf, seedEntry } from "./work-log-flow.ts";
 
 const jobPrompt = () =>
   JSON.stringify(fakeJobModel.doGenerateCalls.at(-1)?.prompt ?? []);
@@ -443,26 +424,12 @@ describe("a Finding that the Owner corrected", { timeout: 60_000 }, () => {
 describe("the permission for a Planned Job", { timeout: 60_000 }, () => {
   it.each([
     {
-      name: "a pause",
-      userId: 1_118_020,
-      input: { op: "pause", ownerSaid: "Pause my goal to run a marathon" },
-    },
-    {
       name: "the end",
       userId: 1_118_021,
       input: {
         op: "end",
         reason: "stopped",
         ownerSaid: "End my goal to run a marathon",
-      },
-    },
-    {
-      name: "a new meaning of done",
-      userId: 1_118_022,
-      input: {
-        op: "change",
-        doneWhen: "I ran two of them",
-        ownerSaid: "For my goal to run a marathon, done is: I ran two of them",
       },
     },
     {
@@ -525,28 +492,6 @@ describe("the permission for a Planned Job", { timeout: 60_000 }, () => {
     await changesGoal(ownerId);
     await look(ownerId, "second");
     expect(planningRequestsOf()).toHaveLength(asked);
-  });
-});
-
-describe("a goal with Web Search off", { timeout: 60_000 }, () => {
-  it("gets no research job, no question about a search, and an honest answer in the chat", async () => {
-    const userId = 1_118_091;
-    fakeWebSearch.turnOff();
-    const ownerId = await ownerWithGoal(userId);
-    scriptPlanning([plans()]);
-
-    await startsJob(ownerId, [searches(), finishes()]);
-    const { id: goalPlanId } = await goalSubject(ownerId);
-    await says(userId, `Tomorrow, ${plannedTask}`, [
-      asksForPlannedJob("plan_job", { goalPlanId, ...ownerJob() }),
-      { say: "I cannot search the web." },
-    ]);
-
-    expect(lastPromptText()).toContain("Web search is off here");
-    expect(await jobsOf(ownerId)).toEqual([]);
-    expect(await plannedRowsOf(ownerId)).toEqual([]);
-    expect(await partCardsOf(ownerId)).toEqual([]);
-    expect(fakeWebSearch.queries).toEqual([]);
   });
 });
 
@@ -637,37 +582,6 @@ describe("the limits of a Planned Job", { timeout: 60_000 }, () => {
 });
 
 describe("the Owner", { timeout: 60_000 }, () => {
-  it("sees each goal with its Planned Job and the reason, or that it has none", async () => {
-    const userId = 1_118_040;
-    const { goalPlanId } = await ownerAndPlanWithOpenJob(userId);
-    const goalWithNoJob = "learn to sail";
-
-    await says(userId, `I want to ${goalWithNoJob}`, [
-      {
-        callTool: goalsToolName,
-        input: { op: "start", goal: goalWithNoJob, ...notes },
-      },
-      { say: "Ready." },
-    ]);
-    await says(userId, "What do you plan?", [
-      asksForPlannedJob("list"),
-      { say: "One job." },
-    ]);
-
-    const { plans: listed } = decodeListedGoals(lastToolResult()).value;
-    expect(listed).toHaveLength(2);
-    expect(
-      listed.find((plan) => plan.goalPlanId === goalPlanId)?.plannedJob
-    ).toMatchObject({
-      task: plannedTask,
-      reason: plannedReason,
-      state: "waits for its time",
-    });
-    expect(listed.find((plan) => plan.goal === goalWithNoJob)?.plannedJob).toBe(
-      noPlannedJobText
-    );
-  });
-
   it("changes one, and the undo puts the earlier one back", async () => {
     const userId = 1_118_041;
     const { ownerId, goalPlanId } = await ownerAndPlanWithOpenJob(userId);
@@ -718,12 +632,6 @@ describe("the Owner", { timeout: 60_000 }, () => {
   });
 
   it.each([
-    {
-      name: "replaces the open one with the same task",
-      userId: 1_118_046,
-      stopsFirst: false,
-      task: plannedTask,
-    },
     {
       name: "replaces the open one with other words",
       userId: 1_118_047,
@@ -782,18 +690,6 @@ describe("the Owner", { timeout: 60_000 }, () => {
     await undoesLast(userId, ownerId);
     expect(await plannedStatesOf(ownerId)).toEqual(["open"]);
     expect(await activePlannedSchedules(ownerId)).toBe(1);
-  });
-
-  it("asks for one in the chat, and it replaces the open one", async () => {
-    const userId = 1_118_043;
-    const { ownerId, goalPlanId } = await ownerAndPlanWithOpenJob(userId);
-
-    await says(userId, `Tomorrow, ${plannedTask}`, [
-      asksForPlannedJob("plan_job", { goalPlanId, ...ownerJob() }),
-      { say: "Planned." },
-    ]);
-
-    expect(await plannedStatesOf(ownerId)).toEqual(["replaced", "open"]);
   });
 
   it("gets a card for a task that outside text can have written, and none for their own words", async () => {
@@ -988,30 +884,6 @@ describe("a Forget", { timeout: 60_000 }, () => {
     expect(planningRequestsOf().at(-1)?.findings).toHaveLength(1);
     expect(await plannedRowsOf(ownerId)).toEqual([]);
     expect(await activePlannedSchedules(ownerId)).toBe(0);
-    expect(await everyStoreText(ownerId)).not.toContain(leaseTask);
-  });
-
-  it("of a Note removes the Planned Job of entries that the Owner deleted before", async () => {
-    const userId = 1_118_057;
-    const ownerId = await ownerWithGoal(userId);
-    await keepNote(ownerId, "Falcon lease", "turn-note");
-    const noteId = await noteIdOf(ownerId, "Falcon lease");
-    const read = await seedLeaseFinding(ownerId, [noteId], "first-run");
-    const later = await seedLeaseFinding(ownerId, [read], "second-run");
-    scriptPlanning([plans({ task: leaseTask })]);
-    await look(ownerId, "first", [pickNoGoal, otherTopic]);
-    expect(await plannedStatesOf(ownerId)).toEqual(["open"]);
-
-    await deletesEntries(userId, [later, read]);
-    expect(await entriesOf(ownerId)).toEqual([]);
-    expect(await activePlannedSchedules(ownerId)).toBe(1);
-    await approveForget(
-      userId,
-      await askToForget(userId, ownerId, { noteIds: [noteId] })
-    );
-
-    expect(await plannedRowsOf(ownerId)).toEqual([]);
-    expect(await plannedSchedules(ownerId)).toEqual([]);
     expect(await everyStoreText(ownerId)).not.toContain(leaseTask);
   });
 

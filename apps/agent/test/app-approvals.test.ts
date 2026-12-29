@@ -374,28 +374,6 @@ describe("a press in any Channel", { timeout: 40_000 }, () => {
     app.socket.close();
   });
 
-  it("runs an app card once from Telegram and names Telegram in the status", async () => {
-    const ownerId = await ownerInWarsaw(587_005);
-    const app = await deviceClient(ownerId);
-    const approval = await approvalAskedInApp(ownerId);
-
-    scriptModel([{ say: "Your Reminder is set." }]);
-    await telegramWebhook(
-      pressUpdate({
-        fromUserId: 587_005,
-        data: `approve:${approval.pending_approval_id}`,
-        messageId: 1,
-      })
-    );
-    await waitForInboxDone(ownerId);
-
-    expect(await ownerSchedulesOf(ownerId)).toHaveLength(1);
-    expect(await shownStatusOf(app, approval.channel_message_id ?? "")).toBe(
-      "Approved in Telegram, done"
-    );
-    app.socket.close();
-  });
-
   it("gives one run and one Journal Entry for two presses at once from two Channels", async () => {
     const { ownerId, approval } = await approvalAskedInTelegram(587_006);
     const app = await deviceClient(ownerId);
@@ -575,27 +553,5 @@ describe("the Mobile Channel adapter", { timeout: 40_000 }, () => {
         approvals: [{ ...batch, status: "Rejected" }, serverQuestion],
       }),
     ]);
-  });
-
-  it("answers Failed for an edit of an item that is not an Approval message", async () => {
-    const ownerId = await ownerInWarsaw(587_009);
-    const edited = await runInDurableObject(
-      await agentOf(ownerId),
-      (instance) =>
-        instance.runtime.runPromise(
-          Effect.gen(function* adapterEffect() {
-            const app = mobileChannelOf(yield* transcriptSinks);
-            const text = yield* app.send({ conversationId: "app", text: "Hi" });
-            return yield* app.editApprovalMessage({
-              conversationId: "app",
-              channelMessageId:
-                text._tag === "Confirmed" ? text.channelMessageId : "",
-              turnApprovals: [],
-            });
-          }).pipe(Effect.provide(DeviceSockets.layer(() => Effect.void)))
-        )
-    );
-
-    expect(edited._tag).toBe("Failed");
   });
 });

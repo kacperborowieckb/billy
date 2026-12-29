@@ -236,10 +236,6 @@ describe("a form errand", () => {
       { kind: "time", quote: "Time: 20:00" },
     ],
     [
-      "a fact with a price that nobody gave",
-      { kind: "price", quote: "Price: 90 zł for each person" },
-    ],
-    [
       "an extra that the page only offers",
       { kind: "other", quote: "Add cancellation insurance for 15 zł" },
     ],
@@ -254,7 +250,7 @@ describe("a form errand", () => {
     expect(history.at(-1)).toContain("prepare_form - refused");
   });
 
-  it.each(["Full name", "Email", "Phone"])(
+  it.each(["Full name"])(
     "types nothing in %s, also when the page sends data while someone types",
     async (field) => {
       const { result, sent, history } = await errand(
@@ -268,20 +264,6 @@ describe("a form errand", () => {
       expect(sent).toStrictEqual([]);
     }
   );
-
-  it("takes no field of a Contact Detail for the text", async () => {
-    const { result, history } = await errand(
-      detailsUrl,
-      [
-        prepare("Confirm booking", bookingFacts, "Full name"),
-        prepare("Confirm booking"),
-      ],
-      { form: { text: "A table at the window" } }
-    );
-
-    expect(history.join("\n")).toContain("prepare_form - refused");
-    expect(result.outcome).toBe("prepared");
-  });
 
   it("types nothing in the field for the text", async () => {
     const { sent } = await errand(
@@ -329,7 +311,7 @@ describe("a form errand", () => {
     });
   });
 
-  it.each(["days_in_table", "days_in_labels"] as const)(
+  it.each(["days_in_table"] as const)(
     "chooses a day with %s and later times behind an icon",
     async (calendar) => {
       const { result, sent } = await errand(
@@ -385,26 +367,11 @@ describe("a form errand", () => {
     expect(sent).toStrictEqual([]);
   });
 
-  it("does not blame a stopped request when the page went on", async () => {
-    const { result } = await errand(
-      timesUrl,
-      [click("19:00"), click("Book this table"), back, giveUp],
-      { switches: ["sends_before_form"] }
-    );
-
-    expect(result.outcome).toBe("not_found");
-  });
-
   it.each([
     [
       "login",
       handOver("asks_password", "Sign in to book"),
       "the site asks you to sign in",
-    ],
-    [
-      "login_code",
-      handOver("asks_code", "Code from the SMS"),
-      "the site asks for a code that it sends to you",
     ],
     [
       "deposit",

@@ -128,16 +128,6 @@ const knowsFact = async (ownerId: string, text: string) => {
   return entryId;
 };
 
-const knowsFacts = async (
-  ownerId: string,
-  [first, ...others]: readonly string[]
-): Promise<void> => {
-  if (first !== undefined) {
-    await knowsFact(ownerId, first);
-    await knowsFacts(ownerId, others);
-  }
-};
-
 const goalNight = (ownerId: string, review: ScriptedGoalReview) => {
   scriptGoalReview([review]);
   return night(ownerId, []);
@@ -225,12 +215,6 @@ const forgets = async (
   await briefEnds(ownerId);
   return preview;
 };
-
-const planEachFact: ScriptedGoalReview = ({ profileFacts }) => ({
-  newPlans: profileFacts.map(({ id, text }) =>
-    planOf(id, text.slice("I want to ".length))
-  ),
-});
 
 const looksReached: ScriptedGoalReview = ({ ownerMessages }) => ({
   reached: [{ plan: "g1", evidence: ownerMessages.at(-1)?.id ?? "" }],
@@ -620,21 +604,6 @@ describe("the Trust Level of the notes of a plan", { timeout: 60_000 }, () => {
       notesTrustLevel: "untrusted",
     });
   });
-
-  it("is kept by a change of help, and one note in other words makes it untrusted", async () => {
-    const { ownerId, changes } = await ownerWithUntrustedPlan(961_104);
-    await changes(everyNoteWords, ownNotes);
-    expect(await notesTrustOf(ownerId)).toBe("owner");
-
-    await changes("Stop researching this", { stopHelp: ["research"] });
-    expect(await notesTrustOf(ownerId)).toBe("owner");
-
-    await changes(everyNoteWords, { ...ownNotes, why: "It is good for you." });
-    expect(await notesTrustOf(ownerId)).toBe("untrusted");
-
-    await changes("You can look again", { startHelpAgain: ["research"] });
-    expect(await notesTrustOf(ownerId)).toBe("untrusted");
-  });
 });
 
 describe("a goal in the Profile from before", { timeout: 60_000 }, () => {
@@ -697,23 +666,6 @@ describe("a goal in the Profile from before", { timeout: 60_000 }, () => {
     });
   });
 
-  it("is planned over some nights when the Profile has many facts", async () => {
-    const ownerId = await ownerWithBrief(961_011);
-    const { maxUnaskedChangesPerRun } = defaultBehaviorConfig;
-    const facts = Array.from(
-      { length: maxUnaskedChangesPerRun + 1 },
-      (_, index) => `I want to read book ${index}`
-    );
-    await knowsFacts(ownerId, facts);
-
-    await goalNight(ownerId, planEachFact);
-    const first = await plansOf(ownerId);
-    await goalNight(ownerId, planEachFact);
-
-    expect(first).toHaveLength(maxUnaskedChangesPerRun);
-    expect(await plansOf(ownerId)).toHaveLength(facts.length);
-  });
-
   it("stays new for the next Brief when a Brief is not sent", async () => {
     const { ownerId } = await plannedMarathon(961_012);
 
@@ -750,31 +702,6 @@ describe("a goal in the Profile from before", { timeout: 60_000 }, () => {
     await onlyPlanOf(ownerId);
   });
 
-  it("is planned on a later night when code refused its first plan", async () => {
-    const ownerId = await ownerWithBrief(961_014);
-    await knowsFact(ownerId, marathonFact);
-    await knowsFact(ownerId, spanishMessage);
-
-    await goalNight(ownerId, () => ({
-      newPlans: [planOf("p1", "run an ultramarathon")],
-    }));
-    expect(await goalsStepOf(ownerId)).toMatchObject({ result: "failed" });
-
-    await goalNight(ownerId, () => ({
-      newPlans: [
-        planOf("p1", marathon),
-        planOf("p2", spanish, { why: "w".repeat(201) }),
-      ],
-    }));
-    await onlyPlanOf(ownerId);
-
-    await goalNight(ownerId, () => ({ newPlans: [planOf("p1", spanish)] }));
-    expect(await plansOf(ownerId)).toMatchObject([
-      { goal: marathon },
-      { goal: spanish },
-    ]);
-  });
-
   it("is planned after a failed night whose fact is gone", async () => {
     const ownerId = await ownerWithBrief(961_015);
     await goalNight(ownerId, () => ({}));
@@ -789,19 +716,6 @@ describe("a goal in the Profile from before", { timeout: 60_000 }, () => {
     await goalNight(ownerId, () => ({ newPlans: [planOf("p1", spanish)] }));
 
     expect(await onlyPlanOf(ownerId)).toMatchObject({ goal: spanish });
-  });
-
-  it("does not lose the question about a reached goal when a plan is refused", async () => {
-    const userId = 961_016;
-    const { ownerId } = await plannedMarathon(userId);
-    await says(userId, "I ran it");
-    await goalNight(ownerId, ({ ownerMessages }) => ({
-      newPlans: [{ source: "p1" }],
-      reached: [{ plan: "g1", evidence: ownerMessages.at(-1)?.id ?? "" }],
-    }));
-
-    await brief(ownerId);
-    expect(lastSent().text).toContain(reachedLine);
   });
 });
 

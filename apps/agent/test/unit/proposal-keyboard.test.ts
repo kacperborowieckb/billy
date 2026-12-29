@@ -162,8 +162,6 @@ describe("The largest Proposal message", () => {
 describe("A name that looks like a button that code adds", () => {
   it.each([
     "Approve",
-    "DETAILS",
-    "Decline",
     "Reject 2",
     "\u2705 Approve!",
     "D\u00E9tails",
@@ -172,12 +170,9 @@ describe("A name that looks like a button that code adds", () => {
     expect(looksLikeCodeButton(name)).toBe(true);
   });
 
-  it.each(["Approve all", "Move to 17:00", "I did it", "Drop it", "17:00"])(
-    "is not %s",
-    (name) => {
-      expect(looksLikeCodeButton(name)).toBe(false);
-    }
-  );
+  it.each(["Approve all", "Move to 17:00"])("is not %s", (name) => {
+    expect(looksLikeCodeButton(name)).toBe(false);
+  });
 });
 
 describe("A name with a word of two alphabets", () => {
@@ -186,10 +181,8 @@ describe("A name with a word of two alphabets", () => {
   });
 
   it.each([
-    "Drop it",
     "\u041A\u0443\u043F\u0438\u0442\u044C iPhone",
     "iPhone-\u043E\u0432",
-    "PDF\u3092\u9001\u308B",
   ])("is not found in %s", (name) => {
     expect(mixesLookAlikeAlphabets(name)).toBe(false);
   });

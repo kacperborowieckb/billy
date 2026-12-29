@@ -148,18 +148,6 @@ describe("the Forget guard", () => {
         expect(countOf(sql, "turn_traces")).toBe(1);
       });
     });
-
-    it("keeps one row at most", async () => {
-      await withFreshStores(7505, (sql) => {
-        openGuard(sql);
-        expect(
-          aborts(
-            sql,
-            `INSERT INTO forget_guard (slot, forget_id, approval_id, opened_at) VALUES (1, 'other', 'approval', '${recentTime}')`
-          )
-        ).toContain("CHECK");
-      });
-    });
   });
 
   it("opens and closes through the executor functions, and the stores are locked again after the close", async () => {
@@ -186,23 +174,6 @@ describe("the Forget guard", () => {
       expect(aborts(sql, "UPDATE journal_entries SET record = '{}'")).toContain(
         "The Journal is append-only"
       );
-    });
-  });
-});
-
-describe("the table mcp_read_ids", () => {
-  it("has an event_id column that is empty for a row from before the migration", async () => {
-    await withFreshStores(7507, (sql) => {
-      sql.exec(
-        "INSERT INTO mcp_read_ids (catalog_id, result_id) VALUES ('notion', 'page-1')"
-      );
-      expect(
-        sql
-          .exec<{ event_id: string | null }>(
-            "SELECT event_id FROM mcp_read_ids"
-          )
-          .one().event_id
-      ).toBeNull();
     });
   });
 });

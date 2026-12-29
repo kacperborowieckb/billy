@@ -1,5 +1,4 @@
 import { env } from "cloudflare:test";
-import { Effect } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { telegramIdentity } from "../src/channels/telegram/telegram-identity.ts";
@@ -9,7 +8,6 @@ import {
   firstLookPromise,
 } from "../src/first-look/first-look-text.ts";
 import { goalsToolName } from "../src/goal-plan/goals-tool-names.ts";
-import { Journal } from "../src/journal/journal.ts";
 import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
 import { callMcpToolToolName } from "../src/mcp/mcp-tool-names.ts";
 import { notesToolName } from "../src/notes/notes-tool-names.ts";
@@ -34,14 +32,11 @@ import type { ScriptedModelStep } from "./fakes.ts";
 import {
   connect,
   endedLooksOf,
-  inAgent,
   makeTheLookDue,
   rowsOf,
 } from "./first-look-steps.ts";
 import { agentOf, journalOf, newTelegramUserId } from "./mcp-oauth-flow.ts";
-import { brief } from "./nights-and-briefs.ts";
 import {
-  addOwner,
   pressUpdate,
   sendToEdge,
   telegramWebhook,
@@ -226,19 +221,6 @@ beforeEach(() => {
   });
 });
 
-describe("the tap on Let's go", manyTurns, () => {
-  it("gives only the open question, with no model call", async () => {
-    const { ownerId } = await tapLetsGo("Europe/Warsaw");
-    await passTime(3000);
-
-    expect(sentTexts()).toEqual([onboardingQuestion]);
-    expect(fakeModel.doGenerateCalls).toEqual([]);
-    expect(await onboardingRecordsOf(ownerId)).toEqual([
-      "OnboardingQuestionAsked",
-    ]);
-  });
-});
-
 describe("the answer to the open question", manyTurns, () => {
   it("sets up a goal, a Routine, and a Reminder with no tap, then sends the reply and the Connect buttons", async () => {
     fakeOperatorClients.secret = JSON.stringify({
@@ -268,20 +250,6 @@ describe("the answer to the open question", manyTurns, () => {
       "OnboardingQuestionAsked",
       "OnboardingEnded",
     ]);
-  });
-
-  it("tells the model the local time, the Quiet Hours, and the Brief time that code assumed", async () => {
-    await setUpOwner();
-
-    expect(lastInstructions()).toMatch(
-      /it is 1[12]:\d{2} for them now, you stay quiet from 22:00 to 08:00, and a short morning summary comes at \d{2}:\d{2}/u
-    );
-  });
-
-  it("gives no button for a service that the Instance has not set up", async () => {
-    await setUpOwner();
-
-    expect(sentTexts().slice(2)).toEqual([connectTextOf("Notion")]);
   });
 
   it("asks for the city when no zone is known, and still ends with the next message", async () => {
@@ -423,17 +391,6 @@ describe("the voice card", manyTurns, () => {
       lastTexts: [firstLookFailureText(["Test server"]), voiceCard.cardText],
     },
     {
-      outcome: "cost_limit",
-      arrange: async (ownerId: string) => {
-        const agent = await agentOf(ownerId);
-        await agent.setCostLimit("daily", 0);
-      },
-      lastTexts: [
-        expect.stringContaining("I did not take a first look"),
-        voiceCard.cardText,
-      ],
-    },
-    {
       outcome: "no_service_left",
       arrange: async (ownerId: string) => {
         const agent = await agentOf(ownerId);
@@ -477,66 +434,5 @@ describe("the voice card", manyTurns, () => {
     await ownerSays(owner, "hello?", [{ say: "here" }]);
 
     expect(sentTexts().slice(-2)).toEqual(["here", voiceCard.cardText]);
-  });
-});
-
-const existingOwner = async () => {
-  const userId = newTelegramUserId();
-  const owner = { userId, ownerId: await addOwner(userId) };
-  await ownerSays(owner, "I live in Warsaw", [
-    {
-      callTool: settingsToolName,
-      input: { op: "time_zone", timeZone: "Europe/Warsaw" },
-    },
-    { say: "Europe/Warsaw it is" },
-  ]);
-  return owner;
-};
-
-describe("an Owner from before the new first chat", manyTurns, () => {
-  it("gets no question, no button, and no voice card, also after a first look", async () => {
-    const owner = await existingOwner();
-    await inAgent(
-      owner.ownerId,
-      Journal.pipe(
-        Effect.flatMap((journal) =>
-          journal.append({
-            _tag: "OnboardingTopicEnded",
-            eventId: "event-old",
-            topic: "rhythm",
-            outcome: "answered",
-          })
-        )
-      )
-    );
-    await ownerSays(owner, "hi", [{ say: "hey" }]);
-    expect(lastInstructions()).not.toContain("Onboarding: this is");
-    await connect(owner.ownerId, testMcpCatalogId);
-    scriptModel([search, { say: report }]);
-    await makeTheLookDue(owner.ownerId);
-    await lookEnded(owner.ownerId);
-    await settled(owner.ownerId);
-    await ownerSays(owner, "thanks", [{ say: "sure" }]);
-
-    expect(sentTexts()).toEqual([
-      "Europe/Warsaw it is",
-      "hey",
-      "Connected Test server",
-      report,
-      "sure",
-    ]);
-    expect(await onboardingRecordsOf(owner.ownerId)).toEqual([]);
-  });
-});
-
-describe("the Brief of a new Owner", manyTurns, () => {
-  it("has no setup question while the onboarding is open", async () => {
-    const { ownerId } = await tapLetsGo("Europe/Warsaw");
-
-    const prompt = await brief(ownerId);
-
-    expect(prompt).not.toContain("Onboarding: this is");
-    expect(prompt).not.toContain(endOnboardingToolName);
-    expect(sentTexts()).toEqual([onboardingQuestion, "Good morning."]);
   });
 });

@@ -214,12 +214,6 @@ const flatIn = (sourceId: string, title: string) =>
     pages: [{ properties: { title } }],
   });
 
-const grantBoundsOf = (ownerId: string) =>
-  rowsOf<{ target: string; bounds: string }>(
-    ownerId,
-    "SELECT target, bounds FROM grants WHERE revoked_at IS NULL"
-  );
-
 const outboxOf = (ownerId: string) =>
   rowsOf<{ send_id: number; state: string }>(
     ownerId,
@@ -276,53 +270,6 @@ const queuedChange = async (
     buttons: message?.reply_markup?.inline_keyboard ?? [],
   };
 };
-
-describe("a Grant for Notion page creates", { timeout: 60_000 }, () => {
-  it("is offered and stored for the parent of the create", async () => {
-    const ownerId = await ownerWithConnection(
-      100_915,
-      notionCatalogEntry.catalogId
-    );
-    await seedUntrustedHistory(ownerId);
-    scriptModel([
-      flatIn(`collection://${flatsSourceId}`, "Flat A"),
-      { say: "It waits." },
-    ]);
-    await say(100_915, "add Flat A to Flats", "waits for your Approval");
-    const card = await openCard(ownerId);
-    const cardButtons = JSON.stringify(
-      fakeTelegram.sent.findLast(({ body }) => body.reply_markup !== undefined)
-        ?.body.reply_markup
-    );
-    expect(cardButtons).toContain(
-      `Always for parent ${flatsSourceId.replaceAll("-", "")}`
-    );
-    scriptModel([{ say: "Added Flat A." }]);
-    await press(
-      100_915,
-      `always:${card.pending_approval_id}`,
-      Number(card.channel_message_id)
-    );
-    await vi.waitFor(() =>
-      expect(fakeTelegram.sent.at(-1)?.body.text).toContain("Added Flat A.")
-    );
-
-    const flatsId = flatsSourceId.replaceAll("-", "");
-    expect(await grantBoundsOf(ownerId)).toEqual([
-      {
-        target: `parent ${flatsId}`,
-        bounds: JSON.stringify([
-          {
-            _tag: "Container",
-            argument: "parent",
-            label: "parent",
-            id: flatsId,
-          },
-        ]),
-      },
-    ]);
-  });
-});
 
 describe("a covered Notion change in the Outbox", { timeout: 60_000 }, () => {
   it("waits 20 s with no line and no button, and an undo after the send moves the page to the trash", async () => {

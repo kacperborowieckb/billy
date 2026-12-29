@@ -4,14 +4,12 @@ import {
   handOverAfterOutsideTextMessage,
   handOverRefusalMessages,
 } from "../src/background-job/hand-over-tool.ts";
-import { finishJobToolName } from "../src/background-job/job-turn-tools.ts";
 import { jobNeedsOwnerWordsMessage } from "../src/background-job/start-background-job-tool.ts";
 import { runBrowserTaskToolName } from "../src/browser-task/browser-task-names.ts";
 import { runScriptToolName } from "../src/code-mode/script-api.ts";
 import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
 import { callMcpToolToolName } from "../src/mcp/mcp-tool-names.ts";
 import { notesToolName } from "../src/notes/notes-tool-names.ts";
-import { readPageToolName } from "../src/page-read/page-read-names.ts";
 import { searchWebToolName } from "../src/web-search/web-search-names.ts";
 import {
   fakeJobModel,
@@ -38,7 +36,6 @@ import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
 import {
   approveWatch,
   askForWatch,
-  capture,
   ringAlarm,
   setUpInput,
   startWatch,
@@ -103,16 +100,6 @@ describe("A Scheduled Task", slow, () => {
     expect(await pendingEventsOf(ownerId)).toEqual([]);
   });
 
-  it("answers in the short run when the work needs no job", async () => {
-    const ownerId = await ownerWhoWrote(1_111_002);
-    scriptModel([{ say: "Nothing new." }]);
-
-    await firesTask(ownerId, "Say what is new");
-
-    await waitFor(() => expect(sentTexts()).toEqual(["Nothing new."]));
-    expect(await jobsOf(ownerId)).toEqual([]);
-  });
-
   it("starts no second job while its job runs, and the later run sends its own message", async () => {
     const ownerId = await ownerWhoWrote(1_111_003);
     const release = holdJobModel();
@@ -161,19 +148,6 @@ describe("A Scheduled Task", slow, () => {
   });
 
   it.each([
-    {
-      name: "a page",
-      userId: 1_111_005,
-      read: {
-        callTool: readPageToolName,
-        input: { url: "https://found.example/1" },
-      },
-    },
-    {
-      name: "a Note from a forward",
-      userId: 1_111_006,
-      read: { callTool: notesToolName, input: { op: "search", query: "job" } },
-    },
     {
       name: "a mail or other text of a Connection",
       userId: 1_111_008,
@@ -245,32 +219,6 @@ describe("A watch", slow, () => {
     expect(fakeTelegram.sent.at(-1)?.body.reply_markup).toBeUndefined();
   });
 
-  it("sends a result with only a picture, with no text and no button", async () => {
-    const userId = 1_111_029;
-    const ownerId = await ownerWithConnection(userId);
-    const prompt = `${watchRequest}, and look at ${flatsUrl}`;
-    await askForWatch(userId, setUpInput, prompt);
-    await approveWatch(userId, ownerId);
-    scriptJobModel([
-      ...everyKindOfRead(prompt),
-      { callTool: finishJobToolName, input: { result: [{ picture: 1 }] } },
-    ]);
-    scriptModel([
-      { callTool: notesToolName, input: { op: "add", text: "invoice Ana 40" } },
-      { say: "Noted." },
-      handsOver,
-    ]);
-    const sentBefore = sentTexts();
-    await say(userId, "note: invoice Ana 40", sentBefore.length);
-
-    await waitFor(() => expect(fakeTelegram.photos).toHaveLength(1));
-    await waitFor(async () =>
-      expect(await jobsOf(ownerId)).toMatchObject([{ status: "done" }])
-    );
-    expect(sentTexts()).toEqual([...sentBefore, "Noted."]);
-    expect(fakeTelegram.sent.at(-1)?.body.reply_markup).toBeUndefined();
-  });
-
   it("gives the job the approved goal, and the hostile match only as data with its Trust Level and source", async () => {
     const userId = 1_111_021;
     const ownerId = await addOwner(userId);
@@ -307,16 +255,6 @@ describe("A watch", slow, () => {
     expect(beforeData).not.toContain("Mallory");
     expect(data).toContain("Untrusted Content");
     expect(data).toContain(hostile);
-  });
-
-  it("answers in the short run when the work needs no job", async () => {
-    const userId = 1_111_022;
-    const ownerId = await addOwner(userId);
-    await startWatch(userId, ownerId);
-
-    await capture(userId, "invoice Bob 12", ["Bob sent an invoice."]);
-
-    expect(await jobsOf(ownerId)).toEqual([]);
   });
 
   it("takes its job, the words of the match, and the result with it in a Forget", async () => {

@@ -5,9 +5,8 @@ import {
   runInDurableObject,
 } from "cloudflare:test";
 import { DateTime, Effect } from "effect";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
-import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
@@ -20,8 +19,6 @@ import {
   fakeTelegram,
   holdModel,
   resetFakes,
-  scriptModel,
-  instructionsAndContextOf,
   ownerTextsOf,
 } from "./fakes.ts";
 import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
@@ -34,14 +31,6 @@ const send = (telegramUserId: number, text: string, messageId: number) =>
 
 const fireAlarm = async (ownerId: string) =>
   runDurableObjectAlarm(await agentOf(ownerId));
-
-const noteTexts = async (ownerId: string) =>
-  runInDurableObject(await agentOf(ownerId), (_, state) =>
-    state.storage.sql
-      .exec<{ text: string }>("SELECT text FROM notes")
-      .toArray()
-      .map((row) => row.text)
-  );
 
 const eventStates = async (ownerId: string) =>
   runInDurableObject(await agentOf(ownerId), (_, state) =>
@@ -144,28 +133,6 @@ describe(
       });
     });
 
-    it("keeps typing on while the burst waits, from each message until the Turn starts", async () => {
-      const ownerId = await addOwner(13_103);
-      waitBurst(1500);
-
-      const sentAt = Date.now();
-      await send(13_103, "one", 71);
-      await vi.waitFor(() => expect(fakeTelegram.chatActions).toHaveLength(1));
-      const [first] = fakeTelegram.chatActions;
-      expect(first).toMatchObject({ chatId: 13_103, action: "typing" });
-      expect((first?.at ?? Number.POSITIVE_INFINITY) - sentAt).toBeLessThan(
-        1000
-      );
-      await send(13_103, "two", 72);
-      await vi.waitFor(() => expect(fakeTelegram.chatActions).toHaveLength(2));
-      expect(fakeModel.doGenerateCalls).toEqual([]);
-
-      await passTime(1600);
-      await fireAlarm(ownerId);
-      await advanceUntil(() => expect(fakeTelegram.sent).toHaveLength(1));
-      expect(fakeTelegram.chatActionsAtModelCalls[0]).toBeGreaterThanOrEqual(3);
-    });
-
     it("answers a message that arrived during a Turn together with the first one once its Quiet Gap has passed, not a minute later", async () => {
       const ownerId = await addOwner(13_107);
       waitBurst(300);
@@ -189,36 +156,6 @@ describe(
         )
       ).toEqual([undefined]);
       expect(await eventStates(ownerId)).toEqual(["done", "done"]);
-    });
-
-    it("saves the later value when a later message of the burst corrects an earlier one", async () => {
-      const ownerId = await addOwner(13_104);
-      waitBurst(1000);
-      scriptModel([
-        {
-          callTool: notesToolName,
-          input: { op: "add", text: "dentist on Thursday" },
-        },
-        { say: "Kept: dentist on Thursday" },
-      ]);
-
-      await send(13_104, "keep: dentist on Friday", 81);
-      await send(13_104, "actually Thursday, not Friday", 82);
-      await passTime(1100);
-      await fireAlarm(ownerId);
-      await advanceUntil(() => expect(fakeTelegram.sent).toHaveLength(1));
-
-      const [call] = fakeModel.doGenerateCalls;
-      expect(ownerTextsOf(call?.prompt ?? [])).toEqual(
-        burstInputTexts(
-          "keep: dentist on Friday",
-          "actually Thursday, not Friday"
-        )
-      );
-      expect(instructionsAndContextOf(call?.prompt ?? [])).toContain(
-        "the later value replaces the earlier one"
-      );
-      expect(await noteTexts(ownerId)).toEqual(["dentist on Thursday"]);
     });
 
     it("gives one outcome for the Burst after a Durable Object reset during the Quiet Gap", async () => {

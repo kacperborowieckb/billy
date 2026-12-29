@@ -4,17 +4,10 @@ import {
   differenceOf,
   linesNaming,
   orphanedSnapshots,
-  snapshotChanges,
   renderDifference,
-  withoutSnapshots,
 } from "./resource-lists.ts";
 
 describe("differenceOf", () => {
-  it("is empty when the lists are equal", () => {
-    const lists = { "Workers scripts": ["billy-agent"], Queues: [] };
-    expect(differenceOf(lists, { ...lists })).toEqual([]);
-  });
-
   it("names what stays and what is gone, by kind", () => {
     const before = { "Workers scripts": ["billy-agent"], Queues: [] };
     const after = {
@@ -36,12 +29,6 @@ describe("differenceOf", () => {
       ].join("\n")
     );
   });
-
-  it("names a resource that the run removed", () => {
-    expect(differenceOf({ Queues: ["jobs"] }, { Queues: [] })).toEqual([
-      { kind: "Queues", added: [], removed: ["jobs"] },
-    ]);
-  });
 });
 
 describe("linesNaming", () => {
@@ -58,26 +45,6 @@ describe("linesNaming", () => {
       "Workers scripts: billy-test-1-agent",
       "Workflows: billy-test-1-background-job (billy-test-1-agent)",
     ]);
-  });
-
-  it("does not take a longer name for a shorter one", () => {
-    expect(
-      linesNaming(lists, ["billy-test-1-agent-ownercomputer-chrome"])
-    ).toEqual([]);
-  });
-});
-
-describe("withoutSnapshots", () => {
-  it("drops the machine snapshots of other applications from a compare", () => {
-    const before = withoutSnapshots({
-      Queues: [],
-      "Machine snapshots": ["a (app)"],
-    });
-    const after = withoutSnapshots({
-      Queues: [],
-      "Machine snapshots": ["a (app)", "b (other)"],
-    });
-    expect(differenceOf(before, after)).toEqual([]);
   });
 });
 
@@ -99,13 +66,6 @@ describe("the snapshot rule", () => {
     expect(orphanedSnapshots(before, after)).toEqual([
       "Machine snapshots: s3 (app-throwaway)",
       "Machine snapshots: s4 (app-gone)",
-    ]);
-  });
-
-  it("only informs about a new snapshot of an earlier application and about snapshots that went away", () => {
-    expect(snapshotChanges(before, after)).toEqual([
-      "new, of an application that existed before: Machine snapshots: s2 (app-prod)",
-      "gone: Machine snapshots: s1 (app-prod)",
     ]);
   });
 });

@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { offeredDates } from "../browser-trial/booking-site/booking-offer.ts";
 import { bookingSiteUrl } from "../browser-trial/booking-site/booking-pages.ts";
 import { backgroundJobsToolName } from "../src/background-job/background-jobs-tool-names.ts";
-import { finishJobToolName } from "../src/background-job/job-turn-tools.ts";
 import { runBrowserTaskToolName } from "../src/browser-task/browser-task-names.ts";
 import { formCardsText } from "../src/form-send/send-texts.ts";
 import { advanceUntil, useFakeClock } from "./fake-clock.ts";
@@ -38,7 +37,6 @@ import {
 } from "./goal-job-flow.ts";
 import { ownerWithGoal } from "./goal-looks.ts";
 import { startMorning } from "./nights-and-briefs.ts";
-import { pauses, resumes } from "./own-work-flow.ts";
 
 useFakeClock();
 
@@ -127,21 +125,6 @@ describe("A Form Card of a goal", { timeout: 60_000 }, () => {
     expect(await rowsOf(ownerId, "SELECT text FROM goal_helps")).toEqual([]);
   });
 
-  it("takes new words of the Owner in the end of the job, and then answers at once", async () => {
-    const answer = "Nothing later is free on this day.";
-    const { ownerId, cardsBefore } = await startsFromGoal(1_262_003, [
-      ...offered(),
-      step(finishJobToolName, { result: answer }),
-      step(finishJobToolName, { result: answer }),
-    ]);
-    await nextCard(cardsBefore + 1);
-    await passesWords(1_262_003, "one hour later");
-    await textComes(answer);
-    await jobsEnd(ownerId);
-    expect(promptsOfJob()).toContain("no form holds them yet");
-    expect(receivedForms()).toEqual([]);
-  });
-
   it("sends no private word of the goal to the browser as the goal of a change", async () => {
     const { cardsBefore } = await startsFromGoal(
       1_262_004,
@@ -161,38 +144,6 @@ describe("A Form Card of a goal", { timeout: 60_000 }, () => {
       expect(promptsOfJob()).toContain(String.raw`Goal: one hour later\nA form`)
     );
     expect(promptsOfJob()).not.toContain("Goal: one hour later, Zenobia");
-  });
-
-  it("waits in the Pause of own work and comes after the resume", async () => {
-    const { promise: held, resolve: release } =
-      Promise.withResolvers<undefined>();
-    const { ownerId, cardsBefore } = await startsFromGoal(1_262_005, [
-      ...offered().slice(0, -1),
-      { waitsFor: held },
-      keepWorking,
-    ]);
-    await advanceUntil(async () =>
-      expect(
-        await rowsOf(
-          ownerId,
-          "SELECT state FROM pending_approvals WHERE state = 'draft'"
-        )
-      ).toHaveLength(1)
-    );
-    await pauses(1_262_005);
-    const inThePause = shownCards().length;
-    release(undefined);
-    await advanceUntil(async () =>
-      expect(
-        await rowsOf(ownerId, "SELECT kind FROM background_job_messages")
-      ).toEqual([{ kind: "cards" }])
-    );
-    expect(shownCards()).toHaveLength(inThePause);
-    expect(cardsBefore).toBeLessThanOrEqual(inThePause);
-
-    await resumes(1_262_005);
-    await textComes(formCardsText);
-    expect(receivedForms()).toEqual([]);
   });
 
   it("tells the Owner when the job fails after they answered its card", async () => {

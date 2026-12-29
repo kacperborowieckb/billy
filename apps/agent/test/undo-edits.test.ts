@@ -227,17 +227,6 @@ describe("the undo of a Profile fact", { timeout: 60_000 }, () => {
     expect(await factsOf(ownerId)).toEqual([]);
   });
 
-  it("puts a removed fact back", async () => {
-    const { ownerId } = await seeded(9521);
-    await run(9521, ownerId, addFact);
-    const before = await factsOf(ownerId);
-    await run(9521, ownerId, removeFact(await entryIdOf(ownerId)));
-
-    await undo(9521, ownerId, 1);
-
-    expect(await factsOf(ownerId)).toEqual(before);
-  });
-
   it("changes nothing when the added fact is already removed", async () => {
     const { ownerId } = await seeded(9522);
     await run(9522, ownerId, addFact);

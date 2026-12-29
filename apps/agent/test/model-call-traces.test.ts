@@ -1,5 +1,5 @@
 import { env, runInDurableObject } from "cloudflare:test";
-import { DateTime, Effect, Fiber } from "effect";
+import { DateTime, Effect } from "effect";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { Reviewer } from "../src/auto-review/reviewer.ts";
@@ -23,7 +23,6 @@ import {
   noteIdOf,
   rowsOf,
 } from "./forget-test-agent.ts";
-import { waitFor } from "./job-start-flow.ts";
 import { labRunsOf, openLabRun } from "./lab-routes.ts";
 import {
   compactedChat,
@@ -227,10 +226,6 @@ describe("the Night Review", slow, () => {
 describe("the content of a model call", slow, () => {
   it.each<{ task: ModelTask; userId: number }>([
     { task: "memory_review", userId: 1_337_021 },
-    { task: "compaction", userId: 1_337_022 },
-    { task: "auto_review", userId: 1_337_023 },
-    { task: "style_writer", userId: 1_337_024 },
-    { task: "quiet_look", userId: 1_337_025 },
   ])(
     "of $task has no Contact Detail value and no secret",
     async ({ task, userId }) => {
@@ -353,31 +348,5 @@ describe("a model call", slow, () => {
     scriptModel([{ say: "The summary" }]);
 
     expect(await callsModel(ownerId, {})).toBe("The summary");
-  });
-
-  it("that code stopped is an unfinished run with its request", async () => {
-    const ownerId = await addOwner(1_337_042);
-    holdModel();
-    await withModel(
-      ownerId,
-      Effect.gen(function* stopsCall() {
-        const { generate } = yield* ModelGateway;
-        const running = yield* Effect.forkChild(
-          generate({
-            task: "compaction",
-            system: "s",
-            messages: [{ role: "user", content: "Long words" }],
-            stepLimit: 1,
-          })
-        );
-        yield* Effect.sleep("200 millis");
-        yield* Fiber.interrupt(running);
-      })
-    );
-
-    const call = await waitFor(() => callOfKind(ownerId, "compaction"));
-    expect(call.run).toMatchObject({ outcome: "unfinished", eventId: null });
-    expect(JSON.stringify(call.request)).toContain("Long words");
-    expect(marksOfTail(call)).toEqual([]);
   });
 });

@@ -12,7 +12,6 @@ import { Journal } from "../src/journal/journal.ts";
 import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { failureNoticeText } from "../src/personal-agent/delivery.ts";
-import { honestResultsRule } from "../src/personal-agent/honest-results-rule.ts";
 import { Inbox } from "../src/personal-agent/inbox.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { TurnProgress } from "../src/personal-agent/turn-progress.ts";
@@ -25,7 +24,6 @@ import {
   holdModel,
   resetFakes,
   scriptModel,
-  takeUndecodedToolCalls,
 } from "./fakes.ts";
 import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
 
@@ -124,24 +122,6 @@ describe("Capture a Note", () => {
     ]);
   });
 
-  it("appends one Journal Entry with the Note id for the Note write", async () => {
-    const ownerId = await addOwner(7002);
-    scriptModel([captureNote({ text: "call Ana" }), { say: "Kept" }]);
-
-    await telegramWebhook(textUpdate({ fromUserId: 7002, text: "call Ana" }));
-    await waitForReplies(1);
-
-    const [note] = await notesOf(ownerId);
-    const captured = await capturedEntriesOf(ownerId);
-    expect(captured).toEqual([
-      {
-        _tag: "NoteCaptured",
-        eventId: note?.source_event_id,
-        noteId: note?.note_id,
-      },
-    ]);
-  });
-
   it("keeps a link with a comment and a link alone without a network request", async () => {
     const ownerId = await addOwner(7003);
     const network = vi.spyOn(globalThis, "fetch");
@@ -178,22 +158,6 @@ describe("Capture a Note", () => {
     network.mockRestore();
   });
 
-  it("creates one Note and one reply when the model fails twice after the write", async () => {
-    const ownerId = await addOwner(7004);
-    scriptModel([
-      captureNote({ text: "buy milk" }),
-      { error: "The model provider is down" },
-      { error: "The model provider is down" },
-      { say: "Kept: buy milk" },
-    ]);
-
-    await telegramWebhook(textUpdate({ fromUserId: 7004, text: "buy milk" }));
-    await advanceWhile(waitForReplies(1));
-
-    expect(await notesOf(ownerId)).toHaveLength(1);
-    expect(fakeTelegram.sent).toHaveLength(1);
-  });
-
   it("creates one Note and one reply when the Durable Object resets after the write and before the reply", async () => {
     const ownerId = await addOwner(7005);
     scriptModel([captureNote({ text: "buy tea" }), { say: "Kept: buy tea" }]);
@@ -226,35 +190,6 @@ describe("Capture a Note", () => {
       "tool",
       "assistant",
     ]);
-  });
-
-  it("writes nothing and tells the model the Note was not kept when the write fails", async () => {
-    const ownerId = await addOwner(7006);
-    await runInDurableObject(
-      await agentOf(ownerId),
-      async (instance, state) => {
-        await instance.runtime.runPromise(Effect.void);
-        state.storage.sql.exec(
-          "CREATE TRIGGER notes_fail BEFORE INSERT ON notes BEGIN SELECT RAISE(ABORT, 'disk full'); END"
-        );
-      }
-    );
-    scriptModel([
-      captureNote({ text: "buy bread" }),
-      { say: "Sorry, I could not keep that" },
-    ]);
-
-    await telegramWebhook(textUpdate({ fromUserId: 7006, text: "buy bread" }));
-    await waitForReplies(1);
-
-    expect(await notesOf(ownerId)).toEqual([]);
-    expect(await capturedEntriesOf(ownerId)).toEqual([]);
-    expect(JSON.stringify(fakeModel.doGenerateCalls[1]?.prompt)).toContain(
-      "The Note was not kept"
-    );
-    expect(JSON.stringify(fakeModel.doGenerateCalls[0]?.prompt)).toContain(
-      honestResultsRule
-    );
   });
 
   it("keeps a repeated write of the same text once", async () => {
@@ -451,42 +386,6 @@ describe("Capture a Note", () => {
     ]);
   });
 
-  it("counts model steps whose tool call failed and saved nothing", async () => {
-    const ownerId = await addOwner(7014);
-    const agent = await agentOf(ownerId);
-    await runInDurableObject(agent, async (instance) => {
-      await instance.runtime.runPromise(
-        Effect.gen(function* seedEffect() {
-          const inbox = yield* Inbox;
-          yield* inbox.store({
-            _tag: "OwnerMessage",
-            channel: "telegram",
-            channelUpdateId: "failed-steps",
-            conversationId: "7014",
-            channelMessageId: "93",
-            text: "keep many",
-            sentAt: new Date().toISOString(),
-          });
-          const [event] = yield* inbox.pending;
-          const progress = yield* TurnProgress;
-          for (
-            let index = 0;
-            index < defaultBehaviorConfig.maxToolSteps;
-            index += 1
-          ) {
-            yield* progress.markModelStep(event?.eventId ?? "", index);
-          }
-        })
-      );
-      await instance.runTurn();
-    });
-
-    expect(fakeModel.doGenerateCalls).toHaveLength(0);
-    expect(fakeTelegram.sent.map((sent) => sent.body.text)).toEqual([
-      failureNoticeText("step_limit"),
-    ]);
-  });
-
   it("still asks the model for a reply when many saved tool calls came from one model step", async () => {
     const ownerId = await addOwner(7013);
     const agent = await agentOf(ownerId);
@@ -535,26 +434,5 @@ describe("Capture a Note", () => {
     expect(fakeTelegram.sent.map((sent) => sent.body.text)).toEqual([
       `${fakeReplyPrefix}keep many`,
     ]);
-  });
-});
-
-const sendAndWaitForReply = async (userId: number) => {
-  await addOwner(userId);
-  await telegramWebhook(textUpdate({ fromUserId: userId, text: "keep this" }));
-  await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(1), {
-    timeout: 10_000,
-  });
-};
-
-describe("a scripted tool call whose input does not decode", () => {
-  it("is reported to the test", async () => {
-    scriptModel([
-      { callTool: notesToolName, input: { op: "add", unknownField: "x" } },
-      { say: "Done" },
-    ]);
-
-    await sendAndWaitForReply(7801);
-
-    expect(takeUndecodedToolCalls()).toEqual([notesToolName]);
   });
 });

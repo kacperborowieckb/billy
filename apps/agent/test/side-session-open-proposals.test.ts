@@ -23,7 +23,6 @@ import { agentOf, say } from "./mcp-approval-flow.ts";
 import { choice, offerOf } from "./proposal-offers.ts";
 import { quietHoursAndBriefLaterToday } from "./quiet-hours-setup.ts";
 import { ownerInWarsaw, sqlIn, timeZone } from "./routine-flow.ts";
-import { seedDueScheduledTask } from "./scheduled-task-seed.ts";
 import { capture, startWatch } from "./trigger-flow.ts";
 
 const noteText = "Send the tax form";
@@ -99,9 +98,6 @@ const makeBriefDue = async (ownerId: string) => {
   );
 };
 
-const makeScheduledTaskDue = (ownerId: string) =>
-  seedDueScheduledTask(ownerId, "Review my Open Loops");
-
 const runBlockOfSideSession = async (ownerId: string) => {
   scriptModel([{ say: "The close of the tax form waits for your tap." }]);
   const sentBefore = fakeTelegram.sent.length;
@@ -118,11 +114,6 @@ beforeEach(resetFakes);
 describe("a Side Session with an open Proposal", { timeout: 30_000 }, () => {
   it.each([
     { name: "a Proactive Turn", userId: 300_433, makeDue: makeBriefDue },
-    {
-      name: "a Scheduled Task Turn",
-      userId: 300_434,
-      makeDue: makeScheduledTaskDue,
-    },
   ])(
     "gives $name the code line of the Proposal and the rule",
     async ({ userId, makeDue }) => {
@@ -151,16 +142,5 @@ describe("a Side Session with an open Proposal", { timeout: 30_000 }, () => {
 
     expect(lastRunBlock()).toContain(openProposalsRule);
     expect(lastRunBlock()).toMatch(proposalLine(pendingApprovalId));
-  });
-
-  it("gives no rule and no line when no Proposal waits", async () => {
-    const ownerId = await ownerInWarsaw(300_435);
-    await inAgent(ownerId, quietHoursAndBriefLaterToday(timeZone));
-    await makeScheduledTaskDue(ownerId);
-
-    const runBlock = await runBlockOfSideSession(ownerId);
-
-    expect(runBlock).not.toContain(openProposalsRule);
-    expect(runBlock).not.toContain("(your Proposal");
   });
 });

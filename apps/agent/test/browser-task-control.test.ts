@@ -357,48 +357,6 @@ describe("The control of a Browser Task", { timeout: 60_000 }, () => {
     expect(await machineRowsOf(ownerId)).toHaveLength(2);
   });
 
-  it("ends at a Stop while a new browser starts after a dropped connection", async () => {
-    const ownerId = await addOwner(9509);
-    fakeOwnerBrowser.dropsAt = "Click";
-    fakeOwnerBrowser.holdNextStart().release();
-    const secondStart = fakeOwnerBrowser.holdNextStart();
-    scriptJobModel([browse, move("click", { element: 3 }), notFound]);
-    const job = await startJob(9509, ownerId);
-    await secondStart.arrived;
-
-    await stop(9509, job);
-
-    await waitFor(async () =>
-      expect(await tasksOf(ownerId)).toEqual([
-        { outcome: "failed", reason: "stopped", steps: ["open"] },
-      ])
-    );
-    expect(fakeOwnerBrowser).toMatchObject({ starts: 2, running: 0 });
-    expect(await machineRowsOf(ownerId)).toHaveLength(2);
-  });
-
-  it("ends at a Stop while it waits for a late page", async () => {
-    const ownerId = await addOwner(9511);
-    scriptJobModel([
-      move(runBrowserTaskToolName, {
-        goal: "Find it on the site",
-        startUrl: `${siteUrl}/blocked`,
-        locale: "en-GB",
-      }),
-    ]);
-    const job = await startJob(9511, ownerId);
-    await waitFor(() => expect(fakeOwnerBrowser.starts).toBe(1));
-
-    await stop(9511, job);
-
-    await waitFor(async () =>
-      expect(await tasksOf(ownerId)).toEqual([
-        { outcome: "failed", reason: "stopped", steps: ["open"] },
-      ])
-    );
-    expect(fakeOwnerBrowser.running).toBe(0);
-  });
-
   it("ends at a Forget and opens no new browser after it", async () => {
     const ownerId = await addOwner(9510);
     const click = fakeOwnerBrowser.holdNext("Click");

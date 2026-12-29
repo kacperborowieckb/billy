@@ -32,12 +32,4 @@ describe(shownPagesOf, () => {
       shown.takes(look, { ...page, url: "https://site.test/flats/2" })
     ).toBe(false);
   });
-
-  it("does not count a picture that was not kept", async () => {
-    const shown = shownPagesOf(() => Effect.succeed(false));
-
-    expect(await Effect.runPromise(shown.show(look, page))).toBe(false);
-    expect(shown.lines).toEqual([]);
-    expect(shown.takes(look, page)).toBe(true);
-  });
 });

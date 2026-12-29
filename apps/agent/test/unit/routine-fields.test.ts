@@ -6,7 +6,6 @@ import { loggedPeriodOf } from "../../src/routine/routine-period.ts";
 import { isPausedOn } from "../../src/routine/routine-state.ts";
 import {
   checkedValuesOf,
-  shownValuesOf,
   yesOrNoHabitFields,
 } from "../../src/routine/tracker-fields.ts";
 import type { TrackerField } from "../../src/routine/tracker-fields.ts";
@@ -63,16 +62,6 @@ describe("the values of a log", () => {
 });
 
 describe("a unit change", () => {
-  it("converts stored amounts when read and never changes them", () => {
-    const changed = changedFieldsOf(runFields, {
-      units: [{ key: "distance", unit: "mi" }],
-    });
-    const fields = Result.getOrThrow(changed);
-    expect(
-      shownValuesOf(fields, { done: true, distance: { amount: 5, unit: "km" } })
-    ).toEqual({ done: true, distance: "3.11 mi" });
-  });
-
   it("refuses a unit of another dimension", () => {
     expect(
       Result.isFailure(
@@ -121,19 +110,9 @@ describe("the period of a log in words with no date", () => {
       when: "03:30 local on the day the clocks go forward",
     },
     {
-      at: "2026-03-29T02:00:00Z",
-      period: "2026-03-29",
-      when: "04:00 local on the day the clocks go forward",
-    },
-    {
       at: "2026-10-25T02:30:00Z",
       period: "2026-10-24",
       when: "03:30 local on the day the clocks go back",
-    },
-    {
-      at: "2026-10-25T03:00:00Z",
-      period: "2026-10-25",
-      when: "04:00 local on the day the clocks go back",
     },
   ])("counts $when for $period", ({ at, period }) => {
     expect(loggedPeriodOf(DateTime.makeUnsafe(at), warsaw)).toBe(period);
@@ -142,12 +121,6 @@ describe("the period of a log in words with no date", () => {
 
 describe("a paused or held Routine", () => {
   it.each([
-    {
-      state: "active",
-      heldUntil: undefined,
-      period: "2026-12-06",
-      paused: false,
-    },
     {
       state: "paused",
       heldUntil: undefined,

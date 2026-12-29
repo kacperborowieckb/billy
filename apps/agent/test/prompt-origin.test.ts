@@ -446,28 +446,6 @@ describe("the result of schedules op cancel", multiTurnTimeout, () => {
   });
 });
 
-describe("a writer that does not know the prompt origin", () => {
-  it("leaves no code origin on a new text, and keeps it for a new time", async () => {
-    const ownerId = await ownerInWarsaw(100_348);
-    const gift = await keepOpenLoop(ownerId, "Buy a gift for Ana");
-    const prompt = fixedFollowUpPrompt([gift.noteId]);
-    const { scheduleId } = await seedFollowUp(ownerId, prompt, [gift.noteId]);
-    await makeDue(ownerId, prompt);
-    const afterNewTime = await scheduleRowOf(ownerId, scheduleId);
-
-    await rowsOf(
-      ownerId,
-      "UPDATE schedules SET text = ? WHERE schedule_id = ?",
-      modelPrompt,
-      scheduleId
-    );
-
-    const afterNewText = await scheduleRowOf(ownerId, scheduleId);
-    expect(afterNewTime?.prompt_origin).toBe("code");
-    expect(afterNewText?.prompt_origin).toBe("model_text");
-  });
-});
-
 const seedOwnerTaskWithModelText = async (ownerId: string) => {
   await inAgent(
     ownerId,

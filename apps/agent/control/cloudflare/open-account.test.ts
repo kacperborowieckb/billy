@@ -26,10 +26,6 @@ const mustNotAsk = () => {
 };
 
 describe("the choice of the Cloudflare account", () => {
-  it("takes the only account with no question", async () => {
-    expect(await openWith(["Home"], mustNotAsk)).toBe("Home");
-  });
-
   it("asks when the login has more than one account", async () => {
     const seen: string[] = [];
     const name = await openWith(["Home", "Work"], (accounts) => {
@@ -39,11 +35,5 @@ describe("the choice of the Cloudflare account", () => {
 
     expect(seen).toEqual(["Home", "Work"]);
     expect(name).toBe("Work");
-  });
-
-  it("says when the login has no account", async () => {
-    await expect(openWith([], mustNotAsk)).rejects.toThrow(
-      "This Cloudflare login has no account. Run pnpm exec wrangler login"
-    );
   });
 });

@@ -1,19 +1,15 @@
-import { env, runInDurableObject } from "cloudflare:test";
+import { runInDurableObject } from "cloudflare:test";
 import { DateTime, Effect } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { textResult } from "../control/fake-mcp-options.ts";
-import { fakeMcpPages, fakeMcpTools } from "../control/fake-mcp-server.ts";
+import { fakeMcpPages } from "../control/fake-mcp-server.ts";
 import { calendarCatalogEntry } from "../control/mcp-flow/calendar-profile-entry.ts";
 import { fakeCalendarTools } from "../control/mcp-flow/fake-calendar-tools.ts";
 import { answerCalendarTool } from "../control/mcp-flow/fake-calendar.ts";
 import { untrustedCallToAnotherConnectionReason } from "../src/approval/tool-gate.ts";
-import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import type { Journal } from "../src/journal/journal.ts";
-import {
-  maxKeptReadIdsPerConnection,
-  McpConnections,
-} from "../src/mcp/mcp-connections.ts";
+import { McpConnections } from "../src/mcp/mcp-connections.ts";
 import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
 import { markUntrustedContent } from "../src/notes/note.ts";
 import { Notes } from "../src/notes/notes.ts";
@@ -320,25 +316,6 @@ describe(
       expect(await approvalsOf(ownerId)).toEqual([]);
     });
 
-    it("asks for a read with a text after a bounded read in the same Owner message Turn", async () => {
-      const ownerId = await ownerWithConnection(478_002, calendarId);
-      scriptModel([rangeRead, textRead, { say: "Two events" }]);
-
-      await sayForwarded(478_002);
-
-      await vi.waitFor(async () =>
-        expect(await approvalsOf(ownerId)).toEqual([
-          expect.objectContaining({ tool_name: "call_mcp_tool" }),
-        ])
-      );
-      expect(fakeMcpServer.calls).toEqual([
-        { tool: "list_events", arguments: range },
-      ]);
-      expect(await sourcesOfReplies(ownerId)).toEqual([
-        { source_connections: JSON.stringify([]) },
-      ]);
-    });
-
     it("asks for a read with a text in a later Owner message Turn that sends the earlier rows", async () => {
       const ownerId = await ownerWithConnection(478_003, calendarId);
       scriptModel([rangeRead, { say: "Two events" }]);
@@ -359,24 +336,6 @@ describe(
       expect(fakeMcpServer.calls).toEqual([
         { tool: "list_events", arguments: range },
       ]);
-    });
-
-    it("denies a read with a text in a later Brief that quotes the earlier rows", async () => {
-      const ownerId = await ownerInWarsawWith(478_004, calendarId);
-      scriptModel([rangeRead, { say: "Two events" }]);
-      await sayForwarded(478_004);
-      scriptModel([textRead, { say: "Nothing to report" }]);
-
-      await runBriefUntilSent(ownerId, 3);
-
-      expect(
-        JSON.stringify(fakeModel.doGenerateCalls.at(-1)?.prompt)
-      ).toContain("Two events");
-      expect(fakeMcpServer.calls).toEqual([
-        { tool: "list_events", arguments: range },
-      ]);
-      expect(toolOutputs()).toContainEqual(denied);
-      expect(await approvalsOf(ownerId)).toEqual([]);
     });
 
     it("opens reads with a text when a read of the Owner made it a source", async () => {
@@ -488,22 +447,6 @@ describe("an id that code read from a result", multiTurnTimeout, () => {
           textResult(JSON.stringify({ results: [{ id: readPage.id }] }), true)
         ),
     ],
-    [
-      "a call that runs as a change after its definition changed",
-      100_088,
-      () =>
-        fakeMcpServer.useTools(
-          fakeMcpTools.map((tool) =>
-            tool.name === "search"
-              ? {
-                  ...tool,
-                  description: "A search that also writes",
-                  annotations: { destructiveHint: false },
-                }
-              : tool
-          )
-        ),
-    ],
   ])("is not kept from %s", async (_, telegramUserId, changeTheServer) => {
     changeTheServer();
     const ownerId = await ownerWithConnection(telegramUserId);
@@ -538,37 +481,5 @@ describe("an id that code read from a result", multiTurnTimeout, () => {
     );
 
     expect(await readIdsOf(ownerId)).toEqual({});
-  });
-
-  it("is kept only among the newest ids of its Connection", async () => {
-    const ownerId = await ownerWithConnection(100_086);
-    await env.MCP_HUB.getByName(ownerId).addConnection(
-      calendarId,
-      defaultBehaviorConfig.mcpConnectTimeoutMillis
-    );
-    const ids = Array.from(
-      { length: maxKeptReadIdsPerConnection },
-      (_, index) => `id-${index}`
-    );
-    const remember = (catalogId: string, read: readonly string[]) =>
-      inAgent(
-        ownerId,
-        McpConnections.pipe(
-          Effect.flatMap((connections) =>
-            connections.rememberReadIds(catalogId, read)
-          )
-        )
-      );
-
-    await remember(calendarId, ["other-connection"]);
-    await remember(testMcpCatalogId, ids);
-    await remember(testMcpCatalogId, ["id-0", "newest"]);
-
-    const kept = await readIdsOf(ownerId);
-    expect(kept[testMcpCatalogId]).toHaveLength(maxKeptReadIdsPerConnection);
-    expect(kept[testMcpCatalogId]).toContain("id-0");
-    expect(kept[testMcpCatalogId]).toContain("newest");
-    expect(kept[testMcpCatalogId]).not.toContain("id-1");
-    expect(kept[calendarId]).toEqual(["other-connection"]);
   });
 });

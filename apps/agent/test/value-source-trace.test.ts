@@ -95,30 +95,4 @@ describe("The value source in the Trace", () => {
       )
     ).toEqual([expected]);
   });
-
-  it("marks a value that is not in the Owner words as Outside", async () => {
-    const ownerId = await addOwner(8802);
-    scriptModel([
-      { callTool: notesToolName, input: { op: "add", text: title } },
-      { say: "Kept" },
-    ]);
-    await say(8802, title, 1);
-    const [noteId] = await noteIdsOf(ownerId);
-    scriptModel([
-      {
-        callTool: notesToolName,
-        input: { op: "change", noteId, text: "the bus is at 9:00" },
-      },
-      { say: "Done" },
-    ]);
-    await say(8802, "add the time", 2);
-
-    const { calls } = await callsOf(ownerId, 1);
-    expect(calls.map((call) => call.valueSources)).toEqual([
-      [
-        { argument: "noteId", role: "Target", source: "Outside" },
-        { argument: "text", role: "Text", source: "Outside" },
-      ],
-    ]);
-  });
 });

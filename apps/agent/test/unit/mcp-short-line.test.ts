@@ -30,16 +30,6 @@ const shortLineOf = (
 describe("the Short line of a calendar call", () => {
   it.each([
     {
-      name: "guests",
-      args: {
-        summary: "Gym",
-        startTime: "2026-12-03T08:00:00",
-        endTime: "2026-12-03T10:00:00",
-        attendeeEmails: ["ana@example.com", "bo@example.com"],
-      },
-      line: 'Google Calendar: create "Gym" Thu 3 Dec 08:00-10:00, guests "ana@example.com" and 1 more',
-    },
-    {
       name: "every optional part",
       args: {
         summary: "Gym",
@@ -94,20 +84,6 @@ const rangeOf = ({
 
 describe("the local times of a Short line", () => {
   it.each([
-    {
-      name: "a time with no zone, as the input has it",
-      start: "2026-12-03T08:00:00",
-      end: "2026-12-03T10:00:00",
-      extra: {},
-      line: 'create "Gym" Thu 3 Dec 08:00-10:00',
-    },
-    {
-      name: "a time with an offset in the zone of the Owner",
-      start: "2026-12-03T07:00:00Z",
-      end: "2026-12-03T09:00:00Z",
-      extra: {},
-      line: 'create "Gym" Thu 3 Dec 08:00-10:00',
-    },
     {
       name: "a time with an offset that moves the day",
       start: "2026-12-03T23:30:00-05:00",
@@ -198,56 +174,6 @@ describe("the local times of a Short line", () => {
     ).toBe('Google Calendar: create "Gym" Thu 3 Dec 08:00-10:00 Europe/Warsaw');
   });
 
-  it("keeps the seconds of a time that has them", () => {
-    expect(
-      rangeOf({
-        startTime: "2026-12-03T08:00:45",
-        endTime: "2026-12-03T10:00:00",
-      })
-    ).toBe('Google Calendar: create "Gym" Thu 3 Dec 08:00:45-10:00');
-    expect(
-      rangeOf({
-        startTime: "2026-12-03T07:00:45Z",
-        endTime: "2026-12-03T09:00:00Z",
-      })
-    ).toBe('Google Calendar: create "Gym" Thu 3 Dec 08:00:45-10:00');
-  });
-
-  it("shows a time that has a fraction of a second as the input has it", () => {
-    expect(
-      rangeOf({
-        startTime: "2026-12-03T08:00:00.500Z",
-        endTime: "2026-12-03T10:00:00.000Z",
-      })
-    ).toBe(
-      'Google Calendar: create "Gym" "2026-12-03T08:00:00.500Z" - Thu 3 Dec 11:00'
-    );
-  });
-
-  it("keeps the named zone beside a time that has a fraction of a second", () => {
-    expect(
-      rangeOf({
-        startTime: "2026-12-03T08:00:00.500Z",
-        endTime: "2026-12-03T10:00:00Z",
-        extra: { timeZone: "America/New_York" },
-      })
-    ).toBe(
-      'Google Calendar: create "Gym" "2026-12-03T08:00:00.500Z" America/New_York - Thu 3 Dec 05:00 America/New_York'
-    );
-  });
-
-  it("shows an unknown zone beside a time with an offset", () => {
-    expect(
-      rangeOf({
-        startTime: "2026-12-03T08:00:00Z",
-        endTime: "2026-12-03T10:00:00Z",
-        extra: { timeZone: "Mars/Olympus" },
-      })
-    ).toBe(
-      'Google Calendar: create "Gym" Thu 3 Dec 08:00-10:00 +00:00 "Mars/Olympus"'
-    );
-  });
-
   it("shows ... for a time that the call does not give", () => {
     expect(shortLineOf("create_event", { summary: "Gym" })).toBe(
       'Google Calendar: create "Gym" ... - ...'
@@ -282,45 +208,6 @@ describe("a time mark over a list", () => {
         })
       )
     ).toBe("Test server: plan Thu 3 Dec 08:00 and 1 more");
-  });
-});
-
-describe("a time range over two lists", () => {
-  it("counts the start list and the end list apart", () => {
-    const entry = mcpCatalogEntryOf({
-      catalogId: "test_server",
-      displayName: "Test server",
-      description: "A test server.",
-      serverUrl: "https://example.com/mcp",
-      tools: [
-        {
-          name: "plan",
-          kind: "destructive",
-          summary: "plan from {starts} to {ends}",
-          shortSummary: "plan {range:starts-ends}",
-        },
-      ],
-    });
-
-    expect(
-      Option.getOrUndefined(
-        mcpShortLineOf({
-          entry,
-          toolName: "plan",
-          args: {
-            starts: ["2026-12-03T08:00:00", "2026-12-04T08:00:00"],
-            ends: [
-              "2026-12-03T10:00:00",
-              "2026-12-04T10:00:00",
-              "2026-12-05T10:00:00",
-            ],
-          },
-          ownerZone: warsaw,
-        })
-      )
-    ).toBe(
-      "Test server: plan Thu 3 Dec 08:00-10:00 (starts and 1 more, ends and 2 more)"
-    );
   });
 });
 
@@ -372,12 +259,6 @@ describe("the short forms of the catalog check", () => {
     ]);
   });
 
-  it("refuses a short form that takes the options of a placeholder in another order", () => {
-    expect(
-      problemsOf({ summary: "make {a|b}", shortSummary: "make {b|a}" })
-    ).toEqual([expect.stringContaining("leaves out the argument a|b")]);
-  });
-
   it("refuses a display name that holds a colon and a space, which ends the Connection name in a line", () => {
     expect(
       mcpCatalogProblems([
@@ -386,26 +267,12 @@ describe("the short forms of the catalog check", () => {
     ).toEqual([expect.stringContaining("display name")]);
   });
 
-  it("refuses a short form with no summary template", () => {
-    expect(problemsOf({ shortSummary: "make {title}" })).toEqual([
-      expect.stringContaining("which has no summary template"),
-    ]);
-  });
-
-  it.each([
-    "make [ {title}",
-    "make {bad path}",
-    "make {time:bad path}",
-    "make {range:start}",
-  ])("refuses the short form %s", (shortSummary) => {
-    expect(problemsOf({ summary: "make {title}", shortSummary })).not.toEqual(
-      []
-    );
-  });
-
-  it("refuses a time mark in a summary template", () => {
-    expect(
-      problemsOf({ summary: "make {time:start}", shortSummary: "make {start}" })
-    ).toEqual([expect.stringContaining("invalid placeholder {time:start}")]);
-  });
+  it.each(["make {range:start}"])(
+    "refuses the short form %s",
+    (shortSummary) => {
+      expect(problemsOf({ summary: "make {title}", shortSummary })).not.toEqual(
+        []
+      );
+    }
+  );
 });

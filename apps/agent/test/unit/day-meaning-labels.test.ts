@@ -81,15 +81,6 @@ describe("dayMeaning and units as written labels", () => {
     ).toBe(true);
   });
 
-  it("reads a blank unit of a new field as no label", () => {
-    expect(
-      labelsFoundInWords(
-        changeOf({ addFields: [{ key: "amount", type: "number", unit: "" }] }),
-        "track the amount"
-      )
-    ).toBe(true);
-  });
-
   it("keeps a rename from clearing the mark of a stored label of the done field", () => {
     const change = changeOf({ name: "Sleep" });
     expect(

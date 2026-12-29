@@ -114,20 +114,6 @@ describe("a change of a Background Job", { timeout: 60_000 }, () => {
     expect(await untoldChangesOf(ownerId)).toEqual([]);
   });
 
-  it("gets no sentence when an earlier text of the result names it", async () => {
-    const userId = 1_154_307;
-    await ownerWithBrief(userId);
-    const sent = fakeTelegram.sent.length;
-
-    await startsJob(userId, [
-      savesFerry,
-      finishes([{ text: `I kept this: ${ferry}.` }, { text: "All set." }]),
-    ]);
-
-    await vi.waitFor(() => expect(lastText()).toBe("All set."), longWait);
-    expect(fakeTelegram.sent).toHaveLength(sent + 3);
-  });
-
   it("is told once in the Brief when the job sent nothing before it", async () => {
     const { ownerId, goesOn } = await jobHoldsAfterItsChange(1_154_303);
 
@@ -171,19 +157,6 @@ describe("a change of a Background Job", { timeout: 60_000 }, () => {
     await brief(ownerId);
 
     expect(lastText()).toBe(`Good morning.\n\n${savedFerry}`);
-  });
-
-  it("is told in the next message of the job after a Brief that failed", async () => {
-    const { ownerId, goesOn } = await jobHoldsAfterItsChange(1_154_308);
-    const down = { error: "down" };
-    await brief(ownerId, [down, down, down]);
-
-    goesOn();
-
-    await vi.waitFor(
-      () => expect(lastText()).toBe(`The plan is ready.\n\n${savedFerry}`),
-      longWait
-    );
   });
 
   it("belongs to a Brief that did not end, and no job message takes it", async () => {

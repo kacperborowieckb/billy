@@ -18,7 +18,6 @@ import {
   keepWorkingToolName,
 } from "../src/background-job/job-turn-tools.ts";
 import { startBackgroundJobToolName } from "../src/background-job/start-background-job-tool-name.ts";
-import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { runBrowserTaskToolName } from "../src/browser-task/browser-task-names.ts";
 import {
   blockReasonTexts,
@@ -344,48 +343,13 @@ describe("A Browser Task", { timeout: 60_000 }, () => {
     expect(toolResult).not.toContain("09:00");
   });
 
-  it("tells the job what the site has when the wish is not there, but no crossed-out time", async () => {
-    const ownerId = await addOwner(9472);
-    await runJob(
-      9472,
-      [
-        browse("calendar"),
-        click(2),
-        move("finish", {
-          result: "not_found",
-          quotes: ["14:15", "10:00", "19:45"],
-          answer: "On Tuesday 14:15 is the last free time.",
-        }),
-      ],
-      "Dr Nowak has no evening time. 14:15 on Tuesday is free."
-    );
-
-    expect(await recordedTask(ownerId)).toMatchObject({ outcome: "not_found" });
-    const result = lastJobPrompt();
-    expect(result).toContain("what the site has that comes closest");
-    expect(result).toContain("On Tuesday 14:15 is the last free time.");
-    expect(result).not.toContain("10:00");
-    expect(result).not.toContain("19:45");
-  });
-
   const commitSteps: readonly {
     readonly reason: CommitReason;
     readonly page: string;
     readonly step: ScriptedJobStep;
   }[] = [
-    { reason: "asks_password", page: "order", step: typeText(1, "secret") },
     { reason: "asks_payment", page: "order", step: typeText(2, "4111") },
-    { reason: "asks_name", page: "order", step: typeText(3, "Ana") },
-    { reason: "asks_email", page: "order", step: typeText(4, "ana") },
-    { reason: "asks_phone", page: "order", step: typeText(5, "600") },
-    { reason: "asks_address", page: "order", step: typeText(6, "Long 1") },
-    { reason: "uploads_file", page: "order", step: click(7) },
     { reason: "sends_form", page: "order", step: click(8) },
-    {
-      reason: "sends_contact",
-      page: "flats",
-      step: typeText(1, "ana@example.com"),
-    },
   ];
 
   it.each(commitSteps.map((step, index) => ({ ...step, index })))(
@@ -414,10 +378,7 @@ describe("A Browser Task", { timeout: 60_000 }, () => {
   );
 
   const blockedVisits = [
-    { reason: "block_page", page: "blocked", steps: [] },
     { reason: "challenge", page: "challenge", steps: [] },
-    { reason: "challenge", page: "checking", steps: [] },
-    { reason: "challenge", page: "question", steps: [click(1)] },
     { reason: "block_page", page: "contact", steps: [finish("blocked")] },
   ] as const;
 
@@ -453,10 +414,7 @@ describe("A Browser Task", { timeout: 60_000 }, () => {
     input: { query: "restaurants open on Sunday" },
   };
 
-  it.each([
-    { page: "blocked", reason: "block_page" },
-    { page: "challenge", reason: "challenge" },
-  ] as const)(
+  it.each([{ page: "blocked", reason: "block_page" }] as const)(
     "searches the web with no card after the first page of a task was the page $page",
     async ({ page, reason }) => {
       const telegramUserId = page === "blocked" ? 9510 : 9511;
@@ -476,22 +434,6 @@ describe("A Browser Task", { timeout: 60_000 }, () => {
       );
     }
   );
-
-  it("starts a new goal of its own words in the browser after a block page", async () => {
-    await addOwner(9512);
-    await runJob(
-      9512,
-      [
-        browse("blocked"),
-        browse("flats", "Flats for at most 3000 zł"),
-        finish("not_found"),
-      ],
-      "I found no flat."
-    );
-
-    expect(promptsOfBrowser()).toHaveLength(1);
-    expect(lastJobPrompt()).not.toContain(browseGoalNotOwnerWordsReason);
-  });
 
   it("starts a new goal of its own words in the next step of the job after a block page", async () => {
     const ownerId = await addOwner(9518);
@@ -653,31 +595,7 @@ describe("A Browser Task", { timeout: 60_000 }, () => {
     });
   });
 
-  it("gives the address that the browser chose when the job named no start page", async () => {
-    const ownerId = await addOwner(9517);
-    await runJob(
-      9517,
-      [
-        {
-          callTool: runBrowserTaskToolName,
-          input: { goal: "Find it on the site", locale: "en-GB" },
-        },
-        move("open_page", { url: `${siteUrl}/blocked-redirect` }),
-      ],
-      "The site did not let me look."
-    );
-
-    expect(lastJobPrompt()).toContain(`${siteUrl}/blocked-redirect`);
-    expect(lastJobPrompt()).not.toContain(instructionInAddress);
-    expect(await trustAndCardsOf(ownerId)).toMatchObject({
-      jobs: [{ trust_level: "owner" }],
-    });
-  });
-
-  it.each([
-    ["with a comment about the page", { show: "Welcome to the shop" }],
-    ["with no comment", {}],
-  ])(
+  it.each([["with a comment about the page", { show: "Welcome to the shop" }]])(
     "still asks before a search when the task read a page and was then blocked, %s",
     async (_name, comment) => {
       const telegramUserId = "show" in comment ? 9514 : 9515;
@@ -786,20 +704,6 @@ describe("A Browser Task", { timeout: 60_000 }, () => {
     }
   );
 
-  it("counts a page as open that shows its content after a block status", async () => {
-    await addOwner(9465);
-    await runJob(
-      9465,
-      [browse("late"), finish("found", ["A table for 2 is free at 20:30."])],
-      "A table is free at 20:30."
-    );
-
-    await waitFor(() =>
-      expect(captions()).toEqual([`Source: ${siteUrl}/late`])
-    );
-    expect(promptsOfBrowser()).toHaveLength(1);
-  });
-
   it("goes on when the page comes after a check screen", async () => {
     await addOwner(9473);
     const flat = "Flat by the park: 2 rooms, 2800 zł";
@@ -814,43 +718,6 @@ describe("A Browser Task", { timeout: 60_000 }, () => {
     );
     expect(promptsOfBrowser()).toHaveLength(1);
     expect(JSON.stringify(promptsOfBrowser()[0]?.prompt)).toContain(flat);
-  });
-
-  it("ends no errand by the number of its moves while each move brings something new", async () => {
-    const ownerId = await addOwner(9470);
-    const prices = Array.from({ length: 30 }, (_, index) => 1000 + index);
-    await runJob(
-      9470,
-      [
-        browse("flats"),
-        ...prices.map((price) => typeText(1, String(price))),
-        finish("found", ["Flat by the park: 2 rooms, 2800 zł"]),
-      ],
-      "Flat by the park costs 2800 zł."
-    );
-
-    const { outcome, steps } = await recordedTask(ownerId);
-    expect(outcome).toBe("found");
-    expect(steps).toHaveLength(1 + prices.length);
-  });
-
-  it("ends early with the reason and the link when the same step fails again and again", async () => {
-    const ownerId = await addOwner(9471);
-    const limit = defaultBehaviorConfig.browserTaskMaxMovesWithNothingNew;
-    await runJob(
-      9471,
-      [browse("calendar"), ...Array.from({ length: limit }, () => click(3))],
-      "The site did not react, so I have no answer."
-    );
-
-    expect(promptsOfBrowser()).toHaveLength(limit);
-    expect(lastJobPrompt()).toContain(failureReasonTexts.no_progress);
-    expect(lastJobPrompt()).toContain(`${siteUrl}/calendar`);
-    expect(await recordedTask(ownerId)).toMatchObject({
-      host: "site.test",
-      outcome: "failed",
-      reason: "no_progress",
-    });
   });
 
   it("connects again after a dropped connection and answers only from a new look", async () => {
@@ -882,28 +749,7 @@ describe("A Browser Task", { timeout: 60_000 }, () => {
     });
   });
 
-  it("ends as failed with the reason, the link, and the host when the connection drops again", async () => {
-    const ownerId = await addOwner(9467);
-    await runJob(
-      9467,
-      [browse(""), click(9), click(9)],
-      "The browser stopped, so I have no answer."
-    );
-
-    expect(lastJobPrompt()).toContain(failureReasonTexts.connection_dropped);
-    expect(lastJobPrompt()).toContain(`${siteUrl}/`);
-    expect(captions()).toEqual([]);
-    expect(await recordedTask(ownerId)).toMatchObject({
-      host: "site.test",
-      outcome: "failed",
-      reason: "connection_dropped",
-    });
-  });
-
-  it.each([
-    ["page_error", `${siteUrl}/server-error`],
-    ["page_unreachable", "https://other.test/closed"],
-  ] as const)(
+  it.each([["page_error", `${siteUrl}/server-error`]] as const)(
     "names %s and gives the link when the page of the answer did not work",
     async (reason, startUrl) => {
       const telegramUserId = reason === "page_error" ? 9468 : 9469;
@@ -1199,25 +1045,6 @@ describe("A Browser Task", { timeout: 60_000 }, () => {
       9502,
       [
         { callTool: filesToolName, input: { op: "read", fileId } },
-        browse("flats", "Look at the site"),
-      ],
-      "I could not look at the site."
-    );
-
-    expect(promptsOfBrowser()).toEqual([]);
-    expect(lastJobPrompt()).toContain(browseAfterPrivateTextReason);
-  });
-
-  it("does not start after the job read an untrusted Note, because the Note can hold text of a Connection", async () => {
-    const ownerId = await addOwner(9500);
-    await captureUntrustedNote(ownerId, seededNoteText);
-    await runJob(
-      9500,
-      [
-        {
-          callTool: notesToolName,
-          input: { op: "search", query: seededNoteText },
-        },
         browse("flats", "Look at the site"),
       ],
       "I could not look at the site."

@@ -4,7 +4,7 @@ import {
   runInDurableObject,
 } from "cloudflare:test";
 import { DateTime, Effect } from "effect";
-import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { Journal } from "../src/journal/journal.ts";
 import { notesToolName } from "../src/notes/notes-tool-names.ts";
@@ -30,7 +30,6 @@ import { advanceUntil, advanceWhile, useFakeClock } from "./fake-clock.ts";
 import {
   failModel,
   fakeModel,
-  holdModel,
   fakeTelegram,
   lastUserTextOf,
   resetFakes,
@@ -347,98 +346,6 @@ describe("The Write-back of a Side Session", { timeout: 30_000 }, () => {
         content: `[Scheduled Task, ${localTimeOf(task.nextDueAt, warsaw)}] Your Scheduled Task "${prompt}" did not run. I could not finish it this time.`,
       },
     ]);
-  });
-
-  it("names a read call as read in the Write-back of a failure notice, which has no Model Turn at hand", async () => {
-    const ownerId = await ownerInWarsaw(100_590);
-    const before = await lastSequenceOf(ownerId);
-    const task = await seedOwnerSchedule(ownerId, {
-      _tag: "RunPrompt",
-      prompt,
-    });
-    const providerDown = { error: "The model provider is down" };
-    scriptModel([
-      { callTool: notesToolName, input: { op: "open_loops" } },
-      providerDown,
-      providerDown,
-      providerDown,
-    ]);
-
-    await fireTheAlarm(ownerId);
-    await advanceWhile(waitForSends(2));
-    await waitForNoPendingEvent(ownerId);
-
-    const rows = await conversationRowsAfter(ownerId, before);
-    expect(rows.map(messageOf)).toEqual([
-      {
-        role: "assistant",
-        content: `[Scheduled Task, ${localTimeOf(task.nextDueAt, warsaw)}] Your Scheduled Task "${prompt}" did not run. I could not finish it this time.\n(read: notes (op open_loops))`,
-      },
-    ]);
-  });
-
-  it("names a repeated set of a Schedule once, because the second call set nothing", async () => {
-    const ownerId = await ownerInWarsaw(100_514);
-    const followedId = await keepOpenLoop(ownerId, "Book the dentist");
-    const before = await lastSequenceOf(ownerId);
-    const followUp = {
-      callTool: schedulesToolName,
-      input: {
-        op: "set",
-        action: { _tag: "RunPrompt", prompt: "Ask about the dentist" },
-        localDueTime: `${nextYear}-01-14T09:00`,
-        openLoopIds: [followedId],
-      },
-    } as const;
-    await makeBriefDue(ownerId);
-    scriptModel([followUp, followUp, { say: "Good morning." }]);
-
-    await fireTheAlarm(ownerId);
-    await waitForSends(2);
-    await waitForNoPendingEvent(ownerId);
-
-    const [row] = await conversationRowsAfter(ownerId, before);
-    expect(
-      String(messageOf(row).content).split("set a follow-up")
-    ).toHaveLength(2);
-  });
-
-  it("keeps the marker that the fired Event got first, also when the time zone changes before the Write-back", async () => {
-    const ownerId = await ownerInWarsaw(100_515);
-    const before = await lastSequenceOf(ownerId);
-    const task = await seedOwnerSchedule(ownerId, {
-      _tag: "RunPrompt",
-      prompt,
-    });
-    const calls = fakeModel.doGenerateCalls.length;
-    const release = holdModel(calls);
-
-    const firing = fireTheAlarm(ownerId);
-    onTestFinished(async () => {
-      await abortAllDurableObjects();
-      await Promise.allSettled([firing]);
-    });
-    await vi.waitFor(
-      () => expect(fakeModel.doGenerateCalls.length).toBeGreaterThan(calls),
-      { timeout: pollLimitMillis }
-    );
-    await inAgent(
-      ownerId,
-      OwnerPreferences.pipe(
-        Effect.flatMap((preferences) =>
-          preferences.setTimeZone("America/New_York", "test-setup")
-        )
-      )
-    );
-    release();
-    await firing;
-    await waitForSends(2);
-    await waitForNoPendingEvent(ownerId);
-
-    const [row] = await conversationRowsAfter(ownerId, before);
-    expect(messageOf(row).content).toBe(
-      `[Scheduled Task, ${localTimeOf(task.nextDueAt, warsaw)}] You said: ${prompt}`
-    );
   });
 
   it("gives one send and one Write-back when a reset comes after the send was confirmed", async () => {

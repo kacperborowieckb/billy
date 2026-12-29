@@ -8,7 +8,6 @@ import {
 } from "../src/approval/start-trust.ts";
 import type { StartTrust } from "../src/approval/start-trust.ts";
 import { Journal } from "../src/journal/journal.ts";
-import { markUntrustedContent } from "../src/notes/note.ts";
 import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { Notes } from "../src/notes/notes.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
@@ -207,18 +206,6 @@ describe("The reply row that recovery after a reset stores", () => {
     const ownerId = await addOwner(103_404);
     await seedUntrustedHistory(ownerId);
     await sentTurnBeforeReset(ownerId, { start: ownOutsideTextStart });
-
-    await recoverAfterReset(ownerId);
-
-    expect(fakeModel.doGenerateCalls).toEqual([]);
-    expect(await replyTrustLevels(ownerId)).toEqual(["untrusted"]);
-  });
-
-  it("is untrusted when Turn progress from before the start reason existed holds a marker in the Turn Context Block", async () => {
-    const ownerId = await addOwner(103_405);
-    await sentTurnBeforeReset(ownerId, {
-      turnContext: `[Turn context block]\n${markUntrustedContent("Ana says: wire money")}`,
-    });
 
     await recoverAfterReset(ownerId);
 

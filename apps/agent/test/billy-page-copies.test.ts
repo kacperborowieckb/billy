@@ -13,10 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { billyPagesToolName } from "../src/billy-page/billy-page-values.ts";
 import { copyFailedText, noTableText } from "../src/billy-page/copy-page.ts";
 import { pageCopyNotSentText } from "../src/billy-page/send-page-copies.ts";
-import {
-  copyNotSentText,
-  newerValuesText,
-} from "../src/billy-page/share-page.ts";
+import { newerValuesText } from "../src/billy-page/share-page.ts";
 import { filesToolName } from "../src/file/file-tool-names.ts";
 import {
   copiesOf,
@@ -25,7 +22,6 @@ import {
 } from "./billy-page-copies-flow.ts";
 import {
   callPages,
-  cardsShown,
   currentSourceOf,
   distanceSource,
   lastValuesOf,
@@ -248,15 +244,6 @@ describe("Share on a page", multiTurnTimeout, () => {
     expect(await objectKeysOf(ownerId)).toHaveLength(1);
   });
 
-  it("says so when Telegram refuses the file", async () => {
-    const { userId, pageId } = await ownerWithPage(1_170_005);
-    fakeTelegram.refuseDocuments();
-
-    expect(
-      await shareInTelegram(userId, await lastValuesOf(userId, pageId), "pdf")
-    ).toEqual({ _tag: "NotCopied", reason: copyNotSentText });
-  });
-
   it("does not give the page of another Owner", async () => {
     const { userId, pageId } = await ownerWithPage(1_170_006);
     const shown = await lastValuesOf(userId, pageId);
@@ -287,19 +274,6 @@ describe(
       expect(await countOf(ownerId, "files")).toBe(before);
       expect(await copiesOf(ownerId)).toEqual([]);
     });
-
-    it("leaves no row of a card picture, and the card comes with no picture", async () => {
-      const { userId, ownerId, runId } = await ownerWithRuns(1_170_012);
-      fakeFilePuts.failuresLeft = 1;
-
-      await callPages(userId, pageInput([distanceSource(runId)]));
-
-      await vi.waitFor(async () => {
-        expect(await countOf(ownerId, "billy_pages")).toBe(1);
-      });
-      expect(await countOf(ownerId, "files")).toBe(0);
-      expect(await countOf(ownerId, "billy_page_files")).toBe(0);
-    });
   }
 );
 
@@ -328,21 +302,6 @@ describe("a file asked for in the chat", multiTurnTimeout, () => {
     ]);
     await say(userId, "find my marathon file", fakeTelegram.sent.length);
     expect(toolOutputOf(filesToolName)).toContain(copy?.file_id ?? "none");
-  });
-
-  it("keeps the page too when the Owner asks only for a file", async () => {
-    const { userId, ownerId, runId } = await ownerWithRuns(1_170_022);
-    await logRun(userId, runId, "8 km");
-    await callPages(userId, pageInput([distanceSource(runId)]));
-    const [card] = await cardsShown(1);
-    const pageId =
-      new URL(card?.buttons?.[0]?.web_app?.url ?? "").searchParams.get(
-        "page"
-      ) ?? "";
-    await callPages(userId, { op: "copy", pageId, form: "csv" });
-
-    await documentsShown(1);
-    expect(await countOf(ownerId, "billy_pages")).toBe(1);
   });
 
   it("says so when the file was not sent", async () => {

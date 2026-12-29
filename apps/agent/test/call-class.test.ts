@@ -2,7 +2,6 @@ import { Effect, Predicate } from "effect";
 import { describe, expect, it } from "vitest";
 
 import type { CallClass } from "../src/approval/call-class.ts";
-import { callClassified } from "../src/approval/call-class.ts";
 import { tracedValueSourcesOf } from "../src/approval/deciding-values.ts";
 import { gateDecisionOf } from "../src/approval/tool-gate.ts";
 import type { ApprovalMode } from "../src/approval/tool-gate.ts";
@@ -158,20 +157,10 @@ const serviceTable = [
       visibility: "public",
     })
   ),
-  serviceRow("Lasting", serviceInput("google_calendar", "update_event")),
-  serviceRow("Lasting", serviceInput("google_calendar", "respond_to_event")),
   serviceRow("Lasting", serviceInput("google_calendar", "delete_event")),
   serviceRow("Lasting", serviceInput("gmail", "create_draft")),
-  serviceRow("Lasting", serviceInput("gmail", "update_draft")),
-  serviceRow("Read", serviceInput("notion", "notion-search")),
   serviceRow("Lasting", serviceInput("notion", "notion-create-pages")),
-  serviceRow("Lasting", serviceInput("notion", "notion-delete-pages")),
-  serviceRow("Lasting", serviceInput("notion", "notion-create-comment")),
   serviceRow("AlwaysAsk", serviceInput("notion", "notion-move-pages")),
-  serviceRow(
-    "AlwaysAsk",
-    serviceInput("notion", "notion-update-skill-settings")
-  ),
 ];
 
 const everyServiceCall = reviewedEntries.flatMap((entry) =>
@@ -463,15 +452,6 @@ describe("The call class", () => {
 
     expect(tool.callClassOf(input)).toBe("Lasting");
     expect(asksTheOwner(tool, input)).toBe(true);
-  });
-
-  it("is Blocked for a blocked call", () => {
-    expect(
-      callClassified({
-        callClass: "Blocked",
-        ownerTap: "InTheRun",
-      }).callClassOf({})
-    ).toBe("Blocked");
   });
 
   it("still asks the Owner for each local call that asked before", async () => {

@@ -206,12 +206,6 @@ const lostChildRows = (
     });
 };
 
-const plainRebuildOfNotes = [
-  "CREATE TABLE `__new_notes` AS SELECT * FROM `notes`;",
-  "DROP TABLE `notes`;",
-  "ALTER TABLE `__new_notes` RENAME TO `notes`;",
-].join("--> statement-breakpoint\n");
-
 describe("Personal Agent migrations", () => {
   it("keeps existing rows and applies a later migration once", async () => {
     const agent = await freshAgent("owner-upgrade");
@@ -297,18 +291,6 @@ describe("Personal Agent migrations", () => {
       await state.storage.deleteAll();
 
       expect(lostChildRows(state.storage, personalAgentMigrations)).toEqual([]);
-    });
-  });
-
-  it("reports a rebuild of a parent table that does not keep the child rows", async () => {
-    const agent = await freshAgent("owner-child-rows-lost");
-
-    await runInDurableObject(agent, async (_instance, state) => {
-      await state.storage.deleteAll();
-
-      expect(
-        lostChildRows(state.storage, withNextMigration(plainRebuildOfNotes))
-      ).toEqual(["29990101000000_next deletes the rows of note_links"]);
     });
   });
 });

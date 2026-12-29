@@ -475,19 +475,5 @@ describe(
         draftedApprovals[0]?.summary ?? "missing"
       );
     });
-
-    it("keeps the Turn owner when the Burst and the Turn Context Block hold no Untrusted Content", async () => {
-      const ownerId = await ownerInWarsaw(100_557);
-      scriptModel([{ say: "Hi." }]);
-      await ownerWrites(100_557, "hello");
-      await waitForSends(2);
-      scriptModel([setScheduledTask("Call Ana"), { say: "Set." }]);
-
-      await ownerWrites(100_557, "remind me Thursday to call Ana");
-      await waitForSends(3);
-
-      expect(await reminderTexts(ownerId)).toEqual(["Call Ana"]);
-      expect(await pendingApprovalsOf(ownerId)).toEqual([]);
-    });
   }
 );

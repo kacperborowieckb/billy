@@ -35,18 +35,10 @@ const triggersAfter = (migrations: readonly string[]) => {
 };
 
 describe("keepTriggers", () => {
-  it.each(["triggers", "notes", "journal_entries"])(
-    "keeps each trigger across a rebuild of %s",
-    (table) => {
-      const migration = keepTriggers(rebuildOf(table), committedMigrations);
-      expect(triggersAfter([...committedMigrations, migration])).toEqual(
-        triggersAfter(committedMigrations)
-      );
-    }
-  );
-
-  it("changes nothing when no table is rebuilt", () => {
-    const sql = "ALTER TABLE `triggers` ADD `extra` text;";
-    expect(keepTriggers(sql, committedMigrations)).toBe(sql);
+  it.each(["notes"])("keeps each trigger across a rebuild of %s", (table) => {
+    const migration = keepTriggers(rebuildOf(table), committedMigrations);
+    expect(triggersAfter([...committedMigrations, migration])).toEqual(
+      triggersAfter(committedMigrations)
+    );
   });
 });

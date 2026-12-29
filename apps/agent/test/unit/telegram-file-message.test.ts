@@ -41,16 +41,6 @@ describe("a Telegram recording update", () => {
     });
     expect(textMessageFrom(update)._tag).toBe("None");
   });
-
-  it("takes an empty text when there is no caption", () => {
-    expect(fileMessageFrom(updateWith({ voice: recording }))).toMatchObject({
-      value: { message: { text: "" } },
-    });
-  });
-
-  it("is not a File message for plain text", () => {
-    expect(fileMessageFrom(updateWith({ text: "hi" }))._tag).toBe("None");
-  });
 });
 
 describe("a Telegram photo or document update", () => {

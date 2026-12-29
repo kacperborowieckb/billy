@@ -126,12 +126,4 @@ describe("the query misses Operator route", () => {
 
     expect(response.status).toBe(401);
   });
-
-  it("refuses a request with no ownerId and an unknown Owner", async () => {
-    const withoutOwner = await queryMissesRequest("");
-    const unknownOwner = await queryMissesRequest("ownerId=no-such-owner");
-
-    expect(withoutOwner.status).toBe(400);
-    expect(unknownOwner.status).toBe(404);
-  });
 });

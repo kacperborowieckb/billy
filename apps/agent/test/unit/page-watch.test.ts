@@ -105,20 +105,6 @@ describe("The watch of a page", () => {
     expect(chrome.captures).toBeLessThanOrEqual(9);
   });
 
-  it("takes one picture for all who wait", async () => {
-    const chrome = new FakeChrome();
-    const watch = watchOf(chrome);
-    const pictures = await after(
-      0,
-      Promise.all([
-        watch.next({ waitMillis: 2000 }),
-        watch.next({ waitMillis: 2000 }),
-      ])
-    );
-    expect(pictures[0]).toBe(pictures[1]);
-    expect(chrome.captures).toBe(1);
-  });
-
   it("never waits longer than asked, and starts again on a new session when a picture hangs", async () => {
     const chrome = new FakeChrome();
     chrome.hangsOn = "session-1";

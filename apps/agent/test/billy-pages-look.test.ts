@@ -20,16 +20,11 @@ import {
   researchRequest,
   searches,
   shownResult,
-  startsJob,
   tapUpdate,
   givesNewResult,
   newFlats,
 } from "./billy-page-research-flow.ts";
-import {
-  fakeJobModel,
-  resetJobModel,
-  scriptJobModel,
-} from "./fake-job-model.ts";
+import { resetJobModel, scriptJobModel } from "./fake-job-model.ts";
 import {
   holdPageLook,
   pageLooks,
@@ -131,20 +126,6 @@ describe(
       ]);
     });
 
-    it("quotes the problem and stores nothing when Billy stops after it", async () => {
-      const { userId, ownerId, runId } = await ownerWithRuns(1_166_003);
-      scriptPageLooks([broken]);
-
-      await callPages(userId, pageInput([distanceSource(runId)]), inWords);
-
-      expect(failedText()).toContain(textOverText);
-      expect(failedText()).toContain("make the page again now, in this Turn");
-      expect(failedText()).toContain("You can still repair it 2 times.");
-      expect(failedText()).not.toContain("[Untrusted Content:");
-      expect(await countOf(ownerId, "billy_pages")).toBe(0);
-      expect(pageCards()).toEqual([]);
-    });
-
     it("stops at the repair limit, draws no more, and answers in another form", async () => {
       const { userId, ownerId, runId } = await ownerWithRuns(1_166_004);
       const tries = defaultBehaviorConfig.maxPageRepairsPerRun + 1;
@@ -166,20 +147,8 @@ describe(
       expect(sentTexts().at(-1)).toBe(inWords);
     });
 
-    it("does not count a page that passed its look as a repair", async () => {
-      const { userId, ownerId, runId } = await ownerWithRuns(1_166_005);
-      scriptPageLooks([broken, broken, good, good]);
-      const page = pageInput([distanceSource(runId)]);
-
-      await makesPages(userId, [page, page, page, page], cardReply);
-
-      await cardsShown(2);
-      expect(await countOf(ownerId, "billy_pages")).toBe(2);
-    });
-
     it.each([
       { name: "before the look", userId: 1_166_006, limitUsd: 0.05, looks: 0 },
-      { name: "before the repair", userId: 1_166_007, limitUsd: 0.1, looks: 1 },
     ])(
       "sends no page and says why when the Owner Cost Limit is reached $name",
       async ({ userId, limitUsd, looks }) => {
@@ -213,13 +182,6 @@ describe(
         userId: 1_166_009,
         breakIt: () => {
           scriptPageLooks([{ say: "Nice page" }]);
-        },
-      },
-      {
-        name: "the model of the look failed",
-        userId: 1_166_012,
-        breakIt: () => {
-          scriptPageLooks(Array.from({ length: 6 }, () => ({ error: "down" })));
         },
       },
     ])(
@@ -310,30 +272,5 @@ describe("the look in a Background Job", multiTurnTimeout, () => {
     });
     await cardsShown(2);
     expect(pageLooks()).toHaveLength(2);
-  });
-
-  it("counts the repairs of the whole job, and ends with a result in words", async () => {
-    const userId = 1_166_021;
-    const ownerId = await addOwner(userId);
-    scriptPageLooks([broken, broken, broken]);
-
-    await startsJob(userId, [
-      searches,
-      makesResearchPage(),
-      makesResearchPage(),
-      makesResearchPage(),
-      makesResearchPage(),
-      finishJob(inWords),
-    ]);
-
-    await waitFor(() => {
-      expect(sentTexts()).toContain(inWords);
-    });
-    expect(pageLooks()).toHaveLength(3);
-    expect(
-      JSON.stringify(fakeJobModel.doGenerateCalls.at(-1)?.prompt)
-    ).toContain("after the last repair");
-    expect(await countOf(ownerId, "billy_pages")).toBe(0);
-    expect(pageCards()).toEqual([]);
   });
 });

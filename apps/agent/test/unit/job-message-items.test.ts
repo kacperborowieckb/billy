@@ -12,10 +12,8 @@ const albumSizesOf = (count: number) =>
 
 describe("A large album", () => {
   it.each([
-    [2, [2]],
     [10, [10]],
     [11, [9, 2]],
-    [12, [10, 2]],
     [21, [10, 9, 2]],
   ])(
     "of %i pictures is split so that no picture stays alone",

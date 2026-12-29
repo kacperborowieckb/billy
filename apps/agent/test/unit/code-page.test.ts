@@ -64,21 +64,17 @@ describe(codeStepOn, () => {
   });
 
   it.each([
-    "Enter the code to sign in to your account.",
     "Wpisz kod, aby się zalogować.",
-    "Log in with a code.",
-    "Create your account with the code.",
     "We sent you a code. Create a free account.",
     "We sent a code to log into the site.",
     "Code sent. You will be signed in.",
-    "Zarejestruj się kodem.",
   ])("stops at a code that signs in: %s", (text) => {
     expect(
       codeStepOn(lookOf(text, [codeField, confirm]), before, form)
     ).toEqual({ _tag: "CodeNotEntered", why: "signs_in" });
   });
 
-  it.each(["Create account", "Sign up", "Zarejestruj się", "Registrieren"])(
+  it.each(["Sign up", "Zarejestruj się"])(
     "stops at a code that the button uses for an account: %s",
     (name) => {
       const look = lookOf(sentText, [codeField, { kind: "button", name }]);

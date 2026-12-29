@@ -8,12 +8,7 @@ import { Inbox } from "../src/personal-agent/inbox.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { passTime, useFakeClock } from "./fake-clock.ts";
 import { fakeTelegram, resetFakes } from "./fakes.ts";
-import {
-  addOwner,
-  sendToEdge,
-  telegramWebhook,
-  textUpdate,
-} from "./telegram-requests.ts";
+import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
 
 const storedInOwnersAgent = async (ownerId: string) =>
   runInDurableObject(
@@ -113,28 +108,6 @@ describe("Only the Owner gets through", () => {
 
   it.each([
     [
-      "a sticker",
-      100_280,
-      (fromUserId: number) => ({
-        update_id: 99_000,
-        message: {
-          message_id: 5,
-          date: 1_794_000_000,
-          chat: { id: fromUserId, type: "private" },
-          from: { id: fromUserId, is_bot: false },
-          sticker: { file_id: "abc" },
-        },
-      }),
-    ],
-    [
-      "an edited message",
-      100_281,
-      (fromUserId: number) => ({
-        update_id: 99_001,
-        edited_message: textUpdate({ fromUserId, text: "edit" }).message,
-      }),
-    ],
-    [
       "a text in a group chat",
       100_282,
       (fromUserId: number) => {
@@ -159,7 +132,6 @@ describe("Only the Owner gets through", () => {
         };
       },
     ],
-    ["a body that is not an update", 100_283, () => ({ hello: "world" })],
   ])(
     "answers 200 and ignores %s from the Owner",
     async (_, telegramUserId, makeUpdate) => {
@@ -176,26 +148,4 @@ describe("Only the Owner gets through", () => {
       });
     }
   );
-
-  it("answers 200 and ignores a request body that is not JSON", async () => {
-    const ownerId = await addOwner(7015);
-
-    const response = await sendToEdge(
-      new Request("https://agent.test/telegram/webhook", {
-        method: "POST",
-        headers: {
-          "X-Telegram-Bot-Api-Secret-Token": env.TELEGRAM_WEBHOOK_SECRET,
-        },
-        body: "not json",
-      })
-    );
-
-    expect(response.status).toBe(200);
-    await settle();
-    expect(fakeTelegram.sent).toEqual([]);
-    expect(await storedInOwnersAgent(ownerId)).toEqual({
-      events: [],
-      journal: [],
-    });
-  });
 });

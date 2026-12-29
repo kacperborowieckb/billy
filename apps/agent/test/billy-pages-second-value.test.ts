@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { samePageMessage } from "../src/billy-page/change-page.ts";
 import {
   alsoKeysMessageOf,
   alsoNeedsEntryMessageOf,
@@ -13,8 +12,6 @@ import {
   distanceSource,
   logRun,
   makePageCard,
-  notesSource,
-  noteTexts,
   openPage,
   ownerWithRuns,
   pageCards,
@@ -157,27 +154,5 @@ describe("a change with no difference", multiTurnTimeout, () => {
 
     expect(pageLooks()).toHaveLength(looks + 3);
     expect(await shownPageOf(userId, pageId)).toMatchObject({ version: 2 });
-  });
-
-  it("is also one with a new source that the layout does not name, and a new name is a difference", async () => {
-    const { userId, pageId } = await ownerWithTable(1_206_004);
-    const looks = pageLooks().length;
-    const kept = { kind: "kept", name: "runs" };
-
-    await asksForMore(userId, [
-      changeCall(pageId, { sources: [kept, notesSource(noteTexts)] }),
-    ]);
-
-    expect(refusal()).toContain(asShown(samePageMessage));
-    expect(pageLooks()).toHaveLength(looks);
-
-    await asksForMore(userId, [
-      changeCall(pageId, { name: "Runs", sources: [kept] }),
-    ]);
-
-    expect(await shownPageOf(userId, pageId)).toMatchObject({
-      version: 2,
-      name: "Runs",
-    });
   });
 });

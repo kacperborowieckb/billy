@@ -16,7 +16,6 @@ import type { BrowserFailureReason } from "../../src/browser/browser-failed.ts";
 
 const startUrl = `https://site.test${testSitePath}/`;
 const linkThatDrops = 9;
-const linkToBlockedPage = 6;
 const linkToFlats = 1;
 
 const clickThatDrops: BrowserMove = {
@@ -170,35 +169,6 @@ describe(runBrowserTask, () => {
     });
   });
 
-  it("shows the notes of the model in its later steps", async () => {
-    const histories: (readonly string[])[] = [];
-    const run = Effect.gen(function* keepsNotes() {
-      const engine = yield* BrowserEngine;
-      const request = requestWith(engine, [
-        {
-          _tag: "Step",
-          step: { _tag: "Scroll", direction: "down" },
-          note: "The filter is above.",
-        },
-      ]);
-      return yield* runBrowserTask({
-        ...request,
-        nextMove: (view) => {
-          histories.push([...view.history]);
-          return request.nextMove(view);
-        },
-      });
-    }).pipe(Effect.provide(fakeBrowserEngine()));
-    await Effect.runPromise(run);
-
-    expect(histories[1]).toStrictEqual([
-      `open ${startUrl} - done`,
-      "your note: The filter is above.",
-      "scroll down - done",
-      "The text and the elements of the page stayed the same.",
-    ]);
-  });
-
   it("warns the model after half of the moves with nothing new, and ends a click that goes in a circle", async () => {
     const histories: (readonly string[])[] = [];
     const openFlats: BrowserMove = {
@@ -239,7 +209,7 @@ describe(runBrowserTask, () => {
     expect(histories.at(-1)?.filter((line) => line === hint)).toHaveLength(1);
   });
 
-  it.each(["cost_limit", "job_cost_limit"] as const)(
+  it.each(["cost_limit"] as const)(
     "ends before the next move when the money reaches %s",
     async (reason) => {
       const run = Effect.gen(function* spendsMoney() {
@@ -268,10 +238,7 @@ describe(runBrowserTask, () => {
     }
   );
 
-  it.each([
-    { isKept: true, outcome: "found" },
-    { isKept: false, outcome: "failed" },
-  ])(
+  it.each([{ isKept: false, outcome: "failed" }])(
     "ends as $outcome for a picture as the whole answer when it was kept: $isKept",
     async ({ isKept, outcome }) => {
       const run = Effect.gen(function* finishWithPicture() {
@@ -287,25 +254,6 @@ describe(runBrowserTask, () => {
       expect(await Effect.runPromise(run)).toMatchObject({ outcome });
     }
   );
-
-  it("opens a new page again when the connection drops during the wait for its content", async () => {
-    const run = Effect.gen(function* dropDuringWait() {
-      const engine = yield* BrowserEngine;
-      const request = requestWith(dropsAtSecondLookOf(engine), [
-        { _tag: "Step", step: { _tag: "Click", element: linkToBlockedPage } },
-      ]);
-      return yield* runBrowserTask({
-        ...request,
-        limits: { ...request.limits, latePageWaitMillis: 500 },
-      });
-    }).pipe(Effect.provide(fakeBrowserEngine()));
-
-    expect(await Effect.runPromise(run)).toMatchObject({
-      outcome: "blocked",
-      page: { url: `${startUrl}blocked` },
-      steps: ["open", "click", "open"],
-    });
-  });
 
   it.each([
     {

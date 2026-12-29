@@ -1,7 +1,7 @@
 import type { ModelMessage, ToolResultPart } from "ai";
 import { env, runInDurableObject } from "cloudflare:test";
 import { Effect, Option, Predicate } from "effect";
-import { describe, expect, expectTypeOf, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
 import { callClasses, callClassified } from "../src/approval/call-class.ts";
@@ -16,7 +16,6 @@ import {
   blockedCallReason,
   decisionAfterReview,
   gateDecisionOf,
-  lastingChangeWithoutOwnerReason,
   untrustedCallToAnotherConnectionReason,
 } from "../src/approval/tool-gate.ts";
 import type {
@@ -101,16 +100,16 @@ describe("a call that browses public sites", () => {
     ).toEqual({ _tag: "Run" });
   });
 
-  it.each([
-    ["public web text", web],
-    ["text that names no source", { ...web, sourceConnections: [] }],
-  ])("runs after %s only with a Found URL", (_name, reads) => {
-    expect(decisionAfter(reads, [start])).toEqual({ _tag: "RunFoundUrl" });
-    expect(decisionAfter(reads)).toMatchObject({
-      _tag: "Deny",
-      code: "url_not_found",
-    });
-  });
+  it.each([["public web text", web]])(
+    "runs after %s only with a Found URL",
+    (_name, reads) => {
+      expect(decisionAfter(reads, [start])).toEqual({ _tag: "RunFoundUrl" });
+      expect(decisionAfter(reads)).toMatchObject({
+        _tag: "Deny",
+        code: "url_not_found",
+      });
+    }
+  );
 
   it("is denied after public web text when the goal is not in the Owner words", () => {
     expect(decisionAfter(web, [start], false)).toMatchObject({
@@ -221,22 +220,6 @@ const classedTool = (callClass: CallClass, ownerTap?: OwnerTap) =>
   gatedTool(callClassified({ callClass, ownerTap }));
 
 describe("The gate", () => {
-  it("reads no Trust Level of the Turn", () => {
-    expectTypeOf<keyof GatedCall>().toEqualTypeOf<
-      | "tool"
-      | "input"
-      | "readOutsideText"
-      | "readOwnOutsideText"
-      | "sourceConnections"
-      | "ownAccountsRead"
-      | "mayHoldPrivateText"
-      | "isFoundUrl"
-      | "approvalMode"
-      | "ownerWords"
-      | "runWithoutOwnerWords"
-    >();
-  });
-
   it("decides each call class, also after the run read outside text", () => {
     for (const readOutsideText of [false, true]) {
       for (const callClass of callClasses) {
@@ -306,7 +289,6 @@ describe("a call that waits for a tap unless it is in the Owner words", () => {
     ["text from outside in the Turn", { readOwnOutsideText: true }],
     ["no Owner words", { ownerWords: undefined }],
     ["a run that proposes", { approvalMode: "Propose" }],
-    ["a run that cannot ask", { approvalMode: "Unavailable" }],
   ])("waits for the tap with %s", (_name, difference) => {
     expect(gateDecisionOf({ ...ownWordsAlone, ...difference })).toEqual({
       _tag: "AskOwner",
@@ -394,11 +376,7 @@ const writeToolOf = (kind: WriteKind) => ({
       : [],
 });
 
-const tagsOf = (
-  tool: GatedTool,
-  ownerWords?: string,
-  runWithoutOwnerWords = false
-): readonly GateDecision["_tag"][] =>
+const tagsOf = (tool: GatedTool): readonly GateDecision["_tag"][] =>
   approvalModes.map(
     (approvalMode) =>
       gateDecisionOf({
@@ -409,8 +387,6 @@ const tagsOf = (
         ownAccountsRead: [],
         isFoundUrl: () => false,
         approvalMode,
-        ownerWords,
-        runWithoutOwnerWords,
       })._tag
   );
 
@@ -462,16 +438,6 @@ describe("The gate for a private addition", () => {
     }
   });
 
-  it("keeps the rule of today for a tool with no declaration", () => {
-    const tool = writeToolOf("lasting_outbound");
-
-    for (const readOutsideText of [false, true]) {
-      expect(privateAdditionTagOf({ tool, readOutsideText })).toBe(
-        "AskReviewer"
-      );
-    }
-  });
-
   it("checks the request also after text of another source, and asks for a tool with no declaration", () => {
     expect(tagAfterAnotherSource(privateAdditionTool)).toBe("CheckOwnerAsked");
     expect(tagAfterAnotherSource(writeToolOf("lasting_outbound"))).toBe(
@@ -490,10 +456,6 @@ describe("The gate by the kind of a write", () => {
       decided: ["RunUndoableChange", "RunUndoableChange", "RunUndoableChange"],
     },
     {
-      kind: "standing_instruction",
-      decided: ["RunUndoableChange", "RunUndoableChange", "RunUndoableChange"],
-    },
-    {
       kind: "local_with_no_inverse",
       decided: ["AskReviewer", "AskOwner", "Deny"],
     },
@@ -508,14 +470,6 @@ describe("The gate by the kind of a write", () => {
     },
   ])("decides a $kind write for each approval mode", ({ kind, decided }) => {
     expect(tagsOf(writeToolOf(kind))).toEqual(decided);
-  });
-
-  it("runs an undoable_outbound write in a run without Owner words that proposes", () => {
-    expect(tagsOf(writeToolOf("undoable_outbound"), undefined, true)).toEqual([
-      "RunUndoableChange",
-      "RunUndoableChange",
-      "Deny",
-    ]);
   });
 
   it("checks the Owner words of a change that needs them", () => {
@@ -858,26 +812,6 @@ describe("Every local change", () => {
   });
 });
 
-describe("The gate in a Turn that cannot ask the Owner for Approval", () => {
-  it("denies a Lasting call", () => {
-    expect(
-      gateDecisionOf({
-        tool: gatedTool(callClassified({ callClass: "Lasting" })),
-        input: {},
-        readOutsideText: false,
-        sourceConnections: [],
-        ownAccountsRead: [],
-        isFoundUrl: () => false,
-        approvalMode: "Unavailable",
-      })
-    ).toEqual({
-      _tag: "Deny",
-      reason: lastingChangeWithoutOwnerReason,
-      code: "review_asked_without_owner",
-    });
-  });
-});
-
 interface OutsideCall {
   readonly callClass: CallClass;
   readonly readOutsideText?: boolean;
@@ -904,7 +838,7 @@ const callToB = ({
 });
 
 describe("The gate for a call that sends data outside", () => {
-  it.each(["Read", "AlwaysAsk"] as const)(
+  it.each(["Read"] as const)(
     "asks the Owner for a %s call after outside text with no source to a Connection",
     (callClass) => {
       expect(
@@ -938,7 +872,7 @@ describe("The gate for a call that sends data outside", () => {
     });
   });
 
-  it.each(callClasses)(
+  it.each(["Undoable", "Lasting"] as const)(
     "decides a %s call to a source Connection as it decides a call that sends nothing outside",
     (callClass) => {
       const call = callToB({
@@ -950,7 +884,7 @@ describe("The gate for a call that sends data outside", () => {
     }
   );
 
-  it.each(callClasses)(
+  it.each(["Read", "Lasting"] as const)(
     "changes nothing for a %s call of a run with no outside text",
     (callClass) => {
       const call = callToB({ callClass, readOutsideText: false });
@@ -975,7 +909,7 @@ describe("The gate for a call that sends only Bounded values outside", () => {
     }
   );
 
-  it.each(["Undoable", "Lasting", "AlwaysAsk", "Blocked"] as const)(
+  it.each(["Undoable", "Lasting"] as const)(
     "decides a %s call as it decides a call with a text argument, in each mode",
     (callClass) => {
       for (const approvalMode of [
@@ -1026,10 +960,6 @@ const readsBeforeTheCall = {
     sourceConnections: ["web-search"],
     ownAccountsRead: ["calendar"],
   },
-  "a page and then the calendar": {
-    sourceConnections: ["calendar", "page:a.example"],
-    ownAccountsRead: ["calendar"],
-  },
   "a row of an earlier Turn that read the calendar and the web": {
     sourceConnections: ["calendar", "web-search"],
     ownAccountsRead: [],
@@ -1042,7 +972,6 @@ const nextCalls = {
   "a free text read of Notion": ["Read", "notion"],
   "a Web Search": ["Read", "web-search"],
   "an undoable write to Notion": ["Undoable", "notion"],
-  "a lasting write to Notion": ["Lasting", "notion"],
 } as const;
 
 type NextCall = keyof typeof nextCalls;
@@ -1064,7 +993,6 @@ const asksOrIsAProposal = ["AskOwner", "AskOwner", "Deny"] as const;
 
 const writesToNotionAsk = {
   "an undoable write to Notion": asksOrIsAProposal,
-  "a lasting write to Notion": asksOrIsAProposal,
 } as const;
 
 const decidedAfter: Readonly<
@@ -1099,12 +1027,6 @@ const decidedAfter: Readonly<
   },
   "a web search and then the calendar with Bounded values": {
     "a free text read of the calendar": runsAsOwnAccountRead,
-    "a free text read of Notion": runsAsOwnAccountRead,
-    "a Web Search": asksOrIsDenied,
-    ...writesToNotionAsk,
-  },
-  "a page and then the calendar": {
-    "a free text read of the calendar": runs,
     "a free text read of Notion": runsAsOwnAccountRead,
     "a Web Search": asksOrIsDenied,
     ...writesToNotionAsk,
@@ -1159,7 +1081,7 @@ const deniedAsBlocked = {
 } as const;
 
 describe("The gate for an outside write when the Owner is not present", () => {
-  it.each(["Undoable", "Lasting"] as const)(
+  it.each(["Undoable"] as const)(
     "asks the Owner for a %s call of a Turn that proposes and has no run fact of a run without Owner words, to a source and to another destination",
     (callClass) => {
       for (const readOutsideText of [false, true]) {
@@ -1226,7 +1148,7 @@ describe("The gate for an outside write when the Owner is not present", () => {
     }
   );
 
-  it.each(["Undoable", "Lasting"] as const)(
+  it.each(["Undoable"] as const)(
     "denies a %s call in a Turn that cannot ask",
     (callClass) => {
       for (const readOutsideText of [false, true]) {

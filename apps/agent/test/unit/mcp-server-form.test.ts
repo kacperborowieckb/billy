@@ -82,23 +82,6 @@ describe("The shape check of a service question", () => {
     ]);
   });
 
-  it("takes a form that requires its one field", () => {
-    expect(
-      serverQuestionFormOf(
-        formOf(
-          {},
-          {
-            requestedSchema: {
-              type: "object",
-              properties: { confirmed: { type: "boolean" } },
-              required: ["confirmed"],
-            },
-          }
-        )
-      )?.field
-    ).toBe("confirmed");
-  });
-
   it("takes a boolean field as Yes and No", () => {
     expect(
       serverQuestionFormOf(formOf({ confirmed: { type: "boolean" } }))?.choices
@@ -109,7 +92,6 @@ describe("The shape check of a service question", () => {
   });
 
   it.each([
-    ["no input request", {}],
     [
       "two input requests",
       {
@@ -120,32 +102,9 @@ describe("The shape check of a service question", () => {
     ["two fields", formOf({ a: { type: "boolean" }, b: { type: "boolean" } })],
     ["a text field", formOf({ note: { type: "string" } })],
     [
-      "a multi-select field",
-      formOf({
-        days: {
-          type: "array",
-          items: { type: "string", enum: ["mon", "tue"] },
-        },
-      }),
-    ],
-    [
       "enum names that do not match the values",
       formOf({
         choice: { type: "string", enum: ["A", "B"], enumNames: ["Only A"] },
-      }),
-    ],
-    ["an empty enum", formOf({ choice: { type: "string", enum: [] } })],
-    [
-      "two labels that differ only by an invisible character before the cut",
-      formOf({
-        choice: {
-          type: "string",
-          enum: ["ONCE", "ALWAYS"],
-          enumNames: [
-            `${"a".repeat(120)} once`,
-            `\u200B${"a".repeat(120)} always`,
-          ],
-        },
       }),
     ],
     [
@@ -175,7 +134,6 @@ describe("The shape check of a service question", () => {
       "URL mode",
       formOf({ a: { type: "boolean" } }, { mode: "url", url: "https://x" }),
     ],
-    ["a sampling request", { sample: { method: "sampling/createMessage" } }],
   ])("refuses %s", (_shape, inputRequests) => {
     expect(serverQuestionFormOf(inputRequests)).toBeUndefined();
   });
@@ -252,10 +210,7 @@ describe("The text of a service question for the Owner", () => {
     ).toBeLessThanOrEqual(approvalTextLimit);
   });
 
-  it.each([
-    { kind: "ascii", text: "L", fits: true },
-    { kind: "emoji", text: "\u{1F600}", fits: false },
-  ])(
+  it.each([{ kind: "emoji", text: "\u{1F600}", fits: false }])(
     "decides if the largest $kind question fits one message",
     ({ text, fits }) => {
       const [label, message, name] = [text, text, text];

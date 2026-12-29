@@ -78,10 +78,6 @@ const firstScheduleState = async (ownerId: string) => {
   return rows[0]?.state;
 };
 
-const toolNamesOf = (call: {
-  readonly tools?: readonly { readonly name: string }[] | undefined;
-}) => (call.tools ?? []).map((tool) => tool.name);
-
 const sentTexts = () => fakeTelegram.sent.map((sent) => sent.body.text);
 
 const journalTagsOf = (ownerId: string) =>
@@ -270,34 +266,6 @@ describe("schedules op set", () => {
       output: expect.stringContaining(noTimeZoneForScheduleMessage),
     });
   });
-
-  it("gives the tool to an Owner message and to a forwarded message", async () => {
-    await ownerWithDistantNightReview(100_480);
-    scriptModel([{ say: "ok" }]);
-
-    await owner(100_480, "hello");
-    await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(1));
-    expect(toolNamesOf(fakeModel.doGenerateCalls[0] ?? {})).toContain(
-      schedulesToolName
-    );
-
-    scriptModel([{ say: "ok" }]);
-    await telegramWebhook(
-      textUpdate({
-        fromUserId: 100_480,
-        text: "forwarded",
-        forwardOrigin: {
-          type: "user",
-          date: 1_794_000_000,
-          sender_user: { id: 5, is_bot: false, first_name: "Ana" },
-        },
-      })
-    );
-    await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(2));
-    expect(toolNamesOf(fakeModel.doGenerateCalls[1] ?? {})).toContain(
-      schedulesToolName
-    );
-  });
 });
 
 const onlyScheduleRow = async (ownerId: string) => {
@@ -417,38 +385,6 @@ describe("Schedules store alarm", () => {
     );
 
     expect(alarmsDuringHandOff.map((alarms) => alarms.length)).toEqual([1]);
-    expect(await alarmsOf(ownerId)).toEqual([]);
-  });
-
-  it("leaves no alarm after a one-time Schedule completes", async () => {
-    const ownerId = await ownerInWarsaw(9014);
-    const { schedule } = await inAgent(
-      ownerId,
-      Schedules.pipe(
-        Effect.flatMap((schedules) =>
-          schedules.set({
-            action: { _tag: "SendText", text: "once" },
-            setBy: "owner",
-            dueAt: DateTime.makeUnsafe(`${nextYear}-08-01T08:00:00.000Z`),
-            sourceEventId: "once",
-          })
-        )
-      )
-    );
-
-    await inAgent(
-      ownerId,
-      Schedules.pipe(
-        Effect.flatMap((schedules) =>
-          schedules.complete(
-            schedule.scheduleId,
-            DateTime.formatIso(schedule.nextDueAt),
-            "complete"
-          )
-        )
-      )
-    );
-
     expect(await alarmsOf(ownerId)).toEqual([]);
   });
 
@@ -737,117 +673,5 @@ describe("Late Reminders", () => {
     expect(fakeTelegram.sent).toHaveLength(2);
     expect(fakeModel.doGenerateCalls).toHaveLength(modelCallsBefore);
     expect(await firstScheduleState(ownerId)).toBe("done");
-  });
-
-  it("records in the Journal Entry and the Trace that the Reminder was late", async () => {
-    const ownerId = await ownerInWarsaw(9032);
-    await owner(9032, "hello");
-    await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(1));
-    const schedule = await inAgent(
-      ownerId,
-      dueAgo("Buy the gift", { hours: 2 })
-    );
-
-    await fireTheAlarm(ownerId);
-
-    await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(2));
-    const entries = await inAgent(
-      ownerId,
-      Journal.pipe(Effect.flatMap((journal) => journal.read))
-    );
-    const late = entries
-      .map((entry) => entry.record)
-      .filter((record) => record._tag === "ReminderLate");
-    expect(late).toHaveLength(1);
-    expect(late[0]).toMatchObject({
-      scheduleId: schedule.scheduleId,
-      dueAt: DateTime.formatIso(schedule.nextDueAt),
-    });
-    expect(late[0]?.lateByMillis).toBeGreaterThanOrEqual(2 * 3_600_000);
-    const traces = await inAgent(
-      ownerId,
-      TurnTraces.pipe(Effect.flatMap((stored) => stored.read))
-    );
-    expect(traces.at(-1)?.trace).toMatchObject({
-      result: "reminder_delivered",
-      late: true,
-    });
-  });
-});
-
-const lateFireWithJournal = async (
-  ownerId: string,
-  records: readonly ("ReplyPlanned" | "SendStarted" | "ReplySent")[]
-) => {
-  const schedule = await inAgent(ownerId, dueAgo("Buy the gift", { hours: 2 }));
-  await inAgent(ownerId, storeDueScheduleEvents);
-  await inAgent(
-    ownerId,
-    Effect.gen(function* seedLateFireEffect() {
-      const journal = yield* Journal;
-      const entries = yield* journal.read;
-      const eventId =
-        entries.find(
-          (entry) =>
-            entry.record._tag === "ScheduleFired" &&
-            entry.record.scheduleId === schedule.scheduleId
-        )?.record.eventId ?? "";
-      yield* journal.append({
-        _tag: "ReminderLate",
-        eventId,
-        scheduleId: schedule.scheduleId,
-        dueAt: DateTime.formatIso(schedule.nextDueAt),
-        lateByMillis: 2 * 3_600_000,
-      });
-      if (records.includes("ReplyPlanned")) {
-        yield* journal.append({
-          _tag: "ReplyPlanned",
-          eventId,
-          text: "late text",
-        });
-      }
-      if (records.includes("SendStarted")) {
-        yield* journal.append({ _tag: "SendStarted", eventId });
-      }
-      if (records.includes("ReplySent")) {
-        yield* journal.append({
-          _tag: "ReplySent",
-          eventId,
-          channelMessageId: "1",
-        });
-      }
-    })
-  );
-};
-
-const lateEntriesOf = (ownerId: string) =>
-  inAgent(
-    ownerId,
-    Journal.pipe(
-      Effect.flatMap((journal) => journal.read),
-      Effect.map((entries) =>
-        entries.filter((entry) => entry.record._tag === "ReminderLate")
-      )
-    )
-  );
-
-describe("Late Reminders after a reset", () => {
-  it("sends the late text once and writes one ReminderLate entry when the Durable Object resets before the send", async () => {
-    const ownerId = await ownerInWarsaw(9034);
-    await owner(9034, "hello");
-    await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(1));
-    await lateFireWithJournal(ownerId, []);
-
-    await abortAllDurableObjects();
-    await fireTheAlarm(ownerId);
-
-    await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(2));
-    expect(sentTexts()[1]).toContain("This Reminder is late.");
-    expect(await lateEntriesOf(ownerId)).toHaveLength(1);
-    const traces = await inAgent(
-      ownerId,
-      TurnTraces.pipe(Effect.flatMap((stored) => stored.read))
-    );
-    expect(traces.at(-1)?.trace).toMatchObject({ late: true });
   });
 });

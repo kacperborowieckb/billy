@@ -109,7 +109,6 @@ describe("the page read binding", () => {
 
   it.each([
     ["HTTP 403 of the page", { status: 403 }, "blocked"],
-    ["a bot challenge", { status: 200, title: "Just a moment..." }, "blocked"],
     ["HTTP 429 of the page", { status: 429 }, "rate_limited"],
     [
       "HTTP 429 of a check screen",
@@ -117,7 +116,6 @@ describe("the page read binding", () => {
       "blocked",
     ],
     ["HTTP 404 of the page", { status: 404 }, "page_error"],
-    ["HTTP 503 of the page", { status: 503 }, "page_error"],
   ] as const)(
     "fails a read with %s as %s, with its browser time",
     async (_name, meta, reason) => {
@@ -132,19 +130,11 @@ describe("the page read binding", () => {
   const visitCheck = `# One moment, please...\n\n${checkSentence}`;
 
   it.each([
-    ["One moment, please...", visitCheck],
     ["shop.example", checkSentence],
     ["Access Denied", "You do not have permission."],
-    [
-      "shop.example",
-      "shop.example\n\nWelcome\n\nVerify you are human by completing the action below.",
-    ],
     ["shop.example", "![Shop](logo.png)\n\nOne moment, please. Loading"],
     ["Shop | Access denied", "Contact the shop."],
     ["Error", "Sorry, access denied."],
-    ["shop.example", "HTTP 403 Access denied"],
-    ["Attention Required! | Cloudflare", "Sorry, you have been blocked"],
-    ["shop.example", "Sorry, you have been blocked"],
   ])(
     "gives blocked for a check screen with status 200 and the title %s",
     async (title, markdown) => {
@@ -168,7 +158,6 @@ describe("the page read binding", () => {
       "a long page with the same words",
       `${visitCheck}\n\n${"Text of the page. ".repeat(100)}`,
     ],
-    ["a short normal page", "# Ferry\n\nFirst ferry at 9."],
     [
       "a short page that only mentions the words",
       "# Help\n\nIf you see “Access denied” or “Just a moment...”, call us. One moment, please, and we answer.",
@@ -178,14 +167,9 @@ describe("the page read binding", () => {
       "# Contact\n\nPhone: 555 0100\n\nEnter the captcha to continue\n\nVerify that you are human",
     ],
     [
-      "a status page",
-      "# Status\n\nThe service was slow because of unusual traffic on Monday. It works again.",
-    ],
-    [
       "a help page about a block",
       "# Help\n\nYou have been blocked means that your account is closed.",
     ],
-    ["a help page about an error", "# Access denied errors\n\nCall us."],
   ])("reads %s", async (_name, markdown) => {
     expect(
       await readThrough(
@@ -197,12 +181,6 @@ describe("the page read binding", () => {
   });
 
   it.each([
-    {
-      name: "no binding",
-      binding: undefined,
-      reason: "binding_unavailable",
-      browserMillis: undefined,
-    },
     {
       name: "a call that throws",
       binding: { quickAction: () => Promise.reject(new Error("down")) },

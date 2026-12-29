@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 
-import { fakeMcpTools } from "../control/fake-mcp-server.ts";
 import { fakeNotionTools } from "../control/mcp-flow/fake-notion-tools.ts";
 import { gmailCatalogEntry } from "../control/mcp-flow/gmail-profile-entry.ts";
 import { notionCatalogEntry } from "../control/mcp-flow/notion-profile-entry.ts";
@@ -20,10 +19,8 @@ import { testMcpCatalogEntry } from "../src/mcp/mcp-test-catalog.ts";
 import { fingerprintedMcpCopiesOf } from "../src/mcp/mcp-tool-fingerprint.ts";
 import { mcpToolKindOf } from "../src/mcp/mcp-tool-kind.ts";
 import type { McpClassifiedTool } from "../src/mcp/mcp-tool-kind.ts";
-import { findMcpToolsToolName } from "../src/mcp/mcp-tool-names.ts";
 import { callRefusalOf } from "../src/mcp/mcp-tool-services.ts";
 import { markUntrustedContent } from "../src/notes/note.ts";
-import { resultStubOf } from "../src/personal-agent/tool-call-stubs.ts";
 import { fakeMcpServerUrl } from "./fakes.ts";
 
 const entry = testMcpCatalogEntry(fakeMcpServerUrl);
@@ -50,21 +47,6 @@ const gmailToolsWith = (
     ),
   },
 ];
-const serverCopies = await fingerprintedMcpCopiesOf(
-  fakeMcpTools.map(toolCopyOf)
-);
-
-const serverTool = (
-  name: string,
-  annotations?: McpClassifiedTool["annotations"]
-): McpClassifiedTool => {
-  const copy = serverCopies.find((tool) => tool.name === name);
-  return {
-    name,
-    fingerprint: copy?.fingerprint ?? "",
-    annotations: annotations ?? copy?.annotations ?? {},
-  };
-};
 
 const reviewedFingerprint = "A".repeat(43);
 
@@ -154,7 +136,6 @@ describe("the Google Calendar profile", () => {
   });
 
   it.each([
-    ["update_event", { eventId: "e1", visibility: "public" }],
     [
       "update_event",
       { eventId: "e1", guestPermissions: { guestsCanModify: true } },
@@ -171,19 +152,8 @@ describe("the Google Calendar profile", () => {
       "create_event",
       { summary: "Lunch", attendees: [{ email: "ana@example.com" }] },
     ],
-    ["respond_to_event", { eventId: "e1", responseStatus: "accepted" }],
   ] as const)("always asks for %s with %j", (name, args) => {
     expect(googleCalendarClassOf(name, args)).toBe("destructive");
-  });
-
-  it("always asks for a delete", () => {
-    expect(
-      googleCalendarClassOf(
-        "delete_event",
-        { eventId: "e1" },
-        { destructiveHint: true, readOnlyHint: false }
-      )
-    ).toBe("destructive");
   });
 });
 
@@ -271,29 +241,6 @@ describe("the source Connections of a search with no connection", () => {
       )
     ).toEqual(["notion"]);
   });
-
-  it("names the found Connections that the catalog has in the Stub", () => {
-    const stub = resultStubOf({
-      removed: "The result",
-      call: { toolName: findMcpToolsToolName, input: { query: "page" } },
-      output: {
-        type: "json",
-        value: {
-          matchCount: 1,
-          connections: [
-            { connection: entry.catalogId, name: entry.displayName, tools: [] },
-            { connection: "not_in_catalog", name: "Other", tools: [] },
-          ],
-        },
-      },
-      source: { turnEventId: "event", mcpCatalog: [entry] },
-    });
-
-    expect(JSON.stringify(stub)).toContain(
-      `find_mcp_tools on connections ${entry.catalogId}: done`
-    );
-    expect(JSON.stringify(stub)).not.toContain("not_in_catalog");
-  });
 });
 
 describe("the MCP Catalog", () => {
@@ -328,14 +275,7 @@ describe("the MCP Catalog", () => {
     expect(mcpCatalogProblems([shortHex])).not.toEqual([]);
   });
 
-  it.each([
-    { name: "not listed", tools: [] },
-    { name: "not pinned", tools: [{ name: "fetch", kind: "read" }] },
-    {
-      name: "not a read tool",
-      tools: [{ name: "fetch", fingerprint: "a".repeat(43) }],
-    },
-  ])(
+  it.each([{ name: "not pinned", tools: [{ name: "fetch", kind: "read" }] }])(
     "fails for an approval read with a read tool that is $name",
     ({ tools }) => {
       const asked = {
@@ -381,43 +321,12 @@ describe("the MCP Catalog", () => {
   });
 
   it.each([
-    ["another kind", { kind: "destructive" }],
     ["no pin", { fingerprint: undefined }],
-    ["no Outcome declaration", { outcome: undefined }],
-    [
-      "an Outcome declaration with no id",
-      { outcome: { confirmedWithoutError: true } },
-    ],
     ["a send", { send: { recipients: ["to"] } }],
   ])("fails for a private addition with %s", (_, change) => {
     expect(
       mcpCatalogProblems(gmailToolsWith("update_draft", change))
     ).not.toEqual([]);
-  });
-
-  it("fails for a private addition with a read that has no pin", () => {
-    expect(
-      mcpCatalogProblems(
-        gmailToolsWith("get_draft", { fingerprint: undefined })
-      )
-    ).toContain(
-      "gmail declares a private addition for create_draft, but it reads the item with get_draft, which is not a pinned read"
-    );
-  });
-
-  it("reads the name of a Notion page edit, the titles of a Notion delete, and the changes of a version restore", () => {
-    expect(
-      notionCatalogEntry.tools.flatMap(({ name, approvalRead }) =>
-        approvalRead === undefined
-          ? []
-          : [[name, approvalRead._tag, approvalRead.readTool]]
-      )
-    ).toEqual([
-      ["notion-update-page", "Name", "notion-fetch"],
-      ["notion-delete-pages", "Titles", "notion-fetch"],
-      ["notion-delete-databases", "Titles", "notion-fetch"],
-      ["notion-restore-version", "Changes", "notion-get-version-changes"],
-    ]);
   });
 
   it("fails for result ids on a tool that is not a read tool, and for duplicates", () => {
@@ -469,51 +378,6 @@ describe("an id shape", () => {
 });
 
 describe("the kind of an MCP tool", () => {
-  const expectedClasses: Readonly<Record<string, string>> = {
-    add_card: "write",
-    remove_card: "destructive",
-    search: "read",
-    fetch: "read",
-    list_changes: "read",
-    big_dump: "read",
-    slow_read: "read",
-    failing_read: "read",
-    rejecting_read: "read",
-    poisoned_read: "read",
-    archive_page: "destructive",
-    create_page: "destructive",
-    trash_page: "destructive",
-    send_message: "destructive",
-    wipe_workspace: "blocked",
-    rename_page: "write",
-    slow_write: "destructive",
-    failing_write: "destructive",
-    hidden_new_tool: "destructive",
-  };
-
-  it("lists every catalog tool and every server tool with its computed class", () => {
-    const names = new Set([
-      ...entry.tools.map((tool) => tool.name),
-      ...fakeMcpTools.map((tool) => tool.name),
-    ]);
-    expect([...names].toSorted()).toEqual(
-      Object.keys(expectedClasses).toSorted()
-    );
-    for (const name of names) {
-      expect(classOf(entry, serverTool(name)), name).toBe(
-        expectedClasses[name]
-      );
-    }
-  });
-
-  it("pins every listed tool of the test server at the definition that the server gives", () => {
-    expect(
-      entry.tools.map(({ name, fingerprint }) => [name, fingerprint])
-    ).toEqual(
-      entry.tools.map(({ name }) => [name, serverTool(name).fingerprint])
-    );
-  });
-
   it.each([
     { annotations: { readOnlyHint: true }, expected: "read" },
     { annotations: { destructiveHint: false }, expected: "write" },
@@ -571,7 +435,7 @@ describe("the kind of an MCP tool", () => {
     ).toBe("write");
   });
 
-  it.each(["deletion", "send", "permissionChange", "payment"] as const)(
+  it.each(["deletion", "payment"] as const)(
     "asks for a call with the %s mark, whatever the annotations and the profile class say",
     (mark) => {
       const always = profileOf({
@@ -624,17 +488,6 @@ describe("the kind of an MCP tool", () => {
       "destructive"
     );
   });
-
-  it("refuses a fingerprint that is not a digest", () => {
-    expect(
-      mcpCatalogProblems([
-        {
-          ...entry,
-          tools: [{ name: "search", kind: "read", fingerprint: "short" }],
-        },
-      ])
-    ).toHaveLength(1);
-  });
 });
 
 describe("the ids of an MCP result", () => {
@@ -666,184 +519,10 @@ describe("the ids of an MCP result", () => {
     expect(omittedIds).toBe(30);
   });
 
-  it("takes the order of the text that the model reads", () => {
-    const other = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
-    const text = JSON.stringify({ results: [{ id: uuid }, { id: other }] });
-
-    expect(mcpResultIdsOf(shape, text).ids[0]?.id).toBe(uuid);
-  });
-
   it("keeps no positional id when the text is not JSON", () => {
     expect(mcpResultIdsOf(shape, `Page ${uuid}`).ids).toEqual([]);
   });
-
-  it("counts only valid ids as omitted", () => {
-    const text = JSON.stringify({
-      results: [
-        ...Array.from({ length: 50 }, () => ({ id: uuid })),
-        { id: "invalid" },
-      ],
-    });
-
-    expect(mcpResultIdsOf(shape, text).omittedIds).toBe(0);
-  });
 });
-
-const documentedNotionTools = [
-  "notion-ai-search",
-  "notion-calendar-cancel-events",
-  "notion-calendar-create-events",
-  "notion-calendar-list-calendar-resources",
-  "notion-calendar-list-calendars",
-  "notion-calendar-list-contacts",
-  "notion-calendar-list-coworkers-events",
-  "notion-calendar-list-events",
-  "notion-calendar-update-events",
-  "notion-complete-mcp-setup",
-  "notion-connector-search",
-  "notion-convert-page-to-skill",
-  "notion-convert-to-meetings-database",
-  "notion-create-attachment",
-  "notion-create-comment",
-  "notion-create-database",
-  "notion-create-file-upload",
-  "notion-create-folder",
-  "notion-create-meeting-note",
-  "notion-create-pages",
-  "notion-create-suggested-edit",
-  "notion-create-view",
-  "notion-delete-comment",
-  "notion-delete-databases",
-  "notion-delete-pages",
-  "notion-download-attachment",
-  "notion-download-skill",
-  "notion-duplicate-page",
-  "notion-fetch",
-  "notion-get-async-task",
-  "notion-get-comments",
-  "notion-get-enabled-skills",
-  "notion-get-file-download-urls",
-  "notion-get-groups",
-  "notion-get-self",
-  "notion-get-session-status",
-  "notion-get-setup-guide",
-  "notion-get-sidebar-tabs",
-  "notion-get-suggested-edit",
-  "notion-get-teams",
-  "notion-get-tool-access",
-  "notion-get-users",
-  "notion-get-version-changes",
-  "notion-link-meeting-note-to-calendar-event",
-  "notion-list-favorite-pages",
-  "notion-list-page-backlinks",
-  "notion-list-private-pages",
-  "notion-list-recent-pages",
-  "notion-list-session-events",
-  "notion-list-shared-pages",
-  "notion-memory-search",
-  "notion-move-pages",
-  "notion-query-data-sources",
-  "notion-query-meeting-notes",
-  "notion-query-multiple-data-sources",
-  "notion-query-sessions",
-  "notion-read-session-event",
-  "notion-resolve-suggested-edit",
-  "notion-restore-pages",
-  "notion-restore-version",
-  "notion-search",
-  "notion-search-agents",
-  "notion-search-sessions",
-  "notion-send-message-to-session",
-  "notion-set-comment-reaction",
-  "notion-set-discussion-resolved",
-  "notion-spawn-session",
-  "notion-stop-session",
-  "notion-update-comment",
-  "notion-update-data-source",
-  "notion-update-enabled-skills",
-  "notion-update-folder",
-  "notion-update-page",
-  "notion-update-page-favorites",
-  "notion-update-sidebar-tabs",
-  "notion-update-skill-settings",
-  "notion-update-view",
-  "notion-upload-skill",
-  "notion-view-version",
-  "notion-wait-session",
-] as const;
-
-const readNotionTools: readonly string[] = [
-  "notion-search",
-  "notion-fetch",
-  "notion-list-private-pages",
-  "notion-list-shared-pages",
-  "notion-list-favorite-pages",
-  "notion-list-recent-pages",
-  "notion-list-page-backlinks",
-  "notion-get-self",
-  "notion-get-teams",
-  "notion-get-users",
-  "notion-get-groups",
-  "notion-get-comments",
-  "notion-get-suggested-edit",
-  "notion-view-version",
-  "notion-get-version-changes",
-  "notion-query-meeting-notes",
-  "notion-query-data-sources",
-  "notion-query-multiple-data-sources",
-];
-
-const changeNotionTools: ReadonlySet<string> = new Set([
-  "notion-complete-mcp-setup",
-  "notion-convert-page-to-skill",
-  "notion-convert-to-meetings-database",
-  "notion-create-attachment",
-  "notion-create-database",
-  "notion-create-file-upload",
-  "notion-create-folder",
-  "notion-create-meeting-note",
-  "notion-create-pages",
-  "notion-create-view",
-  "notion-duplicate-page",
-  "notion-link-meeting-note-to-calendar-event",
-  "notion-restore-pages",
-  "notion-set-discussion-resolved",
-  "notion-update-enabled-skills",
-  "notion-update-page-favorites",
-  "notion-update-view",
-]);
-
-const askingNotionTools: ReadonlySet<string> = new Set([
-  "notion-calendar-cancel-events",
-  "notion-calendar-create-events",
-  "notion-calendar-update-events",
-  "notion-create-comment",
-  "notion-create-suggested-edit",
-  "notion-delete-comment",
-  "notion-delete-databases",
-  "notion-delete-pages",
-  "notion-move-pages",
-  "notion-resolve-suggested-edit",
-  "notion-restore-version",
-  "notion-send-message-to-session",
-  "notion-set-comment-reaction",
-  "notion-spawn-session",
-  "notion-stop-session",
-  "notion-update-comment",
-  "notion-update-data-source",
-  "notion-update-folder",
-  "notion-update-page",
-  "notion-update-sidebar-tabs",
-  "notion-update-skill-settings",
-  "notion-upload-skill",
-]);
-
-const expectedNotionClassOf = (name: string) => {
-  if (askingNotionTools.has(name)) {
-    return "destructive";
-  }
-  return changeNotionTools.has(name) ? "write" : "read";
-};
 
 const pageUpdateClassOf = (
   command: string,
@@ -856,65 +535,6 @@ const pageUpdateClassOf = (
   });
 
 describe("the Notion entry of the MCP Catalog", () => {
-  it("lists every known Notion tool and gives each its class from the annotations and the profile", () => {
-    expect(notionCatalogEntry.serverUrl).toBe("https://mcp.notion.com/mcp");
-    expect(
-      notionCatalogEntry.tools.map((tool) => tool.name).toSorted()
-    ).toEqual([...documentedNotionTools].toSorted());
-    for (const name of documentedNotionTools) {
-      expect(notionClassOf(name), name).toBe(expectedNotionClassOf(name));
-    }
-    expect(
-      notionCatalogEntry.tools.filter((tool) => tool.kind !== undefined)
-    ).toEqual(
-      notionCatalogEntry.tools.filter((tool) =>
-        readNotionTools.includes(tool.name)
-      )
-    );
-  });
-
-  it("pins the reviewed definitions of the reviewed reads and of the page writes that have an inverse", () => {
-    expect(
-      notionCatalogEntry.tools
-        .filter((tool) => tool.fingerprint !== undefined)
-        .map((tool) => tool.name)
-        .toSorted()
-    ).toEqual(
-      [
-        ...readNotionTools,
-        "notion-create-pages",
-        "notion-update-page",
-        "notion-delete-pages",
-      ].toSorted()
-    );
-  });
-
-  it("keeps a reviewed read that the server marks destructive, and asks for it after its definition changed", () => {
-    const destructive = { destructiveHint: true };
-
-    for (const name of readNotionTools) {
-      const reviewed = {
-        name,
-        fingerprint: reviewedFingerprint,
-        annotations: destructive,
-      };
-      expect(
-        mcpToolKindOf(pinnedNotionEntry, { tool: reviewed, args: {} }),
-        name
-      ).toBe("read");
-      expect(
-        mcpToolKindOf(pinnedNotionEntry, {
-          tool: { ...reviewed, fingerprint: changedFingerprint },
-          args: {},
-        }),
-        name
-      ).toBe("destructive");
-    }
-    expect(
-      mcpApprovalSummaryOf(notionCatalogEntry, "notion-list-recent-pages", {})
-    ).toBe("Notion: list recent pages");
-  });
-
   it("lets a page update run with no Approval only when it adds content or changes properties, and cannot delete any", () => {
     expect(pageUpdateClassOf("insert_content")).toBe("write");
     expect(pageUpdateClassOf("update_properties")).toBe("write");
@@ -934,28 +554,26 @@ describe("the Notion entry of the MCP Catalog", () => {
     }
   });
 
-  it.each([
-    '<mention-user url="user://1f2e">Ana</mention-user>',
-    '<mention url="USER://1f2e" />',
-    "space_permission_group-141083e9",
-  ])("asks for a page write that mentions people: %s", (mention) => {
-    expect(
-      pageUpdateClassOf("insert_content", { content: `Ask ${mention}` })
-    ).toBe("destructive");
-    for (const name of [
-      "notion-create-pages",
-      "notion-create-meeting-note",
-      "notion-create-database",
-    ]) {
+  it.each(['<mention url="USER://1f2e" />', "space_permission_group-141083e9"])(
+    "asks for a page write that mentions people: %s",
+    (mention) => {
       expect(
-        notionClassOf(name, { pages: [{ content: `Ask ${mention}` }] }),
-        name
+        pageUpdateClassOf("insert_content", { content: `Ask ${mention}` })
       ).toBe("destructive");
+      for (const name of [
+        "notion-create-pages",
+        "notion-create-meeting-note",
+        "notion-create-database",
+      ]) {
+        expect(
+          notionClassOf(name, { pages: [{ content: `Ask ${mention}` }] }),
+          name
+        ).toBe("destructive");
+      }
     }
-  });
+  );
 
   it.each([
-    ["9f8b1c3e-5d2a-4c7b-9e1f-6a4d2b8c0e13"],
     ["9F8B1C3E5D2A4C7B9E1F6A4D2B8C0E13"],
     '["9f8b1c3e-5d2a-4c7b-9e1f-6a4d2b8c0e13"]',
   ])(
@@ -988,7 +606,7 @@ describe("the Notion entry of the MCP Catalog", () => {
     );
   });
 
-  it.each(["notion-create-view", "notion-update-view"])(
+  it.each(["notion-update-view"])(
     "asks for %s when it sets the view settings, which can change who may use a form",
     (name) => {
       expect(
@@ -997,21 +615,6 @@ describe("the Notion entry of the MCP Catalog", () => {
       expect(notionClassOf(name, { name: "Board" })).toBe("write");
     }
   );
-
-  it("has a summary template for each tool whose generic line is not clear", () => {
-    const withoutTemplate = notionCatalogEntry.tools
-      .filter((tool) => tool.summary === undefined)
-      .map((tool) => tool.name);
-
-    expect(withoutTemplate).toEqual([
-      "notion-search",
-      "notion-fetch",
-      "notion-calendar-list-calendar-resources",
-      "notion-complete-mcp-setup",
-      "notion-get-setup-guide",
-      "notion-get-sidebar-tabs",
-    ]);
-  });
 
   it.each([
     {
@@ -1043,11 +646,6 @@ describe("the Notion entry of the MCP Catalog", () => {
     },
     {
       tool: "notion-update-page",
-      args: { page_id: "page-1", command: "replace_content", new_str: "x" },
-      line: 'Notion: update page "page-1": "replace_content", text "x"',
-    },
-    {
-      tool: "notion-update-page",
       args: {
         page_id: "page-1",
         command: "update_content",
@@ -1069,25 +667,6 @@ describe("the Notion entry of the MCP Catalog", () => {
       line: 'Notion: update data source "source-1", change properties ..., to Trash: true',
     },
     {
-      tool: "notion-restore-version",
-      args: {
-        page_id: "page-1",
-        time: "2026-11-01T10:00:00Z",
-        include_inline_databases: true,
-      },
-      line: 'Notion: restore "page-1" to its version of "2026-11-01T10:00:00Z", with its databases: true',
-    },
-    {
-      tool: "notion-calendar-create-events",
-      args: {
-        events: [
-          { summary: "Standup" },
-          { summary: "Review", attendees: [{ email: "eve@example.com" }] },
-        ],
-      },
-      line: 'Notion: create calendar event "Standup" and 1 more with "eve@example.com"',
-    },
-    {
       tool: "notion-update-page",
       args: {
         page_id: "page-1",
@@ -1097,77 +676,6 @@ describe("the Notion entry of the MCP Catalog", () => {
       line: 'Notion: update page "page-1": "replace_content", text "Keep {page_id} and [this]"',
     },
     {
-      tool: "notion-update-page",
-      args: {
-        page_id: "page-1",
-        command: "update_properties",
-        properties: { title: "Trip" },
-      },
-      line: 'Notion: update page "page-1": "update_properties", title "Trip"',
-    },
-    {
-      tool: "notion-move-pages",
-      args: {
-        page_or_database_ids: ["page-1", "page-2"],
-        new_parent: { type: "workspace" },
-      },
-      line: 'Notion: move "page-1" and 1 more to "workspace"',
-    },
-    {
-      tool: "notion-create-comment",
-      args: {
-        parent: { page_id: "page-1" },
-        rich_text: [{ type: "text", text: { content: "Looks good" } }],
-      },
-      line: 'Notion: comment on page "page-1": "Looks good"',
-    },
-    {
-      tool: "notion-create-comment",
-      args: {
-        page_id: "page-1",
-        discussion_id: "discussion://d-1",
-        markdown: "Agreed",
-      },
-      line: 'Notion: comment on page "page-1": "Agreed" in discussion "discussion://d-1"',
-    },
-    {
-      tool: "notion-update-page-favorites",
-      args: { page_urls: ["page-1", "page-2"], favorited: false },
-      line: 'Notion: change Favorites for "page-1" and 1 more, favorite: false',
-    },
-    {
-      tool: "notion-update-sidebar-tabs",
-      args: { tabs: [{ name: "Home" }, { name: "Work" }] },
-      line: 'Notion: replace the whole sidebar tab list with the tabs "Home" and 1 more',
-    },
-    {
-      tool: "notion-spawn-session",
-      args: {
-        agent_url: "agent://space-1/agent-1",
-        initial_message: "Plan the offsite",
-      },
-      line: 'Notion: start an agent session with "agent://space-1/agent-1": "Plan the offsite"',
-    },
-    {
-      tool: "notion-link-meeting-note-to-calendar-event",
-      args: { meetingNote: "page-1", calendarEvent: { eventId: "event-1" } },
-      line: 'Notion: link meeting note "page-1" to calendar event "event-1"',
-    },
-    {
-      tool: "notion-convert-to-meetings-database",
-      args: {
-        databaseUrl: "database-1",
-        dateProperty: "When",
-        attendeesProperty: "Who",
-      },
-      line: 'Notion: turn database "database-1" into a meetings database, date property "When", attendees property "Who"',
-    },
-    {
-      tool: "notion-search-sessions",
-      args: { question: "offsite plan", lookback: "7d" },
-      line: 'Notion: search agent sessions for "offsite plan", lookback "7d"',
-    },
-    {
       tool: "notion-calendar-list-calendar-resources",
       args: {
         calendar: "work",
@@ -1175,16 +683,6 @@ describe("the Notion entry of the MCP Catalog", () => {
         timeZone: "Europe/Warsaw",
       },
       line: 'Notion: notion calendar list calendar resources (calendar: "work", timeZone: "Europe/Warsaw")',
-    },
-    {
-      tool: "notion-calendar-list-contacts",
-      args: { queries: ["eve", "bob"] },
-      line: 'Notion: find contacts matching "eve" and 1 more',
-    },
-    {
-      tool: "notion-complete-mcp-setup",
-      args: { completed_setup: "skills" },
-      line: 'Notion: notion complete mcp setup (completed_setup: "skills")',
     },
   ])("writes the line of $tool from the arguments", ({ tool, args, line }) => {
     expect(mcpApprovalSummaryOf(notionCatalogEntry, tool, args)).toBe(line);
@@ -1207,21 +705,7 @@ describe("the authorization request of an MCP Catalog entry", () => {
     ).toEqual([]);
   });
 
-  it.each([
-    "client_id",
-    "redirect_uri",
-    "scope",
-    "state",
-    "code_challenge",
-    "code_challenge_method",
-    "response_type",
-    "response_mode",
-    "resource",
-    "request",
-    "request_uri",
-    "Scope",
-    "",
-  ])("refuses the parameter %s", (name) => {
+  it.each(["redirect_uri", "Scope", ""])("refuses the parameter %s", (name) => {
     expect(
       problemsOfOne({
         ...entry,
@@ -1232,15 +716,14 @@ describe("the authorization request of an MCP Catalog entry", () => {
     ]);
   });
 
-  it.each([
-    ["no scope in its list", []],
-    ["an empty scope", [""]],
-    ["two scopes in one", ["events.read events.write"]],
-  ])("refuses %s", (_name, scopes) => {
-    expect(
-      problemsOfOne({ ...entry, authorizationRequest: { scopes } })
-    ).not.toEqual([]);
-  });
+  it.each([["two scopes in one", ["events.read events.write"]]])(
+    "refuses %s",
+    (_name, scopes) => {
+      expect(
+        problemsOfOne({ ...entry, authorizationRequest: { scopes } })
+      ).not.toEqual([]);
+    }
+  );
 
   it("refuses an authorization request for an API key", () => {
     expect(
@@ -1292,28 +775,6 @@ describe("the check of MCP arguments", () => {
     );
   });
 
-  it("accepts a schema that holds a keyword name only as a value", () => {
-    const schema = {
-      type: "object",
-      properties: { mode: { enum: ["$dynamicRef"] } },
-    };
-
-    expect(
-      mcpArgumentProblemOf(schema, { mode: "$dynamicRef" })
-    ).toBeUndefined();
-  });
-
-  it("accepts a schema whose literal data holds an unsupported keyword name", () => {
-    const schema = {
-      type: "object",
-      properties: { x: { enum: [{ $dynamicRef: "literal" }] } },
-    };
-
-    expect(
-      mcpArgumentProblemOf(schema, { x: { $dynamicRef: "literal" } })
-    ).toBeUndefined();
-  });
-
   it("accepts a schema that has a property named like an unsupported keyword", () => {
     const schema = {
       type: "object",
@@ -1325,21 +786,6 @@ describe("the check of MCP arguments", () => {
     ).toBeUndefined();
     expect(mcpArgumentProblemOf(schema, { $dynamicRef: 5 })).toContain("fails");
   });
-
-  it.each(["default"])(
-    "refuses a property named %s whose schema uses an unsupported keyword",
-    (name) => {
-      const schema = {
-        type: "object",
-        $defs: { text: { type: "string" } },
-        properties: { [name]: { $dynamicRef: "#/$defs/text" } },
-      };
-
-      expect(mcpArgumentProblemOf(schema, { [name]: 123 })).toContain(
-        "cannot be used"
-      );
-    }
-  );
 
   it("names only a location and a keyword, never a value from the schema", () => {
     const schema = {

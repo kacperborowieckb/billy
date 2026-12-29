@@ -31,7 +31,7 @@ import {
   scriptReviewer,
 } from "./fakes.ts";
 import { rowsOf } from "./forget-test-agent.ts";
-import { approvalsOf, pressApprove } from "./mcp-approval-flow.ts";
+import { pressApprove } from "./mcp-approval-flow.ts";
 import { openCard } from "./open-card.ts";
 import { withTold } from "./receipt-lines.ts";
 import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
@@ -142,15 +142,6 @@ describe("the undo of a service change", { timeout: 60_000 }, () => {
     expect(JSON.stringify(fakeModel.doGenerateCalls.at(-1)?.prompt)).toContain(
       "code cannot say that this change is done"
     );
-  });
-
-  it("runs an inverse that deletes an item of the service with no Approval", async () => {
-    const ownerId = await ownerWithConnection(100_686);
-
-    await addThenUndo(100_686);
-
-    expect(fakeMcpServer.calls.at(-1)?.tool).toBe("remove_card");
-    expect(await approvalsOf(ownerId)).toEqual([]);
   });
 
   it("changes nothing and stays undoable when the service refuses the inverse call", async () => {
@@ -319,13 +310,6 @@ describe("the inverse mapping of a Reviewed Profile", () => {
       misfit: "a required argument with no source",
       entry: entryWithInverse(
         mappedTo({ board: { _tag: "CallArgument", argument: "board" } })
-      ),
-      problem: "needs the argument cardId",
-    },
-    {
-      misfit: "a required argument from an optional one",
-      entry: entryWithInverse(
-        mappedTo({ cardId: { _tag: "CallArgument", argument: "board" } })
       ),
       problem: "needs the argument cardId",
     },

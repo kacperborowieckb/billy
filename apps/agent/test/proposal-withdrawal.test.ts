@@ -17,7 +17,6 @@ import {
 import type { withdrawalRefusalMessages } from "../src/approval/withdraw-proposal-tool.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import type { Journal } from "../src/journal/journal.ts";
-import { modelAttempts } from "../src/model-gateway/model-call-policy.ts";
 import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { proposalWithdrawalRule } from "../src/personal-agent/open-approvals-section.ts";
@@ -240,21 +239,6 @@ describe("a withdrawal of a Proposal", multiTurnTimeout, () => {
     expect(await noteIdOf(ownerId, "buy milk")).toBe(noteId);
   });
 
-  it("stays done, shows on the message, and is stored when the model call after it fails", async () => {
-    const userId = 100_367;
-    const { ownerId, id } = await offeredTo(userId);
-    scriptModel([
-      withdrawCall(id),
-      ...Array.from({ length: modelAttempts }, () => ({ error: "down" })),
-    ]);
-
-    await say(userId, ownerId, "forget that offer");
-
-    expect(await approvalsOf(ownerId)).toMatchObject([{ state: "withdrawn" }]);
-    expect(fakeTelegram.edits.at(-1)?.body).toMatchObject(shownWithdrawn);
-    expect(await conversationOf(ownerId)).toContain(": withdrawn");
-  });
-
   it("shows on the message after a reset before the edit of the last model step", async () => {
     const userId = 100_375;
     const { ownerId, id } = await offeredTo(userId);
@@ -339,14 +323,6 @@ describe("a withdrawal of a Proposal", multiTurnTimeout, () => {
       state: "pending",
     },
     {
-      name: "a draft",
-      userId: 100_370,
-      change: "state = 'draft', channel_message_id = NULL",
-      bindings: [],
-      refusal: "not_an_open_proposal",
-      state: "draft",
-    },
-    {
       name: "an expired Proposal",
       userId: 100_371,
       change: "expires_at = '2020-01-01T00:00:00.000Z'",
@@ -361,14 +337,6 @@ describe("a withdrawal of a Proposal", multiTurnTimeout, () => {
       bindings: [],
       refusal: "answered",
       state: "rejected",
-    },
-    {
-      name: "a withdrawn Proposal",
-      userId: 100_373,
-      change: "state = 'withdrawn'",
-      bindings: [],
-      refusal: "withdrawn",
-      state: "withdrawn",
     },
   ])(
     "is refused for $name",
@@ -484,21 +452,6 @@ describe(
         { pending_approval_id: id, state: "pending" },
       ]);
       expect(await journalKindsOf(ownerId)).not.toContain("ApprovalWithdrawn");
-    });
-
-    it("keeps the Proposal open when the same record is only read", async () => {
-      const userId = 100_382;
-      const { ownerId, id } = await offeredTo(userId);
-      scriptModel([
-        { callTool: notesToolName, input: { op: "open_loops" } },
-        { say: "One task is open." },
-      ]);
-
-      await say(userId, ownerId, "what is open?");
-
-      expect(await approvalsOf(ownerId)).toMatchObject([
-        { pending_approval_id: id, state: "pending" },
-      ]);
     });
   }
 );

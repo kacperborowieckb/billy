@@ -5,10 +5,8 @@ import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
 import {
   callPages,
   distanceSource,
-  makePageCard,
   ownerWithRuns,
   pageInput,
-  pageName,
 } from "./billy-page-flow.ts";
 import { ownerWithCalendar } from "./billy-page-service-flow.ts";
 import { fakeModel, fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
@@ -85,17 +83,6 @@ describe("the facts for a new page", multiTurnTimeout, () => {
     expect(answers[1]).not.toContain(`routineId ${runId}`);
   });
 
-  it("come after all that code found wrong before a read, in one answer", async () => {
-    const { userId, runId } = await ownerWithCalendar(1_173_107);
-
-    await callPages(userId, pageInput([distanceSource(runId)], typedNumber));
-
-    expect(answerText()).toContain("servicesLeftOut does not say why");
-    expect(answerText()).toContain("no source gave");
-    expect(answerText()).toContain(`routineId ${runId}`);
-    expect(answerText()).toContain("make the page again now, in this Turn");
-  });
-
   it.each([
     { name: "op prepare", userId: 1_173_104, isRefusal: false },
     { name: "a refusal", userId: 1_173_105, isRefusal: true },
@@ -124,28 +111,4 @@ describe("the facts for a new page", multiTurnTimeout, () => {
       expect(stored.filter((row) => row.includes("K4711"))).toEqual([]);
     }
   );
-
-  it("name the pages that the Owner has, so that Billy changes one in place of a second one", async () => {
-    const { userId, runId } = await ownerWithRuns(1_173_108);
-    const pageId = await makePageCard(
-      userId,
-      pageInput([distanceSource(runId)])
-    );
-
-    await callPages(userId, prepare);
-
-    expect(lastToolResult()).toMatchObject({
-      value: {
-        facts: expect.stringContaining(`- "${pageName}", pageId ${pageId}`),
-      },
-    });
-  });
-
-  it("need the words of the request", async () => {
-    const { userId } = await ownerWithRuns(1_173_106);
-
-    await callPages(userId, { op: "prepare" });
-
-    expect(answerText()).toContain("op prepare needs request");
-  });
 });

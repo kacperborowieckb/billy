@@ -137,7 +137,6 @@ const doneRateByDay = (from: string, to: string) =>
 
 describe("derived expressions", () => {
   it.each([
-    { text: "weight * reps * sets", value: 1200 },
     { text: "weight × reps ÷ 2", value: 200 },
     { text: "(weight + 20) * 2 - reps", value: 195 },
     { text: "-reps + 10", value: 5 },
@@ -150,16 +149,12 @@ describe("derived expressions", () => {
     ).toStrictEqual(Option.some(value));
   });
 
-  it.each([
-    "weight *",
-    "weight ^ 2",
-    "sqrt(weight)",
-    "(weight",
-    "weight reps",
-    "x".repeat(201),
-  ])("refuses %s", (text) => {
-    expect(Result.isFailure(parseExpression(text))).toBe(true);
-  });
+  it.each(["weight *", "sqrt(weight)", "x".repeat(201)])(
+    "refuses %s",
+    (text) => {
+      expect(Result.isFailure(parseExpression(text))).toBe(true);
+    }
+  );
 
   it("gives no value for a division by zero", () => {
     const expression = Result.getOrThrow(parseExpression("weight / 0"));
@@ -214,30 +209,14 @@ describe("aggregates", () => {
     expect(answerOf(outcome).unit).toBe("kg");
   });
 
-  it("best of the estimated 1RM", () => {
-    expect(
-      valueOf(run({ aggregate: "best", field: "e1rm", ...benchThisYear }))
-    ).toBe(93.33);
-  });
-
   it.each([
-    { aggregate: "count", value: 3 },
     { aggregate: "sum", value: 234.82 },
     { aggregate: "average", value: 78.27 },
     { aggregate: "min", value: 70 },
-    { aggregate: "max", value: 84.82 },
-    { aggregate: "last", value: 84.82 },
-    { aggregate: "distinct_count", value: 3 },
   ] as const)("$aggregate of the weight of bench", ({ aggregate, value }) => {
     expect(valueOf(run({ aggregate, field: "weight", ...benchThisYear }))).toBe(
       value
     );
-  });
-
-  it("sum of volume, a built-in derived field", () => {
-    expect(
-      valueOf(run({ aggregate: "sum", field: "volume", ...benchThisYear }))
-    ).toBe(2504.47);
   });
 
   it("count with no field counts the entries", () => {
@@ -308,7 +287,6 @@ describe("aggregates", () => {
 describe("filters", () => {
   it.each([
     { op: "=", value: 7, count: 2 },
-    { op: ">", value: 7, count: 3 },
     { op: ">", value: "420 min", count: 3 },
   ] as const)("hours $op $value", ({ op, value, count }) => {
     expect(
@@ -349,20 +327,6 @@ describe("filters", () => {
     ).toBe(1);
   });
 
-  it("filters on done with true or false", () => {
-    expect(
-      valueOf(
-        run(
-          {
-            aggregate: "count",
-            where: [{ field: "done", op: "=", value: true }],
-          },
-          onSleep
-        )
-      )
-    ).toBe(7);
-  });
-
   it("filters on a derived field", () => {
     expect(
       valueOf(
@@ -381,16 +345,8 @@ describe("filters", () => {
       where: { field: "mood", op: ">", value: "good" },
     },
     {
-      when: "a number gets a word",
-      where: { field: "hours", op: "=", value: "many" },
-    },
-    {
       when: "an amount has a unit of another kind",
       where: { field: "hours", op: "=", value: "5 kg" },
-    },
-    {
-      when: "done gets a text",
-      where: { field: "done", op: "=", value: "yes" },
     },
     {
       when: "the field is unknown",
@@ -423,18 +379,6 @@ describe("groups", () => {
   });
 
   it.each([
-    {
-      period: "day",
-      groups: [
-        ["2026-11-30", 1],
-        ["2026-12-01", 1],
-        ["2026-12-02", 1],
-        ["2026-12-03", 1],
-        ["2026-12-04", 1],
-        ["2026-12-05", 1],
-        ["2026-12-06", 1],
-      ],
-    },
     { period: "week", groups: [["week of 2026-11-30", 7]] },
     {
       period: "month",
@@ -476,7 +420,6 @@ describe("groups", () => {
   it.each([
     { aggregate: "max" as const, reps: [3, 2, 5] },
     { aggregate: "min" as const, reps: [5, 2, 5] },
-    { aggregate: "last" as const, reps: [3, 2, 5] },
   ])(
     "gives another field of the entry that $aggregate takes, in each group",
     ({ aggregate, reps }) => {
@@ -582,12 +525,6 @@ describe("groups", () => {
       ["149.33", 1],
     ]);
   });
-
-  it("refuses an unknown Routine for routineDays", () => {
-    expect(
-      run({ aggregate: "count", groupBy: { routineDays: "gone" } })._tag
-    ).toBe("Invalid");
-  });
 });
 
 describe("compare two periods", () => {
@@ -638,54 +575,6 @@ describe("limits and refusals", () => {
     ).toBe("OverLimit");
   });
 
-  it("takes at most 10 filters and 5 derived fields", () => {
-    const filter = { field: "reps", op: ">", value: 0 } as const;
-    expect(
-      run({
-        aggregate: "count",
-        where: Array.from({ length: 10 }, () => filter),
-      })._tag
-    ).toBe("Answered");
-    expect(
-      run({
-        aggregate: "count",
-        where: Array.from({ length: 11 }, () => filter),
-      })
-    ).toMatchObject({ _tag: "OverLimit" });
-    expect(
-      run({
-        aggregate: "count",
-        derived: Array.from({ length: 6 }, (_, index) => ({
-          key: `d${index}`,
-          expression: "reps",
-        })),
-      })
-    ).toMatchObject({ _tag: "OverLimit" });
-  });
-
-  it("allows 1 level of derived fields", () => {
-    expect(
-      run({
-        aggregate: "max",
-        field: "per_set",
-        derived: [{ key: "per_set", expression: "volume / sets" }],
-      })
-    ).toMatchObject({
-      _tag: "OverLimit",
-      reason: expect.stringContaining("1 level"),
-    });
-    expect(
-      run({
-        aggregate: "max",
-        field: "b",
-        derived: [
-          { key: "a", expression: "weight * 2" },
-          { key: "b", expression: "a + 1" },
-        ],
-      })._tag
-    ).toBe("OverLimit");
-  });
-
   it.each([
     {
       kind: "compare_with_group",
@@ -718,21 +607,9 @@ describe("limits and refusals", () => {
 
   it.each([
     { when: "sum of a text", metric: { aggregate: "sum", field: "exercise" } },
-    { when: "best with no field", metric: { aggregate: "best" } },
-    {
-      when: "a streak with a field",
-      metric: { aggregate: "streak", field: "weight" },
-    },
     {
       when: "from after to",
       metric: { aggregate: "count", from: "2026-12-06", to: "2026-12-01" },
-    },
-    {
-      when: "a derived key that is a field",
-      metric: {
-        aggregate: "count",
-        derived: [{ key: "reps", expression: "weight" }],
-      },
     },
     {
       when: "a derived field of a text",

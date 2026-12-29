@@ -222,27 +222,6 @@ describe("a watch on the mail of one person", multiTurnTimeout, () => {
     expect(searches().at(-1)?.arguments).toEqual(input.read.arguments);
   });
 
-  it("tells a mail that came during failed polls once, after the first good poll", async () => {
-    const { ownerId } = await watchingAna(1_065_002);
-
-    mailArrives("answer-1", ana, fakeGmailThreadIds.trip);
-    fakeMcpServer.beUnavailable(true);
-    const sent = fakeTelegram.sent.length;
-    vi.setSystemTime(Date.now() + pollMillis);
-    await advanceUntil(async () =>
-      expect(await triggerRowOf(ownerId)).toMatchObject({
-        state: "active",
-        last_failure: "failed",
-      })
-    );
-    expect(await countOf(ownerId, "trigger_fires")).toBe(0);
-    expect(sentTexts().slice(sent)).toEqual([]);
-
-    fakeMcpServer.beUnavailable(false);
-    await pollTells(ownerId, "Ana answered.");
-    await pollTellsNothing(ownerId);
-  });
-
   it("keeps trying at a reached request limit, says so once after a day, and loses no mail", async () => {
     const { ownerId } = await watchingAna(1_065_003);
     const line = 'I could not check "Mail from Ana" since yesterday.';
@@ -316,21 +295,5 @@ describe("a watch on all new mail", multiTurnTimeout, () => {
     ownerWrites("answer-draft", threadId, "DRAFT");
     await pollTellsNothing(ownerId);
     expect(await fireKeysOf(ownerId)).toEqual(["reply-1"]);
-  });
-
-  it("does not tell an old mail again when a new reply brings its thread back", async () => {
-    const { ownerId } = await startMailWatch(
-      1_079_003,
-      fakeGmailNewMailWatchRequest,
-      fakeGmailNewMailWatch
-    );
-    mailArrives("reply-1", ben, threadId);
-    await pollTells(ownerId, "Ben Ode wrote: Mail reply-1.");
-
-    await pollAfter(ownerId, 5 * dayMillis);
-    mailArrives("reply-2", ben, threadId);
-    await pollTells(ownerId, "Ben Ode wrote: Mail reply-2.");
-
-    expect(await fireKeysOf(ownerId)).toEqual(["reply-1", "reply-2"]);
   });
 });

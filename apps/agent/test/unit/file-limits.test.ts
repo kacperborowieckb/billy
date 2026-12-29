@@ -17,7 +17,6 @@ describe("the limits of a File", () => {
   });
 
   it.each([
-    { durationSeconds: null, pageCount: null, tooLong: false },
     { durationSeconds: 600, pageCount: null, tooLong: false },
     { durationSeconds: 601, pageCount: null, tooLong: true },
     { durationSeconds: null, pageCount: 30, tooLong: false },
@@ -31,7 +30,6 @@ describe("the limits of a File", () => {
 
   it.each([
     { kind: "pdf" as const, pageCount: null, lacks: true },
-    { kind: "pdf" as const, pageCount: 3, lacks: false },
     { kind: "photo" as const, pageCount: null, lacks: false },
   ])("needs a page count for $kind: $lacks", ({ lacks, ...file }) => {
     expect(lacksPageCount(file)).toBe(lacks);

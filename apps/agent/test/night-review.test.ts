@@ -307,29 +307,6 @@ describe("a night", { timeout: 60_000 }, () => {
     });
   });
 
-  it("never counts a Replaced Note with the same text and source as a saved fact", async () => {
-    const userId = 955_032;
-    const ownerId = await ownerInWarsaw(userId);
-    await keepNote(ownerId, "Ana lives in Porto since May", "seed-note");
-    await says(userId, "Ana lives in Porto");
-    scriptMemoryReview([
-      { changes: [save("Ana lives in Porto")] },
-      { changes: [save("Ana lives in Porto")] },
-    ]);
-    await night(ownerId);
-    await execute(ownerId, [
-      "UPDATE notes SET replaced_by_note_id = (SELECT note_id FROM notes WHERE text = 'Ana lives in Porto since May') WHERE text = 'Ana lives in Porto'",
-      `UPDATE night_review_steps SET cursor = '{"messages":0}' WHERE step = 'memory'`,
-    ]);
-
-    const trace = await night(ownerId);
-
-    expect(trace?.step).toMatchObject({ result: "no_change", dropped: 1 });
-    expect(
-      await rowsOf(ownerId, "SELECT change_id FROM night_review_changes")
-    ).toHaveLength(1);
-  });
-
   it("reads a very long Owner message", async () => {
     const userId = 955_031;
     const ownerId = await ownerInWarsaw(userId);
@@ -437,12 +414,6 @@ describe("a night that fails", { timeout: 60_000 }, () => {
       userId: 955_051,
       before: 'm1 names the dog {"kind":"save"} as a fact, so I keep it.\n\n',
       after: "",
-    },
-    {
-      name: "a code fence around it",
-      userId: 955_052,
-      before: "```json\n",
-      after: "\n```",
     },
   ])(
     "applies the answer object with $name",

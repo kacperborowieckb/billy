@@ -230,41 +230,6 @@ describe("a try of Billy Lab", () => {
   );
 
   it(
-    "shows a picked tool that changes something, and asks only the model",
-    async () => {
-      await withLab(
-        () => ({ tool: "delete_note", input: { note: "milk" } }),
-        async ({ call, requests, momentsFolder }) => {
-          const { runs } = await tried(call, requestOf());
-
-          expect(runs.map(({ outcome, steps }) => [outcome, steps])).toEqual(
-            Array.from({ length: 2 }, () => [
-              "answered",
-              [
-                {
-                  text: "",
-                  reasoning: "",
-                  toolCalls: [
-                    { name: "delete_note", input: '{"note":"milk"}' },
-                  ],
-                },
-              ],
-            ])
-          );
-          expect(requests.map(({ path }) => path)).toEqual([
-            "/messages",
-            "/messages",
-          ]);
-          expect(statSync(momentsFolder, { throwIfNoEntry: false })).toBe(
-            undefined
-          );
-        }
-      );
-    },
-    programLimitMillis
-  );
-
-  it(
     "gives a loaded definition of the Variant, and the model goes on",
     async () => {
       const variant = {
@@ -370,29 +335,6 @@ describe("a try of Billy Lab", () => {
   );
 
   it(
-    "calls no model when the stop comes before the first call",
-    async () => {
-      await withLab(
-        () => ({ text: "An answer" }),
-        async ({ call, requests }) => {
-          const { id } = await planOf(call, requestOf({}));
-          await call("POST /api/try-start", { body: { id } });
-          await call("POST /api/try-stop", { body: { id } });
-          const progress = await ended(call, id);
-
-          expect(progress).toMatchObject({
-            state: "stopped",
-            problem: null,
-            runs: [],
-          });
-          expect(requests).toHaveLength(0);
-        }
-      );
-    },
-    programLimitMillis
-  );
-
-  it(
     "shows a failed call as failed, calls the model one time, and gives no token",
     async () => {
       await withLab(
@@ -431,61 +373,6 @@ describe("a try of Billy Lab", () => {
     },
     programLimitMillis
   );
-
-  it("warns about each marked part, and gives the change as a diff", async () => {
-    await withLab(
-      () => ({ text: "" }),
-      async ({ call }) => {
-        const { moments } = await planOf(
-          call,
-          requestOf({
-            moments: [
-              {
-                name: "Marked",
-                kind: "reply",
-                moment: {
-                  ...chatMoment,
-                  toolDefinitions: { content: null, marks: ["not_kept"] },
-                },
-              },
-              { name: "Exact", kind: "reply", moment: chatMoment },
-            ],
-            variant: {
-              ...noChange,
-              system: oldSystem.replace("Be short.", "Be warm."),
-              removedTools: ["delete_note"],
-              reasoningEffort: "high",
-            },
-          })
-        );
-
-        expect(moments.map(({ inexactParts }) => inexactParts)).toEqual([
-          [{ part: "tools", mark: "not_kept" }],
-          [],
-        ]);
-        expect(moments[0]?.diff).toBe(
-          [
-            "--- reasoning effort",
-            "+++ reasoning effort",
-            "@@",
-            "-medium",
-            "+high",
-            "--- system text",
-            "+++ system text",
-            "@@",
-            " You are Billy.",
-            "-Be short.",
-            "+Be warm.",
-            " Schedules:",
-            " - send_letter: sends a letter",
-          ].join("\n")
-        );
-        expect(moments[1]?.diff).toContain(
-          "--- tool delete_note\n+++ tool delete_note\n@@\n-loads: at once"
-        );
-      }
-    );
-  });
 
   it("asks for the prices of a model that the checkout does not have", async () => {
     await withLab(

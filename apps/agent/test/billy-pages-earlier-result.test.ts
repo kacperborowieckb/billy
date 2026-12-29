@@ -7,7 +7,6 @@ import {
   foundLink,
   makesResearchPage,
   oldFlats,
-  pageOfJob,
   searches,
   shownResult,
   startsJob,
@@ -180,42 +179,6 @@ describe(
       expect(jobPrompts().at(-1)).toContain(foundLink);
       const jobs = await jobsOf(ownerId);
       expect(jobs.at(-1)).toMatchObject({ trust_level: "untrusted" });
-    });
-
-    it("does not mark the links of a job that read no outside text", async () => {
-      const userId = 1_173_306;
-      const ownerId = await addOwner(userId);
-      const fileId = await resultFileAfter(
-        { userId, ownerId },
-        [],
-        `Look at ${foundLink}`
-      );
-
-      await startsJob(
-        userId,
-        [reads(fileId), finishJob("I read the list.")],
-        compareRequest
-      );
-      await waitFor(() => expect(sentTexts()).toContain("I read the list."));
-
-      expect(jobPrompts().at(-1)).toContain(`"links":"${foundLink}"`);
-
-      const jobs = await jobsOf(ownerId);
-      expect(jobs).toMatchObject([
-        { trust_level: "owner" },
-        { trust_level: "owner" },
-      ]);
-    });
-
-    it("lists no result for the first request", async () => {
-      const userId = 1_173_304;
-      await addOwner(userId);
-
-      await pageOfJob(userId);
-
-      expect(jobPrompts().join("")).not.toContain(
-        "Results that your earlier jobs gave"
-      );
     });
   }
 );

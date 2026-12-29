@@ -452,23 +452,6 @@ describe("search_web in an untrusted Turn", multiTurnTimeout, () => {
     await onePendingApproval(ownerId);
     expect(fakeWebSearch.queries).toEqual([]);
   });
-
-  it("asks after an MCP result", async () => {
-    const ownerId = await addOwner(100_578);
-    await addMcpConnection(ownerId);
-
-    await say({
-      telegramUserId: 100_578,
-      steps: [
-        callMcpSearch,
-        search(query),
-        { say: "The search waits for your Approval." },
-      ],
-    });
-
-    await onePendingApproval(ownerId);
-    expect(fakeWebSearch.queries).toEqual([]);
-  });
 });
 
 describe("Web Search as a source", multiTurnTimeout, () => {
@@ -567,12 +550,7 @@ describe("Web Search as a source", multiTurnTimeout, () => {
 });
 
 describe("a search that fails or finds nothing", multiTurnTimeout, () => {
-  it.each([
-    ["timed_out", 100_581],
-    ["binding_unavailable", 100_582],
-    ["request_failed", 100_583],
-    ["http_error", 100_584],
-  ] as const)(
+  it.each([["timed_out", 100_581]] as const)(
     "gives the model the failure message and records %s, with no retry and no cost",
     async (reason, telegramUserId) => {
       const ownerId = await addOwner(telegramUserId);

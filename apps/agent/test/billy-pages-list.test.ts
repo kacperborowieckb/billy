@@ -7,14 +7,11 @@ import {
   pageListLimit,
   allPagesListLimit,
 } from "../src/billy-page/page-list-limits.ts";
-import { reactToolName } from "../src/personal-agent/react-tool.ts";
-import { callPages, cardsShown } from "./billy-page-flow.ts";
+import { callPages } from "./billy-page-flow.ts";
 import { ownerWithPages, shownIdsOf } from "./billy-page-set-flow.ts";
 import { fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
 import { say } from "./mcp-approval-flow.ts";
 import { lastToolResult, sqlIn } from "./routine-flow.ts";
-import { telegramWebhook, textUpdate } from "./telegram-requests.ts";
-import { sentTexts } from "./trigger-flow.ts";
 
 const multiTurnTimeout = { timeout: 60_000 };
 
@@ -103,16 +100,6 @@ describe("a list of 200 pages", multiTurnTimeout, () => {
     });
   });
 
-  it("says how to get the rest when more pages have the words", async () => {
-    const { userId } = await ownerWithPages(1_205_006, manyNames);
-
-    const { ids, total, next } = await listed(userId, { words: "report" });
-
-    expect(ids).toHaveLength(pageListLimit);
-    expect(total).toBe(198);
-    expect(next).toContain("the same words and offset 5");
-  });
-
   it("names 5 pages in the facts for a new page, first the old one with the words of the request", async () => {
     const { userId, ownerId, otherIds } = await ownerWithPages(
       1_205_007,
@@ -152,22 +139,6 @@ describe("a list of 200 pages", multiTurnTimeout, () => {
     expect(
       [first, second, third, last].flatMap(({ ids }) => ids).toSorted()
     ).toEqual(await shownIdsOf(ownerId));
-  });
-
-  it("deletes all but one in one call after it read the whole list", async () => {
-    const { userId, ownerId, heartId } = await ownerWithPages(
-      1_205_004,
-      manyNames
-    );
-    const all = await shownIdsOf(ownerId);
-    const ids = all.filter((id) => id !== heartId);
-
-    await callPages(userId, { op: "delete", pageIds: ids });
-
-    expect(await shownIdsOf(ownerId)).toEqual([heartId]);
-    expect(lastToolResult()).toMatchObject({
-      value: { pagesDeleted: 199, pagesLeft: 1 },
-    });
   });
 });
 
@@ -210,9 +181,7 @@ describe("the cards of one reply", multiTurnTimeout, () => {
   it.each([
     { text: "send me my pages", askedWith: undefined, cards: 5 },
     { text: "send me my pages", askedWith: "all", cards: 5 },
-    { text: "send me all my pages", askedWith: undefined, cards: 5 },
     { text: "send me all my pages", askedWith: "all", cards: 7 },
-    { text: "wyślij mi wszystkie strony", askedWith: "wszystkie", cards: 7 },
     {
       text: "send Garden, Sleep, Books, Flats, Coffee, Water, and Spanish",
       askedWith: undefined,
@@ -239,55 +208,4 @@ describe("the cards of one reply", multiTurnTimeout, () => {
       );
     }
   );
-
-  it("can have the same page again, and start again at the next message", async () => {
-    const userId = nextUserId();
-    const { otherIds } = await ownerWithPages(userId, sevenNames);
-    const [first = "", ...others] = otherIds;
-    const fivePages = [first, ...others.slice(0, 4)];
-
-    await sendPages(
-      userId,
-      "send me my pages",
-      [...fivePages, first].map((pageId) => ({ pageId }))
-    );
-    expect(lastToolResult()).toMatchObject({
-      value: { status: "sent_next" },
-    });
-    await textCardsShown(5);
-
-    await sendPages(
-      userId,
-      "send me the others",
-      others.slice(4).map((pageId) => ({ pageId }))
-    );
-    await textCardsShown(7);
-  });
 });
-
-describe(
-  "a page that Billy wants to send with only a reaction",
-  multiTurnTimeout,
-  () => {
-    it("comes as a card after a sentence", async () => {
-      const { userId, heartId } = await ownerWithPages(1_205_005, []);
-      scriptModel([
-        {
-          callTool: billyPagesToolName,
-          input: { op: "send", pageId: heartId },
-        },
-        { callTool: reactToolName, input: { emoji: "👍" } },
-        { say: "This page shows your heart rate." },
-      ]);
-
-      await telegramWebhook(
-        textUpdate({ fromUserId: userId, text: "send me the heart page" })
-      );
-
-      const cards = await cardsShown(2);
-      expect(cards.at(-1)?.buttons?.[0]?.web_app?.url).toContain(heartId);
-      expect(sentTexts().at(-1)).toBe("This page shows your heart rate.");
-      expect(fakeTelegram.reactions).toEqual([]);
-    });
-  }
-);

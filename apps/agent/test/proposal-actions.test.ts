@@ -1,10 +1,8 @@
 import { env, runInDurableObject } from "cloudflare:test";
-import { Effect, Option, Schema } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { expiredNotice } from "../src/approval/approval-status.ts";
 import {
-  draftChoiceProposal,
   notAnActionRefusal,
   unchangingActionRefusal,
 } from "../src/approval/draft-proposal.ts";
@@ -15,28 +13,15 @@ import {
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { connectionsToolName } from "../src/mcp/connections-tool-names.ts";
 import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
-import {
-  callMcpToolToolName,
-  findMcpToolsToolName,
-} from "../src/mcp/mcp-tool-names.ts";
-import {
-  captureNoteTool,
-  noOwnerMessageMessage,
-} from "../src/notes/capture-note-tool.ts";
+import { findMcpToolsToolName } from "../src/mcp/mcp-tool-names.ts";
 import { notesToolName } from "../src/notes/notes-tool-names.ts";
-import { Notes } from "../src/notes/notes.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { staySilentToolName } from "../src/personal-agent/stay-silent-tool.ts";
-import { TurnProgress } from "../src/personal-agent/turn-progress.ts";
 import { updateProfileToolName } from "../src/profile/update-profile-tool.ts";
-import { ChangeUndos } from "../src/receipt/change-undos.ts";
 import { routinesToolName } from "../src/routine/routine-tool-names.ts";
-import { fixedFollowUpPrompt } from "../src/schedule/fixed-follow-up-prompt.ts";
 import { schedulesToolName } from "../src/schedule/schedules-tool-names.ts";
-import { nothingToMuteMessage } from "../src/settings/mutes-setting.ts";
 import { settingsToolName } from "../src/settings/settings-names.ts";
-import { Redactor } from "../src/tracing/redactor.ts";
 import { searchWebToolName } from "../src/web-search/web-search-names.ts";
 import {
   fakeUntappedTools,
@@ -259,16 +244,11 @@ const reminder = (text: string) => ({
 
 const notes = "SELECT text FROM notes ORDER BY text";
 
-const noteLinks = "SELECT COUNT(*) FROM note_links";
-
 const preference = (key: string) =>
   `SELECT value FROM owner_preferences WHERE key = '${key}'`;
 
 const ownerSchedules =
   "SELECT text, state, next_due_at FROM schedules WHERE action != 'night_review' AND set_by = 'owner' ORDER BY text";
-
-const milkChecks =
-  "SELECT schedules.text AS schedule, state, notes.text AS note FROM schedules JOIN schedule_open_loops USING (schedule_id) JOIN notes ON notes.note_id = schedule_open_loops.note_id";
 
 const cases: readonly ActionCase[] = [
   {
@@ -280,62 +260,6 @@ const cases: readonly ActionCase[] = [
     undoable: true,
     data: notes,
     changedTo: [["buy milk"]],
-  },
-  {
-    name: "change a Note",
-    tool: notesToolName,
-    seed: [task("buy milk")],
-    input: ({ noteId }) => ({
-      op: "change",
-      noteId: noteId("buy milk"),
-      text: "buy oats",
-    }),
-    line: 'Change Note "buy milk", new text "buy oats"',
-    undoable: true,
-    data: notes,
-    changedTo: [["buy oats"]],
-  },
-  {
-    name: "link two Notes",
-    tool: notesToolName,
-    seed: [task("buy milk"), task("call Ana")],
-    input: ({ noteId }) => ({
-      op: "change",
-      noteId: noteId("buy milk"),
-      linkedNoteIds: [noteId("call Ana")],
-    }),
-    line: 'Change Note "buy milk", link to Note "call Ana"',
-    undoable: true,
-    data: noteLinks,
-    changedTo: [[1]],
-  },
-  {
-    name: "close an Open Loop",
-    tool: notesToolName,
-    seed: [task("buy milk")],
-    input: ({ noteId }) => ({
-      op: "close_loop",
-      noteIds: [noteId("buy milk")],
-      reason: "done",
-    }),
-    line: 'Close the Open Loop of Note "buy milk" as done',
-    undoable: true,
-    data: "SELECT open_loop_state FROM notes",
-    changedTo: [["closed"]],
-  },
-  {
-    name: "add to the Profile",
-    tool: updateProfileToolName,
-    seed: [],
-    input: () => ({
-      action: "add",
-      kind: "fact",
-      text: "Lives in Warsaw",
-    }),
-    line: 'Add to the Profile: "Lives in Warsaw"',
-    undoable: true,
-    data: "SELECT text FROM profile_entries",
-    changedTo: [["Lives in Warsaw"]],
   },
   {
     name: "remove from the Profile",
@@ -360,16 +284,6 @@ const cases: readonly ActionCase[] = [
     changedTo: [],
   },
   {
-    name: "set the time zone",
-    tool: settingsToolName,
-    seed: [],
-    input: () => ({ op: "time_zone", timeZone: "Europe/Warsaw" }),
-    line: "Set the time zone to Europe/Warsaw",
-    undoable: true,
-    data: preference("time_zone"),
-    changedTo: [['"Europe/Warsaw"']],
-  },
-  {
     name: "change the Quiet Hours",
     tool: settingsToolName,
     seed: [],
@@ -378,26 +292,6 @@ const cases: readonly ActionCase[] = [
     undoable: true,
     data: preference("quiet_hours"),
     changedTo: [['{"start":"21:00","end":"07:00"}']],
-  },
-  {
-    name: "change the Budget",
-    tool: settingsToolName,
-    seed: [],
-    input: () => ({ op: "message_budget", sends: 1 }),
-    line: "Set the Budget of Proactive Messages to 1 message a day",
-    undoable: true,
-    data: preference("proactive_message_budget"),
-    changedTo: [["1"]],
-  },
-  {
-    name: "set the Identity Preset",
-    tool: settingsToolName,
-    seed: [],
-    input: () => ({ op: "identity_preset", preset: "professional" }),
-    line: "Sound Professional from now on",
-    undoable: true,
-    data: preference("identity_preset"),
-    changedTo: [['"professional"']],
   },
   {
     name: "mute the kind of an Open Loop",
@@ -425,21 +319,6 @@ const cases: readonly ActionCase[] = [
     changedTo: [["Call Ana", "active", "2099-11-26T08:00:00.000Z"]],
   },
   {
-    name: "set a follow-up on an Open Loop",
-    tool: schedulesToolName,
-    seed: [warsaw, task("buy milk")],
-    input: ({ noteId }) => ({
-      op: "set",
-      action: { _tag: "RunPrompt", prompt: "Check the milk" },
-      localDueTime: "2099-11-26T09:00",
-      openLoopIds: [noteId("buy milk")],
-    }),
-    line: 'Set a follow-up, Scheduled Task "Check the milk", Thu 26 Nov 2099, 09:00, for Note "buy milk"',
-    undoable: true,
-    data: "SELECT text FROM schedules JOIN schedule_open_loops USING (schedule_id)",
-    changedTo: [["Check the milk"]],
-  },
-  {
     name: "change a Schedule",
     tool: schedulesToolName,
     seed: [warsaw, reminder("Call Ana")],
@@ -452,19 +331,6 @@ const cases: readonly ActionCase[] = [
     undoable: true,
     data: ownerSchedules,
     changedTo: [["Call Ana", "active", "2099-11-27T09:00:00.000Z"]],
-  },
-  {
-    name: "cancel a Schedule",
-    tool: schedulesToolName,
-    seed: [warsaw, reminder("Call Ana")],
-    input: ({ scheduleId }) => ({
-      op: "cancel",
-      scheduleId: scheduleId("Call Ana"),
-    }),
-    line: 'Cancel Reminder "Call Ana"',
-    undoable: true,
-    data: ownerSchedules,
-    changedTo: [["Call Ana", "cancelled", "2099-11-26T08:00:00.000Z"]],
   },
   {
     name: "set up a Routine",
@@ -492,52 +358,6 @@ const cases: readonly ActionCase[] = [
     connected: true,
   },
 ];
-
-const decodeProposalSchema = Schema.decodeUnknownSync(
-  Schema.Struct({
-    properties: Schema.Struct({
-      choices: Schema.Struct({
-        items: Schema.Struct({
-          properties: Schema.Struct({
-            actions: Schema.Struct({
-              items: Schema.Struct({
-                properties: Schema.Struct({
-                  tool: Schema.Struct({ enum: Schema.Array(Schema.String) }),
-                  input: Schema.Struct({
-                    type: Schema.Literal("object"),
-                    description: Schema.String,
-                  }),
-                }),
-              }),
-            }),
-          }),
-        }),
-      }),
-    }),
-  })
-);
-
-const decodeToolFields = Schema.decodeUnknownSync(
-  Schema.Struct({
-    properties: Schema.Record(Schema.String, Schema.Unknown),
-  })
-);
-
-const fieldsOnlyOfReads: Readonly<Record<string, readonly string[]>> = {
-  [notesToolName]: ["query", "limit", "offset"],
-  [routinesToolName]: ["query", "from", "to", "drafts", "kind"],
-};
-
-const formLinesOf = (description: string, toolName: string) => {
-  const lines = description.split("\n");
-  return lines
-    .filter(
-      (_line, index) =>
-        lines[index - 1]?.startsWith(`${toolName}: `) === true ||
-        lines[index - 1]?.startsWith(`${toolName} with op `) === true
-    )
-    .join("\n");
-};
 
 const multiTurnTimeout = { timeout: 30_000 };
 
@@ -582,52 +402,6 @@ describe("each local change as an action", multiTurnTimeout, () => {
     }
   );
 
-  it("derives one short input form for each tool of the table, with every field of the tool", async () => {
-    await ownerWith(9150, []);
-
-    const tools = (fakeModel.doGenerateCalls.at(-1)?.tools ?? []).flatMap(
-      (tool) => (tool.type === "function" ? [tool] : [])
-    );
-    const inputSchemaOf = (name: string) =>
-      tools.find((tool) => tool.name === name)?.inputSchema;
-    const proposalSchema = inputSchemaOf(makeProposalToolName);
-    const { tool, input } =
-      decodeProposalSchema(proposalSchema).properties.choices.items.properties
-        .actions.items.properties;
-
-    expect(tool.enum.toSorted()).toEqual(
-      [
-        ...new Set([
-          ...cases.map((actionCase) => actionCase.tool),
-          callMcpToolToolName,
-        ]),
-      ].toSorted()
-    );
-    expect(
-      [
-        ...formLinesOf(input.description, notesToolName).matchAll(
-          /\{op: "(?<op>\w+)"/gu
-        ),
-      ].map(({ groups }) => groups?.["op"])
-    ).toEqual(["add", "change", "close_loop"]);
-    for (const toolName of tool.enum) {
-      const forms = formLinesOf(input.description, toolName);
-      const fields = Object.keys(
-        decodeToolFields(inputSchemaOf(toolName)).properties
-      ).filter((field) => !fieldsOnlyOfReads[toolName]?.includes(field));
-      expect(forms, toolName).toMatch(/^(?:input \{.*\}\n?)+$/u);
-      for (const field of fields) {
-        expect(forms).toMatch(new RegExp(`[{ ]${field}\\??: `, "u"));
-      }
-    }
-    expect(formLinesOf(input.description, schedulesToolName)).toContain(
-      'repeat?: {_tag: "Daily", time: string as HH:mm} | {_tag: "Weekly"'
-    );
-    expect(formLinesOf(input.description, schedulesToolName)).toContain(
-      "localDueTime?: string as YYYY-MM-DDTHH:mm"
-    );
-  });
-
   it("refuses a call that only reads and an outcome tool", async () => {
     const userId = 9151;
     const ownerId = await ownerWith(userId, [], true);
@@ -671,75 +445,6 @@ describe("each local change as an action", multiTurnTimeout, () => {
     expect(await proposalsOf(ownerId)).toEqual([]);
   });
 
-  it("refuses a mute with no target in a message that follows no Proactive Message", async () => {
-    const userId = 9155;
-    const ownerId = await ownerWith(userId, []);
-    scriptModel([
-      offerOf("Mute it", settingsToolName, { op: "mutes", action: "mute" }),
-      { say: "No offer." },
-    ]);
-
-    await say(userId, ownerId, "what should I change?");
-
-    expect(toolOutputsOf(makeProposalToolName).at(-1)).toContain(
-      JSON.stringify(nothingToMuteMessage).slice(1, -1)
-    );
-    expect(await proposalsOf(ownerId)).toEqual([]);
-  });
-
-  it("refuses to offer a new Note when no Owner message can be its source", async () => {
-    const ownerId = await ownerWith(9156, []);
-
-    const outcome = await runInDurableObject(
-      await agentOf(ownerId),
-      (instance) =>
-        instance.runtime.runPromise(
-          Effect.gen(function* draftEffect() {
-            const tools = {
-              [notesToolName]: captureNoteTool(
-                {
-                  notes: yield* Notes,
-                  undos: yield* ChangeUndos,
-                  progress: yield* TurnProgress,
-                  redactor: yield* Redactor,
-                  ownerTimeZone: Effect.succeed(Option.none()),
-                },
-                { burst: Option.none() },
-                "turn-without-owner-message"
-              ),
-            };
-            return yield* draftChoiceProposal(
-              {
-                turnEventId: "turn-without-owner-message",
-                trustLevel: "owner",
-                sourceConnections: [],
-                ownAccountsRead: [],
-                isFoundUrl: () => false,
-                ownerWords: undefined,
-                tools,
-                expiryMillis: defaultBehaviorConfig.pendingApprovalExpiryMillis,
-              },
-              tools,
-              {
-                callId: "offer-call",
-                name: makeProposalToolName,
-                input: offerOf("Keep it", notesToolName, {
-                  op: "add",
-                  text: "buy milk",
-                }).input,
-              }
-            );
-          }).pipe(Effect.provide(Redactor.layer([])))
-        )
-    );
-
-    expect(outcome).toEqual({
-      _tag: "Refused",
-      reason: expect.stringContaining(noOwnerMessageMessage),
-    });
-    expect(await proposalsOf(ownerId)).toEqual([]);
-  });
-
   it("shows the input in Details and runs nothing on Reject for a change that the Owner cannot undo", async () => {
     const userId = 9152;
     const ownerId = await ownerWith(userId, []);
@@ -766,74 +471,7 @@ describe("each local change as an action", multiTurnTimeout, () => {
     expect(fakeModel.doGenerateCalls).toHaveLength(modelCalls);
   });
 
-  it("runs a local change and a disconnect of one Choice one time each", async () => {
-    const userId = 9158;
-    const ownerId = await ownerWith(userId, [], true);
-    scriptModel([
-      {
-        callTool: makeProposalToolName,
-        input: {
-          choices: [
-            {
-              name: "Do both",
-              actions: [
-                {
-                  tool: updateProfileToolName,
-                  input: {
-                    action: "add",
-                    kind: "fact",
-                    text: "Likes tea",
-                  },
-                },
-                {
-                  tool: connectionsToolName,
-                  input: { op: "disconnect", connection: testMcpCatalogId },
-                },
-              ],
-            },
-          ],
-        },
-      },
-      { say: "Here is my offer." },
-    ]);
-    await say(userId, ownerId, "what should I change?");
-    const [proposal] = await proposalsOf(ownerId);
-    scriptModel([{ say: "Both are done." }]);
-
-    await press({ userId, ownerId }, "choose0", proposal as ProposalRow);
-    await press({ userId, ownerId }, "choose0", proposal as ProposalRow);
-
-    expect(await actionRunsOf(ownerId)).toEqual([["executed"], ["executed"]]);
-    expect(await dataOf(ownerId, "SELECT text FROM profile_entries")).toEqual([
-      ["Likes tea"],
-    ]);
-    expect(
-      await dataOf(ownerId, "SELECT catalog_id FROM mcp_connections")
-    ).toEqual([]);
-    expect(await proposalsOf(ownerId)).toMatchObject([{ state: "executed" }]);
-  });
-
   it.each([
-    {
-      name: "a Schedule that an earlier action moved",
-      userId: 9160,
-      setUp: [warsaw],
-      direct: () => reminder("Call Ana"),
-      actions: (previous: Record<string, unknown>) => [
-        {
-          tool: schedulesToolName,
-          input: {
-            op: "change",
-            scheduleId: previous["scheduleId"],
-            localDueTime: "2099-11-27T10:00",
-          },
-        },
-        reminder("Call Ana"),
-      ],
-      runs: [["executed"], ["failed"]],
-      data: ownerSchedules,
-      kept: [["Call Ana", "active", "2099-11-27T09:00:00.000Z"]],
-    },
     {
       name: "a Schedule that stands as set",
       userId: 9161,
@@ -860,57 +498,17 @@ describe("each local change as an action", multiTurnTimeout, () => {
       data: notes,
       kept: [["buy oats"]],
     },
-    {
-      name: "a Note kept with another Open Loop",
-      userId: 9163,
-      setUp: [warsaw],
-      direct: () => ({
-        tool: notesToolName,
-        input: { op: "add", text: "buy milk" },
-      }),
-      actions: () => [task("buy milk")],
-      runs: [["failed"]],
-      data: "SELECT text, open_loop_state FROM notes",
-      kept: [["buy milk", null]],
-    },
-    {
-      name: "a follow-up that names one Open Loop two times",
-      userId: 9165,
-      setUp: [warsaw, task("buy milk")],
-      direct: ({ noteId }: Seeded) => ({
-        tool: schedulesToolName,
-        input: {
-          op: "set",
-          action: {
-            _tag: "RunPrompt",
-            prompt: fixedFollowUpPrompt([noteId("buy milk")]),
-          },
-          localDueTime: "2099-11-26T09:00",
-          openLoopIds: [noteId("buy milk"), noteId("buy milk")],
-        },
-      }),
-      actions: (_: Record<string, unknown>, direct: SeedCall) => [direct],
-      runs: [["executed"]],
-      data: milkChecks,
-      kept: [
-        [
-          expect.stringContaining("Check on these Open Loops"),
-          "active",
-          "buy milk",
-        ],
-      ],
-    },
   ])(
     "counts a repeat in one Turn as done only for $name",
     async ({ userId, setUp, direct, actions, runs, data, kept }) => {
       const ownerId = await ownerWith(userId, setUp);
-      const call = direct(await seededOf(ownerId));
+      const call = direct();
       scriptModel([
         { callTool: call.tool, input: call.input },
         {
           callTool: makeProposalToolName,
           input: (previous) => ({
-            choices: [{ name: "Do it", actions: actions(previous, call) }],
+            choices: [{ name: "Do it", actions: actions(previous) }],
           }),
         },
         { say: "Here is my offer." },

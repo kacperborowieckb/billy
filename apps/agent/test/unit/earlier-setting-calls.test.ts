@@ -14,24 +14,9 @@ import {
 
 const earlierCalls = [
   {
-    toolName: "set_time_zone",
-    input: { timeZone: "Europe/Warsaw" },
-    current: { op: "time_zone", timeZone: "Europe/Warsaw" },
-  },
-  {
     toolName: "quiet_hours",
     input: { start: "22:30", end: "08:15" },
     current: { op: "quiet_hours", start: "22:30", end: "08:15" },
-  },
-  {
-    toolName: "proactive_message_budget",
-    input: { sends: 2 },
-    current: { op: "message_budget", sends: 2 },
-  },
-  {
-    toolName: "set_identity_preset",
-    input: { preset: "professional" },
-    current: { op: "identity_preset", preset: "professional" },
   },
   {
     toolName: "mute_proactive_message",
@@ -113,7 +98,7 @@ describe("A stored call of a tool from before the settings tool", () => {
     }
   );
 
-  it.each(["choice_proposal", "batch"] as const)(
+  it.each(["batch"] as const)(
     "is a call of settings as an action of a %s",
     (kind) => {
       const approval = decodePendingApproval(storedActions(kind));

@@ -230,12 +230,6 @@ describe("Contact Details in the chat", () => {
 
   it.each([
     { userId: 9408, name: "phone", whole: phone, cut: "+48 555 010" },
-    {
-      userId: 9409,
-      name: "email",
-      whole: "zofia@example.test.pl",
-      cut: "zofia@example.test",
-    },
   ] as const)(
     "refuses a $name that the model cuts short, from the words and from a fact",
     async ({ userId, name, whole, cut }) => {

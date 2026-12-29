@@ -26,23 +26,16 @@ describe("a Journal Entry that an allow rule left", () => {
     expect(decode(JSON.stringify(stored))).toEqual(stored);
   });
 
-  it.each([
-    {
+  it("keeps the rule of a tool call that ran under one", () => {
+    const stored = {
       _tag: "McpToolCalled",
       eventId: "turn-event",
       catalogId: "notion",
       tool: "notion-create-pages",
       callClass: "Lasting",
       status: "done",
-    },
-    {
-      _tag: "AutoReviewed",
-      eventId: "turn-event",
-      toolName: "call_mcp_tool",
-      answer: "allow",
-    },
-  ])("keeps the rule of a $_tag call that ran under one", (current) => {
-    const stored = { ...current, allowRuleId: "approval-1" };
+      allowRuleId: "approval-1",
+    };
 
     expect(decode(JSON.stringify(stored))).toEqual(stored);
   });

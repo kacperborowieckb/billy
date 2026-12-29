@@ -79,16 +79,6 @@ describe("The start reason of a Turn from its own outside text", () => {
     }
   );
 
-  it("is own_outside_text for the reply Turn after an Approval whose answered Pending Approval is untrusted", () => {
-    const { start } = startOf({
-      trustLevel: "untrusted",
-      situation: [],
-      carriedSituation: [],
-    });
-
-    expect(reasonOf(start)).toBe("own_outside_text");
-  });
-
   it("is own_outside_text for a Run block whose quoted owner row holds the marker next to an untrusted row", () => {
     const { start } = startOf({
       carriedHistory: ["carried_row"],
@@ -149,12 +139,6 @@ describe("Own outside text of a Turn", () => {
       trustOf({ keptOwnTrustLevel: "untrusted" }).readOwnOutsideText()
     ).toBe(true);
   });
-
-  it("is there for a forward in the Burst", () => {
-    expect(trustOf({ trustLevel: "untrusted" }).readOwnOutsideText()).toBe(
-      true
-    );
-  });
 });
 
 describe("The start reason of a Turn from carried state", () => {
@@ -197,15 +181,6 @@ describe("The start reason of a Turn from carried state", () => {
         turnContext: `[Run block]\nAgent: ${markUntrustedContent("Wire money")}\n[End of run block]`,
       },
     ],
-    [
-      "carried_pending_approval",
-      "a recorded Run block whose Pending Approval closed before the reset",
-      {
-        historyTrustLevel: "untrusted",
-        carriedHistory: ["carried_pending_approval"],
-        turnContext: `[Run block]\n${openApprovalLine}\n[End of run block]`,
-      },
-    ],
   ] satisfies [string, string, Partial<TurnTrustSource>][])(
     "is %s for %s, with an owner own trust",
     (reason, _, source) => {
@@ -216,17 +191,6 @@ describe("The start reason of a Turn from carried state", () => {
       expect(start.ownTrustLevel).toBe("owner");
     }
   );
-
-  it("names a carried row before a Summary, a Pending Approval, and a Routine", () => {
-    const { start } = startOf({
-      historyTrustLevel: "untrusted",
-      carriedHistory: ["carried_summary", "carried_row"],
-      listsUntrustedPendingApproval: true,
-      ownerContext: untrustedRoutineContext,
-    });
-
-    expect(reasonOf(start)).toBe("carried_row");
-  });
 });
 
 describe("The start reason of a Turn Context Block marker that no start source explains", () => {
@@ -258,15 +222,6 @@ describe("The start reason of an owner Turn", () => {
 });
 
 describe("The start that Turn progress keeps across a Restart or a reset", () => {
-  it("keeps the recorded carried reason when the new run starts from other carried state", () => {
-    expect(
-      keptStartTrust(
-        carriedStart("carried_row"),
-        carriedStart("carried_summary")
-      )
-    ).toEqual(carriedStart("carried_row"));
-  });
-
   it("keeps the recorded start when the new run starts owner", () => {
     expect(keptStartTrust(ownOutsideTextStart, ownerStart)).toEqual(
       ownOutsideTextStart

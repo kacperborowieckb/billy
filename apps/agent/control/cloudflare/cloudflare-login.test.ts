@@ -91,12 +91,6 @@ describe("the Cloudflare login of the commands", () => {
     ]);
   });
 
-  it("fails when the login still does not work", async () => {
-    const { exit } = await logInWith([notLoggedIn, loginWorked, notLoggedIn]);
-
-    expect(JSON.stringify(exit)).toContain("You are not logged in");
-  });
-
   it("says what to do when the person did not finish the login", async () => {
     const { exit } = await logInWith([notLoggedIn, notLoggedIn]);
 

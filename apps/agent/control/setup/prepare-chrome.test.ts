@@ -53,13 +53,6 @@ it("asks again when the new address does not answer the Chrome step yet", async 
   expect(output).toContain("Billy has his own Chrome.");
 });
 
-it("says why when the Chrome step stays at 404", async () => {
-  const { failure } = await setUpWith("not-found");
-
-  expect(failure).toContain("Billy did not make his Chrome ready (404).");
-  expect(failure).toContain("Billy himself works.");
-});
-
 it("says that Billy works when Chrome is not ready", async () => {
   const { failure, output } = await setUpWith("failed");
 

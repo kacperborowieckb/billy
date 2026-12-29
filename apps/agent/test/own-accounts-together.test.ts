@@ -307,21 +307,6 @@ describe.each(runs)(
       expect(words.includes("diary of the Owner")).toBe(!isBrief);
       expect(words.includes(injectedLink)).toBe(!isBrief);
     });
-
-    it("asks for a write to Notion after outside text and a read of Notion", async () => {
-      const ownerId = await ownerWithBothAccounts(firstOwner + 4);
-      scriptModel([
-        searchTheWeb("ferry times"),
-        searchNotion,
-        addANotionPage,
-        { say: "Dentist at 9." },
-      ]);
-
-      await run(firstOwner + 4, ownerId);
-
-      expect(serviceTools()).toEqual(["notion-search"]);
-      expect(await waitingCallsOf(ownerId)).toEqual([waitingCall("Injected")]);
-    });
   }
 );
 

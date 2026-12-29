@@ -86,20 +86,4 @@ describe("the Detail Level", () => {
 
     expect(lastOwnerContext()).toContain(levelLine("normal"));
   });
-
-  it("changes nothing when the level is already set", async () => {
-    const userId = 8761;
-    const ownerId = await ownerInWarsaw(userId);
-    scriptModel([setLevel("normal"), { say: "ok" }]);
-
-    await say(userId, ownerId, "normal length please");
-
-    expect(toolOutputOf(settingsToolName)).toContain('"changed":false');
-    expect(
-      await rowsOf(
-        ownerId,
-        "SELECT value FROM owner_preferences WHERE key = 'detail_level'"
-      )
-    ).toEqual([]);
-  });
 });

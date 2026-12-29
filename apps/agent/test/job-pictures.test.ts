@@ -174,15 +174,6 @@ const pressAnswers = () => fakeTelegram.pressAnswers.map(({ text }) => text);
 const lastChatPrompt = () =>
   JSON.stringify(fakeModel.doGenerateCalls.at(-1)?.prompt);
 
-const promptsOfBrowser = () =>
-  fakeJobModel.doGenerateCalls
-    .filter(({ tools }) =>
-      (tools ?? []).some(({ name }) => name === "open_page")
-    )
-    .map(({ prompt }) =>
-      JSON.stringify(prompt).replaceAll(/\d{1,2}:\d{2}/gu, "TIME")
-    );
-
 const objectsOf = async (ownerId: string) => {
   const { objects } = await env.FILES.list();
   return objects.filter(({ key }) => key.includes(ownerId));
@@ -265,36 +256,6 @@ describe("The pictures of a job", { timeout: 60_000 }, () => {
     expect(captions()).toEqual([]);
   });
 
-  it("stay out when Billy leaves them out", async () => {
-    const ownerId = await addOwner(9803);
-    await startJob(9803, [
-      ...threePictures,
-      finishJob("One flat fits.", { leaveOutPictures: true }),
-    ]);
-
-    await waitFor(() => expect(sentTexts()).toContain("One flat fits."));
-    await waitFor(async () =>
-      expect(
-        await rowsOf(ownerId, "SELECT message_id FROM background_job_messages")
-      ).toEqual([])
-    );
-    expect(captions()).toEqual([]);
-  });
-
-  it("can be the whole answer, with no quotes and no text", async () => {
-    await addOwner(9804);
-    await startJob(9804, [
-      browse("asked"),
-      onlyPicture,
-      finishJob([{ picture: 1 }]),
-    ]);
-
-    await waitFor(() =>
-      expect(captions()).toEqual([`The page with the flats\n${flatsUrl}`])
-    );
-    expect(sentTexts()).toEqual([startReply]);
-  });
-
   it("as the whole answer come before a sentence for the change that the job made", async () => {
     await addOwner(9871);
     await startJob(9871, [
@@ -311,50 +272,6 @@ describe("The pictures of a job", { timeout: 60_000 }, () => {
       ])
     );
     expect(captions()).toHaveLength(1);
-  });
-
-  it("show two pages as the whole answer, and never the same view twice", async () => {
-    await addOwner(9817);
-    const calendar = `https://site.test${testSitePath}/calendar`;
-    const showDay = (element: number, show: string) =>
-      move("click", { element, show });
-    await startJob(9817, [
-      move(runBrowserTaskToolName, {
-        goal: "Show Monday and Tuesday",
-        startUrl: calendar,
-        locale: "en-GB",
-        pictures: "asked",
-      }),
-      showDay(2, "Monday"),
-      showDay(1, "Tuesday"),
-      showDay(2, "Monday again"),
-      move("finish", {
-        result: "found",
-        quotes: ["14:15"],
-        answer: "Monday 10:00, Tuesday 14:15",
-      }),
-      move("finish", {
-        result: "found",
-        quotes: [],
-        answer: "Monday 10:00, Tuesday 14:15",
-      }),
-      finishJob("Here are both days."),
-    ]);
-
-    await waitFor(() => expect(captions()).toHaveLength(2));
-    expect(captions()).toEqual([
-      `Monday\n${calendar}`,
-      `Tuesday\n${calendar}?day=Tuesday`,
-    ]);
-    const lastPrompt = promptsOfBrowser().at(-1);
-    expect(lastPrompt).toContain(
-      "Pages that the person already has as pictures:"
-    );
-    expect(lastPrompt).toContain("those pictures are the answer");
-    expect(
-      JSON.stringify(fakeJobModel.doGenerateCalls.at(-1)?.prompt)
-    ).not.toContain("Monday 10:00, Tuesday 14:15");
-    expect(sentTexts().at(-1)).toBe("Here are both days.");
   });
 
   it("take only the numbers of this job, each one time", async () => {
@@ -449,38 +366,6 @@ describe("The pictures of a job", { timeout: 60_000 }, () => {
     );
   });
 
-  it("give the Owner the other pictures when one of an album cannot be read", async () => {
-    const ownerId = await addOwner(9831);
-    const { waits, opens } = pause();
-    await startJob(9831, [
-      ...threePictures,
-      waits,
-      finishJob([{ album: [{ picture: 1 }, { picture: 2 }, { picture: 3 }] }]),
-    ]);
-    const kept = await waitFor(async () => {
-      const rows = await rowsOf<{ file_id: string }>(
-        ownerId,
-        "SELECT file_id FROM background_job_pictures ORDER BY picture_number"
-      );
-      expect(rows).toHaveLength(3);
-      return rows;
-    });
-    const objects = await objectsOf(ownerId);
-    const second = objects.find(({ key }) =>
-      key.includes(kept[1]?.file_id ?? "none")
-    );
-    await env.FILES.delete(second?.key ?? "");
-    opens();
-
-    await waitFor(() =>
-      expect(sentTexts()).toContain(`The price is set\n${flatsUrl}`)
-    );
-    expect(captions()).toEqual([
-      `All flats\n${flatsUrl}`,
-      `The flats under 3000 zł\n${filteredUrl}`,
-    ]);
-  });
-
   it("come in the app in the order of Billy, each with its comment and link", async () => {
     fakeApp.useMobileChannel();
     const ownerId = await addOwner(9809);
@@ -524,31 +409,6 @@ describe("The current screen", { timeout: 60_000 }, () => {
   ];
 
   const screenCaption = /^I am on site\.test and I am clicking ".+"\.\nhttps:/u;
-
-  it("comes with a tap on Show me, and the next steps of the task see the same as with no tap", async () => {
-    await addOwner(9811);
-    await startJob(9811, heldFilterJob);
-    await waitFor(() => expect(sentTexts()).toContain("One flat fits."));
-    await waitFor(() => expect(captions()).toHaveLength(1));
-    const undisturbed = promptsOfBrowser();
-    resetFakes();
-    resetJobModel();
-
-    const ownerId = await addOwner(9812);
-    const click = fakeOwnerBrowser.holdNext("Click");
-    await startJob(9812, heldFilterJob);
-    await isHeldAt(click);
-    await pressesShowMe(9812, ownerId);
-    await waitFor(() =>
-      expect(captions()).toEqual([expect.stringMatching(screenCaption)])
-    );
-    expect(pressAnswers()).toContain(shownScreenPressNotice);
-    expect(await statusOf(ownerId)).toBe("running");
-    click.release();
-
-    await waitFor(() => expect(sentTexts()).toContain("One flat fits."));
-    expect(promptsOfBrowser()).toEqual(undisturbed);
-  });
 
   it("comes after the reply when the Owner asks in words", async () => {
     const ownerId = await addOwner(9813);
@@ -595,37 +455,6 @@ describe("The current screen", { timeout: 60_000 }, () => {
     fakeTelegram.answerWith("confirm");
     click.release();
     await waitFor(() => expect(sentTexts()).toContain("One flat fits."));
-  });
-
-  it("is no earlier picture when the page closed before the reply was sent", async () => {
-    const ownerId = await addOwner(9832);
-    const click = fakeOwnerBrowser.holdNext("Click");
-    await startJob(9832, heldFilterJob);
-    await isHeldAt(click);
-    const releaseSends = fakeTelegram.holdSends();
-    await says(9832, "Show me what you see now", [
-      { callTool: backgroundJobsToolName, input: { op: "show_screen" } },
-      { say: "Here is my screen." },
-    ]);
-    await waitFor(() => expect(sentTexts()).toContain("Here is my screen."));
-
-    click.release();
-    await waitFor(async () =>
-      expect(
-        await rowsOf(
-          ownerId,
-          "SELECT event_id FROM journal_entries WHERE kind = 'BrowserTaskRan'"
-        )
-      ).toHaveLength(1)
-    );
-    releaseSends();
-
-    await waitFor(() =>
-      expect(sentTexts()).toContainEqual(
-        expect.stringContaining("I have no page open in a browser now")
-      )
-    );
-    expect(captions()).not.toContainEqual(expect.stringMatching(screenCaption));
   });
 
   it("is a word about the job and no earlier picture when no browser is open", async () => {

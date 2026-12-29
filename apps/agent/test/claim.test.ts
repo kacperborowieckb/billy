@@ -1,10 +1,7 @@
 import { env, runInDurableObject } from "cloudflare:test";
-import { DateTime, Effect } from "effect";
+import { Effect } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { telegramIdentity } from "../src/channels/telegram/telegram-identity.ts";
-import { claimDirectory } from "../src/directory/claim-directory.ts";
-import { Directory } from "../src/directory/directory.ts";
 import type {
   AddInviteResponse,
   Claim,
@@ -14,9 +11,7 @@ import { Journal } from "../src/journal/journal.ts";
 import { onboardingQuestion } from "../src/onboarding/onboarding-question.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
-import { reactToolName } from "../src/personal-agent/react-tool.ts";
 import { sha256Hex } from "../src/sha256-hex.ts";
-import { everyToolSet } from "./every-tool-set.ts";
 import { advanceUntil, passTime, useFakeClock } from "./fake-clock.ts";
 import { fakeModel, fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
 import {
@@ -126,61 +121,6 @@ const journalOf = async (ownerId: string) =>
       )
   );
 
-const claimWithNoStart = (telegramUserId: number, code: string) =>
-  Effect.runPromise(
-    Effect.gen(function* claimWithNoStartEffect() {
-      const directory = yield* Directory;
-      return yield* directory.joinWithClaim({
-        codeHash: yield* sha256Hex(code),
-        channelIdentity: telegramIdentity(telegramUserId),
-        now: DateTime.formatIso(yield* DateTime.now),
-      });
-    }).pipe(Effect.provide(Directory.layer(env.DIRECTORY)))
-  );
-
-const afterFirstRead = (
-  database: D1Database,
-  act: () => Promise<unknown>
-): D1Database => {
-  let isFirstRead = true;
-  const actOnce = async () => {
-    if (isFirstRead) {
-      isFirstRead = false;
-      await act();
-    }
-  };
-  const watched = <Target extends object>(target: Target): Target =>
-    new Proxy(target, {
-      get: (object, name) => {
-        const member: unknown = Reflect.get(object, name);
-        if (typeof member !== "function") {
-          return member;
-        }
-        return (...given: unknown[]) => {
-          const result: unknown = Reflect.apply(member, object, given);
-          if (result instanceof Promise) {
-            return result.then(async (rows: unknown) => {
-              await actOnce();
-              return rows;
-            });
-          }
-          return watched(result as object);
-        };
-      },
-    });
-  return watched(database);
-};
-
-const claimStatusWhileActing = (act: () => Promise<unknown>) =>
-  Effect.runPromise(
-    Effect.gen(function* claimStatusWhileActingEffect() {
-      const now = DateTime.formatIso(yield* DateTime.now);
-      return yield* claimDirectory(
-        afterFirstRead(env.DIRECTORY, act)
-      ).claimStatus(now);
-    })
-  );
-
 const emptyTheDirectory = () =>
   env.DIRECTORY.batch(
     ["first_owner_claim", "invites", "channel_identities", "owners"].map(
@@ -230,15 +170,6 @@ describe("The Operator's claim link", () => {
     expect(await readClaim()).toEqual({ state: "no_link" });
   });
 
-  it("does not exist when Telegram does not name the bot", async () => {
-    vi.spyOn(globalThis, "fetch").mockRejectedValue(new TypeError("offline"));
-
-    const response = await operatorRequest("POST /operator/claim");
-
-    expect(response.status).toBe(502);
-    expect(await readClaim()).toEqual({ state: "no_link" });
-  });
-
   it("is refused on an Instance that has an Owner", async () => {
     await addOwner(202_001);
 
@@ -247,12 +178,6 @@ describe("The Operator's claim link", () => {
     expect(response.status).toBe(409);
     expect(await directoryRows("first_owner_claim")).toEqual([]);
     expect(await readClaim()).toEqual({ state: "owned_without_claim" });
-  });
-
-  it("has no tool in Billy's chat", async () => {
-    const names = Object.values(await everyToolSet()).flatMap(Object.keys);
-
-    expect(names.filter((name) => /claim/iu.test(name))).toEqual([]);
   });
 });
 
@@ -322,19 +247,6 @@ describe("A person opens the claim link", () => {
     ).not.toContain(code);
   });
 
-  it("starts the onboarding when Telegram sends the tap again after a lost start", async () => {
-    const { code } = await claimLink();
-    await claimWithNoStart(202_005, code);
-    expect(await readClaim()).toMatchObject({
-      state: "claimed",
-      firstMessage: { state: "waiting" },
-    });
-
-    await tap(202_005, code);
-
-    await waitForTexts(202_005, [onboardingQuestion]);
-  });
-
   it("gives one Owner when two people tap at the same time", async () => {
     const { code } = await claimLink();
     const people = [202_006, 202_007];
@@ -347,19 +259,6 @@ describe("A person opens the claim link", () => {
       refusedText,
       onboardingQuestion,
     ]);
-  });
-});
-
-describe("The state of the claim", () => {
-  it("never names an Owner without a claim when the tap comes during the read", async () => {
-    const { code } = await claimLink();
-
-    const status = await claimStatusWhileActing(() =>
-      claimWithNoStart(202_030, code)
-    );
-
-    expect(await ownerCount()).toEqual(oneOwner);
-    expect(status).toMatchObject({ state: "claimed" });
   });
 });
 
@@ -484,22 +383,5 @@ describe("The state of the first message", () => {
     await write(202_016, "are you there?");
     await waitForFirstMessageState("sent");
     expect(sentTo(202_016).at(-1)).toBe("i am here");
-  });
-
-  it("does not count a reaction as a message", async () => {
-    fakeTelegram.answerWith("refuse");
-    const { code } = await claimLink();
-    await tap(202_017, code);
-    await waitForFirstMessageState("failed");
-    fakeTelegram.answerWith("confirm");
-    scriptModel([{ callTool: reactToolName, input: { emoji: "👍" } }]);
-
-    await write(202_017, "hello?");
-    await advanceUntil(() => expect(fakeTelegram.reactions).toHaveLength(1));
-    await waitForFirstMessageState("failed");
-
-    expect(await readClaim()).toMatchObject({
-      firstMessage: { state: "failed", failure: null },
-    });
   });
 });

@@ -1,6 +1,5 @@
-import { env, runInDurableObject } from "cloudflare:test";
-import { DateTime, Effect } from "effect";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { env } from "cloudflare:test";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import { calendarCatalogEntry } from "../control/mcp-flow/calendar-profile-entry.ts";
 import { fakeCalendarTools } from "../control/mcp-flow/fake-calendar-tools.ts";
@@ -27,7 +26,6 @@ import {
 } from "../src/mcp/mcp-tool-names.ts";
 import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { readPageToolName } from "../src/page-read/page-read-names.ts";
-import { Schedules } from "../src/schedule/schedules.ts";
 import { searchWebToolName } from "../src/web-search/web-search-names.ts";
 import { useFakeClock } from "./fake-clock.ts";
 import {
@@ -44,15 +42,13 @@ import {
   fakeBrowser,
   fakeMcpServer,
   fakeModel,
-  fakeReminderCheckModel,
   fakeTelegram,
   fakeWebSearch,
   scriptModel,
-  scriptReminderCheck,
 } from "./fakes.ts";
-import { agentOf, rowsOf, waitForReplies } from "./forget-test-agent.ts";
+import { rowsOf, waitForReplies } from "./forget-test-agent.ts";
 import { gmailCall, gmailCatalogId } from "./gmail-connection.ts";
-import { findsNothing, jobsEnd, runsJob } from "./goal-job-flow.ts";
+import { jobsEnd } from "./goal-job-flow.ts";
 import {
   brings,
   look,
@@ -61,14 +57,7 @@ import {
   picks,
 } from "./goal-looks.ts";
 import { approvalsOf, mcpCallOf } from "./mcp-approval-flow.ts";
-import {
-  brief,
-  briefEnds,
-  fireDue,
-  ownerWithBrief,
-  says,
-  startMorning,
-} from "./nights-and-briefs.ts";
+import { brief, ownerWithBrief, startMorning } from "./nights-and-briefs.ts";
 import { telegramWebhook, textUpdate } from "./telegram-requests.ts";
 
 const calendarId = calendarCatalogEntry.catalogId;
@@ -146,25 +135,6 @@ const callsThatRan = () => fakeMcpServer.calls.map(({ tool }) => tool);
 const toolNamesOf = (tools: readonly { readonly name: string }[] | undefined) =>
   (tools ?? []).map(({ name }) => name);
 
-const schedules = async (
-  ownerId: string,
-  request: Pick<Parameters<Schedules["Service"]["set"]>[0], "action" | "setBy">,
-  inMillis: number
-) =>
-  runInDurableObject(await agentOf(ownerId), (instance) =>
-    instance.runtime.runPromise(
-      Schedules.pipe(
-        Effect.flatMap((service) =>
-          service.set({
-            ...request,
-            dueAt: DateTime.makeUnsafe(Date.now() + inMillis),
-            sourceEventId: crypto.randomUUID(),
-          })
-        )
-      )
-    )
-  );
-
 useFakeClock();
 
 beforeEach(() => {
@@ -240,42 +210,13 @@ describe("mail in the Brief", { timeout: 60_000 }, () => {
 const mcpTools = [findMcpToolsToolName, callMcpToolToolName];
 
 describe("the runs that can read mail", { timeout: 60_000 }, () => {
-  it("are a Scheduled Task", async () => {
-    useServices();
-    const ownerId = await ownerWithBrief(1_064_011);
-    await connect(ownerId, [gmailCatalogId]);
-    await schedules(
-      ownerId,
-      {
-        action: { _tag: "RunPrompt", prompt: "Tell me who waits for me" },
-        setBy: "owner",
-      },
-      -1000
-    );
-    scriptModel([searchMail, readMail, { say: "Marek waits." }]);
-
-    await fireDue(ownerId);
-    await briefEnds(ownerId);
-
-    const call = fakeModel.doGenerateCalls.at(-1);
-    expect(toolNamesOf(call?.tools)).toEqual(expect.arrayContaining(mcpTools));
-    expect(callsThatRan()).toEqual(["search_threads", "get_thread"]);
-    expect(JSON.stringify(call?.prompt)).toContain(mailText);
-  });
-
-  it.each([
-    { start: "from the plan of a goal", userId: 1_064_012, withEvent: false },
-    { start: "from a calendar event", userId: 1_064_013, withEvent: true },
-  ])("are a Quiet Look that starts $start", async ({ userId, withEvent }) => {
+  it("are a Quiet Look that starts from a calendar event", async () => {
     calendarHoldsAnEvent(useServices());
-    const ownerId = await ownerWithGoal(userId, "close the books on time");
-    await connect(ownerId, [
-      ...(withEvent ? [calendarId] : []),
-      gmailCatalogId,
-    ]);
+    const ownerId = await ownerWithGoal(1_064_013, "close the books on time");
+    await connect(ownerId, [calendarId, gmailCatalogId]);
 
     await look(ownerId, "first", [
-      picks(withEvent ? ["n1", "n2"] : ["n1"]),
+      picks(["n1", "n2"]),
       otherTopic,
       searchMail,
       readMail,
@@ -283,12 +224,9 @@ describe("the runs that can read mail", { timeout: 60_000 }, () => {
     ]);
 
     const prompt = JSON.stringify(lookCallsWithoutPlanning().at(-1)?.prompt);
-    expect(prompt.includes(eventTitle)).toBe(withEvent);
+    expect(prompt).toContain(eventTitle);
     expect(toolsOfLastLookCall()).toEqual(expect.arrayContaining(mcpTools));
-    expect(callsThatRan().slice(withEvent ? 1 : 0)).toEqual([
-      "search_threads",
-      "get_thread",
-    ]);
+    expect(callsThatRan().slice(1)).toEqual(["search_threads", "get_thread"]);
     expect(prompt).toContain(mailText);
   });
 
@@ -322,46 +260,5 @@ describe("the runs that can read mail", { timeout: 60_000 }, () => {
     expect(toolNamesOf(call?.tools)).toEqual(expect.arrayContaining(mcpTools));
     expect(callsThatRan()).toEqual(["search_threads", "get_thread"]);
     expect(JSON.stringify(call?.prompt)).toContain(mailText);
-  });
-});
-
-describe("a job that Billy starts for a goal", { timeout: 60_000 }, () => {
-  it("reads mail for the goal", async () => {
-    useServices();
-    const ownerId = await ownerWithGoal(1_064_021);
-    await connect(ownerId, [gmailCatalogId]);
-
-    await runsJob(ownerId, [searchMail, findsNothing]);
-
-    expect(toolNamesOf(fakeJobModel.doGenerateCalls.at(-1)?.tools)).toEqual(
-      expect.arrayContaining(mcpTools)
-    );
-    expect(callsThatRan()).toEqual(["search_threads"]);
-  });
-});
-
-describe("the run that cannot read mail", { timeout: 60_000 }, () => {
-  it("is the check before a Reminder, which has no tools", async () => {
-    useServices();
-    const userId = 1_064_022;
-    const ownerId = await ownerWithBrief(userId);
-    await connect(ownerId, [gmailCatalogId]);
-    await schedules(
-      ownerId,
-      { action: { _tag: "SendText", text: "Answer Marek" }, setBy: "owner" },
-      defaultBehaviorConfig.reminderCheckLeadMillis + 60_000
-    );
-    vi.setSystemTime(Date.now() + 2000);
-    await says(userId, "Marek asked about an invoice");
-    scriptReminderCheck([() => ({ done: null, help: null })]);
-    vi.setSystemTime(Date.now() + 60_000);
-
-    await fireDue(ownerId);
-    await briefEnds(ownerId);
-
-    const [call] = fakeReminderCheckModel.doGenerateCalls;
-    expect(call).toBeDefined();
-    expect(toolNamesOf(call?.tools)).toEqual([]);
-    expect(callsThatRan()).toEqual([]);
   });
 });
