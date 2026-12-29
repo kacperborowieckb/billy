@@ -8,7 +8,12 @@ export interface FakeBillyBehavior {
   readonly firstMessage?: "sent" | "failed" | "waiting";
   readonly requestsBeforeNewVersion?: number;
   readonly isNewVersionBroken?: boolean;
-  readonly chrome?: "cut" | "failed" | "ready";
+  readonly chrome?:
+    | "cut"
+    | "failed"
+    | "not-found"
+    | "not-found-first"
+    | "ready";
 }
 
 export const createFakeBilly = ({
@@ -78,11 +83,16 @@ export const createFakeBilly = ({
   };
 
   let isChromeCut = chrome === "cut";
+  let isChromeNotFoundYet = chrome === "not-found-first";
 
   const answerChrome = () => {
     if (isChromeCut) {
       isChromeCut = false;
       throw new TypeError("The connection was cut.");
+    }
+    if (isChromeNotFoundYet || chrome === "not-found") {
+      isChromeNotFoundYet = false;
+      return new Response(null, { status: 404 });
     }
     return chrome === "failed"
       ? Response.json(

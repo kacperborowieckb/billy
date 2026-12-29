@@ -6,6 +6,7 @@ import {
 } from "../../src/edge/operator-contract.ts";
 import { fetchText } from "../cloudflare/cloudflare-request.ts";
 import type { OperatorInstance } from "../operator-request.ts";
+import { untilNewAddressAnswers } from "./instance-connection.ts";
 import { SetupFailed } from "./setup-failed.ts";
 import {
   chromeFailedText,
@@ -40,6 +41,10 @@ export const prepareChrome = Effect.fnUntraced(function* prepareChrome(
   yield* Console.log(chromeStartsText);
   const { status, text } = yield* askForChrome(instance).pipe(
     Effect.retry({ times: 4 }),
+    Effect.repeat({
+      schedule: untilNewAddressAnswers,
+      while: (answer) => answer.status === 404,
+    }),
     Effect.mapError(
       () => new SetupFailed({ message: chromeFailedText(setupCommand) })
     )

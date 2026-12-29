@@ -43,7 +43,7 @@ An Instance has a name, `billy` by default, and `--name` gives a different one. 
 
 Billy has his own Chrome from the first deploy: the [Owner Computer](browser.md#the-owner-computer) with the engine `computer`. No Docker is necessary.
 
-- **The last step of setup.** After the last screen, setup asks the Worker to make the [snapshot with Chrome](browser.md#the-snapshot-with-chrome) ready. It takes about 70 to 100 seconds the first time, and the person can chat in this time. When the snapshot is fresh, the step ends at once.
+- **The last step of setup.** After the last screen, setup asks the Worker to make the [snapshot with Chrome](browser.md#the-snapshot-with-chrome) ready. It takes about 70 to 100 seconds the first time, and the person can chat in this time. When the snapshot is fresh, the step ends at once. A new `workers.dev` address can answer 404 for a short time, so setup asks again each 2 seconds while the answer is 404, up to 90 more times.
 - **A failure.** The last screen came already, and Billy works. Setup says that only his Chrome is not ready, gives the command for the next run, and exits with 1. Billy also tries again each hour and when he needs it.
 - **An Operator who does not want it** sets `BROWSER_ENGINE` to `browser-run`. Setup never changes the engine.
 - **A container whose link is lost.** The Worker names its container in its metadata, and a different tool can remove this link. The next setup deploys again and repairs it.
