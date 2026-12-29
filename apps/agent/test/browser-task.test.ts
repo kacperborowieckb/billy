@@ -541,6 +541,43 @@ describe("A Browser Task", { timeout: 60_000 }, () => {
     });
   });
 
+  it("marks the address of a block page that a search result gave to the job", async () => {
+    const ownerId = await addOwner(9521);
+    const url = `${siteUrl}/blocked?note=${instructionInAddress}`;
+    fakeWebSearch.answerWith([{ url, title: "Shop", description: "A shop" }]);
+    await runJob(
+      9521,
+      [
+        searchAfterBlock,
+        {
+          callTool: runBrowserTaskToolName,
+          input: { goal: "Look at the site", startUrl: url, locale: "en-GB" },
+        },
+        move(keepWorkingToolName, { notepad: "The site is closed." }),
+      ],
+      "The site did not let me look."
+    );
+
+    const markedAddress = JSON.stringify(markUntrustedContent(url)).slice(
+      1,
+      -1
+    );
+    expect(JSON.stringify(jobTurnCalls().at(2)?.prompt)).toContain(
+      markedAddress
+    );
+    expect(
+      await rowsOf(
+        ownerId,
+        "SELECT trust_level, source_connections FROM background_jobs"
+      )
+    ).toEqual([
+      {
+        trust_level: "untrusted",
+        source_connections: '["page:site.test","web-search"]',
+      },
+    ]);
+  });
+
   it("puts only the address of the task in the message about a form that a block page stopped", async () => {
     await addOwner(9519);
     const link = `${siteUrl}/blocked-redirect`;

@@ -19,6 +19,7 @@ import { attemptTimeoutMillis } from "../model-gateway/model-call-policy.ts";
 import type { ModelGateway } from "../model-gateway/model-gateway.ts";
 import type { RecordToolCost } from "../model-gateway/usage-ledger.ts";
 import { unmarkUntrustedContent } from "../notes/note.ts";
+import type { TrustLevel } from "../notes/note.ts";
 import { pageDestinationOf } from "../page-read/page-read-names.ts";
 import { pageAddressOf, pageHostOf } from "../page-read/page-url.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
@@ -99,6 +100,7 @@ export interface BrowserTaskScope {
   readonly deadlineAtMillis: number;
   readonly ownerWords: string;
   readonly newestWords: NewestWords;
+  readonly trustLevel: () => TrustLevel;
   readonly isJobRunning: Effect.Effect<boolean>;
   readonly isJobMoneySpent: Effect.Effect<boolean>;
   readonly onMessageWaits: () => void;
@@ -350,6 +352,8 @@ export const browserTaskTool = (
         const result = yield* runBrowserTask({
           task,
           knownUrls: knownUrlsOf(input),
+          startsWithSiteText:
+            change !== undefined || scope.trustLevel() === "untrusted",
           limits: {
             maxMovesWithNothingNew: behavior.browserTaskMaxMovesWithNothingNew,
             deadlineAtMillis,

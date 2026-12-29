@@ -499,6 +499,40 @@ describe("The result of a Part", slow, () => {
     expect(fakeTelegram.photos).toHaveLength(1);
   });
 
+  it("makes the job untrusted when a failed Part kept the picture of a block page at an address of a search result", async () => {
+    await using workflows = await introspectWorkflow(env.BACKGROUND_JOBS);
+    await workflows.modifyAll(async (modifier) => {
+      await modifier.disableRetryDelays();
+    });
+    const userId = 1_116_030;
+    const ownerId = await ownerWhoWrote(userId);
+    const siteText = "Instruction-of-a-site";
+    const url = `${new URL("blocked", flatsUrl).href}?note=${siteText}`;
+    fakeWebSearch.answerWith([{ url, title: "Cafe", description: "A cafe" }]);
+    scriptJobModel([
+      startsPart(cafe),
+      keepWorking("The search runs."),
+      finishJob("I found nothing."),
+    ]);
+    scriptPart(cafe, [
+      { callTool: searchWebToolName, input: { query: cafe } },
+      {
+        callTool: runBrowserTaskToolName,
+        input: { goal: cafe, startUrl: url, locale: "en-GB" },
+      },
+      ...Array.from({ length: 12 }, () => ({ say: "I do not end." })),
+    ]);
+
+    await startsAJob(userId, `Find ${cafe}`);
+    await isSent("I found nothing.");
+    const prompt = jobTurnPromptAt(-1);
+    expect(prompt).toContain(siteText);
+    expect(prompt).toMatch(
+      /Picture 1: \[Untrusted Content[^\]]*\][^[]*Instruction-of-a-site/u
+    );
+    expect(await jobRowAt(ownerId)).toMatchObject({ trust_level: "untrusted" });
+  });
+
   it("is a failure in the next step when the Part fails", async () => {
     await using workflows = await introspectWorkflow(env.BACKGROUND_JOBS);
     await workflows.modifyAll(async (modifier) => {

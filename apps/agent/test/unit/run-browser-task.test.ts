@@ -52,6 +52,7 @@ const requestWith = (
       pictures: "when_useful",
     },
     knownUrls: [startUrl],
+    startsWithSiteText: false,
     limits: {
       maxMovesWithNothingNew: 3,
       deadlineAtMillis: Number.MAX_SAFE_INTEGER,
@@ -309,22 +310,22 @@ describe(runBrowserTask, () => {
   it.each([
     {
       name: "the requested address when no model read a page",
-      changedForm: {},
+      startsWithSiteText: false,
       end: {
         page: { url: `${startUrl}blocked-redirect` },
         holdsNoSiteText: true,
       },
     },
     {
-      name: "the address of the site when the task changes a form",
-      changedForm: { lastPlan: "" },
+      name: "the address of the site when the task started with text of a site",
+      startsWithSiteText: true,
       end: {
         page: { url: `${startUrl}blocked?note=${instructionInAddress}` },
       },
     },
   ])(
     "gives $name, also after a drop on a page that a redirect opened",
-    async ({ changedForm, end }) => {
+    async ({ startsWithSiteText, end }) => {
       const run = Effect.gen(function* dropAfterRedirect() {
         const engine = yield* BrowserEngine;
         const request = requestWith(dropsAtSecondLookOf(engine), []);
@@ -333,8 +334,8 @@ describe(runBrowserTask, () => {
           task: {
             ...request.task,
             startUrl: `${startUrl}blocked-redirect`,
-            ...changedForm,
           },
+          startsWithSiteText,
         });
       }).pipe(Effect.provide(fakeBrowserEngine()));
 

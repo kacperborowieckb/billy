@@ -31,12 +31,10 @@ export const withoutSiteTextWhenUnread = (
   end: BrowserTaskEnd,
   {
     requestedAddress,
-    modelMayKnowSiteText,
-  }: Pick<TaskState, "requestedAddress" | "modelMayKnowSiteText">
+    mayKnowSiteText,
+  }: Pick<TaskState, "requestedAddress" | "mayKnowSiteText">
 ): BrowserTaskEnd =>
-  end.outcome !== "blocked" ||
-  modelMayKnowSiteText ||
-  requestedAddress === undefined
+  end.outcome !== "blocked" || mayKnowSiteText || requestedAddress === undefined
     ? end
     : {
         ...blockedEnd(

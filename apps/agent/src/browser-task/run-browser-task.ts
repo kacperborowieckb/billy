@@ -64,6 +64,7 @@ export interface BrowserTaskLimits {
 export interface BrowserTaskRequest {
   readonly task: BrowserTaskGoal;
   readonly knownUrls: readonly string[];
+  readonly startsWithSiteText: boolean;
   readonly limits: BrowserTaskLimits;
   readonly engine: BrowserEngine["Service"];
   readonly control: BrowserTaskControl;
@@ -221,7 +222,7 @@ const runMoves = Effect.fnUntraced(function* runMoves(
       state.history.push(hint);
     }
     state.progress.startMove();
-    state.modelMayKnowSiteText ||= state.steps.length > 0;
+    state.mayKnowSiteText ||= state.steps.length > 0;
     const move = yield* nextMove({
       look: state.look,
       appeared: state.appeared,
