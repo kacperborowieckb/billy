@@ -7,10 +7,7 @@ import {
   markUntrustedContent,
   untrustedContentOpening,
 } from "../src/notes/note.ts";
-import {
-  routinesToolName,
-  routinesWith,
-} from "../src/routine/routine-tool-names.ts";
+import { routinesToolName } from "../src/routine/routine-tool-names.ts";
 import { useFakeClock } from "./fake-clock.ts";
 import { fakeModel, fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
 import { agentOf } from "./mcp-approval-flow.ts";
@@ -248,7 +245,9 @@ describe("a coaching suggestion", () => {
       ownerId,
       "SELECT message FROM conversation_messages WHERE kind = 'write_back' ORDER BY sequence DESC LIMIT 1"
     );
-    expect(writeBack?.message).toContain(`(read: ${routinesWith("list")};`);
+    expect(writeBack?.message).toContain(
+      `(read: ${routinesToolName} (op list);`
+    );
     expect(writeBack?.message).not.toContain("done in this run");
   });
 

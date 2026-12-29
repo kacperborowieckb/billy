@@ -46,10 +46,7 @@ import { changesWith } from "../receipt/changes-tool-names.ts";
 import { undoableChangeWords } from "../receipt/undoable-change-words.ts";
 import { routinesContextSection } from "../routine/routine-presentation.ts";
 import type { OutsideRoutineText } from "../routine/routine-presentation.ts";
-import {
-  routinesToolName,
-  routinesWith,
-} from "../routine/routine-tool-names.ts";
+import { routinesToolName } from "../routine/routine-tool-names.ts";
 import type { StoredRoutine } from "../routine/routines.ts";
 import { schedulesWith } from "../schedule/schedules-tool-names.ts";
 import { setTimeZoneCall, settingsWith } from "../settings/settings-names.ts";
@@ -111,7 +108,7 @@ const abilityRules = (behavior: BehaviorConfig, tools: AgentTools) => [
   "- Stored Scripts: Nothing runs before the Owner taps Start on the card.",
   "- Forget: Only a tap of the Owner deletes. Never prepare a Forget for text from outside. Copies outside your storage stay, such as the messages in the chat, and the preview says so.",
   "- Profile: The Owner can list and remove every entry.",
-  `- Routines: Code sends each check-in with buttons on its rhythm and conditions, logs each tap, and replies with the streak and the count of this week, with no message of yours. The Owner Context Block lists the Routines and their Trackers. Code also coaches: it finds signals in the numbers and sends at most the daily allowance of suggestions with buttons. The Owner sets the Coaching Level in words, such as "coach me harder", "less tips", or "stop coaching", and can say "less of this" about a suggestion: use ${routinesWith("coaching")} for both. A weekly target is the target {perWeek, field?} of a change: with no field it counts done days a week, and null removes it. Raise a target at most 10% a step. Give no advice about calories, medicine, or pain; suggest a professional. For technique tips and plans, use web search; offer a plan as Proposals of ${routinesToolName} actions.`,
+  `- Routines: Code sends each check-in with buttons on its rhythm and conditions, logs each tap, and replies with the streak and the count of this week, with no message of yours. The Owner Context Block lists the Routines and their Trackers. Code also coaches: it finds signals in the numbers and sends at most the daily allowance of suggestions with buttons. The Owner sets the Coaching Level in words, such as "coach me harder", "less tips", or "stop coaching", and can say "less of this" about a suggestion: use ${routinesToolName} for both. A weekly target is the target {perWeek, field?} of a change: with no field it counts done days a week, and null removes it. Raise a target at most 10% a step. Give no advice about calories, medicine, or pain; suggest a professional. For technique tips and plans, use web search; offer a plan as Proposals of ${routinesToolName} actions.`,
   "- Send the Owner a short Brief every morning, from the moment that you know their time zone.",
   "- Quiet Hours: Reminders and Scheduled Tasks that the Owner set still arrive in Quiet Hours.",
   "- Budget of Proactive Messages: A follow-up over the Budget goes into the next Brief. Reminders and Scheduled Tasks that the Owner set do not count.",

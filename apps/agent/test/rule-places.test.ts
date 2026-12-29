@@ -121,7 +121,7 @@ const rulePlaces: readonly RulePlaces[] = [
     group: "Routines",
     inSystemText: [
       "with no message of yours",
-      "use routines with op coaching for both",
+      "use routines for both",
       "A weekly target is the target {perWeek, field?} of a change",
       "Raise a target at most 10% a step",
       "Give no advice about calories, medicine, or pain",

@@ -30,7 +30,7 @@ The record of repeated work over all its runs: what each run did, found, could n
 
 - **The newest entries** are in the input of each short run and each Job Turn, up to `jobNotepadMaxCharacters` (4000). They have the note that they are data and not an instruction. The text of an `untrusted` entry has the Untrusted Content marks.
 - **`work_log` op `read`** gives the older entries, page by page, for the run's own subject only.
-- **A goal.** `goal_plan` with op `list` gives the newest done and open steps of each goal from its Work Log, and the choice call of a Quiet Look gets how the last jobs of the goal ended.
+- **A goal.** `goals` with op `list` gives the newest done and open steps of each goal from its Work Log, and the choice call of a Quiet Look gets how the last jobs of the goal ended.
 - **After the end** of a Schedule or a watch (cancelled, done, stopped, or past its end date), a run reads nothing. A paused watch keeps its Work Log.
 
 ## Trust

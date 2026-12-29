@@ -5,10 +5,7 @@ import { untrustedContentOpening } from "../src/notes/note.ts";
 import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { codeStatusOpening } from "../src/personal-agent/code-status-text.ts";
 import { changesToolName } from "../src/receipt/changes-tool-names.ts";
-import {
-  routinesToolName,
-  routinesWith,
-} from "../src/routine/routine-tool-names.ts";
+import { routinesToolName } from "../src/routine/routine-tool-names.ts";
 import { searchWebToolName } from "../src/web-search/web-search-names.ts";
 import {
   fakeModel,
@@ -277,7 +274,7 @@ describe(
         texts.slice(1).filter((text) => text.includes(": approved, done"))
       ).toEqual([
         expect.stringContaining(
-          `${codeStatusOpening} Approval ${approval?.pending_approval_id ?? ""} (${routinesWith("set_up")}): approved, done)`
+          `${codeStatusOpening} Approval ${approval?.pending_approval_id ?? ""} (${routinesToolName} (op set_up)): approved, done)`
         ),
       ]);
       expect(
