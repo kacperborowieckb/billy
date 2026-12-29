@@ -5,7 +5,7 @@ import { textResult } from "../control/fake-mcp-options.ts";
 import type { FakeMcpTool } from "../control/fake-mcp-tools.ts";
 import { fakeNotionTools } from "../control/mcp-flow/fake-notion-tools.ts";
 import { notionCatalogEntry } from "../control/mcp-flow/notion-profile-entry.ts";
-import { undoReceiptItemToolName } from "../src/receipt/undo-output.ts";
+import { changesToolName } from "../src/receipt/changes-tool-names.ts";
 import { rowsOf } from "./device-client.ts";
 import {
   fakeMcpServer,
@@ -106,8 +106,8 @@ const markStatusDone = notionCallOf("notion-update-page", {
 });
 
 const undoFirst = {
-  callTool: undoReceiptItemToolName,
-  input: { itemId: "u1" },
+  callTool: changesToolName,
+  input: { op: "undo", itemId: "u1" },
 };
 
 const say = async (userId: number, text: string, reply: string) => {
@@ -383,7 +383,10 @@ describe("a covered Notion change in the Outbox", { timeout: 60_000 }, () => {
     );
 
     scriptModel([
-      { callTool: undoReceiptItemToolName, input: { itemId: `o${sendId}` } },
+      {
+        callTool: changesToolName,
+        input: { op: "undo", itemId: `o${sendId}` },
+      },
       { say: "Stopped it." },
     ]);
     await say(100_919, "undo that", "Stopped it.");

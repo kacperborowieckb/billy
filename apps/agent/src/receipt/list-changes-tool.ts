@@ -14,7 +14,8 @@ import type { RecordedToolServices } from "../personal-agent/recorded-tool.ts";
 import type { ProactiveMessages } from "../proactive/proactive-messages.ts";
 import { localTimeOf } from "../time/local-time.ts";
 import type { RecordedUndo } from "./change-undos.ts";
-import { listChangesToolName } from "./list-changes-tool-name.ts";
+import { changesToolName } from "./changes-tool-names.ts";
+import type { ChangeOp } from "./changes-tool-names.ts";
 import type {
   ListedChange,
   ListedChangesPage,
@@ -45,6 +46,7 @@ export interface ListChangesServices
 }
 
 const ListChangesInput = Schema.Struct({
+  op: Schema.Literal("list" satisfies ChangeOp),
   offset: Schema.optionalKey(
     Schema.Int.pipe(
       Schema.check(Schema.isGreaterThanOrEqualTo(0)),
@@ -144,12 +146,8 @@ const listedHabits = Effect.fnUntraced(function* listedHabits(
 
 export const listChangesTool = (services: ListChangesServices) =>
   recordedTool(services, {
-    name: listChangesToolName,
-    ability: {
-      group: "Undo",
-      hint: "List what you changed, in the chat, in jobs, and at night, and the habits that you learned about your follow-ups.",
-    },
-    description: `List each change that you made in the chat, in jobs, and by yourself at night, newest first, also the changes that no message named: the local time (changedAt), what changed (change), its name (about), and the id for an undo (undoItemId). A change with madeIn night has the reason why you made it. The undo field says if the change can still be undone, is already undone, changed since, so that an undo is refused, or can never be undone. Also list your active Follow-up Habits in followUpHabits: the habit, the undo id, and its numbers of the last days (usefulPercent of the clearLabels follow-ups at that time, against usefulPercentOfOthers of the clearLabelsOfOthers follow-ups at all other times). For a replaced Note, about is the old Note and replacedBy is the Note that stands for it. Returns ${changesPerPage} at a time, with the total count and nextOffset: call it again with that offset for the next page, or stop when it is null. For a question about one day, read pages until a change is older than that day. An empty list means that you changed nothing.`,
+    name: changesToolName,
+    description: `{offset?}: what you changed in the chat, in jobs, and by yourself at night, the newest first, ${changesPerPage} at a time, and your active Follow-up Habits. nextOffset gives the next page, and null means that there is no more. For a question about one day, read pages until a change is older than that day.`,
     inputSchema: ListChangesInput,
     callClass: "Read",
     failureMessage: changesNotListedMessage,

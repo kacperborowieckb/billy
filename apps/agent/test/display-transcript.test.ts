@@ -20,7 +20,7 @@ import {
 } from "../src/display-transcript/display-transcript.ts";
 import type { JournalRecord } from "../src/journal/journal-record.ts";
 import { Journal } from "../src/journal/journal.ts";
-import { connectPhoneToolName } from "../src/pairing/connect-phone-tool-name.ts";
+import { devicesToolName } from "../src/pairing/devices-tool-names.ts";
 import { Inbox } from "../src/personal-agent/inbox.ts";
 import {
   agentOf,
@@ -379,7 +379,7 @@ describe("text chat in the app", { timeout: 40_000 }, () => {
     const ownerId = await ownerInWarsaw(583_012);
     const app = await deviceClient(ownerId);
     scriptModel([
-      { callTool: connectPhoneToolName, input: {} },
+      { callTool: devicesToolName, input: { op: "connect" } },
       { say: "Tap the button below." },
     ]);
 

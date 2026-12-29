@@ -7,8 +7,7 @@ import {
   answerCalendarTool,
   fakeCalendarPrimaryId,
 } from "../control/mcp-flow/fake-calendar.ts";
-import { askForGrantToolName } from "../src/approval/ask-for-grant-tool-name.ts";
-import { listGrantsToolName } from "../src/approval/list-grants-tool-name.ts";
+import { grantsToolName } from "../src/approval/grants-tool-names.ts";
 import { settingsToolName } from "../src/settings/settings-names.ts";
 import {
   fakeMcpServer,
@@ -34,8 +33,8 @@ const yogaWords =
   "always let Billy add Yoga to Personal on Tuesdays from 17:00 to 21:00";
 
 const askForGrant = (bounds: Record<string, unknown>) => ({
-  callTool: askForGrantToolName,
-  input: { connection: calendar, tool: "create_event", bounds },
+  callTool: grantsToolName,
+  input: { op: "ask", connection: calendar, tool: "create_event", bounds },
 });
 
 const yogaBounds = {
@@ -169,7 +168,7 @@ describe("a wider Grant from the Owner's words", { timeout: 60_000 }, () => {
     ]);
 
     scriptModel([
-      { callTool: listGrantsToolName, input: {} },
+      { callTool: grantsToolName, input: { op: "list" } },
       { say: "Here it is." },
     ]);
     await answered(
@@ -258,7 +257,7 @@ describe("a wider Grant from the Owner's words", { timeout: 60_000 }, () => {
       scriptModel([askForGrant(bounds), { say: "I could not." }]);
       await answered(userId, words ?? yogaWords, "I could not.");
 
-      expect(toolOutputOf(askForGrantToolName)).toContain(reason);
+      expect(toolOutputOf(grantsToolName)).toContain(reason);
       expect(await approvalsOf(ownerId)).toEqual([]);
       expect(await liveGrantsOf(ownerId)).toEqual([]);
     }

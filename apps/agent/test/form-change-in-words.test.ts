@@ -3,12 +3,11 @@ import { Effect } from "effect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { bookingSiteUrl } from "../browser-trial/booking-site/booking-pages.ts";
+import { backgroundJobsToolName } from "../src/background-job/background-jobs-tool-names.ts";
 import { BackgroundJobs } from "../src/background-job/background-jobs.ts";
 import { finishJobToolName } from "../src/background-job/job-turn-tools.ts";
-import { messageBackgroundJobToolName } from "../src/background-job/message-background-job-tool-name.ts";
 import { severalRunningJobsMessage } from "../src/background-job/message-background-job-tool.ts";
 import { startBackgroundJobToolName } from "../src/background-job/start-background-job-tool-name.ts";
-import { stopBackgroundJobToolName } from "../src/background-job/stop-background-job-tool-name.ts";
 import { otherJobRepliedNote } from "../src/background-job/stop-background-job-tool.ts";
 import { runBrowserTaskToolName } from "../src/browser-task/browser-task-names.ts";
 import { stoppedFormTextOf } from "../src/form-send/send-texts.ts";
@@ -152,8 +151,8 @@ const passWords = async (
 ) => {
   scriptModel([
     {
-      callTool: messageBackgroundJobToolName,
-      input: { withMessageBefore: false, ...input },
+      callTool: backgroundJobsToolName,
+      input: { op: "message", withMessageBefore: false, ...input },
     },
     { say: answer },
   ]);
@@ -309,7 +308,10 @@ describe("A change in words before the tap", { timeout: 60_000 }, () => {
       input: { readonly jobId?: string }
     ) => {
       scriptModel([
-        { callTool: stopBackgroundJobToolName, input },
+        {
+          callTool: backgroundJobsToolName,
+          input: { op: "stop", ...input },
+        },
         { say: answer },
       ]);
       await write(9905, "no, leave it", table.messageId);
@@ -345,8 +347,8 @@ describe("A change in words before the tap", { timeout: 60_000 }, () => {
     const card = await cardNumber(1);
     scriptModel([
       {
-        callTool: messageBackgroundJobToolName,
-        input: { withMessageBefore: false },
+        callTool: backgroundJobsToolName,
+        input: { op: "message", withMessageBefore: false },
       },
       { say: "I pass it on." },
     ]);
@@ -456,8 +458,8 @@ describe("A change in words before the tap", { timeout: 60_000 }, () => {
     await waitFor(() => expect(site.hasArrived()).toBe(true));
     scriptModel([
       {
-        callTool: messageBackgroundJobToolName,
-        input: { withMessageBefore: false },
+        callTool: backgroundJobsToolName,
+        input: { op: "message", withMessageBefore: false },
       },
       { say: "I look at 20:00." },
     ]);

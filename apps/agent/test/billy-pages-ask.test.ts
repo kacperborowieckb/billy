@@ -7,7 +7,7 @@ import { deviceAuthorizationOf } from "@repo/contracts/device-socket";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { askAboutPageText } from "../src/billy-page/page-asked-about.ts";
-import { undoReceiptItemToolName } from "../src/receipt/undo-output.ts";
+import { changesToolName } from "../src/receipt/changes-tool-names.ts";
 import {
   changeCall,
   changesPage,
@@ -245,8 +245,8 @@ describe("Ask Billy about this page in the app", multiTurnTimeout, () => {
 
     scriptModel([
       {
-        callTool: undoReceiptItemToolName,
-        input: { itemId: await lastUndoOf(ownerId) },
+        callTool: changesToolName,
+        input: { op: "undo", itemId: await lastUndoOf(ownerId) },
       },
       { say: "It is back." },
     ]);

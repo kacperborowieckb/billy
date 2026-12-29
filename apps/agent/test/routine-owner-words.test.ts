@@ -4,7 +4,7 @@ import { makeProposalToolName } from "../src/approval/proposal-tool-names.ts";
 import { untrustedContentOpening } from "../src/notes/note.ts";
 import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { codeStatusOpening } from "../src/personal-agent/code-status-text.ts";
-import { undoReceiptItemToolName } from "../src/receipt/undo-output.ts";
+import { changesToolName } from "../src/receipt/changes-tool-names.ts";
 import { changeRoutineToolName } from "../src/routine/routine-tool-names.ts";
 import { searchWebToolName } from "../src/web-search/web-search-names.ts";
 import {
@@ -148,8 +148,8 @@ describe(
       scriptReviewer([{ answer: "allow" }]);
       scriptModel([
         {
-          callTool: undoReceiptItemToolName,
-          input: { itemId: `u${undo?.sequence ?? 0}` },
+          callTool: changesToolName,
+          input: { op: "undo", itemId: `u${undo?.sequence ?? 0}` },
         },
         { say: "Removed." },
       ]);
@@ -355,8 +355,8 @@ describe(
       scriptReviewer([{ answer: "allow" }]);
       scriptModel([
         {
-          callTool: undoReceiptItemToolName,
-          input: { itemId: `u${undo?.sequence ?? 0}` },
+          callTool: changesToolName,
+          input: { op: "undo", itemId: `u${undo?.sequence ?? 0}` },
         },
         { say: "Back as it was." },
       ]);

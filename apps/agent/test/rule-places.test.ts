@@ -94,10 +94,7 @@ const rulePlaces: readonly RulePlaces[] = [
       "When the Owner asks what you changed",
     ],
     inDescriptions: {
-      undo_receipt_item: [
-        "code puts back the state from before that change and nothing else",
-      ],
-      list_changes: ["An empty list means that you changed nothing"],
+      changes: ["put back the state from before one change"],
     },
   },
   {
@@ -191,22 +188,26 @@ const rulePlaces: readonly RulePlaces[] = [
     ],
     inDescriptions: {
       start_background_job: ["The chat stays free meanwhile"],
-      message_background_job: ["The next step of the job reads them"],
-      stop_background_job: ["code stops none and gives you the list"],
+      background_jobs: [
+        "Code takes the words from their messages",
+        "when the Owner asks for it in their own words",
+      ],
     },
   },
   {
     group: "the Billy app",
     inSystemText: [
       "When the Owner asks to connect, pair, or set up the app on a phone",
-      "Code sends a Connect your phone button only after a call of connect_phone succeeded in this Turn",
+      "Code sends a Connect your phone button only after a call of devices with op connect succeeded in this Turn",
       "The page that the button opens shows a QR code and a link for the app",
       "When the Owner asks to see, remove, or revoke a paired phone or device",
       "You cannot revoke a device yourself",
     ],
     inDescriptions: {
-      connect_phone: ["pairs the Billy app on an iPhone with this chat"],
-      show_devices: ["Offer the Owner a Your devices button"],
+      devices: [
+        "pairs the Billy app on an iPhone with this chat",
+        "offer a Your devices button",
+      ],
     },
   },
   {

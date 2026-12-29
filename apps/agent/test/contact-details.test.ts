@@ -14,7 +14,7 @@ import {
 import { ContactDetails } from "../src/contact-details/contact-details.ts";
 import { forgetPreviewToolName } from "../src/forget/forget-preview-tool.ts";
 import { updateProfileToolName } from "../src/profile/update-profile-tool.ts";
-import { undoReceiptItemToolName } from "../src/receipt/undo-output.ts";
+import { changesToolName } from "../src/receipt/changes-tool-names.ts";
 import { TurnTraces } from "../src/tracing/turn-trace.ts";
 import {
   fakeModel,
@@ -136,7 +136,7 @@ const undoNewest = async (userId: number) => {
   const [itemId] = undoItemIds();
   expect(itemId).toBeDefined();
   scriptModel([
-    { callTool: undoReceiptItemToolName, input: { itemId } },
+    { callTool: changesToolName, input: { op: "undo", itemId } },
     { say: "It is back" },
   ]);
   await ownerSays(userId, "undo that");

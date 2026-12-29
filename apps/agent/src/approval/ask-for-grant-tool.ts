@@ -15,16 +15,28 @@ import type {
   WorkCall,
 } from "../personal-agent/recorded-tool.ts";
 import { changing } from "../receipt/tool-change.ts";
-import { askForGrantToolName } from "./ask-for-grant-tool-name.ts";
 import { encodeGrantBounds } from "./grant-bound.ts";
 import { RequestedBoundSchema } from "./grant-request.ts";
+import { grantsToolName } from "./grants-tool-names.ts";
+import type { GrantOp } from "./grants-tool-names.ts";
 import type { Grants } from "./grants.ts";
-import { listGrantsToolName } from "./list-grants-tool-name.ts";
 
 const AskForGrantInput = Schema.Struct({
-  connection: Schema.String,
-  tool: Schema.String,
-  bounds: Schema.Record(Schema.String, RequestedBoundSchema),
+  op: Schema.Literal("ask" satisfies GrantOp),
+  connection: Schema.String.pipe(
+    Schema.annotate({ description: "The id of the connected service." })
+  ),
+  tool: Schema.String.pipe(
+    Schema.annotate({
+      description: "The name of its tool, for example create_event.",
+    })
+  ),
+  bounds: Schema.Record(Schema.String, RequestedBoundSchema).pipe(
+    Schema.annotate({
+      description:
+        'One entry for each argument that the Owner limited, by the argument name of the tool: { values: [...] } for exact values (a title, a guest email); { minimum, maximum } for a number range; { name } for a calendar, database, or page by its name, as the Owner wrote it; { days: ["Mon", ...], from: "HH:MM", to: "HH:MM" } or { daysAhead } for the time. A call with a value for an argument that you leave out asks the Owner.',
+    })
+  ),
 });
 
 type AskForGrantCall = typeof AskForGrantInput.Type;
@@ -93,16 +105,9 @@ export const askForGrantTool = ({
   >(
     { eventId, progress, redactor },
     {
-      name: askForGrantToolName,
-      ability: {
-        group: "Permissions",
-        hint: "Ask for a lasting permission for one kind of change, only when the Owner asks in their own words to always allow it.",
-      },
-      description: `Ask the Owner to allow one kind of change in a connected service without a tap, inside limits that the Owner named, for example "always let Billy add yoga to Personal on Tuesdays 17:00-21:00". Code finds each limit in the words that the Owner wrote in this request and shows a card with the limits in plain words. Only the Owner's tap stores it.
-- connection: the id of the connected service. tool: the name of its tool, for example create_event.
-- bounds: one entry for each argument that the Owner limited, by the argument name of the tool: { values: [...] } for exact values (a title, a guest email); { minimum, maximum } for a number range; { name } for a calendar, database, or page by its name, as the Owner wrote it; { days: ["Mon", ...], from: "HH:MM", to: "HH:MM" } or { daysAhead } for the time.
-- Leave out an argument that the Owner did not limit: then a call allows no value for it (for example no guests), and a call with a value asks.
-- When the result says a value is not in the Owner's words, ask the Owner to say it exactly. You cannot widen a permission in any other way. ${listGrantsToolName} lists what is allowed.`,
+      name: grantsToolName,
+      description:
+        '{connection, tool, bounds}: ask the Owner to allow one kind of change without a tap, inside limits that they named, for example "always let Billy add yoga to Personal on Tuesdays 17:00-21:00". Code finds each limit in the words of the Owner in this request. When the result says that a value is not in their words, ask them to say it exactly.',
       inputSchema: AskForGrantInput,
       callClass: "AlwaysAsk",
       decidingValues: () => Effect.succeed([]),

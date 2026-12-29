@@ -806,18 +806,21 @@ const localChanges: Readonly<Record<string, readonly LocalChange[]>> = {
     input: { op, values: {} },
     reversal: routineReversals[op],
   })),
-  disconnect_mcp_connection: [
-    { input: { connection: "a" }, reversal: "cannot be undone" },
+  connections: [
+    {
+      input: { op: "disconnect", connection: "a" },
+      reversal: "cannot be undone",
+    },
   ],
-  undo_receipt_item: [
-    { input: { itemId: "u1" }, reversal: "cannot be undone" },
+  changes: [
+    { input: { op: "undo", itemId: "u1" }, reversal: "cannot be undone" },
   ],
-  stop_background_job: [{ input: {}, reversal: "cannot be undone" }],
+  background_jobs: [{ input: { op: "stop" }, reversal: "cannot be undone" }],
   triggers: [{ input: { op: "set_up" }, reversal: "cannot be undone" }],
   stored_scripts: [{ input: { op: "set_up" }, reversal: "cannot be undone" }],
-  ask_for_grant: [
+  grants: [
     {
-      input: { connection: "a", tool: "b", bounds: {} },
+      input: { op: "ask", connection: "a", tool: "b", bounds: {} },
       reversal: "cannot be undone",
     },
   ],
@@ -825,13 +828,8 @@ const localChanges: Readonly<Record<string, readonly LocalChange[]>> = {
 
 const readTools = [
   "files",
-  "list_grants",
-  "list_changes",
   "start_background_job",
-  "list_background_jobs",
-  "show_current_screen",
   "send_pictures",
-  "message_background_job",
   "run_browser_task",
   "start_part",
   "finish_part",
@@ -843,9 +841,7 @@ const readTools = [
   "run_script",
   "find_mcp_tools",
   "call_mcp_tool",
-  "connect_mcp_server",
-  "connect_phone",
-  "show_devices",
+  "devices",
   "stay_silent",
   "react",
   "settings",

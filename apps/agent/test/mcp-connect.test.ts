@@ -3,12 +3,12 @@ import { Effect } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { firstLookPromise } from "../src/first-look/first-look-text.ts";
+import { connectionsToolName } from "../src/mcp/connections-tool-names.ts";
 import { McpConnections } from "../src/mcp/mcp-connections.ts";
 import {
   clientTestMcpCatalogId,
   testMcpCatalogId,
 } from "../src/mcp/mcp-test-catalog.ts";
-import { connectMcpServerToolName } from "../src/mcp/mcp-tool-names.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { advanceWhile, useFakeClock } from "./fake-clock.ts";
@@ -58,8 +58,8 @@ describe("the Connect button", () => {
     const ownerId = await addOwner(100_097);
     scriptModel([
       {
-        callTool: connectMcpServerToolName,
-        input: { connection: testMcpCatalogId },
+        callTool: connectionsToolName,
+        input: { op: "connect", connection: testMcpCatalogId },
       },
       { say: "Tap the button below." },
     ]);
@@ -108,8 +108,8 @@ describe("a service that the Instance has not set up", () => {
     await addOwner(100_111);
     scriptModel([
       {
-        callTool: connectMcpServerToolName,
-        input: { connection: clientTestMcpCatalogId },
+        callTool: connectionsToolName,
+        input: { op: "connect", connection: clientTestMcpCatalogId },
       },
       { say: notSetUpLine },
     ]);

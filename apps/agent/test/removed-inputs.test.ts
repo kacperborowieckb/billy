@@ -164,8 +164,11 @@ describe(
           output: { type: "json", value: { sends: 3 } },
         },
         {
-          toolName: "list_changes",
-          input: { removed: "[Text values removed from the history]" },
+          toolName: "changes",
+          input: {
+            op: "list",
+            removed: "[Text values removed from the history]",
+          },
           output: { type: "json", value: ["one"] },
         },
       ]);

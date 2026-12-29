@@ -7,7 +7,7 @@ import { Journal } from "../src/journal/journal.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { Profile } from "../src/profile/profile.ts";
-import { undoReceiptItemToolName } from "../src/receipt/undo-output.ts";
+import { changesToolName } from "../src/receipt/changes-tool-names.ts";
 import { changedSinceMessage } from "../src/receipt/undo-receipt-item-tool.ts";
 import { briefPrompt } from "../src/schedule/brief-prompt.ts";
 import { ensureBrief } from "../src/schedule/brief.ts";
@@ -85,8 +85,8 @@ const refused = {
 const allowed = { answer: "allow", reason: "The Owner asked." } as const;
 
 const undoOf = (itemId: string) => ({
-  tool: undoReceiptItemToolName,
-  input: { itemId },
+  tool: changesToolName,
+  input: { op: "undo", itemId },
 });
 
 const lastPromptText = () =>

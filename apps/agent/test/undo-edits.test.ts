@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { updateProfileToolName } from "../src/profile/update-profile-tool.ts";
 import { receiptItemIdOf } from "../src/receipt/change-undos.ts";
-import { undoReceiptItemToolName } from "../src/receipt/undo-output.ts";
+import { changesToolName } from "../src/receipt/changes-tool-names.ts";
 import { changedSinceMessage } from "../src/receipt/undo-receipt-item-tool.ts";
 import { schedulesToolName } from "../src/schedule/schedules-tool-names.ts";
 import { settingsToolName } from "../src/settings/settings-names.ts";
@@ -42,8 +42,8 @@ const undo = async (userId: number, ownerId: string, position = 0) => {
   );
   const itemId = receiptItemIdOf(rows[position]?.sequence ?? 0);
   await run(userId, ownerId, {
-    tool: undoReceiptItemToolName,
-    input: { itemId },
+    tool: changesToolName,
+    input: { op: "undo", itemId },
   });
 };
 

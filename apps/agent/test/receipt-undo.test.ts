@@ -7,7 +7,10 @@ import {
 } from "../src/notes/notes-tool-names.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
-import { undoReceiptItemToolName } from "../src/receipt/undo-output.ts";
+import {
+  changesToolName,
+  changesWith,
+} from "../src/receipt/changes-tool-names.ts";
 import {
   alreadyUndoneMessage,
   changedSinceMessage,
@@ -99,8 +102,8 @@ const refused = {
 const allowed = { answer: "allow", reason: "The Owner asked." } as const;
 
 const undoOf = (itemId: string) => ({
-  tool: undoReceiptItemToolName,
-  input: { itemId },
+  tool: changesToolName,
+  input: { op: "undo", itemId },
 });
 
 const reminder = {
@@ -409,7 +412,7 @@ describe("undo of a Receipt item", { timeout: 60_000 }, () => {
 
     expect(
       systemTextOf(fakeModel.doGenerateCalls.at(-1)?.prompt ?? [])
-    ).toContain(undoReceiptItemToolName);
+    ).toContain(changesWith("undo"));
     expect(plainContext).toContain("u1: Done: 1 change to an Open Loop");
     expect(plainContext).not.toContain("The message that the Owner replies to");
     expect(repliedContext).toContain(

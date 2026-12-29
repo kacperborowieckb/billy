@@ -2,11 +2,10 @@ import { env } from "cloudflare:test";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
+import { connectionsToolName } from "../src/mcp/connections-tool-names.ts";
 import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
-import { disconnectMcpConnectionToolName } from "../src/mcp/mcp-tool-names.ts";
 import { notesToolName } from "../src/notes/notes-tool-names.ts";
-import { listChangesToolName } from "../src/receipt/list-changes-tool-name.ts";
-import { undoReceiptItemToolName } from "../src/receipt/undo-output.ts";
+import { changesToolName } from "../src/receipt/changes-tool-names.ts";
 import { schedulesToolName } from "../src/schedule/schedules-tool-names.ts";
 import { settingsToolName } from "../src/settings/settings-names.ts";
 import {
@@ -70,7 +69,7 @@ interface ListedChange {
 
 const listedChanges = async (userId: number) => {
   await says(userId, "what did you change today?", [
-    { callTool: listChangesToolName, input: {} },
+    { callTool: changesToolName, input: { op: "list" } },
     { say: "This." },
   ]);
   const message = fakeModel.doGenerateCalls.at(-1)?.prompt.at(-1);
@@ -93,8 +92,8 @@ const quietHours = {
 } as const;
 
 const disconnect = {
-  callTool: disconnectMcpConnectionToolName,
-  input: { connection: testMcpCatalogId },
+  callTool: connectionsToolName,
+  input: { op: "disconnect", connection: testMcpCatalogId },
 } as const;
 
 beforeEach(() => {
@@ -109,7 +108,7 @@ describe("the list of changes", { timeout: 60_000 }, () => {
       testMcpCatalogId,
       defaultBehaviorConfig.mcpConnectTimeoutMillis
     );
-    fakeUntappedTools.add(disconnectMcpConnectionToolName);
+    fakeUntappedTools.add(connectionsToolName);
     await says(userId, "keep: buy milk", [keep("Buy milk"), { say: "Kept." }]);
     await says(userId, "quiet hours 22:00 to 07:00", [
       quietHours,
@@ -120,7 +119,7 @@ describe("the list of changes", { timeout: 60_000 }, () => {
       { say: "It is disconnected." },
     ]);
     await says(userId, "undo the quiet hours", [
-      { callTool: undoReceiptItemToolName, input: { itemId: "u2" } },
+      { callTool: changesToolName, input: { op: "undo", itemId: "u2" } },
       { say: "They are back." },
     ]);
 
@@ -225,7 +224,7 @@ describe("the list of changes", { timeout: 60_000 }, () => {
       testMcpCatalogId,
       defaultBehaviorConfig.mcpConnectTimeoutMillis
     );
-    fakeUntappedTools.add(disconnectMcpConnectionToolName);
+    fakeUntappedTools.add(connectionsToolName);
     await says(userId, "disconnect the test server and keep: buy milk", [
       disconnect,
       keep("Buy milk"),

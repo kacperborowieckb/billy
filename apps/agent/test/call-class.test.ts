@@ -5,7 +5,7 @@ import type { CallClass } from "../src/approval/call-class.ts";
 import { callClassified } from "../src/approval/call-class.ts";
 import { tracedValueSourcesOf } from "../src/approval/deciding-values.ts";
 import { gateDecisionOf } from "../src/approval/tool-gate.ts";
-import type { ApprovalMode, GatedTool } from "../src/approval/tool-gate.ts";
+import type { ApprovalMode } from "../src/approval/tool-gate.ts";
 import { callMcpToolTool } from "../src/mcp/call-mcp-tool-tool.ts";
 import { mcpCatalogEntryOf } from "../src/mcp/mcp-catalog.ts";
 import type { McpCatalogTool } from "../src/mcp/mcp-catalog.ts";
@@ -13,6 +13,7 @@ import type { FingerprintedMcpToolCopy } from "../src/mcp/mcp-tool-fingerprint.t
 import type { McpToolServices } from "../src/mcp/mcp-tool-services.ts";
 import { reviewedMcpProfiles } from "../src/mcp/profiles/reviewed-profiles.ts";
 import type { AgentTool } from "../src/model-gateway/agent-tool.ts";
+import { toolOfInput } from "../src/model-gateway/tool-of-call.ts";
 import { routineOps } from "../src/routine/change-routine-input.ts";
 import { everyToolSet } from "./every-tool-set.ts";
 import { takesCall } from "./operation-table.ts";
@@ -32,15 +33,8 @@ const localTable: Readonly<Record<string, readonly Row[]>> = {
   ...Object.fromEntries(
     operationTables.map(({ tool, calls }) => [tool, calls])
   ),
-  list_grants: [row("Read")],
-  list_changes: [row("Read")],
-  ask_for_grant: [row("AlwaysAsk", { connection: "a", tool: "b", bounds: {} })],
   start_background_job: [row("Read")],
-  list_background_jobs: [row("Read")],
-  show_current_screen: [row("Read")],
   send_pictures: [row("Read")],
-  message_background_job: [row("Read")],
-  stop_background_job: [row("Lasting")],
   run_browser_task: [row("Read")],
   start_part: [
     row("Read", { brief: "a", waitsForTap: false }),
@@ -61,9 +55,6 @@ const localTable: Readonly<Record<string, readonly Row[]>> = {
   ],
   find_mcp_tools: [row("Read", { query: "a" })],
   call_mcp_tool: [row("Read", { connection: "a", tool: "b" })],
-  connect_mcp_server: [row("AlwaysAsk", { connection: "a" })],
-  connect_phone: [row("Read")],
-  show_devices: [row("Read")],
   stay_silent: [row("Read")],
   react: [row("Read", { emoji: "👍" })],
   search_web: [row("Read", { query: "a" })],
@@ -123,8 +114,6 @@ const localTable: Readonly<Record<string, readonly Row[]>> = {
     row("Undoable", { op: "stop", goalPlanId: "a" }),
   ],
   change_routine: routineOps.map((op) => row("Undoable", { op, values: {} })),
-  disconnect_mcp_connection: [row("AlwaysAsk", { connection: "a" })],
-  undo_receipt_item: [row("Lasting", { itemId: "u1" })],
   billy_pages: [
     row("Read", { op: "make" }),
     row("Read", { op: "send", pageId: "a" }),
@@ -224,7 +213,7 @@ const approvalModes: readonly ApprovalMode[] = [
   "Unavailable",
 ];
 
-const asksTheOwner = (tool: GatedTool, input: unknown) => {
+const asksTheOwner = (tool: AgentTool, input: unknown) => {
   const destinations = tool.outsideDestinationsOf(input);
   const modes =
     destinations.length === 0 ? approvalModes : approvalModes.slice(0, 1);
@@ -232,7 +221,7 @@ const asksTheOwner = (tool: GatedTool, input: unknown) => {
     modes.some(
       (approvalMode) =>
         gateDecisionOf({
-          tool,
+          tool: toolOfInput(tool, input),
           input,
           readOutsideText,
           sourceConnections: destinations,
@@ -245,7 +234,6 @@ const asksTheOwner = (tool: GatedTool, input: unknown) => {
 };
 
 const localCallsThatAsked = [
-  "ask_for_grant",
   "change_routine change",
   "change_routine coaching",
   "change_routine confirm",
@@ -255,12 +243,14 @@ const localCallsThatAsked = [
   "change_routine pause",
   "change_routine resume",
   "change_routine set_up",
-  "disconnect_mcp_connection",
+  "changes undo",
+  "connections disconnect",
   "goal_plan change",
   "goal_plan continue",
   "goal_plan end",
   "goal_plan pause",
   "goal_plan start",
+  "grants ask",
   "make_proposal",
   "notes close_loop",
   "offer_form",
@@ -272,7 +262,6 @@ const localCallsThatAsked = [
   "start_part",
   "stored_scripts set_up",
   "triggers set_up",
-  "undo_receipt_item",
   "work_log delete",
 ];
 

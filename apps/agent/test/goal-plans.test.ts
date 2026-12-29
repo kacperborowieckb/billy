@@ -14,8 +14,7 @@ import { selfStartedBudgetToday } from "../src/personal-agent/self-started-budge
 import type { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
 import { profileLimitsOf } from "../src/profile/profile-limits.ts";
 import { Profile } from "../src/profile/profile.ts";
-import { listChangesToolName } from "../src/receipt/list-changes-tool-name.ts";
-import { undoReceiptItemToolName } from "../src/receipt/undo-output.ts";
+import { changesToolName } from "../src/receipt/changes-tool-names.ts";
 import { changeRoutineToolName } from "../src/routine/routine-tool-names.ts";
 import { searchWebToolName } from "../src/web-search/web-search-names.ts";
 import { earlierVersionSent } from "./earlier-undo-message.ts";
@@ -675,7 +674,7 @@ describe("a goal in the Profile from before", { timeout: 60_000 }, () => {
     const { ownerId } = await plannedMarathon(userId);
 
     await says(userId, "What did you change?", [
-      { callTool: listChangesToolName, input: {} },
+      { callTool: changesToolName, input: { op: "list" } },
       { say: "I planned your marathon." },
     ]);
 
@@ -685,7 +684,7 @@ describe("a goal in the Profile from before", { timeout: 60_000 }, () => {
     const [itemId = ""] =
       /(?<="undoItemId":")u\d+/u.exec(lastPromptText()) ?? [];
     await says(userId, "Undo that plan", [
-      { callTool: undoReceiptItemToolName, input: { itemId } },
+      { callTool: changesToolName, input: { op: "undo", itemId } },
       { say: "The plan is gone." },
     ]);
     expect(await onlyPlanOf(ownerId)).toMatchObject({

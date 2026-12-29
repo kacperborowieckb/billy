@@ -2,8 +2,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { offeredDates } from "../browser-trial/booking-site/booking-offer.ts";
 import { bookingSiteUrl } from "../browser-trial/booking-site/booking-pages.ts";
+import { backgroundJobsToolName } from "../src/background-job/background-jobs-tool-names.ts";
 import { finishJobToolName } from "../src/background-job/job-turn-tools.ts";
-import { messageBackgroundJobToolName } from "../src/background-job/message-background-job-tool-name.ts";
 import { runBrowserTaskToolName } from "../src/browser-task/browser-task-names.ts";
 import { formCardsText } from "../src/form-send/send-texts.ts";
 import { advanceUntil, useFakeClock } from "./fake-clock.ts";
@@ -85,8 +85,8 @@ const startsFromGoal = async (
 const passesWords = async (telegramUserId: number, text: string) => {
   scriptModel([
     {
-      callTool: messageBackgroundJobToolName,
-      input: { withMessageBefore: false },
+      callTool: backgroundJobsToolName,
+      input: { op: "message", withMessageBefore: false },
     },
     { say: "I look." },
   ]);

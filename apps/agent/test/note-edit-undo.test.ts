@@ -7,7 +7,7 @@ import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { Notes } from "../src/notes/notes.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
-import { undoReceiptItemToolName } from "../src/receipt/undo-output.ts";
+import { changesToolName } from "../src/receipt/changes-tool-names.ts";
 import { changedSinceMessage } from "../src/receipt/undo-receipt-item-tool.ts";
 import { searchWebToolName } from "../src/web-search/web-search-names.ts";
 import { advanceUntil, passTime, useFakeClock } from "./fake-clock.ts";
@@ -136,7 +136,9 @@ const editOf = (input: Record<string, unknown>) => ({
 const scriptUndo = () =>
   scriptModel([
     {
-      callTools: [{ tool: undoReceiptItemToolName, input: { itemId: "u1" } }],
+      callTools: [
+        { tool: changesToolName, input: { op: "undo", itemId: "u1" } },
+      ],
     },
     { say: "Ok." },
   ]);

@@ -4,8 +4,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { fakeCalendarTools } from "../control/mcp-flow/fake-calendar-tools.ts";
 import { answerCalendarTool } from "../control/mcp-flow/fake-calendar.ts";
+import { backgroundJobsToolName } from "../src/background-job/background-jobs-tool-names.ts";
 import { finishJobToolName } from "../src/background-job/job-turn-tools.ts";
-import { listBackgroundJobsToolName } from "../src/background-job/list-background-jobs-tool-name.ts";
 import { startBackgroundJobToolName } from "../src/background-job/start-background-job-tool-name.ts";
 import { billyPagesToolName } from "../src/billy-page/billy-page-values.ts";
 import { goalPlanToolName } from "../src/goal-plan/goal-plan-tool-name.ts";
@@ -642,7 +642,7 @@ describe("a running goal job", { timeout: 60_000 }, () => {
     await startsJob(ownerId, [drafts()], { help: "draft" });
 
     await says(userId, "What are you doing now?", [
-      { callTool: listBackgroundJobsToolName, input: {} },
+      { callTool: backgroundJobsToolName, input: { op: "list" } },
       { say: "I look for a run for your marathon goal. I started it myself." },
     ]);
     expect(labelsOfLast()).toEqual(["Show me"]);

@@ -20,7 +20,7 @@ import { mcpFingerprintsOf } from "../src/mcp/mcp-tool-fingerprint.ts";
 import { callMcpToolToolName } from "../src/mcp/mcp-tool-names.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
-import { undoReceiptItemToolName } from "../src/receipt/undo-output.ts";
+import { changesToolName } from "../src/receipt/changes-tool-names.ts";
 import {
   fakeMcpServer,
   fakeMcpServerUrl,
@@ -57,8 +57,8 @@ const addCard = {
 };
 
 const undoFirst = {
-  callTool: undoReceiptItemToolName,
-  input: { itemId: "u1" },
+  callTool: changesToolName,
+  input: { op: "undo", itemId: "u1" },
 };
 
 const say = async (userId: number, text: string, reply: string) => {
@@ -75,8 +75,7 @@ const undoOutput = () =>
       .flatMap((message) => (message.role === "tool" ? message.content : []))
       .findLast(
         (part) =>
-          part.type === "tool-result" &&
-          part.toolName === undoReceiptItemToolName
+          part.type === "tool-result" && part.toolName === changesToolName
       )
   );
 

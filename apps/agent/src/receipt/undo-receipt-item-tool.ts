@@ -12,12 +12,13 @@ import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type { TurnProgress } from "../personal-agent/turn-progress.ts";
 import type { OwnerPreferences } from "../preferences/owner-preferences.ts";
 import type { Profile, ProfileLimits } from "../profile/profile.ts";
-import { listChangesToolName } from "../receipt/list-changes-tool-name.ts";
 import type { Routines } from "../routine/routines.ts";
 import type { Schedules } from "../schedule/schedules.ts";
 import type { Redactor } from "../tracing/redactor.ts";
 import { sequenceOfReceiptItemId } from "./change-undos.ts";
 import type { RecordedUndo, ChangeUndos } from "./change-undos.ts";
+import { changesToolName, changesWith } from "./changes-tool-names.ts";
+import type { ChangeOp } from "./changes-tool-names.ts";
 import { isPageInverse, putPageBack } from "./page-inverse.ts";
 import type { PageInverse } from "./page-inverse.ts";
 import { moveBriefBackWithQuietHours } from "./quiet-hours-brief-undo.ts";
@@ -30,12 +31,12 @@ import { isNoteInverse } from "./undo-inverse-state.ts";
 import type { InverseServices } from "./undo-inverse-state.ts";
 import type { UndoInverse } from "./undo-inverse.ts";
 import type { UndoOutput } from "./undo-output.ts";
-import { undoneItemsOf, undoReceiptItemToolName } from "./undo-output.ts";
+import { undoneItemsOf } from "./undo-output.ts";
 import { putBackOf } from "./undo-put-back.ts";
 import { undoTargetLabelOf } from "./undo-target-label.ts";
 import type { UndoLabelServices } from "./undo-target-label.ts";
 
-export const unknownReceiptItemMessage = `No change that can still be undone has this id, so nothing was put back. Use an id from the list of changes that can be undone in the Turn context, or an undoItemId of ${listChangesToolName}. Never guess an id.`;
+export const unknownReceiptItemMessage = `No change that can still be undone has this id, so nothing was put back. Use an id from the list of changes that can be undone in the Turn context, or an undoItemId of ${changesWith("list")}. Never guess an id.`;
 
 export const alreadyUndoneMessage =
   "This Receipt item was already undone, so nothing was put back. Tell the Owner that it is already undone.";
@@ -47,10 +48,11 @@ export const undoNotCompletedMessage =
   "Nothing was put back. Tell the Owner that you could not undo it.";
 
 const UndoInput = Schema.Struct({
+  op: Schema.Literal("undo" satisfies ChangeOp),
   itemId: Schema.String.pipe(
     Schema.check(Schema.isPattern(/\S/u)),
     Schema.annotate({
-      description: `The id of the change to undo, from the list of changes that can be undone in the Turn context, or the undoItemId of a change that ${listChangesToolName} gave.`,
+      description: `The id of the change to undo, from the list of changes that can be undone in the Turn context, or the undoItemId of a change that ${changesWith("list")} gave.`,
     })
   ),
 });
@@ -335,7 +337,7 @@ export const undoReceiptItemTool = (
       redactor: services.redactor,
     },
     {
-      name: undoReceiptItemToolName,
+      name: changesToolName,
       decidingValues: ({ itemId }) =>
         Effect.succeed(targetArguments("itemId", [itemId], [])),
       callClass: "Lasting",
@@ -368,12 +370,8 @@ export const undoReceiptItemTool = (
           onNone: () => "Undo a change",
           onSome: ({ inverse }) => undoApprovalSummaryOf(inverse),
         }),
-      ability: {
-        group: "Undo",
-        hint: 'Undo one change when the Owner asks for it in words, such as "undo that".',
-      },
       description:
-        "Undo one change: code puts back the state from before that change and nothing else. Fails with a message, and changes nothing, when the id is unknown, the item was already undone, or the state changed after the change, for example when the Schedule already fired. For a change of several records, it puts back each one that did not change since, and says how many stayed.",
+        "{itemId}: put back the state from before one change, when the Owner asks for it in words. For a change of several records, the result says how many stayed.",
       inputSchema: UndoInput,
       undoneItemsOf,
       failureMessage: undoNotCompletedMessage,

@@ -3,9 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { forgetPreviewToolName } from "../src/forget/forget-preview-tool.ts";
 import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { undoItemsRule } from "../src/personal-agent/undo-items-section.ts";
-import { listChangesToolName } from "../src/receipt/list-changes-tool-name.ts";
+import { changesToolName } from "../src/receipt/changes-tool-names.ts";
 import { changesPerPage } from "../src/receipt/list-changes-tool.ts";
-import { undoReceiptItemToolName } from "../src/receipt/undo-output.ts";
 import { changedSinceMessage } from "../src/receipt/undo-receipt-item-tool.ts";
 import { everyToolSet } from "./every-tool-set.ts";
 import {
@@ -142,12 +141,12 @@ const toolOutputOf = (toolName: string) => {
 const listChanges = async (owner: Owner, offset?: number) => {
   await says(owner, "what did you change?", [
     {
-      callTool: listChangesToolName,
-      input: offset === undefined ? {} : { offset },
+      callTool: changesToolName,
+      input: { op: "list", ...(offset === undefined ? {} : { offset }) },
     },
     { say: "This." },
   ]);
-  return toolOutputOf(listChangesToolName) as unknown as ChangesPage;
+  return toolOutputOf(changesToolName) as unknown as ChangesPage;
 };
 
 const newestApproval = async (ownerId: string) => {
@@ -187,7 +186,7 @@ const approves = async ({ userId, ownerId }: Owner) => {
 
 const undoes = async (owner: Owner, itemId: string) => {
   await says(owner, "undo the one about that", [
-    { callTool: undoReceiptItemToolName, input: { itemId } },
+    { callTool: changesToolName, input: { op: "undo", itemId } },
     { say: "Ok." },
   ]);
 };
@@ -208,7 +207,10 @@ describe("the list of memory changes", { timeout: 60_000 }, () => {
   it("is a tool of the main Conversation only", async () => {
     const toolSets = await everyToolSet();
     const withList = Object.entries(toolSets)
-      .filter(([, tools]) => listChangesToolName in tools)
+      .filter(
+        ([, tools]) =>
+          tools[changesToolName]?.joined?.operations["list"] !== undefined
+      )
       .map(([name]) => name);
 
     expect(withList).toEqual(["ownerMessage", "afterTap", "forwardedMessage"]);

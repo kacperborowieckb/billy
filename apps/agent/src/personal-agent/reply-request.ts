@@ -3,7 +3,7 @@ import type { AgentTools } from "../model-gateway/agent-tool.ts";
 import { withoutEndOnboardingUnlessOpen } from "../onboarding/end-onboarding-tool.ts";
 import {
   connectPhoneInstructionsFor,
-  withoutConnectPhoneUnlessShown,
+  withoutDevicesUnlessShown,
 } from "../pairing/connect-phone-tool.ts";
 import { mainConversationInstructions } from "./main-conversation-instructions.ts";
 
@@ -31,7 +31,7 @@ export const replyToolsOf = (
   shapeOwnerTools({
     ...tools,
     ...withoutEndOnboardingUnlessOpen(
-      withoutConnectPhoneUnlessShown(toolsOfFacts, showsOwnerProofLinks),
+      withoutDevicesUnlessShown(toolsOfFacts, showsOwnerProofLinks),
       onboardingIsOpen
     ),
   });

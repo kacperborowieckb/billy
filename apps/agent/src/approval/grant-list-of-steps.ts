@@ -8,7 +8,8 @@ import {
   isToolCall,
   toolOutputsOf,
 } from "../personal-agent/tool-steps.ts";
-import { listGrantsToolName } from "./list-grants-tool-name.ts";
+import { callKeyOf } from "../run-tools/call-names.ts";
+import { grantsOperationKey } from "./grants-tool-names.ts";
 
 const heading = "Allowed without asking:";
 
@@ -35,7 +36,7 @@ export const grantListOfSteps = (
   const outputs = toolOutputsOf(steps);
   const listed = steps
     .flatMap((message) => assistantPartsOf(message).filter(isToolCall))
-    .filter(({ toolName }) => toolName === listGrantsToolName)
+    .filter((call) => callKeyOf(call) === grantsOperationKey("list"))
     .flatMap(({ toolCallId }) => {
       const output = outputs.get(toolCallId);
       return output?.type === "json"

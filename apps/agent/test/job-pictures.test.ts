@@ -3,10 +3,10 @@ import { env, introspectWorkflow, runInDurableObject } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { testSitePath } from "../browser-trial/test-site/test-site.ts";
+import { backgroundJobsToolName } from "../src/background-job/background-jobs-tool-names.ts";
 import { picturesBeforeFailureText } from "../src/background-job/job-end.ts";
 import { finishJobToolName } from "../src/background-job/job-turn-tools.ts";
 import { sendPicturesToolName } from "../src/background-job/send-pictures-tool-name.ts";
-import { showCurrentScreenToolName } from "../src/background-job/show-current-screen-tool-name.ts";
 import {
   noBrowserNotice,
   noJobNotice,
@@ -557,7 +557,7 @@ describe("The current screen", { timeout: 60_000 }, () => {
     await isHeldAt(click);
 
     await says(9813, "Show me what you see now", [
-      { callTool: showCurrentScreenToolName, input: {} },
+      { callTool: backgroundJobsToolName, input: { op: "show_screen" } },
       { say: "Here is my screen." },
     ]);
 
@@ -578,7 +578,7 @@ describe("The current screen", { timeout: 60_000 }, () => {
     await isHeldAt(click);
     fakeTelegram.answerWith("refuse");
     await says(9833, "Show me what you see now", [
-      { callTool: showCurrentScreenToolName, input: {} },
+      { callTool: backgroundJobsToolName, input: { op: "show_screen" } },
       { say: "Here is my screen." },
     ]);
     await waitFor(async () =>
@@ -604,7 +604,7 @@ describe("The current screen", { timeout: 60_000 }, () => {
     await isHeldAt(click);
     const releaseSends = fakeTelegram.holdSends();
     await says(9832, "Show me what you see now", [
-      { callTool: showCurrentScreenToolName, input: {} },
+      { callTool: backgroundJobsToolName, input: { op: "show_screen" } },
       { say: "Here is my screen." },
     ]);
     await waitFor(() => expect(sentTexts()).toContain("Here is my screen."));
@@ -647,7 +647,7 @@ describe("The current screen", { timeout: 60_000 }, () => {
     await waitFor(() => expect(pressAnswers()).toContain(noScreenPressNotice));
     expect(sentTexts().at(-1)).toContain("Look at the site for me");
     await says(9814, "Show me the screen", [
-      { callTool: showCurrentScreenToolName, input: {} },
+      { callTool: backgroundJobsToolName, input: { op: "show_screen" } },
       { say: "No page is open now." },
     ]);
     await waitFor(() => expect(sentTexts()).toContain("No page is open now."));
@@ -659,7 +659,7 @@ describe("The current screen", { timeout: 60_000 }, () => {
     await pressesShowMe(9814, ownerId);
     await waitFor(() => expect(pressAnswers()).toContain(endedJobPressNotice));
     await says(9814, "Show me the screen again", [
-      { callTool: showCurrentScreenToolName, input: {} },
+      { callTool: backgroundJobsToolName, input: { op: "show_screen" } },
       { say: "Nothing runs now." },
     ]);
     await waitFor(() => expect(sentTexts()).toContain("Nothing runs now."));

@@ -176,8 +176,9 @@ describe("The Map of Billy Lab", () => {
           reason: "code leaves it out when web search is off",
         },
         {
-          name: "connect_phone",
-          reason: "code leaves it out when the Channel cannot show its button",
+          name: "devices",
+          reason:
+            "connect: code leaves it out when the Channel cannot show its button; show: code leaves it out when the Channel cannot show its button",
         },
         {
           name: "end_onboarding",

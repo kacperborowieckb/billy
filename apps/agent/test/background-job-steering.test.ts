@@ -2,6 +2,7 @@ import { env, runInDurableObject } from "cloudflare:test";
 import { DateTime, Effect } from "effect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { backgroundJobsToolName } from "../src/background-job/background-jobs-tool-names.ts";
 import {
   endedJobMessageRule,
   noJobRunsLine,
@@ -11,7 +12,6 @@ import {
   finishJobToolName,
   keepWorkingToolName,
 } from "../src/background-job/job-turn-tools.ts";
-import { messageBackgroundJobToolName } from "../src/background-job/message-background-job-tool-name.ts";
 import {
   jobEndedMessage,
   severalRunningJobsMessage,
@@ -180,8 +180,8 @@ const steerJob = (
 ) => {
   scriptModel([
     {
-      callTool: messageBackgroundJobToolName,
-      input: { withMessageBefore: false, ...input },
+      callTool: backgroundJobsToolName,
+      input: { op: "message", withMessageBefore: false, ...input },
     },
     { say: steerReply },
   ]);

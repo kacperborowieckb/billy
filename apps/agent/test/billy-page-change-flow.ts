@@ -1,7 +1,7 @@
 import { expect } from "vitest";
 
 import { billyPagesToolName } from "../src/billy-page/billy-page-values.ts";
-import { undoReceiptItemToolName } from "../src/receipt/undo-output.ts";
+import { changesToolName } from "../src/receipt/changes-tool-names.ts";
 import { cardsShown, lastValuesOf, pageCards } from "./billy-page-flow.ts";
 import {
   makesResearchPage,
@@ -68,8 +68,8 @@ export const lastUndoOf = async (ownerId: string) => {
 export const undoesLast = async (userId: number, ownerId: string) => {
   scriptModel([
     {
-      callTool: undoReceiptItemToolName,
-      input: { itemId: await lastUndoOf(ownerId) },
+      callTool: changesToolName,
+      input: { op: "undo", itemId: await lastUndoOf(ownerId) },
     },
     { say: "It is back." },
   ]);

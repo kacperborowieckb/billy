@@ -9,7 +9,7 @@ import { labEdgeRoutes } from "../src/edge/lab-edge-routes.ts";
 import { ListNewestTracesResponseSchema } from "../src/edge/operator-contract.ts";
 import { edgeRoutes } from "../src/edge/routes.ts";
 import { firstLookPromise } from "../src/first-look/first-look-text.ts";
-import { connectMcpServerToolName } from "../src/mcp/mcp-tool-names.ts";
+import { connectionsToolName } from "../src/mcp/connections-tool-names.ts";
 import { connectButtonFailedText } from "../src/personal-agent/connect-buttons.ts";
 import {
   fakeMcpServer,
@@ -47,7 +47,10 @@ const dataNotice =
 
 const askToConnect = async (telegramUserId: number) => {
   scriptModel([
-    { callTool: connectMcpServerToolName, input: { connection: catalogId } },
+    {
+      callTool: connectionsToolName,
+      input: { op: "connect", connection: catalogId },
+    },
     { say: "Tap the button below." },
   ]);
   await telegramWebhook(

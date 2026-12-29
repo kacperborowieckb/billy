@@ -7,6 +7,7 @@ import {
   absentOperationMessage,
   foreignFieldsMessage,
 } from "../src/model-gateway/joined-tool.ts";
+import { toolOfInput } from "../src/model-gateway/tool-of-call.ts";
 import { opsOfTools } from "../src/run-tools/ops-of-tools.ts";
 import { isJoined } from "../src/run-tools/tool-declaration.ts";
 import { everyTool } from "../src/run-tools/tools-of-run.ts";
@@ -26,7 +27,7 @@ const gateOf = (tool: AgentTool, input: unknown) =>
   cellsOf(
     (turn, approvalMode, words) =>
       gateDecisionOf({
-        tool,
+        tool: toolOfInput(tool, input),
         input,
         readOutsideText: turn === "untrusted",
         readOwnOutsideText: turn === "untrusted",
@@ -39,6 +40,8 @@ const gateOf = (tool: AgentTool, input: unknown) =>
       })._tag
   );
 
+const unknownWord = "word_of_a_test";
+
 interface WrongCall {
   readonly tool: AgentTool;
   readonly input: Readonly<Record<string, string>>;
@@ -49,7 +52,7 @@ const absentOpCallsOf = (
   tool: AgentTool,
   everyOp: readonly string[]
 ): readonly WrongCall[] =>
-  everyOp
+  [...everyOp, unknownWord]
     .filter((op) => !opsOf(tool).includes(op))
     .map((op) => ({
       tool,
@@ -74,7 +77,9 @@ const foreignFieldCallsOf = async (
       }
     )
   );
-  const everyField = [...new Set(fieldsOfOps.flatMap(({ fields }) => fields))];
+  const everyField = [
+    ...new Set([...fieldsOfOps.flatMap(({ fields }) => fields), unknownWord]),
+  ];
   return fieldsOfOps.flatMap(({ op, fields }) =>
     everyField
       .filter((field) => !fields.includes(field))

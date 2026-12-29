@@ -2,15 +2,15 @@ import { runInDurableObject } from "cloudflare:test";
 import { DateTime, Effect } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { backgroundJobsToolName } from "../src/background-job/background-jobs-tool-names.ts";
 import {
   finishJobToolName,
   keepWorkingToolName,
 } from "../src/background-job/job-turn-tools.ts";
 import { startBackgroundJobToolName } from "../src/background-job/start-background-job-tool-name.ts";
-import { stopBackgroundJobToolName } from "../src/background-job/stop-background-job-tool-name.ts";
 import { takeJobChangesFor } from "../src/background-job/untold-job-changes.ts";
 import { notesToolName } from "../src/notes/notes-tool-names.ts";
-import { undoReceiptItemToolName } from "../src/receipt/undo-output.ts";
+import { changesToolName } from "../src/receipt/changes-tool-names.ts";
 import { useFakeClock } from "./fake-clock.ts";
 import {
   fakeJobModel,
@@ -150,7 +150,7 @@ describe("a change of a Background Job", { timeout: 60_000 }, () => {
     const userId = 1_154_304;
     const { ownerId } = await jobHoldsAfterItsChange(userId);
     await says(userId, "stop that", [
-      { callTool: stopBackgroundJobToolName, input: {} },
+      { callTool: backgroundJobsToolName, input: { op: "stop" } },
       { say: "I stopped it." },
     ]);
 
@@ -282,8 +282,8 @@ describe("a change of a Background Job", { timeout: 60_000 }, () => {
     );
     await says(userId, "undo that note", [
       {
-        callTool: undoReceiptItemToolName,
-        input: { itemId: `u${undo?.sequence}` },
+        callTool: changesToolName,
+        input: { op: "undo", itemId: `u${undo?.sequence}` },
       },
       { say: "It is gone." },
     ]);

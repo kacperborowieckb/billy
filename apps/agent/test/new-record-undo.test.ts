@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { makeProposalToolName } from "../src/approval/proposal-tool-names.ts";
 import { notesToolName } from "../src/notes/notes-tool-names.ts";
-import { undoReceiptItemToolName } from "../src/receipt/undo-output.ts";
+import { changesToolName } from "../src/receipt/changes-tool-names.ts";
 import { changedSinceMessage } from "../src/receipt/undo-receipt-item-tool.ts";
 import { changeRoutineToolName } from "../src/routine/routine-tool-names.ts";
 import { schedulesToolName } from "../src/schedule/schedules-tool-names.ts";
@@ -54,8 +54,8 @@ const undoLast = async (userId: number, ownerId: string) => {
     {
       callTools: [
         {
-          tool: undoReceiptItemToolName,
-          input: { itemId: `u${item?.sequence}` },
+          tool: changesToolName,
+          input: { op: "undo", itemId: `u${item?.sequence}` },
         },
       ],
     },
@@ -162,8 +162,8 @@ describe(
         {
           callTools: [
             {
-              tool: undoReceiptItemToolName,
-              input: { itemId: `u${item?.sequence}` },
+              tool: changesToolName,
+              input: { op: "undo", itemId: `u${item?.sequence}` },
             },
           ],
         },
@@ -270,8 +270,8 @@ describe(
         {
           callTools: [
             {
-              tool: undoReceiptItemToolName,
-              input: { itemId: `u${item?.sequence}` },
+              tool: changesToolName,
+              input: { op: "undo", itemId: `u${item?.sequence}` },
             },
           ],
         },

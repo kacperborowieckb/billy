@@ -1,6 +1,6 @@
 import { Option } from "effect";
 
-import { askForGrantToolName } from "../../src/approval/ask-for-grant-tool-name.ts";
+import { grantsToolName } from "../../src/approval/grants-tool-names.ts";
 import { callMcpToolToolName } from "../../src/mcp/mcp-tool-names.ts";
 import { storedScriptToolName } from "../../src/stored-script/stored-script-values.ts";
 import { triggerToolName } from "../../src/trigger/trigger-values.ts";
@@ -43,8 +43,9 @@ const askForGrantMessage = (ownerText: string) => ({
       id: "calendar-ask-for-grant",
       type: "function",
       function: {
-        name: askForGrantToolName,
+        name: grantsToolName,
         arguments: JSON.stringify({
+          op: "ask",
           connection: calendarCatalogEntry.catalogId,
           tool: "create_event",
           bounds: {

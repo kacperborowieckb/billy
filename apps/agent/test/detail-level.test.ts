@@ -5,7 +5,7 @@ import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { detailLevelMeanings } from "../src/preferences/detail-level.ts";
 import type { DetailLevel } from "../src/preferences/detail-level.ts";
-import { undoReceiptItemToolName } from "../src/receipt/undo-output.ts";
+import { changesToolName } from "../src/receipt/changes-tool-names.ts";
 import { settingsToolName } from "../src/settings/settings-names.ts";
 import { advanceUntil, useFakeClock } from "./fake-clock.ts";
 import {
@@ -74,7 +74,7 @@ describe("the Detail Level", () => {
 
     vi.setSystemTime(Date.now() + dayMillis);
     scriptModel([
-      { callTool: undoReceiptItemToolName, input: { itemId: "u1" } },
+      { callTool: changesToolName, input: { op: "undo", itemId: "u1" } },
       { say: "back to normal" },
     ]);
     await say(userId, ownerId, "undo that");

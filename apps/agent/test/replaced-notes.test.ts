@@ -19,7 +19,7 @@ import { openItemsOf } from "../src/personal-agent/open-items.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import type { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
 import { ChangeUndos, listReceiptCalls } from "../src/receipt/change-undos.ts";
-import { undoReceiptItemToolName } from "../src/receipt/undo-output.ts";
+import { changesToolName } from "../src/receipt/changes-tool-names.ts";
 import { Routines } from "../src/routine/routines.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
 import { advanceUntil, useFakeClock } from "./fake-clock.ts";
@@ -723,7 +723,7 @@ describe("the undo tool", () => {
       })
     );
     scriptModel([
-      { callTool: undoReceiptItemToolName, input: { itemId: "u2" } },
+      { callTool: changesToolName, input: { op: "undo", itemId: "u2" } },
       { say: "Ok." },
     ]);
 

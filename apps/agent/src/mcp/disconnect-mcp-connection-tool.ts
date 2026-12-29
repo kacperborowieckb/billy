@@ -10,21 +10,18 @@ import {
 import { spokenChange } from "../receipt/spoken-change.ts";
 import { sameTarget } from "../receipt/target-label.ts";
 import { changing } from "../receipt/tool-change.ts";
+import { connectionField } from "./connections-input-fields.ts";
+import { connectionsToolName } from "./connections-tool-names.ts";
+import type { ConnectionOp } from "./connections-tool-names.ts";
 import type { McpCatalogEntry } from "./mcp-catalog.ts";
 import { mcpConnectionRecordsOf } from "./mcp-connection-records.ts";
 import type { McpRevocation } from "./mcp-hub-contract.ts";
-import { disconnectMcpConnectionToolName } from "./mcp-tool-names.ts";
-import {
-  connectionDescription,
-  entryOrFail,
-  stateOrFail,
-} from "./mcp-tool-services.ts";
+import { entryOrFail, stateOrFail } from "./mcp-tool-services.ts";
 import type { McpToolServices } from "./mcp-tool-services.ts";
 
 const DisconnectMcpConnectionInput = Schema.Struct({
-  connection: Schema.String.pipe(
-    Schema.annotate({ description: connectionDescription })
-  ),
+  op: Schema.Literal("disconnect" satisfies ConnectionOp),
+  connection: connectionField,
 });
 
 const DisconnectOutputSchema = Schema.Struct({
@@ -68,13 +65,9 @@ export const disconnectMcpConnectionTool = (
   >(
     { eventId, progress: services.progress, redactor: services.redactor },
     {
-      name: disconnectMcpConnectionToolName,
-      ability: {
-        group: "Connected services",
-        hint: "Disconnect a connected service.",
-      },
+      name: connectionsToolName,
       description:
-        "Disconnect a connected service (an MCP Connection): the token is revoked at the service where possible, and the tokens and the tool copy are deleted.",
+        "{connection}: disconnect a connected service. Its tokens are deleted here, and revoked at the service where possible.",
       inputSchema: DisconnectMcpConnectionInput,
       change: changing("disconnect of a service"),
       decidingValues: ({ connection }) =>

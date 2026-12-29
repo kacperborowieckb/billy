@@ -7,8 +7,7 @@ import type { SeedLabelledFollowUp } from "../eval/eval-contract.ts";
 import { seedLabelledFollowUps } from "../eval/seed-proactive-messages.ts";
 import { followUpHabitsHeading } from "../src/night-review/follow-up-habit-words.ts";
 import { ProactiveMessages } from "../src/proactive/proactive-messages.ts";
-import { listChangesToolName } from "../src/receipt/list-changes-tool-name.ts";
-import { undoReceiptItemToolName } from "../src/receipt/undo-output.ts";
+import { changesToolName } from "../src/receipt/changes-tool-names.ts";
 import {
   fakeMetrics,
   fakeModel,
@@ -99,10 +98,10 @@ const toolOutputOf = (toolName: string) => {
 
 const listed = async (userId: number) => {
   await says(userId, "why do you never write in the evening?", [
-    { callTool: listChangesToolName, input: {} },
+    { callTool: changesToolName, input: { op: "list" } },
     { say: "This." },
   ]);
-  return toolOutputOf(listChangesToolName) as unknown as {
+  return toolOutputOf(changesToolName) as unknown as {
     readonly changes: readonly { undoItemId: string; undo: string }[];
     readonly followUpHabits: readonly { undoItemId: string }[];
   };
@@ -110,7 +109,7 @@ const listed = async (userId: number) => {
 
 const undoes = async (userId: number, ownerId: string, itemId: string) => {
   await says(userId, "write in the evening again", [
-    { callTool: undoReceiptItemToolName, input: { itemId } },
+    { callTool: changesToolName, input: { op: "undo", itemId } },
     { say: "It is gone." },
   ]);
   expect(await habitsOf(ownerId)).toEqual([]);

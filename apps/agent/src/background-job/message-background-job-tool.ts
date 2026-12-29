@@ -11,14 +11,15 @@ import { turnEventOf } from "../personal-agent/burst.ts";
 import type { Inbox } from "../personal-agent/inbox.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type { RecordedToolServices } from "../personal-agent/recorded-tool.ts";
+import { jobIdField } from "./background-jobs-input-fields.ts";
+import { backgroundJobsToolName } from "./background-jobs-tool-names.ts";
+import type { BackgroundJobOp } from "./background-jobs-tool-names.ts";
 import type { BackgroundJobs } from "./background-jobs.ts";
 import type { JobHold, JobHoldOf } from "./job-hold.ts";
 import { ownMessagesOf } from "./job-start.ts";
 import { startAgainRule } from "./job-states-section.ts";
 import type { JobSteering, JobSteeringOutcome } from "./job-steering.ts";
-import { messageBackgroundJobToolName } from "./message-background-job-tool-name.ts";
 import type { RunningJob } from "./running-jobs.ts";
-import { startBackgroundJobToolName } from "./start-background-job-tool-name.ts";
 import type { SteerJob } from "./steer-job.ts";
 
 export const steeringNeedsOwnerWordsMessage =
@@ -32,7 +33,7 @@ export const jobNotFoundMessage =
 export const noRunningJobMessage = `No Background Job runs now. ${startAgainRule} Else tell the Owner plainly that there is no running job to pass this to and that nothing changed.`;
 
 export const severalRunningJobsMessage =
-  "More than one Background Job runs now. Call this tool again with the jobId of the job that the Owner means. If you do not know which job, ask the Owner. Nothing changed.";
+  "More than one Background Job runs now. Call it again with the jobId of the job that the Owner means. If you do not know which job, ask the Owner. Nothing changed.";
 
 export const jobNotSteeredMessage =
   "Code could not pass the words to the Background Job. Tell the Owner that nothing changed.";
@@ -41,13 +42,8 @@ export const otherJobRepliedMessage = (jobIds: readonly string[]) =>
   `The Owner replied to the card of another job, so code passed nothing to this one. The reply is about: ${jobIds.join(", ")}. Nothing changed.`;
 
 const MessageBackgroundJobInput = Schema.Struct({
-  jobId: Schema.optionalKey(
-    Schema.String.pipe(
-      Schema.annotate({
-        description: `The id of the job, from ${startBackgroundJobToolName}. Leave it out when only one job runs.`,
-      })
-    )
-  ),
+  op: Schema.Literal("message" satisfies BackgroundJobOp),
+  jobId: Schema.optionalKey(jobIdField),
   withMessageBefore: Schema.Boolean.pipe(
     Schema.annotate({
       description:
@@ -166,12 +162,9 @@ export const messageBackgroundJobTool = (
   recordedTool(
     { eventId, progress, redactor },
     {
-      name: messageBackgroundJobToolName,
-      ability: {
-        group: "Background Jobs",
-        hint: "Pass the words of the Owner to a running job.",
-      },
-      description: `Pass the Owner's words of this request to a running Background Job, for example "only the top 3" or "also check the appendix". Code takes the words from the Owner's own messages of this request; you write no text. The next step of the job reads them. They are not an approval: each change that the job proposes still waits for the Owner's tap. After the call, reply in one short sentence that the job will take it into account.`,
+      name: backgroundJobsToolName,
+      description:
+        '{jobId?, withMessageBefore}: pass the Owner\'s own words of this request to a running job, for example "only the top 3". Code takes the words from their messages. The words approve no change.',
       inputSchema: MessageBackgroundJobInput,
       callClass: "Read",
       runsOutsideTransaction: true,

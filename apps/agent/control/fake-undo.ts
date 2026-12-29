@@ -1,5 +1,7 @@
 import { Option, Schema } from "effect";
 
+import { changesToolName } from "../src/receipt/changes-tool-names.ts";
+
 export const fakeUndoRequest = "undo that";
 
 const itemIdPattern = /^- (?<itemId>[uo]\d+): /mu;
@@ -21,8 +23,8 @@ export const fakeUndoCall = (itemId: string) => ({
       id: `call-undo-${itemId}`,
       type: "function",
       function: {
-        name: "undo_receipt_item",
-        arguments: JSON.stringify({ itemId }),
+        name: changesToolName,
+        arguments: JSON.stringify({ op: "undo", itemId }),
       },
     },
   ],

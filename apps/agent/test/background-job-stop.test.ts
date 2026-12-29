@@ -3,13 +3,12 @@ import { DateTime, Effect } from "effect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ownerTurnOnlyReason } from "../src/approval/tool-gate.ts";
+import { backgroundJobsToolName } from "../src/background-job/background-jobs-tool-names.ts";
 import {
   finishJobToolName,
   keepWorkingToolName,
 } from "../src/background-job/job-turn-tools.ts";
-import { listBackgroundJobsToolName } from "../src/background-job/list-background-jobs-tool-name.ts";
 import { startBackgroundJobToolName } from "../src/background-job/start-background-job-tool-name.ts";
-import { stopBackgroundJobToolName } from "../src/background-job/stop-background-job-tool-name.ts";
 import { noJobToStopNote } from "../src/background-job/stop-background-job-tool.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { jobStopOfferOf } from "../src/channels/undo-offer.ts";
@@ -231,7 +230,7 @@ const lastChatPromptText = () =>
 
 const askToListJobs = (telegramUserId: number, reply: string) => {
   scriptModel([
-    { callTool: listBackgroundJobsToolName, input: {} },
+    { callTool: backgroundJobsToolName, input: { op: "list" } },
     { say: reply },
   ]);
   return telegramWebhook(
@@ -439,8 +438,8 @@ describe(
 
 const stopStep = (jobId?: string) =>
   ({
-    callTool: stopBackgroundJobToolName,
-    input: jobId === undefined ? {} : { jobId },
+    callTool: backgroundJobsToolName,
+    input: { op: "stop", ...(jobId === undefined ? {} : { jobId }) },
   }) as const;
 
 const sayInChat = async (

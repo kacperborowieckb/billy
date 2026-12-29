@@ -3,7 +3,7 @@ import { DateTime, Schema } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { forgetPreviewToolName } from "../src/forget/forget-preview-tool.ts";
-import { undoReceiptItemToolName } from "../src/receipt/undo-output.ts";
+import { changesToolName } from "../src/receipt/changes-tool-names.ts";
 import { periodGroupOf } from "../src/routine/metric-groups.ts";
 import { loggedPeriodOf, periodsFrom } from "../src/routine/routine-period.ts";
 import { monthWindow, weekWindow } from "../src/routine/routine-progress.ts";
@@ -38,7 +38,7 @@ const day = (days: number) => dayBefore(today(), days);
 
 beforeEach(() => {
   resetFakes();
-  fakeUntappedTools.add("undo_receipt_item");
+  fakeUntappedTools.add(changesToolName);
 });
 
 const ownerWithReadingAndGym = async (userId: number) => {
@@ -110,8 +110,8 @@ const undoLastChange = async (userId: number, ownerId: string) => {
   );
   scriptModel([
     {
-      callTool: undoReceiptItemToolName,
-      input: { itemId: `u${undo?.sequence ?? 0}` },
+      callTool: changesToolName,
+      input: { op: "undo", itemId: `u${undo?.sequence ?? 0}` },
     },
     { say: "Undone." },
   ]);

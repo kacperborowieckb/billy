@@ -54,7 +54,7 @@ The Receipt holds a change that code cannot confirm as an `unconfirmed` item, in
 - A change whose values are all from the Owner words gets no item. The reply of the model says it.
 - A call that changed nothing gets no item. Its output says so with `changed: false`, `alreadyKept: true`, `alreadySet: true`, or `alreadyClosed: true`. A successful call whose output says nothing about it counts as a change that ran.
 - A cancel of a Schedule has its own `done` line, which quotes the stored text of a Reminder: "Reminder cancelled: <text>, <local due time>" or "Scheduled Task cancelled, <local due time>".
-- `undo_receipt_item` never gets a `done` item. Its success gives an `undone` item ([The undo tool](#the-undo-tool)).
+- `changes` op `undo` never gets a `done` item. Its success gives an `undone` item ([The undo tool](#the-undo-tool)).
 
 - A call that a [Grant](approvals-and-trust.md#grants) covers has a `queued` item in every run: `Adds in 20 s: <Short line of the call>` (the effect of the Outcome declaration: `Adds`, `Changes`, or `Sends`). A send that nobody can take back shows this line with an Undo button that stops the send, and code edits the line when the send settles. A queued change that can be undone shows no line and no button: the Owner stops it or takes it back in words ([Outbox](approvals-and-trust.md#outbox)).
 - In a Stored Script run, code tells each change in one plain paragraph to the Primary Channel, with no button and no model call ([Code mode](code-mode.md#stored-scripts), [#913](https://github.com/kacperborowieckb/billy/issues/913)).
@@ -277,13 +277,13 @@ The Owner undoes a change in words, for example "undo that". A message has no Un
 
 The Owner can ask what Billy changed, for example "what did you change?", and undo a change of the list, also days later.
 
-- **The tool.** The `Read` tool `list_changes` (`receipt/list-changes-tool.ts`) lists the changes that Billy made in the chat, in jobs, and at night, the newest first, 10 at a time, with the total count and the offset of the next page. It is in the tool set of the main Conversation only. A Side Session does not get it, and a Proposal cannot hold it.
+- **The tool.** The `Read` tool `changes` op `list` (`receipt/list-changes-tool.ts`) lists the changes that Billy made in the chat, in jobs, and at night, the newest first, 10 at a time, with the total count and the offset of the next page. It is in the tool set of the main Conversation only. A Side Session does not get it, and a Proposal cannot hold it.
 - **Each entry** has the local date and time, where the change was made (`madeIn`: `chat_or_job` or `night`), what changed, and the undo state: `can_be_undone`, `undone`, `changed_since`, or `cannot_be_undone`. Code checks the state with the same test as the undo. An undone change stays in the list.
 - **A change with an inverse** also has the label of the item ([Targets](#targets)) and the undo item id. The label comes from the inverse. It is the current text of the item, so it is inside the Untrusted Content marker when the item is `untrusted`. The text of a Reminder or a Scheduled Task and the earlier name of a changed Routine always have the marker, because no record says where that text came from. A change in a service names only the service and the tool. A marked text in the list is outside text of the Turn for the [tap rule](#when-an-undo-in-words-waits-for-the-owner).
 - **A change with no inverse**, for example a sent mail, has the words of its Receipt line, in the Untrusted Content marker when they hold text of a service, and the time of the step that made it. Code keeps them in the table `changes_without_undo` when it lists the changes of a Turn, in the same transaction. A call that a tap ran is in the list one time, also when the Turn of the card and the Turn of the answer both hold it.
 - **A change of the night** also has the reason and the Note ids. A Goal Plan that the night started is in the list too, and its undo ends the plan. A replace gives `replacedBy`, the text of the replacing Note at the time of the replace. A new kind of night change needs only its words in `night-review/night-change-words.ts`.
 - **Follow-up Habits.** The result also has `followUpHabits`: each active [habit](schedules-and-proactivity.md#follow-up-habits), the share of useful follow-ups and the number of clear labels of its time and of all other times, and the undo item id. Code counts the numbers at the call. A habit that the run removed itself stays in the list of changes as `changed_since`.
-- **The undo** is `undo_receipt_item` with the id from the list, with its usual [tap rule](#when-an-undo-in-words-waits-for-the-owner) and its usual [refusals](#refusals).
+- **The undo** is `changes` op `undo` with the id from the list, with its usual [tap rule](#when-an-undo-in-words-waits-for-the-owner) and its usual [refusals](#refusals).
 - The short list of the Turn Context Block leaves the changes of the night out, so "undo that" still means the last change in the chat.
 - **An undone change is not made again.** The rules of each kind are in [The memory step](schedules-and-proactivity.md#the-memory-step) and [Follow-up Habits](schedules-and-proactivity.md#follow-up-habits).
 - After a Forget, the list holds no id and no text of the forgotten item ([storage-and-forget.md](storage-and-forget.md)).
@@ -298,7 +298,7 @@ The Owner can ask what Billy changed, for example "what did you change?", and un
 
 ### The undo tool
 
-- `undo_receipt_item` takes the id of one item. Code runs the stored inverse of that item once.
+- `changes` op `undo` takes the id of one item. Code runs the stored inverse of that item once.
 - Its call class is `Lasting`.
 - It is in the tool set of the main Conversation: the Owner message Turn and the reply Turn after an answer. A tap on an Undo button runs it too. A Side Session, a Scheduled Task Turn, and a Proactive Turn do not get it.
 - A Proposal cannot offer an undo as an action, because the Owner undoes in words ([proposals.md](proposals.md)).
@@ -375,7 +375,7 @@ The `Revoke` button of a [Grant](approvals-and-trust.md#grants) uses the same pr
 - An earlier message has one button for each undoable line that it shows.
 - With one button, its label is "Undo". With more, each label is "Undo: <target>", cut at 40 characters.
 - Telegram holds the callback data `undo:<item id>`, for example `undo:u12`, on the last message part of the text. The app holds the buttons on the `BillyText` item. A Telegram message with buttons has a copy in the app with the same buttons.
-- A tap is an `UndoPressed` Event, one for each Channel and press id. Code runs `undo_receipt_item` for the item as a tapped call with the Trust Level `owner`, with no model call and no Auto-review. The [refusals](#refusals) of the undo hold.
+- A tap is an `UndoPressed` Event, one for each Channel and press id. Code runs `changes` op `undo` for the item as a tapped call with the Trust Level `owner`, with no model call and no Auto-review. The [refusals](#refusals) of the undo hold.
 - Code answers the press: "Undone", "This is already undone", "This changed after, so I cannot undo it", "This can no longer be undone", or "I could not undo it. Tap again to retry."
 - When the item is undone, code edits every message that has its button (table `undo_messages`): "Done: <target>" and each other line of the item become "Undone: <target or line>", and the button goes away. The other buttons stay.
 - A successful tap adds one `receipt` row to the Conversation with the code name of the undone change, and writes the `receipt_item` and `undo` data points.
