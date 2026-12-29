@@ -727,7 +727,7 @@ A Trace is a row of `turn_traces` in the Personal Agent SQLite.
 - A Job Turn and a Part have no Owner Context Block version and no Conversation range: their full messages are the tail.
 - `trace_step_responses` holds what the model wrote in each step, with a hash. The request of a later step is the first request and the responses before it. `test/lab-jobs.test.ts` checks it with a Forget, a Contact Detail, and a secret.
 - `replayTurn` (`src/tracing/trace-replay.ts`) builds the exact request from the stored versions and the Conversation rows of the range, also compacted ones, and checks each part against its hash.
-- Replay gives the rows the form that the request had: the opening of a card status, the Stub of a removed input, and no thinking of earlier Turns.
+- Replay gives the rows the form that the request had: the opening of a card status, the Stub of a removed input, and no thinking of earlier Turns. The request of a job keeps the thinking of its earlier steps.
 - `test/request-comparison/request-comparison.test.ts` ([#1334](https://github.com/kacperborowieckb/billy/issues/1334)) compares each request that the fake provider got with the one that the stored Trace gives again:
   - `sent-requests.ts` records the system text, the tool definitions, and the messages of each model call, also of the call that reads a document outside the Model Gateway. `model-task-runs.ts` holds one run or more for each Model Task. `stored-requests.ts` reads the Moments of Billy Lab.
   - The list of Model Tasks is `modelTasks` of the code. A Model Task with no compared request fails the check, and so does a difference with no name in `known-gaps.ts`.

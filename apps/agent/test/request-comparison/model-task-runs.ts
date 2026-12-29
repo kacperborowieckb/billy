@@ -9,6 +9,7 @@ import { runBrowserTaskToolName } from "../../src/browser-task/browser-task-name
 import { startPartToolName } from "../../src/job-part/part-values.ts";
 import { captureNoteToolName } from "../../src/notes/capture-note-tool.ts";
 import { searchNotesToolName } from "../../src/notes/search-notes-tool.ts";
+import { offerVoicesToolName } from "../../src/onboarding/offer-voices-tool-name.ts";
 import { Schedules } from "../../src/schedule/schedules.ts";
 import { learnStyleToolName } from "../../src/style-writer/learn-style-tool-name.ts";
 import {
@@ -178,6 +179,23 @@ const chatAfterThinking = async (userId: number) => {
   });
   await telegramWebhook(textUpdate({ fromUserId: userId, text: "thanks" }));
   await waitForReplies(1);
+  await inboxIsEmpty(ownerId);
+  return ownerId;
+};
+
+const voiceCardWithText = async (userId: number) => {
+  const ownerId = await addOwner(userId);
+  scriptModel([
+    {
+      callTools: [{ tool: offerVoicesToolName, input: {} }],
+      say: "Sure, I can keep that for you.",
+    },
+    { say: "" },
+  ]);
+  await telegramWebhook(
+    textUpdate({ fromUserId: userId, text: "can you keep notes?" })
+  );
+  await waitForReplies(2);
   await inboxIsEmpty(ownerId);
   return ownerId;
 };
@@ -437,6 +455,10 @@ export const runsAtRealTime: readonly ModelTaskRun[] = [
   {
     name: "a chat after a Turn with thinking and a removed input",
     runForOwner: chatAfterThinking,
+  },
+  {
+    name: "a chat with a text beside the voice card",
+    runForOwner: voiceCardWithText,
   },
   { name: "a Scheduled Task", runForOwner: scheduledTask },
   { name: "a Trigger Turn", runForOwner: firedTrigger },

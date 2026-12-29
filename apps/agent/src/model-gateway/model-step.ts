@@ -28,4 +28,5 @@ export interface ModelStep {
   readonly calledAtMillis: number;
   readonly toolCalls: readonly ModelToolCall[];
   readonly responseMessages: readonly ModelMessage[];
+  readonly messagesAsSent?: readonly ModelMessage[];
 }

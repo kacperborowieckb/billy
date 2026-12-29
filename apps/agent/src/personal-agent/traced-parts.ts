@@ -17,7 +17,8 @@ export const tracedPartsOf = Effect.fnUntraced(function* tracedPartsOf(
     requestParts: parts,
     stepResponses: yield* Effect.forEach(
       stepsOf(outcome),
-      ({ responseMessages }) => tracedResponseOf(responseMessages, redactor)
+      ({ responseMessages, messagesAsSent = responseMessages }) =>
+        tracedResponseOf(messagesAsSent, redactor)
     ),
   };
 });

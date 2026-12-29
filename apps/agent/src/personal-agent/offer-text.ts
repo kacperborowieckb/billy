@@ -65,7 +65,11 @@ export const withTextOfOffer = (
     reply: { ...reply, text: textOfStep(offer) },
     steps: steps.map((step) =>
       step === offer
-        ? { ...step, responseMessages: step.responseMessages.map(withoutText) }
+        ? {
+            ...step,
+            responseMessages: step.responseMessages.map(withoutText),
+            messagesAsSent: step.responseMessages,
+          }
         : step
     ),
   };
