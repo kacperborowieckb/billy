@@ -86,10 +86,10 @@ Decided in [decision 0171](../decisions/0171-the-live-view-of-a-browser-task.md)
 
 - **What it shows.** `Live`: the line of the current screen and [the newest picture](browser.md#the-pictures-of-the-live-view). `NoBrowser`: the text of a job with no open page. `Ended`: that the work ended or was stopped, and that the result is in the chat. The view goes from one to the next by itself. During the send of a form the line says "filling in the form", "sending the form", "waiting for the code", or "typing the code".
 - **Stop** calls the function of [Stop](#stop) and adds its `receipt` row to the Conversation. When a form is on its way, the view says before and after the tap that Stop cannot take it back.
-- **It never looks live when it is not.** An answer that fails, or 5 seconds with no answer, makes the picture gray, and the view says that the connection is lost. It tries again each second. A page that gives no new picture gets the same look with another text. When the Owner loses the access, the picture goes away.
+- **It never looks live when it is not.** An answer that fails, or 5 seconds with no answer, makes the picture gray, and the view says that the connection is lost. It tries again each second. A page of which no picture can be taken for 5 seconds gets the same look with another text. A page that did not change is live: each answer says that a picture of now is the same. When the Owner loses the access, the picture goes away.
 - **Who gets an answer.** The first request has the signed login data of Telegram. Each answer has a watch pass for this Telegram account and this job, and the next request brings it. Both are good for 10 minutes. The Directory is read on each request. An old, changed, or missing proof, a pass for another job, an account with no Owner, and a suspended Owner get 401. A job of another Owner and an unknown job get the same 404.
 - **Limits.** A request with login data and each Stop have the limit of the Device socket for each network address. A watch with a pass has none, because it asks again and again.
-- **What a phone can send:** the job, the id of the last picture, and Stop. Nothing else is read.
+- **What a phone can send:** the job, the id of the last picture, and Stop. The server refuses a message with anything else.
 
 ## Steering
 

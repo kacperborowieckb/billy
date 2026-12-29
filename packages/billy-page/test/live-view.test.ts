@@ -84,6 +84,8 @@ const openView = async (first: Answer) => {
   const asked: Asked[] = [];
   const hanging: Route[] = [];
   let answer = first;
+  const heldStop = Promise.withResolvers<undefined>();
+  let holdsStop = false;
   let stopAnswer: { readonly text: string } | undefined = {
     text: "I stopped this work.",
   };
@@ -124,6 +126,9 @@ const openView = async (first: Answer) => {
       body: request.postDataJSON(),
     });
     if (pathname === stopLiveViewPath) {
+      if (holdsStop) {
+        await heldStop.promise;
+      }
       await (stopAnswer === undefined
         ? route.abort()
         : route.fulfill({ json: stopAnswer }));
@@ -139,6 +144,10 @@ const openView = async (first: Answer) => {
     asked,
     answerWith: (next: Answer) => {
       answer = next;
+    },
+    holdStop: () => {
+      holdsStop = true;
+      return heldStop;
     },
     failStop: () => {
       stopAnswer = undefined;
@@ -281,6 +290,14 @@ describe("the live view", () => {
     await view.close();
   });
 
+  it("says that the connection is lost when the first answer does not come in 5 seconds", async () => {
+    const view = await openView("hang");
+    await view.page
+      .getByText("Connection lost. I connect again…")
+      .waitFor({ timeout: 5800 });
+    await view.close();
+  });
+
   it("does not look live when no answer comes, or no new picture", async () => {
     const view = await openView(liveWith(0));
     await view.stateIs("live");
@@ -355,6 +372,21 @@ describe("the live view", () => {
       { jobId }
     );
     await stopped.close();
+  });
+
+  it("takes no second tap while Stop waits for its answer, also when a new picture comes", async () => {
+    const view = await openView(liveWith(0));
+    await view.stateIs("live");
+    const held = view.holdStop();
+    const button = view.page.locator("#stop");
+    await button.tap();
+    view.answerWith(liveWith(1));
+    await showsPicture(view, 1);
+    await view.page.waitForTimeout(200);
+    assert.equal(await button.isEnabled(), false);
+    held.resolve(undefined);
+    await view.page.getByText("I stopped this work.").waitFor();
+    await view.close();
   });
 
   it("says before a tap on Stop that a form on its way cannot come back", async () => {

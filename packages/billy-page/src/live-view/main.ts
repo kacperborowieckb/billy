@@ -33,7 +33,7 @@ const sendingNote = "The form is on its way. Stop cannot take it back.";
 const notStoppedNote = "I could not stop it. Try again.";
 
 let seenPictureId: string | undefined;
-let hasStopped = false;
+let stopButton: Parameters<typeof showStop>[0] = "ready";
 let stopNote = "";
 let oldTimer: ReturnType<typeof setTimeout> | undefined;
 let textWhenOld = lostText;
@@ -61,7 +61,7 @@ const confirmLive = () => {
 
 const showFooter = (isSending: boolean) => {
   showNote(isSending && stopNote === "" ? sendingNote : stopNote);
-  showStop(hasStopped ? "hidden" : "ready");
+  showStop(stopButton);
 };
 
 const showLostConnection = () => {
@@ -153,16 +153,20 @@ const watch = async () => {
   }
 };
 
+const changeStop = (next: typeof stopButton) => {
+  stopButton = next;
+  showStop(stopButton);
+};
+
 const stop = async () => {
-  showStop("waiting");
+  changeStop("waiting");
   try {
     const { text } = await stopWork();
     stopNote = text;
-    hasStopped = true;
-    showStop("hidden");
+    changeStop("hidden");
   } catch {
     stopNote = notStoppedNote;
-    showStop("ready");
+    changeStop("ready");
   }
   showNote(stopNote);
 };

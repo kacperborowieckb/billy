@@ -5,7 +5,8 @@ import type {
 
 import { loginData } from "../telegram/telegram-app.ts";
 
-const answerWaitMillis = 6000;
+const watchWaitMillis = 5000;
+const stopWaitMillis = 6000;
 
 const {
   watchPath = "",
@@ -27,12 +28,16 @@ export class ViewRefusedError extends Error {
   }
 }
 
-const ask = async <Answer>(path: string, request: object): Promise<Answer> => {
+const ask = async <Answer>(
+  path: string,
+  request: object,
+  waitMillis: number
+): Promise<Answer> => {
   const response = await fetch(path, {
     method: "POST",
     headers: { authorization: proof, "content-type": "application/json" },
     body: JSON.stringify({ jobId, ...request }),
-    signal: AbortSignal.timeout(answerWaitMillis),
+    signal: AbortSignal.timeout(waitMillis),
   });
   if (!response.ok) {
     throw new ViewRefusedError(response.status);
@@ -41,13 +46,16 @@ const ask = async <Answer>(path: string, request: object): Promise<Answer> => {
 };
 
 export const watchNext = async (seenPictureId: string | undefined) => {
-  const { view, watchPass } = await ask<WatchLiveViewAnswer>(watchPath, {
-    seenPictureId,
-  });
+  const { view, watchPass } = await ask<WatchLiveViewAnswer>(
+    watchPath,
+    { seenPictureId },
+    watchWaitMillis
+  );
   if (watchPass !== undefined) {
     proof = `${watchPassScheme}${watchPass}`;
   }
   return view;
 };
 
-export const stopWork = () => ask<StopLiveViewAnswer>(stopPath, {});
+export const stopWork = () =>
+  ask<StopLiveViewAnswer>(stopPath, {}, stopWaitMillis);
