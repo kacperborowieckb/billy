@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import type { Bench, BenchOptions } from "../bench/open-bench.ts";
+import type { Bench, BenchOptions, BenchSurface } from "../bench/open-bench.ts";
 import { benchSurfaces, openBench } from "../bench/open-bench.ts";
 import { readPageFolder } from "../bench/page-folder.ts";
 import type { PageDrawing, SourceData } from "../src/page-drawing.ts";
@@ -404,6 +404,48 @@ describe("a heading that stands two times", () => {
       }
     );
     assert.deepEqual(await areSeen(page, "li, a"), [false, true, true, true]);
+  });
+});
+
+const heightsOfPicture = async (surface: BenchSurface) => {
+  const drawn = await bench.draw(everyPart, { surface, theme: "dark" });
+  const picture = await drawn.picture();
+  const page = await drawn.body.evaluate(
+    () => document.documentElement.scrollHeight
+  );
+  await drawn.close();
+  return { page, picture: picture.readUInt32BE(20) };
+};
+
+const pageWithHalfTheScreen: PageDrawing = {
+  ...everyPart,
+  layout: '<div style="height: 50vh"></div><div style="height: 900px"></div>',
+};
+
+describe("the picture of the bench", () => {
+  for (const surface of ["live", "app", "telegram"] as const) {
+    it(`shows the whole page on the ${surface} surface`, async () => {
+      const heights = await heightsOfPicture(surface);
+      assert.ok(heights.page > 844);
+      assert.ok(heights.picture >= heights.page);
+    });
+  }
+
+  it("says that it cannot show a page with a part sized by the screen", async () => {
+    const drawn = await bench.draw(pageWithHalfTheScreen);
+    await assert.rejects(drawn.picture(), /share of the screen/u);
+    await drawn.close();
+  });
+
+  it("refuses an option that the surface cannot use", async () => {
+    await assert.rejects(
+      bench.draw(everyPart, { surface: "copy", theme: "dark" }),
+      /copy surface cannot use theme/u
+    );
+    await assert.rejects(
+      bench.draw(everyPart, { surface: "telegram", textScale: 2 }),
+      /telegram surface cannot use textScale/u
+    );
   });
 });
 
