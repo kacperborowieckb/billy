@@ -38,6 +38,28 @@ export const foldedUntilOpened = (title: string, build: () => Child) => {
   return made;
 };
 
+export const errorText = (error: unknown) =>
+  error instanceof Error ? error.message : String(error);
+
+export const button = (title: string, onPress: () => void | Promise<void>) => {
+  const made = element("button", {}, title);
+  made.type = "button";
+  made.addEventListener("click", async () => {
+    made.disabled = true;
+    try {
+      await onPress();
+    } catch (error) {
+      made.after(markLine(errorText(error)));
+    } finally {
+      made.disabled = false;
+    }
+  });
+  return made;
+};
+
+export const labelled = (title: string, field: HTMLElement) =>
+  element("label", {}, `${title} `, field);
+
 export const wordsOf = (code: string) => code.replaceAll("_", " ");
 
 export const readableJson = (text: string) => {

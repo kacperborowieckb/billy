@@ -1,5 +1,6 @@
 import type { RequestListener } from "node:http";
 
+import { readText } from "../fake-http.ts";
 import type { LabInstance, LabRoute, LabRoutes } from "./lab-route.ts";
 import { isFromOwnPage, isFromThisMachine } from "./own-page-request.ts";
 import { pageFileAt } from "./page-files.ts";
@@ -37,10 +38,10 @@ const notFound = errorAnswer(404, "Billy Lab has no such address.");
 const answerOfRoute = async (
   route: LabRoute,
   instance: LabInstance,
-  query: URLSearchParams
+  { query, body }: { readonly query: URLSearchParams; readonly body: string }
 ) => {
   try {
-    const { status, json } = await route(instance, query);
+    const { status, json } = await route(instance, query, body);
     return { status, contentType: jsonType, text: json };
   } catch {
     return errorAnswer(502, `No answer from ${instance.workerUrl}.`);
@@ -67,7 +68,10 @@ export const labListener = (
     if (isRouteKey(routes, key)) {
       const route = routes[key];
       return route !== undefined && isFromOwnPage(request.headers)
-        ? await answerOfRoute(route, instance, url.searchParams)
+        ? await answerOfRoute(route, instance, {
+            query: url.searchParams,
+            body: await readText(request),
+          })
         : refused;
     }
     const file =

@@ -7,6 +7,7 @@ import {
   agentTool,
   effectInputSchema,
 } from "../src/model-gateway/agent-tool.ts";
+import { abilitiesInText } from "../src/personal-agent/abilities-list.ts";
 import { modelTasks } from "../src/personal-agent/storage-values.ts";
 import type { ToolDeclaration } from "../src/run-tools/tool-declaration.ts";
 import { everyTool } from "../src/run-tools/tools-of-run.ts";
@@ -81,6 +82,19 @@ describe("The Map of Billy Lab", () => {
       name: newToolName,
       reason: "the run does not change pages",
     });
+  });
+
+  it("has a system text that names the group of each tool on demand", async () => {
+    const { system, tools } = await callNamed("Chat reply", shippedMapState);
+    const abilities = abilitiesInText(system);
+
+    expect(abilities.get("change_schedule")?.group).toBe("Schedules");
+    expect(
+      tools
+        .filter(({ definition }) => definition.deferred === true)
+        .map(({ definition }) => definition.name)
+        .filter((name) => !abilities.has(name))
+    ).toEqual([]);
   });
 
   it("shows a new kind of model call", async () => {
