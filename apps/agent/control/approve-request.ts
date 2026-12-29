@@ -83,80 +83,86 @@ export interface ApproveRequest extends PressAnswerSources {
   readonly choiceLabel?: string | undefined;
 }
 
-export const approveNewestRequest = Effect.fnUntraced(
-  function* approveNewestRequest({
+const approveNewestRequest = Effect.fnUntraced(function* approveNewestRequest({
+  workerUrl,
+  webhookSecret,
+  telegramUserId,
+  sentMessages,
+  mcpCalls,
+  edits,
+  documents,
+  chatActions,
+  choiceLabel,
+}: ApproveRequest) {
+  const buttonToPress = buttonToPressOf(choiceLabel);
+  const request = yield* eventually({
+    step: "a message with an Approve button or a Choice",
+    timeout: scheduledRequestTimeout,
+    read: () =>
+      sentMessages().findLast(
+        (message) => buttonToPress(message) !== undefined
+      ),
+  });
+  const button = buttonToPress(request);
+  const label = button?.text ?? "";
+  const sentBefore = sentMessages().length;
+  const readAnswer = pressAnswerReader({ edits, documents });
+  const textBefore = textBeforeButtonsOf(sentMessages(), request);
+  const lines = [
+    ...(textBefore === undefined
+      ? []
+      : [`Telegram message before the buttons: "${textBefore.text}"`]),
+    `Telegram message with buttons: "${request.text}" ${(request.buttons ?? []).map(({ text }) => `[${text}]`).join(" ")}`,
+    `Fake MCP server tool calls before [${label}]: ${callsText(mcpCalls())}`,
+  ];
+  yield* pressTelegramButton({
     workerUrl,
     webhookSecret,
-    telegramUserId,
-    sentMessages,
-    mcpCalls,
-    edits,
-    documents,
-    chatActions,
-    choiceLabel,
-  }: ApproveRequest) {
-    const buttonToPress = buttonToPressOf(choiceLabel);
-    const request = yield* eventually({
-      step: "a message with an Approve button or a Choice",
-      timeout: scheduledRequestTimeout,
-      read: () =>
-        sentMessages().findLast(
-          (message) => buttonToPress(message) !== undefined
-        ),
+    press: {
+      updateId: pressUpdateId,
+      userId: telegramUserId,
+      messageId: request.messageId ?? 0,
+      data: button?.callback_data ?? "",
+    },
+  });
+  yield* eventually({
+    step: `the message edit or document after [${label}]`,
+    timeout: answerTimeout,
+    read: readAnswer,
+  });
+  const workEnded = yield* waitUntilQuiet({
+    count: () =>
+      sentMessages().length +
+      edits().length +
+      documents().length +
+      chatActions().length,
+    quietMillis: quietAfterPressMillis,
+    limitMillis: workAfterPressLimitMillis,
+  });
+  if (!workEnded) {
+    return yield* new ApprovalMissing({
+      step: `the end of the work after [${label}]`,
     });
-    const button = buttonToPress(request);
-    const label = button?.text ?? "";
-    const sentBefore = sentMessages().length;
-    const readAnswer = pressAnswerReader({ edits, documents });
-    const textBefore = textBeforeButtonsOf(sentMessages(), request);
-    const lines = [
-      ...(textBefore === undefined
-        ? []
-        : [`Telegram message before the buttons: "${textBefore.text}"`]),
-      `Telegram message with buttons: "${request.text}" ${(request.buttons ?? []).map(({ text }) => `[${text}]`).join(" ")}`,
-      `Fake MCP server tool calls before [${label}]: ${callsText(mcpCalls())}`,
-    ];
-    yield* pressTelegramButton({
-      workerUrl,
-      webhookSecret,
-      press: {
-        updateId: pressUpdateId,
-        userId: telegramUserId,
-        messageId: request.messageId ?? 0,
-        data: button?.callback_data ?? "",
-      },
-    });
-    yield* eventually({
-      step: `the message edit or document after [${label}]`,
-      timeout: answerTimeout,
-      read: readAnswer,
-    });
-    const workEnded = yield* waitUntilQuiet({
-      count: () =>
-        sentMessages().length +
-        edits().length +
-        documents().length +
-        chatActions().length,
-      quietMillis: quietAfterPressMillis,
-      limitMillis: workAfterPressLimitMillis,
-    });
-    if (!workEnded) {
-      return yield* new ApprovalMissing({
-        step: `the end of the work after [${label}]`,
-      });
-    }
-    const answer = readAnswer();
-    const editedText =
-      answer?.edit === undefined ? "none" : `"${answer.edit.text}"`;
-    return [
-      ...lines,
-      `Telegram editMessageText after [${label}]: ${editedText}`,
-      ...(answer?.documents ?? []).map(
-        (document) =>
-          `Telegram sendDocument after [${label}]: ${documentText(document)}`
-      ),
-      ...sentAfterPressLines(label, sentMessages().slice(sentBefore)),
-      `Fake MCP server tool calls after [${label}]: ${callsText(mcpCalls())}`,
-    ];
   }
-);
+  const answer = readAnswer();
+  const editedText =
+    answer?.edit === undefined ? "none" : `"${answer.edit.text}"`;
+  return [
+    ...lines,
+    `Telegram editMessageText after [${label}]: ${editedText}`,
+    ...(answer?.documents ?? []).map(
+      (document) =>
+        `Telegram sendDocument after [${label}]: ${documentText(document)}`
+    ),
+    ...sentAfterPressLines(label, sentMessages().slice(sentBefore)),
+    `Fake MCP server tool calls after [${label}]: ${callsText(mcpCalls())}`,
+  ];
+});
+
+export const approveNewestRequestWhen = (
+  approve: boolean,
+  request: ApproveRequest
+) =>
+  approve || request.choiceLabel !== undefined
+    ? approveNewestRequest(request)
+    : Effect.succeed<readonly string[]>([]);

@@ -36,22 +36,28 @@ const stoppedJobRow: ConversationRow = {
   sourceConnections: [],
 };
 
-export const pressStopJob = Effect.fnUntraced(function* pressStopJob(
+export const stopJobWithNote = Effect.fnUntraced(function* stopJobWithNote(
   behavior: BehaviorConfig,
   eventId: string,
   jobId: string
 ) {
   const stop = yield* stopJobForOwner(behavior, jobId, eventId);
-  if (stop === "NotRunning") {
-    return endedJobPressNotice;
+  if (stop === "Stopped") {
+    yield* (yield* Conversation).append({
+      eventId,
+      recordedAs: `${eventId}:stop`,
+      rows: [stoppedJobRow],
+    });
   }
-  yield* (yield* Conversation).append({
-    eventId,
-    recordedAs: `${eventId}:stop`,
-    rows: [stoppedJobRow],
-  });
-  return stoppedJobPressNotice;
+  return stop;
 });
+
+export const pressStopJob = (...press: Parameters<typeof stopJobWithNote>) =>
+  stopJobWithNote(...press).pipe(
+    Effect.map((stop) =>
+      stop === "Stopped" ? stoppedJobPressNotice : endedJobPressNotice
+    )
+  );
 
 const keptGoingRow: ConversationRow = {
   kind: "receipt",

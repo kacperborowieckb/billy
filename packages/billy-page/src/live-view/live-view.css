@@ -1,0 +1,142 @@
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font: var(--text-body);
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+}
+
+header,
+footer {
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-surface);
+}
+
+header {
+  border-bottom: 1px solid var(--color-line);
+}
+
+footer {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-height: var(--size-touch);
+  padding-bottom: max(var(--space-3), env(safe-area-inset-bottom));
+  border-top: 1px solid var(--color-line);
+}
+
+p {
+  margin: 0;
+}
+
+#state {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-ink-muted);
+  font: var(--text-body-strong);
+}
+
+[data-state="live"] #state {
+  color: var(--color-forest);
+}
+
+[data-state="old"] #state {
+  color: var(--color-danger);
+}
+
+[data-state="live"] #state::before {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-round);
+  background: currentcolor;
+  content: "";
+}
+
+#line {
+  overflow-wrap: anywhere;
+}
+
+#line:empty,
+#note:empty {
+  display: none;
+}
+
+#stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--color-surface-sunken);
+  touch-action: none;
+}
+
+#picture {
+  position: absolute;
+  top: 0;
+  left: 0;
+  max-width: none;
+  transform-origin: 0 0;
+  user-select: none;
+  -webkit-user-drag: none;
+  -webkit-touch-callout: none;
+}
+
+#picture[hidden],
+#words[hidden],
+#stop[hidden] {
+  display: none;
+}
+
+[data-state="old"] #picture {
+  filter: grayscale(1);
+  opacity: 0.45;
+}
+
+[data-state="old"] #line {
+  color: var(--color-ink-muted);
+}
+
+#words {
+  padding: var(--space-6) var(--space-4);
+  overflow-wrap: anywhere;
+}
+
+#note {
+  flex: 1;
+  color: var(--color-ink-muted);
+}
+
+#stop {
+  min-height: var(--size-touch);
+  margin-left: auto;
+  padding: 0 var(--space-5);
+  border: 1px solid var(--color-control-line);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-danger);
+  font: var(--text-label-lg);
+  cursor: pointer;
+}
+
+#stop:active {
+  background: var(--color-surface-sunken);
+}
+
+#stop:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+#stop:disabled {
+  color: var(--color-ink-muted);
+  cursor: default;
+}

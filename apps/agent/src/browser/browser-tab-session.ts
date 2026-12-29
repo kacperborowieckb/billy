@@ -1,6 +1,6 @@
 import { RpcTarget } from "cloudflare:workers";
 
-import type { LookOptions } from "./browser-engine.ts";
+import type { LookOptions, NextPicture } from "./browser-engine.ts";
 import { browserAnswerOf } from "./browser-session-rpc.ts";
 import type { BrowserSessionRpc } from "./browser-session-rpc.ts";
 import type { BrowserStep } from "./browser-step.ts";
@@ -21,6 +21,10 @@ export class BrowserTabSession extends RpcTarget implements BrowserSessionRpc {
 
   picture() {
     return browserAnswerOf(() => this.#tab.picture());
+  }
+
+  nextPicture(next: NextPicture) {
+    return browserAnswerOf(() => this.#tab.nextPicture(next));
   }
 
   run(step: BrowserStep) {

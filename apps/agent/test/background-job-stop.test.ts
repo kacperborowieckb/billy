@@ -39,6 +39,7 @@ import {
   remindersUpToTheLimit,
   withoutEarlierItems,
 } from "./job-change-limit.ts";
+import { liveViewUrlOf } from "./live-view-flow.ts";
 import { ownerInWarsaw } from "./owner-with-data.ts";
 import {
   pressUpdate,
@@ -284,7 +285,7 @@ describe(
         throw new Error("No job was started");
       }
       expect(fakeTelegram.sent[0]?.body.reply_markup?.inline_keyboard).toEqual([
-        [{ text: "Show me", callback_data: `undo:b${job.job_id}` }],
+        [{ text: "Show me", web_app: { url: liveViewUrlOf(job.job_id) } }],
       ]);
 
       const earlierText = "I started this work.";

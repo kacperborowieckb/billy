@@ -25,6 +25,7 @@ import type { FileBucket } from "../file/file-objects.ts";
 import type { ReceivedFile } from "../file/received-file.ts";
 import { runOpenForgetStepsAtAlarm } from "../forget/forget-steps.ts";
 import type { ForgetStep } from "../forget/forget-steps.ts";
+import { LiveViewPort } from "../live-view/live-view-port.ts";
 import { mcpCatalogFor } from "../mcp/mcp-catalog-for-env.ts";
 import type { McpCatalog } from "../mcp/mcp-catalog.ts";
 import { operatorClientOf } from "../mcp/mcp-operator-clients.ts";
@@ -244,8 +245,7 @@ export class PersonalAgent extends Agent<Env> {
             ownerId: this.ownerId,
             behavior: this.behavior,
             runForValue: (work) => this.runtime.runPromise(work),
-            run: (work) =>
-              this.runtime.runPromise(work.pipe(this.withTurnServices)),
+            run: this.runWork,
             runInBackground: this.workInBackground,
             acknowledgePress: (press) => {
               if (this.turnsRunning > 0) {
@@ -332,11 +332,11 @@ export class PersonalAgent extends Agent<Env> {
   }
 
   billyPages() {
-    return new BillyPagesPort({
-      run: (work) => this.runtime.runPromise(work.pipe(this.withTurnServices)),
-      behavior: this.behavior,
-      mayOpen: () => !this.access.hasEnded(),
-    });
+    return new BillyPagesPort(this.openViewHost);
+  }
+
+  liveView() {
+    return new LiveViewPort(this.openViewHost);
   }
 
   backgroundJobs() {
@@ -361,9 +361,7 @@ export class PersonalAgent extends Agent<Env> {
       })
     );
     await this.runtime.runPromise(runOpenForgetStepsAtAlarm);
-    await this.runtime.runPromise(
-      tendApprovals(this.ownerId, this.behavior).pipe(this.withTurnServices)
-    );
+    await this.runWork(tendApprovals(this.ownerId, this.behavior));
     await this.backgroundJobs().tend();
     await this.runtime.runPromise(
       recordOutcomesDueAtAlarm(
@@ -394,8 +392,15 @@ export class PersonalAgent extends Agent<Env> {
       );
     });
 
-  private readonly runWork = (work: AgentWork) =>
-    this.runtime.runPromise(work.pipe(this.withTurnServices));
+  private readonly runWork = <A, E>(
+    work: Effect.Effect<A, E, Effect.Services<AgentWork>>
+  ) => this.runtime.runPromise(work.pipe(this.withTurnServices));
+
+  private readonly openViewHost = {
+    run: this.runWork,
+    behavior: this.behavior,
+    mayOpen: () => !this.access.hasEnded(),
+  };
 
   private readonly workInBackground = (work: AgentWork) =>
     this.ctx.waitUntil(this.runWork(work));

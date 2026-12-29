@@ -106,3 +106,4 @@ A record gives the reason for a choice. The current rules of an area are in [doc
 - [0168: A guessed time zone keeps its source](0168-a-guessed-time-zone-keeps-its-source.md)
 - [0169: The first look is a read-only run that answers the Connect tap](0169-the-first-look-is-a-read-only-run-that-answers-the-connect-tap.md)
 - [0170: The onboarding is one chat](0170-the-onboarding-is-one-chat.md)
+- [0171: The live view of a Browser Task](0171-the-live-view-of-a-browser-task.md)

@@ -30,15 +30,18 @@ const newPageTargetId = async (connection: CdpConnection) =>
     })
   ).targetId;
 
-export const attachToPage = async (connection: CdpConnection) => {
-  const [openTargetId] = await pageTargetIds(connection);
-  const targetId = openTargetId ?? (await newPageTargetId(connection));
-  const { sessionId } = Schema.decodeUnknownSync(SessionSchema)(
+export const attachTo = async (connection: CdpConnection, targetId: string) =>
+  Schema.decodeUnknownSync(SessionSchema)(
     await connection.send({
       method: "Target.attachToTarget",
       params: { targetId, flatten: true },
     })
-  );
+  ).sessionId;
+
+export const attachToPage = async (connection: CdpConnection) => {
+  const [openTargetId] = await pageTargetIds(connection);
+  const targetId = openTargetId ?? (await newPageTargetId(connection));
+  const sessionId = await attachTo(connection, targetId);
   const { frameTree } = Schema.decodeUnknownSync(FrameTreeSchema)(
     await connection.send({ method: "Page.getFrameTree", sessionId })
   );

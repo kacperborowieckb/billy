@@ -1148,6 +1148,7 @@
       "purpose": [
         "The Browser Engine: the BrowserEngine service opens a browser session, gives a look (address, title, status, visible text, numbered elements with their states, optional screenshot), runs one step, and closes at the end of the scope. It states its price, its failure reasons, and whether it signs its requests.",
         "BrowserSession.picture takes a picture with its address and no look, so the numbers of the last look stay valid (steady-picture takes one more when the page changes).",
+        "BrowserSession.nextPicture waits a short time for a picture that is different from the last one that the caller has, for the live view. page-watch takes the pictures on its own connection to the page, one at a time for all viewers, and gives up one that hangs.",
         "live-browser-engine maps the setting BROWSER_ENGINE (computer or browser-run) to its layer. browser-engine-name holds the permitted values and the error for an unknown one.",
         "OwnerComputer is the Durable Object of one Owner that starts, uses, and destroys one container for each session, and holds the connection to its Chrome in its own running call. A session (session-end) ends when its caller stops or is gone, also while it waits or starts. destroyMachine ends each session of the Owner and destroys the machine, for each Forget (owner-computer-forget-step) and for the end of the account.",
         "open takes recordMachineTime: the engine calls it one time, at the end of a session that started a machine.",
@@ -1186,6 +1187,7 @@
         "page-problem finds a block page, a human check, or an error page in a look, and look-past-block waits for a page that shows its content after a block status. A dropped connection gives one new browser and a new look.",
         "Each move can have show, a comment that keeps a picture of the page for the Owner (shown-pages keeps each view one time and gives the model the list); the job gives only the closed choice pictures (when_useful, asked, follow).",
         "browser-task-queue also holds the open browser of the running task (openBrowser), so the current screen is a new picture that does not touch the task.",
+        "showLive and liveBrowser of browser-task-queue hold the page that the live view shows: of the running task, of a held page, and of the send of a form. The page goes out before it closes.",
         "browser-task-queue holds the page of a prepared form for browserPageHoldMillis after its task (hold, held-page). The next turn takes it when it is of the same errand and else closes it, and take-over-page lets a change in words go on from it.",
         "whenClosed of a held page tells its holder why the page closed.",
         "Code keeps each picture as a job File (Files.keepJobPicture), writes one BrowserTaskRan Journal Entry, and keeps the goal, typed values, full URLs, and page text out of each record."
@@ -1215,6 +1217,7 @@
         "sites is the list of 23 everyday sites, and site-verdict says if a page opened, was blocked, or failed.",
         "page-structures.json holds the elements, forms, and frames of 22 real pages, with no names of people, the steps with a lasting effect, and the false stops, for the rule of the step classes.",
         "look-ups is the Worker of Billy with the evidence of a Browser Task (each page that the model saw and each move), and the five requests of an Owner. control browser look-up sends one of them to such a Worker and keeps the evidence.",
+        "live-view is the trial of the live view: LiveViewTrial runs one task with fixed steps and no model, and the viewers of control browser watch look at it.",
         "control browser looks at one page, runs the contract, runs the checks of the booking site, or opens the site list. With no URL of a Worker it starts a local Worker with the fake engine, or with the local Chrome."
       ],
       "roots": [
@@ -1644,6 +1647,7 @@
         "The routine-progress contract defines the ReadProgress frame of the app and the Progress frame of the server: each Routine with its state and its pinned Metrics, each with windows of at least 2 numbers and a delta line.",
         "The upload contract (upload.ts) holds the upload route, the 20 MB limit, the upload metadata, and its answer.",
         "The page contract (billy-page.ts) holds the routes that open, update, and list Billy Pages, their requests, and their answers.",
+        "The live view contract (live-view.ts) holds the routes that open, watch, and stop the live view of a job, their requests, and their answers.",
         "withMostWords (word-search.ts) searches named items by words with no regard to accents, in the app and in the agent; wordsOf gives the folded words of a text."
       ],
       "roots": ["packages/contracts"],
@@ -2223,7 +2227,8 @@
         "The bench can also open a page of a running local Worker by its address, and it can run on WebKit.",
         "The app-page module holds what the app puts around a live page in its web view: the listener, the script for new values, and the checks of a message, a link, and an address.",
         "pageCopyDocument is the document of a dated copy, and @repo/billy-page/copy has its viewports, its paper, and the selector of a drawn page.",
-        "The Update bar of the Telegram document and the words of an Update (page-update.ts) are outside the sandboxed page."
+        "The Update bar of the Telegram document and the words of an Update (page-update.ts) are outside the sandboxed page.",
+        "liveViewDocument (@repo/billy-page/live-view) is the page of the live view in Telegram, and bench/watch-live-view.ts records it at phone width. It shares only the start in Telegram and the policy with a Billy Page."
       ],
       "roots": ["packages/billy-page"],
       "docs": [
@@ -2270,6 +2275,31 @@
         "docs/decisions/0148-a-file-is-a-dated-copy-of-a-billy-page.md",
         "docs/decisions/0149-billy-looks-at-each-page-before-he-stores-it.md",
         "docs/decisions/0150-a-change-of-a-billy-page-is-the-next-version-and-its-undo-brings-the-old-one-back.md"
+      ]
+    },
+    {
+      "id": "live-view",
+      "purpose": [
+        "The live view of a Browser Task: what the Owner sees of the open browser of one job, and the Stop from there (decision 0171).",
+        "watchJob gives the view of a job (Live with the line and the newest picture, NoBrowser, or Ended), stopWatchedJob stops it as the other stops do, and LiveViewPort is the way of the Edge to both.",
+        "pictureInView gives the line and the picture for any open page. The trial Worker uses it too.",
+        "The Edge routes /live/open, /live/watch, and /live/stop show a job only to its Owner. watch-pass signs the proof of an open view for one Telegram account and one job, for 10 minutes.",
+        "mini-app-owner finds the active Owner of a Mini App request, telegram-shell gives a document with no data, json-body reads a request, and hmac signs with a key of the bot token. The routes of Billy Pages use them too.",
+        "undoKeyboardOf makes the button Show me open the view when the Instance has a public address.",
+        "pnpm control live-view opens the view of a job as the Owner, and pnpm control request --live-view does it for the first job of a local Worker. Both print the lines and the numbers of the pictures, and record the page at phone width.",
+        "It keeps no picture and logs none."
+      ],
+      "roots": [
+        "apps/agent/src/live-view",
+        "apps/agent/src/edge/live-view-routes.ts",
+        "apps/agent/src/edge/watch-pass.ts",
+        "apps/agent/control/live-view.ts",
+        "apps/agent/control/live-view-watch.ts"
+      ],
+      "docs": [
+        "docs/areas/background-jobs.md",
+        "docs/areas/browser.md",
+        "docs/decisions/0171-the-live-view-of-a-browser-task.md"
       ]
     },
     {

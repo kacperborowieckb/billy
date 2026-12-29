@@ -4,6 +4,8 @@ Status: accepted
 
 Date: 2026-12-24
 
+Partly superseded: [0171](0171-the-live-view-of-a-browser-task.md): in Telegram, the button Show me opens the live view (rule 7).
+
 Issue [#1087](https://github.com/kacperborowieckb/billy/issues/1087), of spec [#1080](https://github.com/kacperborowieckb/billy/issues/1080). Terms follow [CONTEXT.md](../../CONTEXT.md). The current rules are in [Browser](../areas/browser.md#pictures) and [Background Jobs](../areas/background-jobs.md#pictures-and-the-form-of-the-result).
 
 It changes these records:

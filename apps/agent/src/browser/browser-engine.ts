@@ -16,11 +16,26 @@ export interface LookOptions {
   readonly screenshot: boolean;
 }
 
+export interface WatchedPicture {
+  readonly pictureId: string;
+  readonly url: string;
+  readonly takenAtMillis: number;
+  readonly jpeg?: Uint8Array;
+}
+
+export interface NextPicture {
+  readonly seenPictureId?: string | undefined;
+  readonly waitMillis: number;
+}
+
 export interface BrowserSession {
   readonly look: (
     options: LookOptions
   ) => Effect.Effect<BrowserLook, BrowserFailed>;
   readonly picture: Effect.Effect<PagePicture, BrowserFailed>;
+  readonly nextPicture: (
+    next: NextPicture
+  ) => Effect.Effect<WatchedPicture | null, BrowserFailed>;
   readonly run: (step: BrowserStep) => Effect.Effect<void, BrowserFailed>;
   readonly holdValues: (hold: ValueHold) => Effect.Effect<void, BrowserFailed>;
   readonly send: (click: SendClick) => Effect.Effect<SendReport, BrowserFailed>;

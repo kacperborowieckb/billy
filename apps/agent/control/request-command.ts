@@ -3,6 +3,7 @@ import { Flag, Command } from "effect/cli";
 
 import { siteSwitches } from "../browser-trial/booking-site/booking-record.ts";
 import { scriptedReviewChoices, scriptedReviewOf } from "./fake-reviewer.ts";
+import { liveViewFlags } from "./live-view.ts";
 import { chromeSites } from "./request-chrome.ts";
 import { requestReply } from "./request.ts";
 import { reminderCheckModes } from "./worker-main.ts";
@@ -112,6 +113,15 @@ export const request = Command.make(
       ),
       Flag.optional
     ),
+    liveView: Flag.Boolean("live-view").pipe(
+      Flag.withDescription(
+        "Set EDGE_PUBLIC_URL, then open the live view of the first job that has a Show me button, as Telegram does, and watch it until the job ends. It prints each line of the view and the numbers of its pictures. Use it with a message such as 'job: browser' or 'job: form'."
+      ),
+      Flag.withDefault(false)
+    ),
+    liveViewOut: liveViewFlags.out,
+    liveViewZoom: liveViewFlags.zoom,
+    liveViewStopAt: liveViewFlags.stopAt,
     share: Flag.Boolean("share").pipe(
       Flag.withDescription(
         "With --open-page, share the page as a PDF, a picture, and a CSV with the values that it shows, print the documents that Telegram got, and write the copies to the folder of --open-page-out. Google Chrome on this machine draws them in place of Browser Run."
@@ -250,6 +260,10 @@ export const request = Command.make(
     pairPhonePage,
     openPage,
     openPageOut,
+    liveView,
+    liveViewOut,
+    liveViewZoom,
+    liveViewStopAt,
     share,
     sayAboutPage,
     expireApprovals,
@@ -290,6 +304,13 @@ export const request = Command.make(
       pairPhonePage: Option.getOrUndefined(pairPhonePage),
       openPage,
       openPageOut: Option.getOrUndefined(openPageOut),
+      liveView: liveView
+        ? {
+            out: Option.getOrUndefined(liveViewOut),
+            zoom: liveViewZoom,
+            stopAt: Option.getOrUndefined(liveViewStopAt),
+          }
+        : undefined,
       share,
       sayAboutPage,
       expireApprovals,

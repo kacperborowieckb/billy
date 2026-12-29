@@ -27,6 +27,7 @@ Run `pnpm --filter @repo/billy-page verify`. It runs `tsc`, checks that `src/gen
   - Update starts one time, is off while a job runs, says why no new result came, and does not show on a page with no research.
 - `test/copy.test.ts` draws copies: the long page goes over more than one paper page, only a link of the data has an address, each tab shows, no control shows, and the tables have plain numbers. The look of the page breaks has no automatic check.
 - `test/app-page.test.ts` opens the live page with the code that the app puts around it: a current value takes the place of the last one, only the link of the data opens, the web view may load only the page itself, and a message that the page does not send is ignored.
+- `test/live-view.test.ts` opens the page of the [live view](agent.md#the-live-view) at phone width with touch: the whole page and the line, a zoom and a move that stay over a new picture, a lost connection that does not look live, the text with no browser, the end, a lost access that takes the picture away, and Stop.
 - `test/telegram-login.test.ts` checks the maker of signed Telegram login data against a published example and against the check in the Telegram docs.
 
 ## Look at it

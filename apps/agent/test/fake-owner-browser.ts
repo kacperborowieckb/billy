@@ -7,6 +7,7 @@ import { BrowserEngine } from "../src/browser/browser-engine.ts";
 import type {
   BrowserSession,
   LookOptions,
+  NextPicture,
 } from "../src/browser/browser-engine.ts";
 import { BrowserFailed } from "../src/browser/browser-failed.ts";
 import type { BrowserStep } from "../src/browser/browser-step.ts";
@@ -163,6 +164,8 @@ export const fakeOwnerBrowserLayer = (shippedSites: ExcludedSites) =>
           look: (options: LookOptions) =>
             whileNotLost(session, session.look(options)),
           picture: session.picture,
+          nextPicture: (next: NextPicture) =>
+            whileNotLost(session, session.nextPicture(next)),
           run: (step: BrowserStep) =>
             Effect.andThen(stepArrives(step._tag), session.run(step)),
           holdValues: session.holdValues,

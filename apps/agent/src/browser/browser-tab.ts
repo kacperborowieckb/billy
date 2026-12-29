@@ -1,6 +1,10 @@
 import { Schema } from "effect";
 
-import type { BrowserVisitor, LookOptions } from "./browser-engine.ts";
+import type {
+  BrowserVisitor,
+  LookOptions,
+  NextPicture,
+} from "./browser-engine.ts";
 import { BrowserFailed } from "./browser-failed.ts";
 import { isEnabled } from "./browser-look.ts";
 import type { BrowserLook } from "./browser-look.ts";
@@ -10,11 +14,13 @@ import { coveredDetailOf } from "./covered-element.ts";
 import type { ExcludedSites } from "./excluded-sites.ts";
 import { FormSender } from "./form-sender.ts";
 import { PageActivity } from "./page-activity.ts";
-import { browserWindow, PageInput } from "./page-input.ts";
+import { PageInput } from "./page-input.ts";
 import { elementFailed, PageNodes } from "./page-nodes.ts";
 import { PageReader } from "./page-reader.ts";
 import { pageScreenshotOf } from "./page-screenshot.ts";
 import { attachToPage, closeOtherPages } from "./page-target.ts";
+import { PageWatch } from "./page-watch.ts";
+import { presentVisitor } from "./present-visitor.ts";
 import type { FoundElement } from "./read-page-tree.ts";
 import { RequestGuard } from "./request-guard.ts";
 import { actsAlike, isSameElement } from "./same-element.ts";
@@ -56,6 +62,7 @@ export class BrowserTab {
     this.#send(method, params)
   );
   readonly #sender: FormSender;
+  readonly #watch: PageWatch;
   #found: readonly FoundElement[] = [];
 
   private constructor(
@@ -81,6 +88,7 @@ export class BrowserTab {
     this.#guard = guard;
     this.#sockets = sockets;
     this.#reader = new PageReader(connection, sessionId);
+    this.#watch = new PageWatch(connection, targetId);
     this.#sender = new FormSender({
       connection,
       guard,
@@ -131,17 +139,11 @@ export class BrowserTab {
     return tab;
   }
 
-  async present({ locale, timeZone }: BrowserVisitor) {
-    await this.#send("Emulation.setLocaleOverride", { locale });
-    await this.#send("Emulation.setTimezoneOverride", { timezoneId: timeZone });
-    await this.#send("Network.setExtraHTTPHeaders", {
-      headers: { "Accept-Language": locale },
-    });
-    await this.#send("Emulation.setDeviceMetricsOverride", {
-      ...browserWindow,
-      deviceScaleFactor: 1,
-      mobile: false,
-    });
+  present(visitor: BrowserVisitor) {
+    return presentVisitor(
+      (method, params) => this.#send(method, params),
+      visitor
+    );
   }
 
   look(options: LookOptions) {
@@ -155,6 +157,10 @@ export class BrowserTab {
         screenshot: () => this.#screenshot(),
       })
     );
+  }
+
+  nextPicture(next: NextPicture) {
+    return this.#guard.whileOnPermittedSites(() => this.#watch.next(next));
   }
 
   run(step: BrowserStep) {

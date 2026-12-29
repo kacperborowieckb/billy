@@ -18,7 +18,7 @@ export const loginData = launchFields.get("tgWebAppData") ?? "";
 
 export const tellTelegram = (
   event: string,
-  data: Readonly<Record<string, string>> = {}
+  data: Readonly<Record<string, boolean | string>> = {}
 ) => {
   if (window.TelegramWebviewProxy !== undefined) {
     window.TelegramWebviewProxy.postEvent(event, JSON.stringify(data));

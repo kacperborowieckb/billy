@@ -10,6 +10,7 @@
     "./live-page": "./src/live-page.ts",
     "./app-page": "./src/app-page.ts",
     "./telegram-page": "./src/telegram-page.ts",
+    "./live-view": "./src/live-view.ts",
     "./bench": "./bench/open-bench.ts",
     "./bench/local-browser-run": "./bench/local-browser-run.ts",
     "./bench/hostile-page": "./bench/hostile-page.ts",
@@ -23,6 +24,7 @@
     "verify": "pnpm typecheck && node build.ts --check && pnpm test"
   },
   "devDependencies": {
+    "@repo/contracts": "workspace:*",
     "@repo/tokens": "workspace:*",
     "@types/node": "^24.19.2",
     "esbuild": "0.28.2",

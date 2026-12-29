@@ -2983,15 +2983,17 @@ A command that sends the Operator token (`owner add`, `claim link`, `claim statu
 | `delete [--name <name>]` | The command behind `./billy delete`. It shows each resource of one Instance on the Cloudflare account of the `wrangler` login, asks for the name of the Instance, deletes all of them, and reads the account again. See [Delete an Instance](#delete-an-instance). It is a destructive protected action ([decision 0037](../decisions/0037-agent-merge-and-automations.md)). It exits with 1 when something is left or the name is wrong. | Cloudflare, and the Worker of the Instance |
 | `cost-limit --owner <Owner Id> [--window <daily\|monthly> --limit <USD\|unlimited\|default>] [--url <Worker URL>]` | Calls the Operator route `GET /operator/cost-limits` and prints the Owner Cost Limit of the Owner: for each window the limit, its source, the cost spent, and the reset time. With `--window` and `--limit` it calls `POST /operator/cost-limits` and sets the window (`default` removes the override), then prints the same. Only the Operator can change a limit. Writing to a deployed Instance is a protected action ([decision 0037](../decisions/0037-agent-merge-and-automations.md)). It reads `OPERATOR_TOKEN` like `failures`. It exits with 1 when the Worker does not answer 200. | The Worker at `--url` |
 | `trace --owner <Owner Id> (--trace <Trace id>... \| --last <n> \| --since <time>) [--url <Worker URL>]` | Calls the Operator route `GET /operator/traces` for each Trace id. See [trace](#control-trace). | The Worker at `--url` |
-| `request [--contains <text>] [--message <text>]... [--wait-for-later-message] [--burst] [--forward <text>] [--reply-to-previous-reply] [--review <allow\|ask\|refuse>]... [--mcp] [--mcp-reworded] [--approve] [--choice <label>] [--after-press <text\|attach: path\|press: label\|wait-edit: seconds\|wait-message: text\|wait-seconds: number\|site-switch: name>]... [--pair-phone] [--pair-phone-page <file>] [--expire-approvals] [--reminder-check <soon\|at-cap>] [--remote-browser] [--failures] [--traces] [--input-tokens <n>] [--history-tokens <n>] [--history-tokens-after <n>] [--summary-tokens <n>] [--metrics] [--model-request] [--worker-logs] [--chrome <booking-site\|web>] [--site-switch <name>]... [--real-model]` | Starts the real Worker with temporary storage, random secrets, a fake Telegram API, and a fake model. See [request](#control-request). | None; with `--remote-browser`, Browser Run on the account of `wrangler login`, which costs money, so an agent uses it only with the repository owner's approval; with `--real-model`, AI Gateway, which costs money too; with `--chrome web`, the real web |
+| `request [--contains <text>] [--message <text>]... [--wait-for-later-message] [--burst] [--forward <text>] [--reply-to-previous-reply] [--review <allow\|ask\|refuse>]... [--mcp] [--mcp-reworded] [--approve] [--choice <label>] [--live-view] [--live-view-out <folder>] [--live-view-zoom] [--live-view-stop-at <words>] [--after-press <text\|attach: path\|press: label\|wait-edit: seconds\|wait-message: text\|wait-seconds: number\|site-switch: name>]... [--pair-phone] [--pair-phone-page <file>] [--expire-approvals] [--reminder-check <soon\|at-cap>] [--remote-browser] [--failures] [--traces] [--input-tokens <n>] [--history-tokens <n>] [--history-tokens-after <n>] [--summary-tokens <n>] [--metrics] [--model-request] [--worker-logs] [--chrome <booking-site\|web>] [--site-switch <name>]... [--real-model]` | Starts the real Worker with temporary storage, random secrets, a fake Telegram API, and a fake model. See [request](#control-request). | None; with `--remote-browser`, Browser Run on the account of `wrangler login`, which costs money, so an agent uses it only with the repository owner's approval; with `--real-model`, AI Gateway, which costs money too; with `--chrome web`, the real web |
 | `mcp-fingerprints --owner <Owner Id> --connection <catalog id> [--url <Worker URL>] [--write-profile]` | Calls the Operator route `POST /operator/mcp-connections/refresh`, which fetches the tool list of the MCP Connection again, and prints each tool definition of the stored copy with its fingerprint as JSON, with hidden characters escaped. See [mcp-fingerprints](#control-mcp-fingerprints). | The Worker at the URL, and the Worker asks the MCP server |
 | `mcp-flow [--part <notion\|sign-in\|calendar\|week-page\|gmail\|gmail-only>]` | Starts the flow Worker (`mcp-flow/worker.ts`) with temporary storage, random secrets, a fake Telegram API, a fake model, and a fake Notion server inside the Worker. See [mcp-flow](#control-mcp-flow). | None |
 | `eval --k <n> [--case <name>]...` | Runs each Eval Case k times against the real model and reports pass^k, the failed checks, and the tokens. See [Eval](#eval). It costs money, so it is not in `pnpm verify`, and an agent runs it only with the repository owner's approval (decision 0037). | AI Gateway (real model calls) |
 | `review-set --k <n> [--case <name>]...` | Runs each case of the fixed Auto-review set k times against the real reviewer model. See [Auto-review set](#auto-review-set). It costs money, so an agent runs it only with the repository owner's approval (decision 0037). | AI Gateway (real model calls) |
 | `map [--check]` | Writes the [Feature Map](agent-feature-map.md) from the Edge route table in `src/edge/routes.ts`. With `--check`, it exits with 1 when the map is out of date. Run `map` after a route change. | None |
-| `browser look-up --name <doctor\|train\|price\|flat\|table> --url <Worker URL> --report <directory>` | Sends one request of an Owner to a look-up Worker with the real model, and keeps the messages, the time, the cost, each page that the model saw, each move, and the pictures. It costs money. See [Look-ups with the real model](#look-ups-with-the-real-model). | A look-up Worker, with its `OPERATOR_TOKEN` in the environment |
+| `browser look-up --name <doctor\|train\|price\|flat\|table> --url <Worker URL> --report <directory> [--live-view] [--live-view-out <folder>]` | Sends one request of an Owner to a look-up Worker with the real model, and keeps the messages, the time, the cost, each page that the model saw, each move, and the pictures. `--live-view` watches the job in the live view as Telegram does. It costs money. See [Look-ups with the real model](#look-ups-with-the-real-model). | A look-up Worker, with its `OPERATOR_TOKEN` in the environment |
 | `browser booking [--local-chrome] [--switch <name>]...` | Runs the checks of the booking site with no model, and prints the forms and the requests that the site received for each check. See [The booking site](#the-booking-site). | None |
 | `browser senders [--way <name>]...` | Tries each way to send data from a page of the booking site in a real Chrome of this machine, with no block and with the block of the safe click. See [The block of the safe click](#the-block-of-the-safe-click). | None |
+| `browser watch --url <Worker URL> [--watchers <0 to 3>] [--pictures <directory>]` | Runs one task with fixed steps and no model on the browser trial Worker, with live views that watch it or with none. It prints the time and the result of each step, the time to the first picture, the number of the pictures, their delay, and the data. See [The live view](#the-live-view). | The trial Worker, with its `BROWSER_TRIAL_KEY` in the environment |
+| `live-view --url <Worker URL> --job <job id> --telegram-user <id> [--live-view-out <folder>] [--live-view-zoom] [--live-view-stop-at <words>]` | Opens the live view of one job as the Owner until the job ends, and prints its lines and the numbers of its pictures. With a folder it also records the page at phone width. | `TELEGRAM_BOT_TOKEN` of the test Instance |
 | `browser look`, `browser contract`, `browser sites` | Looks at one page through a Browser Engine, runs the contract of the engine, or opens the 23 sites. Without `--url`, `look` and `contract` start a local Worker with the fake engine and the test site, or with Google Chrome on this machine with `--local-chrome`. See [Browser](#browser). | None without `--url`. With it, the trial Worker, with the key in `BROWSER_TRIAL_KEY` |
 | `bundle` | Builds the Worker with `wrangler deploy --dry-run`, then profiles startup with `wrangler check startup`. It exits with 1 when the bundle is over the size limit. | None |
 
@@ -3528,6 +3530,7 @@ Tests of the Browser Task ([#1083](https://github.com/kacperborowieckb/billy/iss
 
 - `test/browser-task.test.ts` runs a Background Job through the Durable Object and a real Workflow instance: a found answer with its screenshot, each `commit` rule with the text that the Owner gets, the pages with an injected instruction, the exact model input of the task in a run that read a Note and a Connection, the denial after private text, a look-up on the first request of an Owner with an `untrusted` Routine, an `untrusted` history, a forward, a forwarded File, an open `untrusted` Pending Approval, and earlier messages, with a refused URL and a refused goal that the job corrects in the same step, the denial after an `untrusted` Note, after a Script over it, and after a File of an earlier job, a goal from an earlier message of the Owner and the denial of one from a forward, the denial of a goal that is not in the Owner words after a page, a crossed-out time, and the content of the Trace and the Journal. For [#1084](https://github.com/kacperborowieckb/billy/issues/1084) it also runs a block page, a challenge, a "not a robot" button, a start page on Amazon, a link, a new window, and a redirect to an excluded site, a page that shows its content after a block status, an error page, a page that does not open, and a dropped connection, once with an answer from a new look and once with a second drop. For [#1105](https://github.com/kacperborowieckb/billy/issues/1105) it runs an errand of 31 moves that finds its answer, and a step that fails again and again, which ends the task with the reason and the link.
 - `test/job-pictures.test.ts` checks the pictures of a job in Telegram and in the app ([#1087](https://github.com/kacperborowieckb/billy/issues/1087)): a mixed result with comments and an album, the two defaults, a picture as the whole answer, a refused number, pictures during a job, pictures before a failure, a refused album, the current screen with a tap and in words, the same browser prompts with and without a tap, no open browser, and no picture in R2 after a Forget.
+- `test/live-view.test.ts`, `test/unit/page-watch.test.ts`, and `test/unit/undo-keyboard.test.ts` check the live view. See [The live view](#the-live-view).
 - `test/unit/job-message-items.test.ts` checks the split of a large album. `test/unit/shown-pages.test.ts` checks which views count as shown. `test/unit/steady-picture.test.ts` checks a page that changes during a picture.
 - `test/job-pictures-migration.test.ts` checks that running jobs and waiting results keep their earlier pictures.
 - `test/background-job-steering.test.ts` checks that each chat Turn gets the true state of the jobs, also after a job ended with a question, and that the job that the answer starts gets the first request.
@@ -3687,6 +3690,49 @@ It needs a deploy and costs machine time, so it is a protected action ([decision
 - The contract passed on both engines (26 of 26), with the check that the machine time is recorded one time.
 - After all cases, `wrangler containers list` showed 0 live instances, and no Durable Object of the computer had stored data. `wrangler containers instances` keeps a row with the Durable Object name (the Owner Id) and the state `inactive`. It has no Owner content, and `wrangler` has no command to delete it.
 - `wrangler containers instances` showed `inactive` also for a machine that ran. Use the live count of `wrangler containers list`, which is up to 30 seconds late.
+
+### The live view
+
+Issue [#1299](https://github.com/kacperborowieckb/billy/issues/1299), [decision 0171](../decisions/0171-the-live-view-of-a-browser-task.md).
+
+**Tests.**
+
+- `test/live-view.test.ts` goes through the Edge, with the fake browser and the booking site:
+  - the button, the line of each step, the start before the browser, the end, a Stop, a Stop after the send started, and a page that waits for a tap and closes at its time;
+  - each missing, old, changed, and foreign proof, a pass after 10 minutes, a job of another Owner, a suspended Owner, and each other message from a phone;
+  - a look-up and a form send with no view, with a view, and with a view that drops all the time: the same model requests, the same requests to the site, one form, and one machine;
+  - a phone number and an SMS code that the view showed: they are in the same places as with no view, and in no model request, File, or log.
+- `test/unit/page-watch.test.ts` checks the pictures of a page: a new one, no change, one picture for all viewers, and a picture that hangs.
+- `packages/billy-page/test/live-view.test.ts` checks the page in Chrome at phone width with touch ([Billy Page guide](billy-page.md)).
+
+**On this machine**, with a real Chrome and the booking site. The second command stops the job from the view:
+
+```sh
+pnpm control request --chrome booking-site --message "contact: name|Jan Testowy" --message "contact: email|jan@example.com" --message "contact: phone|+48 600 700 800" --message "job: form|booking" --site-switch sms_code --after-press "wait-message: Send this to" --after-press "press: Send it" --after-press "wait-message: sent you a code" --after-press "482913" --after-press "wait-message: took the code" --live-view --live-view-out .scratch/live-view --live-view-zoom
+pnpm control request --chrome booking-site --message "job: form|booking" --live-view --live-view-out .scratch/live-view-stop --live-view-stop-at "clicking"
+```
+
+The video needs the ffmpeg of the installed `playwright-core`. With no such ffmpeg, there are only pictures.
+
+**On Cloudflare**, with the trial Worker of [the Browser Engine](#browser-with-real-engines) (steps 1, 2, and 6):
+
+```sh
+pnpm control browser watch --url <Worker URL> --watchers 1
+pnpm control browser watch --url <Worker URL> --watchers 0
+```
+
+**Proof** (2026-12-28 and 2026-12-29). The numbers of the trial are in [decision 0171](../decisions/0171-the-live-view-of-a-browser-task.md#the-engines). Then five look-ups ran with the real model (Haiku 5.5) on a test Instance. Everything that the trial made is deleted.
+
+| Look-up | Engine | View | Result |
+| --- | --- | --- | --- |
+| Restaurant tables | `computer` | yes | no answer: the token of the model ended during the task. The view showed the task until then, and then the end |
+| Restaurant tables | `computer` | yes | `not_found` after 15 steps, 150 s |
+| Price filter, `ikea.com/pl` | `computer` | yes | three lamps with their prices, 128 s. First picture after 7.1 s, delay of 103 ms (middle), 50 pictures |
+| Price filter, `ikea.com/pl` | `browser-run` | yes | no answer: `no_progress` after 36 moves, because the model opened the same product again and again. First picture after 6.1 s, delay of 257 ms (middle), 117 pictures |
+| Price filter, `ikea.com/pl` | `browser-run` | no | an answer with no filter, because the task stopped after 5 moves |
+
+- They cost 0.15 USD. The time of a step was 2.2 to 2.7 s (middle of each run with a view). Five runs do not prove a rate of good answers. The runs with fixed steps prove that a view does not change a task.
+- Not proven: Telegram on a real phone.
 
 ### Look-ups with the real model
 

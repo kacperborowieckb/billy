@@ -48,6 +48,8 @@ export interface MessageWithoutCode {
   readonly taken: TakenCode | undefined;
 }
 
+const typingCodeText = "typing the code";
+
 const mostQuestions = 2;
 const longestTurnWait = "1 minute";
 const sendCheckInterval = "1 second";
@@ -162,6 +164,11 @@ const enterInTurn = Effect.fnUntraced(function* enterInTurn(
   if (Option.isNone(claimed)) {
     return;
   }
+  yield* browserTaskQueue.showLive({
+    jobId: key.jobId,
+    page: held.value.page,
+    doing: () => typingCodeText,
+  });
   const result = yield* enterCode(held.value, held.value.shows, code).pipe(
     Effect.raceFirst(Effect.as(browserTaskQueue.untilEnded, notConfirmed))
   );

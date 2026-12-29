@@ -358,6 +358,28 @@ export const edgeRoutes = [
     purpose:
       "Starts one Background Job that does the research of one Billy Page of that Owner again (JSON body pageId), and answers with the state of the Update. While that job runs, a second request starts no job. A page with no research answers 404.",
   },
+  {
+    method: "GET",
+    path: "/live/open",
+    access: "Public. It holds no data of an Owner",
+    purpose:
+      "Serves the shell of the live view of a Browser Task for the Telegram Mini App, the same for each job and each person. The shell takes the login data that Telegram gives it and asks the routes below. Its policy lets it reach only this Instance, and only Telegram can put it in a frame.",
+  },
+  {
+    method: "POST",
+    path: "/live/watch",
+    access:
+      "The login data of the Telegram Mini App as Authorization: tma <data> (signed with the bot token, fresh, and from the Channel Identity of an active Owner), with a rate limit for each IP address, or the watch pass of the last answer as Authorization: live <pass> (signed with the bot token for one person and one job, and valid for 10 minutes). Each request looks up the Owner again",
+    purpose:
+      "Gives the live view of one Background Job of that Owner (JSON body jobId and seenPictureId): the next picture of the open browser and the line about the step, or what the job does when no browser is open, or that the job ended. It waits at most 2 seconds for a new picture. It keeps no picture, starts no machine, and calls no model. An unknown job and a job of another Owner answer the same 404.",
+  },
+  {
+    method: "POST",
+    path: "/live/stop",
+    access: "The same proof as for /live/watch, always with a rate limit",
+    purpose:
+      "Stops one Background Job of that Owner (JSON body jobId) as the Stop button in the chat does, and answers with the words to show. They say it when the send of a form already started and Stop cannot take it back.",
+  },
 ] as const;
 
 export type EdgeRoute = (typeof edgeRoutes)[number];

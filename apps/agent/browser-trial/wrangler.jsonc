@@ -16,7 +16,12 @@
   ],
   "dev": { "enable_containers": false },
   "durable_objects": {
-    "bindings": [{ "name": "OWNER_COMPUTER", "class_name": "OwnerComputer" }],
+    "bindings": [
+      { "name": "OWNER_COMPUTER", "class_name": "OwnerComputer" },
+      { "name": "LIVE_VIEW_TRIAL", "class_name": "LiveViewTrial" },
+    ],
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["OwnerComputer"] }],
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["OwnerComputer", "LiveViewTrial"] },
+  ],
 }

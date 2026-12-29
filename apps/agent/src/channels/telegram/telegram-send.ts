@@ -202,13 +202,16 @@ const sendParts = Effect.fnUntraced(function* sendParts(
     : delivery;
 });
 
-const textPartsOf = (message: OutgoingMessage): TelegramPart[] => {
+const textPartsOf = (
+  config: TelegramConfig,
+  message: OutgoingMessage
+): TelegramPart[] => {
   const texts = telegramParts(message.text);
   return texts.map((text, index) => ({
     ...message,
     text,
     ...(message.undoOffers !== undefined && index === texts.length - 1
-      ? { keyboard: undoKeyboardOf(message.undoOffers) }
+      ? { keyboard: undoKeyboardOf(config, message.undoOffers) }
       : {}),
   }));
 };
@@ -224,7 +227,7 @@ const undoMessagesOf = (
       };
 
 export const send = (config: TelegramConfig) => (message: OutgoingMessage) =>
-  sendParts(config, message.text, textPartsOf(message)).pipe(
+  sendParts(config, message.text, textPartsOf(config, message)).pipe(
     Effect.map((delivery): Delivery =>
       delivery._tag === "Confirmed"
         ? { ...delivery, ...undoMessagesOf(message, delivery.channelMessageId) }
@@ -302,7 +305,7 @@ export const sendWithApprovals = (config: TelegramConfig) =>
   Effect.fnUntraced(function* sendWithApprovalsEffect(
     message: OutgoingApprovalMessage
   ) {
-    const textParts = textPartsOf(message);
+    const textParts = textPartsOf(config, message);
     const sentTextMessageIds: string[] = [];
     let undoMessages = {};
     if (textParts.length > 0) {
