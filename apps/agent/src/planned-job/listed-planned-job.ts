@@ -1,6 +1,6 @@
 import { DateTime } from "effect";
 
-import { noteForModel } from "../goal-plan/listed-plan.ts";
+import { textForModel } from "../notes/note.ts";
 import { localTimeOf } from "../time/local-time.ts";
 import type { PlannedJobState } from "./planned-job-values.ts";
 import type { PlannedJob } from "./planned-job.ts";
@@ -27,7 +27,7 @@ export const listedJobOf = (
   }: PlannedJob,
   timeZone: DateTime.TimeZone
 ) => {
-  const shown = (text: string) => noteForModel(trust.trustLevel, text);
+  const shown = (text: string) => textForModel(trust.trustLevel, text);
   return {
     plannedJobId,
     task: shown(task),

@@ -3,6 +3,7 @@ import { DateTime, Effect, Option, Schema } from "effect";
 import { learnedLessonsOf } from "../goal-lesson/learned-lessons.ts";
 import { workLineOf } from "../goal-work/goal-runs.ts";
 import type { NoteToolServices } from "../notes/note-tool-services.ts";
+import { textForModel } from "../notes/note.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type { RecordedToolServices } from "../personal-agent/recorded-tool.ts";
 import { listedJobOf } from "../planned-job/listed-planned-job.ts";
@@ -20,7 +21,7 @@ import type { WorkLog } from "../work-log/work-log.ts";
 import type { GoalPlan } from "./goal-plan.ts";
 import type { GoalPlans } from "./goal-plans.ts";
 import { goalsToolName } from "./goals-tool-names.ts";
-import { listedPlanOf, noteForModel } from "./listed-plan.ts";
+import { listedPlanOf } from "./listed-plan.ts";
 
 export const goalsNotReadMessage =
   "The goals could not be read. Tell the Owner that you could not look at them.";
@@ -45,8 +46,8 @@ export interface ListGoalsServices extends Omit<
 
 const listedHelpOf = ({ kind, text, result, trustLevel }: GoalHelp) => ({
   kind,
-  text: noteForModel(trustLevel, text),
-  ...(result === undefined ? {} : { result: noteForModel(trustLevel, result) }),
+  text: textForModel(trustLevel, text),
+  ...(result === undefined ? {} : { result: textForModel(trustLevel, result) }),
 });
 
 const isToldAndUnanswered = ({ kind, toldAt, answer }: GoalHelp) =>

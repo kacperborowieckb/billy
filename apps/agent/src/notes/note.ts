@@ -59,6 +59,9 @@ const withoutMarkers = (text: string) =>
 export const markUntrustedContent = (text: string) =>
   `${untrustedContentOpening}\n${withoutMarkers(text)}\n${untrustedContentClosing}`;
 
+export const textForModel = (trustLevel: TrustLevel, text: string) =>
+  trustLevel === "untrusted" ? markUntrustedContent(text) : text;
+
 export const unmarkUntrustedContent = (text: string) =>
   text
     .replaceAll(`${untrustedContentOpening}\n`, "")

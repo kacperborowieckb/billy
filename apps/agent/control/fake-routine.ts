@@ -80,12 +80,9 @@ export const isFakeRoutineMessage = (ownerText: string) =>
 const decodedJsonObject = (text: string | undefined): Record<string, unknown> =>
   text === undefined || text === "" ? {} : JSON.parse(text);
 
-const routinesReadOps = new Set([
-  "list",
-  "describe",
-  "entries",
-  "cannot_compute",
-]);
+const opsOfARoutine = new Set(["describe", "entries", "cannot_compute"]);
+
+const opsOfARoutineVersion = new Set(["change", "pause", "hold", "resume"]);
 
 const routineOpCallOf = (
   op: string,
@@ -94,7 +91,7 @@ const routineOpCallOf = (
 ) => {
   const routineId = listed["id"] ?? "";
   const version = Number(listed["version"]);
-  if (routinesReadOps.has(op)) {
+  if (opsOfARoutine.has(op)) {
     return toolCall(routinesToolName, { op, routineId, ...values });
   }
   if (op === "query") {
@@ -106,7 +103,11 @@ const routineOpCallOf = (
       entries: [{ routineId, values }],
     });
   }
-  return toolCall(routinesToolName, { op, routineId, version, ...values });
+  return toolCall(routinesToolName, {
+    op,
+    ...(opsOfARoutineVersion.has(op) ? { routineId, version } : {}),
+    ...values,
+  });
 };
 
 const scriptOp = "script";

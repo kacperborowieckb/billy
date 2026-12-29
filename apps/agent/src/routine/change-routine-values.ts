@@ -79,7 +79,13 @@ const valuesOfOps = {
   Schema.Struct<Schema.Struct.Fields>
 >;
 
-const shownFields: Readonly<Record<string, Schema.Codec<Schema.Json>>> = {
+type RoutineField = {
+  [Op in RoutineChangeOp]: keyof (typeof valuesOfOps)[Op]["fields"];
+}[RoutineChangeOp];
+
+const shownFields: Readonly<
+  Partial<Record<RoutineField, Schema.Codec<Schema.Json>>>
+> = {
   checkInTime: Schema.String,
   until: Schema.String,
   version: Schema.Finite,
@@ -105,8 +111,11 @@ export const changeRoutineInputOf = (op: RoutineChangeOp) =>
 
 export type ChangeRoutineCall = ReturnType<typeof changeRoutineInputOf>["Type"];
 
+const isShownField = (name: string): name is keyof typeof shownFields =>
+  Object.hasOwn(shownFields, name);
+
 const shownFieldOf = (name: string, field: Schema.Top) => {
-  const shown = shownFields[name];
+  const shown = isShownField(name) ? shownFields[name] : undefined;
   if (shown === undefined) {
     return field;
   }
