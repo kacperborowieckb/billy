@@ -11,6 +11,7 @@ import { runBrowserTaskToolName } from "../src/browser-task/browser-task-names.t
 import { ownerComputerStepName } from "../src/browser/owner-computer-forget-step.ts";
 import { ForgetSteps } from "../src/forget/forget-steps.ts";
 import {
+  fakeJobLimits,
   fakeJobModel,
   resetJobModel,
   scriptJobModel,
@@ -79,6 +80,7 @@ const noMachineRuns = () =>
 describe("The page of a prepared form", { timeout: 60_000 }, () => {
   it("stays open for the tap, which sends from it, and ends after the send with its whole time in Usage", async () => {
     fakeOwnerBrowser.hourCostUsd = 3600;
+    fakeJobLimits.jobCostCapUsd = Number.POSITIVE_INFINITY;
     const ownerId = await startFormJob(9951, [...offered, endQuietly(1)]);
     const card = await cardNumber(1);
     oneOpenPage();
