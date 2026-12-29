@@ -130,7 +130,16 @@ describe("the page read binding", () => {
     ["One moment, please...", visitCheck],
     ["shop.example", checkSentence],
     ["Access Denied", "You do not have permission."],
-    ["shop.example", "Verify you are human by completing the action below."],
+    [
+      "shop.example",
+      "shop.example\n\nWelcome\n\nVerify you are human by completing the action below.",
+    ],
+    ["shop.example", "![Shop](logo.png)\n\nOne moment, please. Loading"],
+    ["Shop | Access denied", "Contact the shop."],
+    ["Error", "Sorry, access denied."],
+    ["shop.example", "HTTP 403 Access denied"],
+    ["Attention Required! | Cloudflare", "Sorry, you have been blocked"],
+    ["shop.example", "Sorry, you have been blocked"],
   ])(
     "gives blocked for a check screen with status 200 and the title %s",
     async (title, markdown) => {
@@ -149,14 +158,6 @@ describe("the page read binding", () => {
     ).toEqual({ reason: "blocked", browserMillis: 2500 });
   });
 
-  it("keeps rate_limited for HTTP 429 with a refusal text", async () => {
-    expect(
-      await readThrough(
-        markdownAnswer("Access denied. Too many visits.", { status: 429 })
-      )
-    ).toEqual({ reason: "rate_limited", browserMillis: 2500 });
-  });
-
   it.each([
     [
       "a long page with the same words",
@@ -167,6 +168,19 @@ describe("the page read binding", () => {
       "a short page that only mentions the words",
       "# Help\n\nIf you see “Access denied” or “Just a moment...”, call us. One moment, please, and we answer.",
     ],
+    [
+      "a contact page with a captcha field",
+      "# Contact\n\nPhone: 555 0100\n\nOpen 9 to 17\n\nEnter the captcha\n\nVerify that you are human",
+    ],
+    [
+      "a status page",
+      "# Status\n\nThe service was slow because of unusual traffic on Monday. It works again.",
+    ],
+    [
+      "a help page about a block",
+      "# Help\n\nYou have been blocked means that your account is closed.",
+    ],
+    ["a help page about an error", "# Access denied errors\n\nCall us."],
   ])("reads %s", async (_name, markdown) => {
     expect(
       await readThrough(

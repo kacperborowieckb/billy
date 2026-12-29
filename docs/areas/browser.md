@@ -226,8 +226,8 @@ A site can stop a task at its first page, before a model read any page. The resu
 A check screen is a short page that a site shows in place of its content: "One moment, please...", "Please wait while your request is being verified", "Verify you are human", or "Access denied". `checkScreenOf` in `page-read/check-screen.ts` is the one rule for it. The Browser Task and `read_page` use it, and so does a page watch ([Page read](mcp-connections.md#page-read)).
 
 - **Only a short page.** A page with 1,500 characters of visible text or more is never a check screen. For `read_page`, visible text has no front matter, no image, and no link target.
-- **Clear sentences count at each place**: a request for proof that a person is there, a sentence that the visit is being checked, or "You have been blocked". An address with `/captcha` counts too.
-- **Words that a normal page can also use count only at a fixed place.** "Just a moment" and "One moment, please" count when they are the title or the first line. "Access denied" and similar words count when the title or a line starts with them.
+- **A sentence that only a check screen has counts at each place**, such as "Your request is being verified" or "Verify you are human by completing the action below". An address with `/captcha` counts too.
+- **Words that a normal page can also use count only in the opening**: the title and the first two lines with text. There, a request for proof that a person is there counts, and so does a line that is only "Just a moment" or "One moment, please", or that says "Access denied" or "You have been blocked" and nothing about it. So a contact page with a captcha field at its end is a normal page.
 - The status is not a part of this rule. Each tool adds its own rule for it.
 
 ## Limits
@@ -304,7 +304,7 @@ The look-ups with the real model of [#1086](https://github.com/kacperborowieckb/
 - A permission question of the browser is refused in the engine, so it never ends a task as `needs_owner`.
 - A Page can hide what a button does ([0129](../decisions/0129-the-browser-task-and-its-step-classes.md)). The task holds no private data, so the effect is small.
 - Code knows a block page from a list of English and Polish words, the address, and the status. An unknown form of a block page with status 200 goes to the model, which can end with `blocked`. `read_page` gives such a page as a normal page.
-- A short real page that has the words of a human check, such as a contact page with "Enter the captcha", counts as a check screen.
+- A short real page with the words of a human check in its title or its first two lines counts as a check screen. A check screen that has them only lower, in an unknown sentence, goes to the model.
 - `read_page` does not use the list of excluded sites. Only the notice of a blocked task tells the model not to use another tool.
 - Chrome can open a network connection to the host of a link in advance. It sends no request to an excluded site.
 - The search field of a site that also takes the name of a person, such as "specialization or last name", counts as a field for a personal name. A step on it ends the task as `needs_owner`. The filters and the result pages of such a site work.

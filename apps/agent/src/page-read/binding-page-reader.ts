@@ -62,14 +62,11 @@ const failureOfPage = (
     title,
     text: visibleTextOf(page.markdown),
   });
-  if (status === 403 || screen === "challenge") {
+  if (status === 403 || screen !== undefined) {
     return "blocked";
   }
   if (status === 429) {
     return "rate_limited";
-  }
-  if (screen === "block_page") {
-    return "blocked";
   }
   return status >= 400 ? "page_error" : undefined;
 };
