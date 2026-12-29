@@ -147,7 +147,7 @@ export const watchNewestJobWhen = Effect.fnUntraced(
         Effect.sleep(lastLookOfRequest).pipe(
           Effect.tap(() => Effect.sync(() => over.abort())),
           Effect.andThen(Effect.sleep(lastLookOfRequest)),
-          Effect.as([noViewText])
+          Effect.andThen(Effect.die(new Error(noViewText)))
         )
       )
     );

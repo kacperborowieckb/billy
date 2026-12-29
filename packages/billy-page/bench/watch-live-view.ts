@@ -135,6 +135,12 @@ try {
     // oxlint-disable-next-line no-await-in-loop
     await page.waitForTimeout(pollMillis);
   }
+  if (values["stop-at"] !== undefined && !hasStopped) {
+    throw new Error(`No line had the words "${values["stop-at"]}"`);
+  }
+  if (values.zoom && zoomedOn === undefined) {
+    throw new Error("No live picture came, so there was no zoom");
+  }
   if (zoomedOn !== undefined) {
     console.log(`New pictures in the zoomed view: ${picturesWithZoom}`);
   }

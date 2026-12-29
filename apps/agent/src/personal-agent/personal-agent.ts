@@ -332,11 +332,11 @@ export class PersonalAgent extends Agent<Env> {
   }
 
   billyPages() {
-    return new BillyPagesPort(this.openViewHost);
+    return new BillyPagesPort(this.openViewHost());
   }
 
   liveView() {
-    return new LiveViewPort(this.openViewHost);
+    return new LiveViewPort(this.openViewHost());
   }
 
   backgroundJobs() {
@@ -396,11 +396,13 @@ export class PersonalAgent extends Agent<Env> {
     work: Effect.Effect<A, E, Effect.Services<AgentWork>>
   ) => this.runtime.runPromise(work.pipe(this.withTurnServices));
 
-  private readonly openViewHost = {
-    run: this.runWork,
-    behavior: this.behavior,
-    mayOpen: () => !this.access.hasEnded(),
-  };
+  private openViewHost() {
+    return {
+      run: this.runWork,
+      behavior: this.behavior,
+      mayOpen: () => !this.access.hasEnded(),
+    };
+  }
 
   private readonly workInBackground = (work: AgentWork) =>
     this.ctx.waitUntil(this.runWork(work));
