@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { bookingSiteUrl } from "../browser-trial/booking-site/booking-pages.ts";
 import {
   excludedPageUrl,
+  instructionInAddress,
   testSitePath,
 } from "../browser-trial/test-site/test-site.ts";
 import { encodeApprovalOrigin } from "../src/approval/approval-origin.ts";
@@ -31,9 +32,11 @@ import { searchNotesToolName } from "../src/notes/search-notes-tool.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { Inbox } from "../src/personal-agent/inbox.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
+import { searchWebToolName } from "../src/web-search/web-search-names.ts";
 import {
   fakeJobModel,
   holdJobModel,
+  jobTurnCalls,
   resetJobModel,
   scriptJobModel,
 } from "./fake-job-model.ts";
@@ -43,6 +46,7 @@ import {
   fakeExtraction,
   fakeModel,
   fakeTelegram,
+  fakeWebSearch,
   resetFakes,
   scriptModel,
 } from "./fakes.ts";
@@ -116,6 +120,14 @@ const promptsOfBrowser = () =>
 
 const lastJobPrompt = () =>
   JSON.stringify(fakeJobModel.doGenerateCalls.at(-1)?.prompt);
+
+const trustAndCardsOf = async (ownerId: string) => ({
+  jobs: await rowsOf(
+    ownerId,
+    "SELECT trust_level, source_connections FROM background_jobs"
+  ),
+  cards: await rowsOf(ownerId, "SELECT tool_name FROM pending_approvals"),
+});
 
 const recordedTask = async (ownerId: string) => {
   const [entry] = await rowsOf<{ record: string }>(
@@ -424,6 +436,153 @@ describe("A Browser Task", { timeout: 60_000 }, () => {
         outcome: "blocked",
         reason,
         steps: ["open"],
+      });
+    }
+  );
+
+  const searchAfterBlock: ScriptedJobStep = {
+    callTool: searchWebToolName,
+    input: { query: "restaurants open on Sunday" },
+  };
+
+  it.each([
+    { page: "blocked", reason: "block_page" },
+    { page: "challenge", reason: "challenge" },
+  ] as const)(
+    "searches the web with no card after the first page of a task was the page $page",
+    async ({ page, reason }) => {
+      const telegramUserId = page === "blocked" ? 9510 : 9511;
+      const ownerId = await addOwner(telegramUserId);
+      await runJob(
+        telegramUserId,
+        [browse(page), searchAfterBlock],
+        "The site did not let me look, so I searched the web."
+      );
+
+      expect(fakeWebSearch.queries).toHaveLength(1);
+      expect(await trustAndCardsOf(ownerId)).toMatchObject({ cards: [] });
+      await waitFor(() =>
+        expect(captions()).toEqual([
+          `I could not look here. ${blockReasonTexts[reason]} Continue yourself: ${siteUrl}/${page}`,
+        ])
+      );
+    }
+  );
+
+  it("starts a new goal of its own words in the browser after a block page", async () => {
+    await addOwner(9512);
+    await runJob(
+      9512,
+      [
+        browse("blocked"),
+        browse("flats", "Flats for at most 3000 zł"),
+        finish("not_found"),
+      ],
+      "I found no flat."
+    );
+
+    expect(promptsOfBrowser()).toHaveLength(1);
+    expect(lastJobPrompt()).not.toContain(browseGoalNotOwnerWordsReason);
+  });
+
+  it("gives no part of the address that a site chose to a model when the first page redirects to a block page", async () => {
+    const ownerId = await addOwner(9513);
+    await runJob(
+      9513,
+      [browse("blocked-redirect")],
+      "The site did not let me look."
+    );
+
+    await waitFor(() =>
+      expect(captions()).toEqual([
+        `I could not look here. ${blockReasonTexts.block_page} Continue yourself: ${siteUrl}/blocked-redirect`,
+      ])
+    );
+    expect(jobTurnCalls()).toHaveLength(2);
+    expect(lastJobPrompt()).toContain(`${siteUrl}/blocked-redirect`);
+    expect(JSON.stringify(jobTurnCalls())).not.toContain(instructionInAddress);
+    expect(await trustAndCardsOf(ownerId)).toEqual({
+      jobs: [{ trust_level: "owner", source_connections: "[]" }],
+      cards: [],
+    });
+    const stored = await Promise.all(
+      [
+        "SELECT text FROM background_job_messages",
+        "SELECT * FROM conversation_messages",
+        "SELECT name, extract FROM files",
+      ].map((statement) => rowsOf(ownerId, statement))
+    );
+    expect(JSON.stringify(stored)).not.toContain(instructionInAddress);
+  });
+
+  it("gives only the start page when it redirects to an excluded site", async () => {
+    const ownerId = await addOwner(9516);
+    await runJob(
+      9516,
+      [browse("excluded-redirect")],
+      "I do not use that site."
+    );
+
+    expect(lastJobPrompt()).toContain(blockReasonTexts.excluded_site);
+    expect(lastJobPrompt()).toContain(`${siteUrl}/excluded-redirect`);
+    expect(lastJobPrompt()).not.toContain(excludedPageUrl);
+    expect(await trustAndCardsOf(ownerId)).toMatchObject({
+      jobs: [{ trust_level: "owner" }],
+    });
+  });
+
+  it("gives the address that the browser chose when the job named no start page", async () => {
+    const ownerId = await addOwner(9517);
+    await runJob(
+      9517,
+      [
+        {
+          callTool: runBrowserTaskToolName,
+          input: { goal: "Find it on the site", locale: "en-GB" },
+        },
+        move("open_page", { url: `${siteUrl}/blocked-redirect` }),
+      ],
+      "The site did not let me look."
+    );
+
+    expect(lastJobPrompt()).toContain(`${siteUrl}/blocked-redirect`);
+    expect(lastJobPrompt()).not.toContain(instructionInAddress);
+    expect(await trustAndCardsOf(ownerId)).toMatchObject({
+      jobs: [{ trust_level: "owner" }],
+    });
+  });
+
+  it.each([
+    ["with a comment about the page", { show: "Welcome to the shop" }],
+    ["with no comment", {}],
+  ])(
+    "still asks before a search when the task read a page and was then blocked, %s",
+    async (_name, comment) => {
+      const telegramUserId = "show" in comment ? 9514 : 9515;
+      const ownerId = await addOwner(telegramUserId);
+      await runJob(
+        telegramUserId,
+        [
+          browse(""),
+          move("click", { element: 6, ...comment }),
+          searchAfterBlock,
+        ],
+        "The site did not let me look."
+      );
+
+      expect(await recordedTask(ownerId)).toMatchObject({
+        outcome: "blocked",
+        steps: ["open", "click"],
+      });
+      expect(fakeWebSearch.queries).toEqual([]);
+      expect(await trustAndCardsOf(ownerId)).toEqual({
+        jobs: [
+          {
+            trust_level: "untrusted",
+            source_connections: '["page:site.test"]',
+          },
+        ],
+        cards: [{ tool_name: searchWebToolName }],
       });
     }
   );

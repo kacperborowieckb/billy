@@ -89,6 +89,7 @@ export type BrowserTaskEnd =
       readonly outcome: "blocked";
       readonly page: SeenPage;
       readonly reason: BrowserTaskBlockReason;
+      readonly holdsNoSiteText?: true;
       readonly ready?: readonly FormFact[];
     }
   | {

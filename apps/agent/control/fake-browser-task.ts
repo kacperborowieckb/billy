@@ -120,19 +120,32 @@ export const fakeBrowserTaskMessage = (messages: Messages) => {
   return callOf("call-browser-1", name, input);
 };
 
+const withoutMarks = (result: string) =>
+  result
+    .replaceAll(/\[(?:End of )?Untrusted Content[^\]]*\]/gu, "")
+    .replaceAll(String.raw`\n`, "");
+
 export const fakeBrowseJobMessage = (
-  page: string,
-  browserResult: string | undefined
-) =>
-  browserResult === undefined
+  { page, query }: { readonly page: string; readonly query?: string },
+  [browserResult, searchResult]: readonly string[]
+) => {
+  if (browserResult !== undefined && query !== undefined) {
+    return searchResult === undefined
+      ? callOf("call-job-browse-search", "search_web", { query })
+      : callOf("call-job-browse-3", "finish_job", {
+          result: `The search gave: ${withoutMarks(searchResult)}`,
+        });
+  }
+  return browserResult === undefined
     ? callOf("call-job-browse-1", "run_browser_task", {
         goal: "Flats for at most 3000 zł",
         startUrl: `${testSiteUrl}/${page}`,
         locale: "pl-PL",
       })
     : callOf("call-job-browse-2", "finish_job", {
-        result: `The browser gave: ${browserResult.replaceAll(/\[(?:End of )?Untrusted Content[^\]]*\]/gu, "").replaceAll(String.raw`\n`, "")}`,
+        result: `The browser gave: ${withoutMarks(browserResult)}`,
       });
+};
 
 export const fakeShowJobMessage = (
   page: string,

@@ -553,7 +553,7 @@ class FakeTab {
     const { url } = request;
     const page = this.#ask(request);
     if (page.redirectTo !== undefined) {
-      this.#open(page.redirectTo);
+      this.#open(new URL(page.redirectTo, url).href);
       return;
     }
     this.#url = url;

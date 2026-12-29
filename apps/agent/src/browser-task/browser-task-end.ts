@@ -5,6 +5,7 @@ import type {
   BrowserTaskFailureReason,
   SeenPage,
 } from "./browser-task-result.ts";
+import type { TaskState } from "./browser-task-state.ts";
 
 export const pageOf = ({
   url,
@@ -23,7 +24,21 @@ export const failedEnd = (
   ...(address === undefined ? {} : { page: { url: address } }),
 });
 
-export const blockedEnd = (
-  reason: BrowserTaskBlockReason,
-  page: SeenPage
-): BrowserTaskEnd => ({ outcome: "blocked", reason, page });
+export const blockedEnd = (reason: BrowserTaskBlockReason, page: SeenPage) =>
+  ({ outcome: "blocked", reason, page }) satisfies BrowserTaskEnd;
+
+export const withoutSiteTextWhenUnread = (
+  end: BrowserTaskEnd,
+  {
+    addressOfTask,
+    modelMayKnowSiteText,
+  }: Pick<TaskState, "addressOfTask" | "modelMayKnowSiteText">
+): BrowserTaskEnd =>
+  end.outcome !== "blocked" ||
+  modelMayKnowSiteText ||
+  addressOfTask === undefined
+    ? end
+    : {
+        ...blockedEnd(end.reason, pageOf({ ...end.page, url: addressOfTask })),
+        holdsNoSiteText: true,
+      };

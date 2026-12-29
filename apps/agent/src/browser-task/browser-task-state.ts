@@ -32,6 +32,8 @@ export interface TaskState {
   look: BrowserLook | undefined;
   appeared: BrowserTaskView["appeared"];
   address: string | undefined;
+  addressOfTask: string | undefined;
+  modelMayKnowSiteText: boolean;
   isUnreachable: boolean;
   stoppedSend: StoppedSend | undefined;
   path: readonly SavedStep[];
@@ -70,6 +72,8 @@ export const newTaskState = ({
   look: undefined,
   appeared: [],
   address: task.startUrl,
+  addressOfTask: task.startUrl,
+  modelMayKnowSiteText: task.lastPlan !== undefined,
   isUnreachable: false,
   stoppedSend: undefined,
   path: [],

@@ -88,6 +88,11 @@ const noticeFor = (
     : formNotice(form.number);
 };
 
+const pageTextOf = (result: BrowserTaskResult, text: string) =>
+  result.outcome === "blocked" && result.holdsNoSiteText === true
+    ? text
+    : markUntrustedContent(text);
+
 export const browserTaskOutputOf = (
   result: BrowserTaskResult,
   pictures: readonly TakenPicture[],
@@ -97,7 +102,7 @@ export const browserTaskOutputOf = (
   ...("reason" in result ? { reason: result.reason } : {}),
   ...(result.page === undefined
     ? {}
-    : { url: markUntrustedContent(result.page.url) }),
+    : { url: pageTextOf(result, result.page.url) }),
   ...(result.outcome === "found"
     ? {
         ...(result.answer === undefined
@@ -117,7 +122,7 @@ export const browserTaskOutputOf = (
     : {
         pictures: pictures.map(({ pictureNumber, caption }) => ({
           picture: pictureNumber,
-          caption: markUntrustedContent(caption),
+          caption: pageTextOf(result, caption),
         })),
       }),
   ...formOutputOf(result),
