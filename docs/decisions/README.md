@@ -107,3 +107,4 @@ A record gives the reason for a choice. The current rules of an area are in [doc
 - [0169: The first look is a read-only run that answers the Connect tap](0169-the-first-look-is-a-read-only-run-that-answers-the-connect-tap.md)
 - [0170: The onboarding is one chat](0170-the-onboarding-is-one-chat.md)
 - [0171: The live view of a Browser Task](0171-the-live-view-of-a-browser-task.md)
+- [0172: A removed tool input is an empty input with a Stub in the result](0172-a-removed-tool-input-is-an-empty-input-with-a-stub-in-the-result.md)

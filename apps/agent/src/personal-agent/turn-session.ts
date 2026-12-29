@@ -30,6 +30,7 @@ import type { StoredConversationRow } from "./conversation.ts";
 import { historyWithoutReasoning } from "./history-without-reasoning.ts";
 import { ownerIdentity } from "./owner-identity.ts";
 import { receiptRowOf } from "./receipt-row.ts";
+import { makeRemovedInputStubber } from "./removed-input-stubs.ts";
 import { conversationTools, sideSessionTools } from "./session-tools.ts";
 import { keptRunBlockOr, newRunBlock } from "./side-session-run-block.ts";
 import type { QuotedChat } from "./side-session-run-block.ts";
@@ -75,16 +76,23 @@ export interface SessionRequest extends SessionRequestParts {
   readonly messages: readonly ModelMessage[];
 }
 
-const sessionRequestOf = (parts: SessionRequestParts): SessionRequest => ({
-  ...parts,
-  messages: [
-    parts.ownerContext,
-    ...historyWithoutReasoning([
-      ...parts.rows.map((row) => row.message),
-      ...parts.tail,
-    ]),
-  ],
-});
+const sessionRequestOf = (parts: SessionRequestParts): SessionRequest => {
+  const stubRemovedInputs = makeRemovedInputStubber();
+  const rows = parts.rows.map((row) => ({
+    ...row,
+    message: stubRemovedInputs(row.message),
+  }));
+  const tail = parts.tail.map(stubRemovedInputs);
+  return {
+    ...parts,
+    rows,
+    tail,
+    messages: [
+      parts.ownerContext,
+      ...historyWithoutReasoning([...rows.map((row) => row.message), ...tail]),
+    ],
+  };
+};
 
 type OwnerContextOfTurnKind = Pick<
   OwnerContextParts,

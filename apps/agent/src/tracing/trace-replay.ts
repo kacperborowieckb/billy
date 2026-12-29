@@ -7,6 +7,7 @@ import { ToolDefinitionsJsonSchema } from "../model-gateway/tool-definitions.ts"
 import type { ToolDefinition } from "../model-gateway/tool-definitions.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { Conversation } from "../personal-agent/conversation.ts";
+import { makeRemovedInputStubber } from "../personal-agent/removed-input-stubs.ts";
 import type {
   ModelTurnTask,
   RequestPartKind,
@@ -107,7 +108,10 @@ const checkedRows = Effect.fnUntraced(function* checkedRows(
     return problemWith<readonly ModelMessage[]>("conversation_rows", "missing");
   }
   const sentForms = messages.pipe(
-    Option.map((stored) => [stored, stored.map(withCurrentCalls)]),
+    Option.map((stored) => {
+      const current = stored.map(withCurrentCalls);
+      return [stored, current, current.map(makeRemovedInputStubber())];
+    }),
     Option.getOrElse(() => [])
   );
   for (const form of sentForms) {

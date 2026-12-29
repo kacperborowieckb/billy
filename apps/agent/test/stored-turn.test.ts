@@ -233,7 +233,7 @@ describe("The stored form of a Turn", { timeout: 30_000 }, () => {
 
     const third = fakeModel.doGenerateCalls.at(-1)?.prompt ?? [];
     expect(JSON.stringify(second)).toContain(
-      "[Text values removed from the history]"
+      "Input of this call removed from the history"
     );
     expect(JSON.stringify(third.slice(0, second.length))).toBe(
       JSON.stringify(second)
