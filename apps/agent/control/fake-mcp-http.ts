@@ -66,3 +66,12 @@ export const startFakeMcpServer = Effect.fnUntraced(
     };
   }
 );
+
+export const rewordToolsWhen = (
+  reworded: boolean,
+  fakeMcp: { readonly rewordTools: () => void } | undefined
+) => {
+  if (reworded) {
+    fakeMcp?.rewordTools();
+  }
+};

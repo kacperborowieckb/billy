@@ -102,7 +102,7 @@ export const editUndoMessage =
         telegramParts(edit.text).at(-1) ?? edit.text,
         edit.undoOffers
       ).slice(0, telegramTextLimit),
-      keyboard: undoKeyboardOf(edit.undoOffers),
+      keyboard: undoKeyboardOf(config, edit.undoOffers),
     });
 
 export const showLineSelection =

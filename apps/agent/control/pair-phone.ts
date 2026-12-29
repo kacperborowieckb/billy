@@ -14,8 +14,9 @@ import { signedTelegramLogin } from "./mcp-flow/telegram-login-signature.ts";
 
 const localEdgePublicUrl = "https://edge.control.invalid";
 
-export const edgePublicUrlVarsWhen = (needed: boolean) =>
-  needed ? { EDGE_PUBLIC_URL: localEdgePublicUrl } : {};
+export const edgePublicUrlVarsWhen = (
+  ...needs: readonly (boolean | object | undefined)[]
+) => (needs.some(Boolean) ? { EDGE_PUBLIC_URL: localEdgePublicUrl } : {});
 
 export class PairPhoneFailed extends Data.TaggedError("PairPhoneFailed")<{
   readonly step: string;

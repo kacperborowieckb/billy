@@ -19,7 +19,7 @@ export interface CurrentScreenServices {
 
 const pictureOf = (browser: OpenBrowserOfJob) => {
   const doing = browser.doing();
-  return browser.picture.pipe(
+  return browser.page.session.picture.pipe(
     Effect.map((picture) => ({ ...picture, doing, jobId: browser.jobId })),
     Effect.tapError(({ message }) =>
       Effect.logWarning("The current screen was not taken", { reason: message })

@@ -1,7 +1,11 @@
-import { Clock, Effect, Layer } from "effect";
+import { Clock, Effect, Layer, Option, Schedule } from "effect";
 
 import { BrowserEngine } from "../../src/browser/browser-engine.ts";
-import type { BrowserSession } from "../../src/browser/browser-engine.ts";
+import type {
+  BrowserSession,
+  NextPicture,
+  WatchedPicture,
+} from "../../src/browser/browser-engine.ts";
 import {
   BrowserFailed,
   browserFailureReasons,
@@ -226,6 +230,12 @@ const noAnswerPageAt = (url: string): ShownPage => {
 const isLiveText = (part: SitePart): part is SiteText =>
   part.kind === "text" && part.liveId !== undefined;
 
+const jpegWithText = (text: string) =>
+  Uint8Array.from([...fakeScreenshot, ...new TextEncoder().encode(text)]);
+
+export const textInFakePicture = (jpeg: Uint8Array) =>
+  new TextDecoder().decode(jpeg.subarray(fakeScreenshot.byteLength));
+
 class FakeTab {
   readonly #excludedSites: ExcludedSites;
   readonly #bookingSite: BookingSite;
@@ -239,6 +249,9 @@ class FakeTab {
   #elements: readonly FakeElement[] = [];
   #isDropped = false;
   #hold: ValueHold | undefined;
+  readonly #watchId = crypto.randomUUID();
+  #watchedText = "";
+  #watchedCount = 0;
   #send: FakeSend | undefined;
 
   constructor(excludedSites: ExcludedSites, bookingSite: BookingSite) {
@@ -378,6 +391,28 @@ class FakeTab {
   picture(): PagePicture {
     this.#failWhenDropped();
     return { url: this.#url ?? "about:blank", screenshot: fakeScreenshot };
+  }
+
+  watchedPicture(): Required<WatchedPicture> {
+    this.#failWhenDropped();
+    const url = this.#url ?? "about:blank";
+    const { title, parts } = this.#firstPage;
+    const shownText = [
+      url,
+      title,
+      ...parts.flatMap(shownTextOf),
+      ...this.#typed.values(),
+    ].join("\n");
+    if (shownText !== this.#watchedText) {
+      this.#watchedText = shownText;
+      this.#watchedCount += 1;
+    }
+    return {
+      pictureId: `${this.#watchId}-${this.#watchedCount}`,
+      url,
+      takenAtMillis: Date.now(),
+      jpeg: jpegWithText(shownText),
+    };
   }
 
   run(step: BrowserStep) {
@@ -791,6 +826,29 @@ const attempt = <Value>(work: () => Value) =>
         : failed("command_refused", String(error)),
   });
 
+const watchCheckInterval = "50 millis";
+
+const nextPictureOf = (
+  tab: FakeTab,
+  { seenPictureId, waitMillis }: NextPicture
+) => {
+  const taken = attempt(() => tab.watchedPicture());
+  return taken.pipe(
+    Effect.repeat({
+      schedule: Schedule.spaced(watchCheckInterval),
+      while: ({ pictureId }) => pictureId === seenPictureId,
+    }),
+    Effect.timeoutOption(waitMillis),
+    Effect.flatMap(
+      Option.match({
+        onNone: () =>
+          Effect.map(taken, ({ jpeg: _seen, ...unchanged }) => unchanged),
+        onSome: (picture) => Effect.succeed<WatchedPicture>(picture),
+      })
+    )
+  );
+};
+
 const fakeSession = (
   excludedSites: ExcludedSites,
   bookingSite: BookingSite
@@ -799,6 +857,7 @@ const fakeSession = (
   return {
     look: ({ screenshot }) => attempt(() => tab.look(screenshot)),
     picture: attempt(() => tab.picture()),
+    nextPicture: (next) => nextPictureOf(tab, next),
     run: (step) => attempt(() => tab.run(step)),
     holdValues: (hold) => attempt(() => tab.holdValues(hold)),
     send: (click) => attempt(() => tab.send(click)),

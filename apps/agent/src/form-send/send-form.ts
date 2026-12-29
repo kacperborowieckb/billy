@@ -30,6 +30,8 @@ import type { PathBroken } from "./repeat-path.ts";
 import { resultOnPage } from "./result-page.ts";
 import { notConfirmed } from "./send-outcome.ts";
 import type { AnsweredSend, SendResult } from "./send-outcome.ts";
+import { showPhase } from "./send-phase.ts";
+import type { ShowLive } from "./send-phase.ts";
 import type { ValueToSend } from "./values-to-send.ts";
 
 const turnWait = "20 seconds";
@@ -58,6 +60,7 @@ export interface FormSend {
   readonly untilEnded: Effect.Effect<void>;
   readonly recordMachineTime: RecordMachineTime;
   readonly claim: Effect.Effect<boolean>;
+  readonly showLive: ShowLive;
   readonly codeHold?: CodeHold;
 }
 
@@ -326,6 +329,7 @@ const clickWhenFilled = Effect.fnUntraced(function* clickWhenFilled(
   if (!(yield* send.claim)) {
     return notSent("this form was sent or stopped before");
   }
+  yield* showPhase(send.showLive, page, "sending");
   const result = yield* clickOnce(page.session, send, filled).pipe(
     Effect.timeoutOrElse({
       duration: longestSend,
@@ -347,6 +351,7 @@ const sendOnHeldPage = Effect.fnUntraced(function* sendOnHeldPage(
   send: FormSend
 ) {
   const { session } = page;
+  yield* showPhase(send.showLive, page, "filling_in");
   const filled = yield* lookThatShows(session, send.form.submit).pipe(
     Effect.flatMap((seen) => fillWhenSame(session, send, seen)),
     Effect.timeoutOption(longestPreparationOnHeldPage),
@@ -368,6 +373,7 @@ const sendOnNewPage = (send: FormSend) =>
       endOfUse: send.codeHold?.closeUnlessHeld ?? (({ close }) => close),
     });
     const { session } = page;
+    yield* showPhase(send.showLive, page, "filling_in");
     const filled = yield* repeatPath(session, form.path, form.submit).pipe(
       Effect.flatMap((seen) => fillWhenSame(session, send, seen)),
       Effect.timeoutOrElse({

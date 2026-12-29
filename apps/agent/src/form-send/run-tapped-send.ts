@@ -141,6 +141,8 @@ const resultOfSend = Effect.fnUntraced(function* resultOfSend(
           },
         }
       : {}),
+    showLive: (browser) =>
+      browserTaskQueue.showLive({ ...browser, jobId: tapped.jobId }),
     claim: services.backgroundJobs.forms.claimSend(tapped).pipe(Effect.orDie),
   });
 });

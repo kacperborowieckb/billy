@@ -71,6 +71,12 @@ When the nearest heading above a part has the same words as the label of the par
 
 `telegramPageDocument()` from `@repo/billy-page/telegram-page` is the document that a Mini App opens. It holds no data. It sends the signed login data of Telegram to the paths that it gets, shows the last values, and then replaces each source with its current value. When the last values have an `update` state, it draws the Update bar below the page. The Share bar comes last: it sends the version, the form, and the read time and the problem of each shown source to `sharePath`, and says what came back. Both bars are outside the sandbox. `telegramPolicy` is its content security policy, for the response header. Its script is in `src/telegram`.
 
+## The live view
+
+`liveViewDocument()` from `@repo/billy-page/live-view` is the page that shows the open browser of a Background Job ([decision 0171](../../docs/decisions/0171-the-live-view-of-a-browser-task.md)). It holds no data and no Billy Page. The code is in `src/live-view`: `live-requests` asks for the next picture, `picture-zoom` keeps the zoom and the place, and `live-screen` shows each state.
+
+`bench/watch-live-view.ts` opens it at phone width, writes a picture of each change, and records a video. `pnpm control request --live-view --live-view-out <folder>` runs it.
+
 ## The page in the app
 
 `@repo/billy-page/app-page` holds what the app puts around the live page in its web view. `appPageListener` sends each event of the page to the app, and `showSourcesScript(sources)` gives the page new values. `appPageEventOf` reads a message, `isLinkOfSources` checks a link again, and `staysInThePage` tells which addresses the web view may load. The bench uses the same functions.

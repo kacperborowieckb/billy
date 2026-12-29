@@ -59,7 +59,7 @@ The rule for each run of Billy, decided in [decision 0133](../decisions/0133-any
 
 ## Stop
 
-- **One function.** `stopBackgroundJob(jobId, eventId)` stops a job. A stop in words calls it, and so does the Stop button of the "Keep going?" message. It returns `Stopped`, or `NotRunning` for a job that already ended.
+- **One function.** `stopBackgroundJob(jobId, eventId)` stops a job. A stop in words calls it, and so does the Stop button of the "Keep going?" message. It returns `Stopped`, `StoppedAfterSendStarted` when the send of a form already started and Stop cannot take it back, or `NotRunning` for a job that already ended.
 - **What Stop does.** In one transaction, code marks the job `stopped` (it clears the start context and the notepad), drops its messages that wait, deletes the drafts of its steps, and withdraws each open card of its steps (`ApprovalWithdrawn` in the Journal). Then code edits each withdrawn card to show that it was withdrawn, wakes the Workflow, and arms the alarm.
 - **The next checkpoint.** A Job Turn that runs at the tap goes on until it ends, but its Tool Host refuses each call and drafts no card, its checkpoint is refused, and code drops its drafts. A job that waits for a tap wakes and sees that it ended. Stop sends no result and no failure message. Code deletes the instance as for any ended job.
 - **The Stop button** is on the "Keep going?" question, because it answers a question of Billy. A start reply and a list of jobs have only the button Show me ([0146](../decisions/0146-messages-show-no-receipt-lines-and-no-control-buttons.md)). A Stop button of an earlier message still works (offer id `j<job id>`, Telegram data `undo:j<job id>`). A tap answers "Stopped", adds a `receipt` row to the Conversation, and removes the button. A tap after the job ended answers "This work already ended".
@@ -68,11 +68,28 @@ The rule for each run of Billy, decided in [decision 0133](../decisions/0133-any
 
 ### Show me
 
-- **The button.** It stands under the start reply and under the job list (offer id `b<job id>`, Telegram data `undo:b<job id>`). A tap changes nothing in the job, so the button stays.
-- **An open browser of this job:** a new picture of the page with one line about the step ([Pictures](browser.md#pictures)), as a normal message in the Channel of the tap.
+- **The button.** It stands under the start reply and under the job list (offer id `b<job id>`). In Telegram it opens the [live view](#the-live-view) of the job. It is a press that sends one picture (`undo:b<job id>`) in three cases: in the app until [#1300](https://github.com/kacperborowieckb/billy/issues/1300), on an Instance with no `EDGE_PUBLIC_URL`, and on a message from before the live view. A tap changes nothing in the job, so the button stays.
+- **A press or words with an open browser of this job:** a new picture of the page with one line about the step ([Pictures](browser.md#pictures)), as a normal message in the Channel of the tap.
 - **No open browser:** one text that says so, with the goal and the steps done. Billy never sends an earlier picture.
 - **A job that ended:** "This work already ended".
 - **In words.** `show_current_screen` is a `Read` tool of the Owner message Turn. It keeps the picture as a File of the job, and code sends it after the reply. It returns no page text, so the Turn keeps its Trust Level. With no open browser it returns the running jobs.
+
+### The live view
+
+Decided in [decision 0171](../decisions/0171-the-live-view-of-a-browser-task.md). A page inside Telegram that shows the open browser of one job. The code is in `src/live-view`, `src/edge/live-view-routes.ts`, and `packages/billy-page/src/live-view`. The contract for each client is `@repo/contracts/live-view`.
+
+| Route | Answer |
+| --- | --- |
+| `GET /live/open?job=<id>` | The same document for each job, with no data |
+| `POST /live/watch` | What to show now, with a new watch pass. It waits up to 2 seconds for a picture that the phone does not have. |
+| `POST /live/stop` | Stops the job, and says what happened |
+
+- **What it shows.** `Live`: the line of the current screen and [the newest picture](browser.md#the-pictures-of-the-live-view). `NoBrowser`: the text of a job with no open page. `Ended`: that the work ended and that its result, if it has one, is in the chat, or that it was stopped or failed and has no result. The view goes from one to the next by itself. During the send of a form the line says "filling in the form", "sending the form", "waiting for the code", or "typing the code".
+- **Stop** calls the function of [Stop](#stop) and adds its `receipt` row to the Conversation. When the send of a form already started, also when the site has its answer, the view says before and after the tap that Stop cannot take it back.
+- **It never looks live when it is not.** An answer that fails, or 5 seconds with no answer, makes the picture gray, and the view says that the connection is lost. It tries again each second. A page of which no picture can be taken for 5 seconds gets the same look with another text. A page that did not change is live: each answer says that a picture of now is the same. When the Owner loses the access, the picture goes away.
+- **Who gets an answer.** The first request has the signed login data of Telegram. Each answer has a watch pass for this Telegram account and this job, and the next request brings it. Both are good for 10 minutes. The Directory is read on each request. An old, changed, or missing proof, a pass for another job, an account with no Owner, and a suspended Owner get 401. A job of another Owner and an unknown job get the same 404.
+- **Limits.** A request with login data and each Stop have the limit of the Device socket for each network address. A watch with a pass has none, because it asks again and again.
+- **What a phone can send:** the job, the id of the last picture, and Stop. The server refuses a message with anything else.
 
 ## Steering
 

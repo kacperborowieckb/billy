@@ -20,6 +20,11 @@ import {
   handleDeviceSocket,
   handlePairDevice,
 } from "./device-routes.ts";
+import {
+  handleOpenLiveView,
+  handleStopLiveView,
+  handleWatchLiveView,
+} from "./live-view-routes.ts";
 import { handleClientMetadata, handleMcpConnect } from "./mcp-connect.ts";
 import { handleOAuthCallback } from "./oauth-callback.ts";
 import { handlePrepareChrome } from "./operator-chrome-route.ts";
@@ -125,6 +130,9 @@ const handlers: Record<
   "POST /pages/ask": handleAskAboutPage,
   "POST /pages/share": handleSharePage,
   "POST /pages/update": handleUpdatePage,
+  "GET /live/open": handleOpenLiveView,
+  "POST /live/watch": handleWatchLiveView,
+  "POST /live/stop": handleStopLiveView,
 };
 
 const isRouteKey = (key: string): key is EdgeRouteKey =>

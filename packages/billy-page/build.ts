@@ -72,10 +72,20 @@ const telegramConstants = async () => {
   });
 };
 
+const liveViewConstants = async () => {
+  const liveViewScript = await scriptOf("src/live-view/main.ts");
+  return constants({
+    liveViewScript,
+    liveViewScriptHash: hashOf(liveViewScript),
+    liveViewStyle: `${tokensStyle}\n${readFileSync(pathOf("src/live-view/live-view.css"), "utf-8")}`,
+  });
+};
+
 const outputsInOrderOfUse = [
   ["src/generated/body.ts", bodyConstants],
   ["src/generated/live.ts", liveConstants],
   ["src/generated/telegram.ts", telegramConstants],
+  ["src/generated/live-view.ts", liveViewConstants],
 ] as const;
 
 const isCurrent = (file: string, content: string) => {

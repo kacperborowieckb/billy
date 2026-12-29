@@ -9,19 +9,22 @@ import {
 } from "effect";
 import type { Scope } from "effect";
 
-import type { BrowserFailed } from "../browser/browser-failed.ts";
-import type { PagePicture } from "../browser/browser-look.ts";
 import type { OpenPage } from "../browser/open-page.ts";
 import type { HeldPage, IsWantedPage } from "./held-page.ts";
 
 export interface OpenBrowser {
-  readonly picture: Effect.Effect<PagePicture, BrowserFailed>;
+  readonly page: OpenPage;
   readonly doing: () => string;
 }
 
 export interface OpenBrowserOfJob extends OpenBrowser {
   readonly jobId: string;
 }
+
+const doingWhileHeld = {
+  PreparedForm: "waiting for your tap",
+  CodePage: "waiting for the code",
+} as const satisfies Record<HeldPage["shows"]["_tag"], string>;
 
 export type PageClose = "hold_ended" | "closed";
 
@@ -65,6 +68,8 @@ export class BrowserTaskQueue extends Context.Service<
       browser: OpenBrowserOfJob
     ) => Effect.Effect<void, never, Scope.Scope>;
     readonly openBrowser: Effect.Effect<Option.Option<OpenBrowserOfJob>>;
+    readonly showLive: (browser: OpenBrowserOfJob) => Effect.Effect<void>;
+    readonly liveBrowser: Effect.Effect<Option.Option<OpenBrowserOfJob>>;
   }
 >()("BrowserTaskQueue") {
   static readonly layer = (stayAwake: StayAwake) =>
@@ -73,9 +78,29 @@ export class BrowserTaskQueue extends Context.Service<
       Effect.gen(function* makeBrowserTaskQueue() {
         const oneTask = yield* Semaphore.make(1);
         let open = Option.none<OpenBrowserOfJob>();
+        let live = Option.none<OpenBrowserOfJob>();
         let end = yield* Deferred.make<undefined>();
         let endOfTurn = end;
         let held = Option.none<PageToHold>();
+
+        const isLive = (page: OpenPage) =>
+          Option.exists(live, (current) => current.page === page);
+
+        const showLive = (browser: OpenBrowserOfJob) =>
+          Effect.suspend(() => {
+            const { page } = browser;
+            const isNew = !isLive(page);
+            live = Option.some(browser);
+            return isNew
+              ? page.beforeClose(
+                  Effect.sync(() => {
+                    if (isLive(page)) {
+                      live = Option.none();
+                    }
+                  })
+                )
+              : Effect.void;
+          });
 
         const takeHeld = Effect.sync(() => {
           const taken = held;
@@ -155,7 +180,15 @@ export class BrowserTaskQueue extends Context.Service<
                 return Effect.void;
               }
               held = Option.some(entry);
-              return Effect.asVoid(Effect.forkDetach(closeAfterHold(entry)));
+              const { jobId, page, shows } = entry;
+              return showLive({
+                jobId,
+                page,
+                doing: () => doingWhileHeld[shows._tag],
+              }).pipe(
+                Effect.andThen(Effect.forkDetach(closeAfterHold(entry))),
+                Effect.asVoid
+              );
             }).pipe(Effect.uninterruptible),
           untilEnded: Effect.suspend(() => Effect.asVoid(Deferred.await(end))),
           endEveryTask: Effect.suspend(() => {
@@ -168,8 +201,9 @@ export class BrowserTaskQueue extends Context.Service<
           }),
           whileOpen: (browser) =>
             Effect.acquireRelease(
-              Effect.sync(() => {
+              Effect.suspend(() => {
                 open = Option.some(browser);
+                return showLive(browser);
               }),
               () =>
                 Effect.sync(() => {
@@ -177,6 +211,8 @@ export class BrowserTaskQueue extends Context.Service<
                 })
             ),
           openBrowser: Effect.sync(() => open),
+          showLive,
+          liveBrowser: Effect.sync(() => live),
         };
       })
     );

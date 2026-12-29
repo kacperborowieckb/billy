@@ -1,24 +1,10 @@
 import { Effect, Option, Schema } from "effect";
 
-import { hex, isFreshLogin, sameText } from "./telegram-login.ts";
+import { signatureWithBotToken } from "./hmac.ts";
+import { isFreshLogin, sameText } from "./telegram-login.ts";
 import type { TelegramLogin } from "./telegram-login.ts";
 
-const encoder = new TextEncoder();
-
 const keyWord = "WebAppData";
-
-const hmacOf = async (key: BufferSource, text: string) =>
-  await crypto.subtle.sign(
-    "HMAC",
-    await crypto.subtle.importKey(
-      "raw",
-      key,
-      { name: "HMAC", hash: "SHA-256" },
-      false,
-      ["sign"]
-    ),
-    encoder.encode(text)
-  );
 
 const dataCheckStringOf = (fields: Readonly<Record<string, string>>) =>
   Object.keys(fields)
@@ -26,17 +12,6 @@ const dataCheckStringOf = (fields: Readonly<Record<string, string>>) =>
     .toSorted()
     .map((name) => `${name}=${fields[name]}`)
     .join("\n");
-
-const signatureOf = async (
-  botToken: string,
-  fields: Readonly<Record<string, string>>
-) =>
-  hex(
-    await hmacOf(
-      await hmacOf(encoder.encode(keyWord), botToken),
-      dataCheckStringOf(fields)
-    )
-  );
 
 const MiniAppFieldsSchema = Schema.Struct({
   user: Schema.fromJsonString(
@@ -64,7 +39,9 @@ export const verifyMiniAppLogin = Effect.fnUntraced(
       return refused("malformed");
     }
     const { user, auth_date: authDate, hash } = fields.value;
-    const expected = yield* Effect.promise(() => signatureOf(botToken, given));
+    const expected = yield* Effect.promise(() =>
+      signatureWithBotToken(keyWord, botToken, dataCheckStringOf(given))
+    );
     if (!sameText(hash.toLowerCase(), expected)) {
       return refused("bad_signature");
     }

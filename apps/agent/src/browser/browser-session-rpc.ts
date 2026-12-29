@@ -1,6 +1,11 @@
 import { Effect } from "effect";
 
-import type { BrowserSession, LookOptions } from "./browser-engine.ts";
+import type {
+  BrowserSession,
+  LookOptions,
+  NextPicture,
+  WatchedPicture,
+} from "./browser-engine.ts";
 import { BrowserFailed, browserFailedOf } from "./browser-failed.ts";
 import type { BrowserFailureReason } from "./browser-failed.ts";
 import type { BrowserLook, PagePicture } from "./browser-look.ts";
@@ -19,6 +24,9 @@ export type BrowserAnswer<Value> =
 export interface BrowserSessionRpc {
   readonly look: (options: LookOptions) => Promise<BrowserAnswer<BrowserLook>>;
   readonly picture: () => Promise<BrowserAnswer<PagePicture>>;
+  readonly nextPicture: (
+    next: NextPicture
+  ) => Promise<BrowserAnswer<WatchedPicture | null>>;
   readonly run: (step: BrowserStep) => Promise<BrowserAnswer<null>>;
   readonly holdValues: (hold: ValueHold) => Promise<BrowserAnswer<null>>;
   readonly send: (click: SendClick) => Promise<BrowserAnswer<SendReport>>;
@@ -60,6 +68,7 @@ export const browserSessionOf = (
 ): BrowserSession => ({
   look: (options) => askedOf(() => session.look(options)),
   picture: askedOf(() => session.picture()),
+  nextPicture: (next) => askedOf(() => session.nextPicture(next)),
   run: (step) => Effect.asVoid(askedOf(() => session.run(step))),
   holdValues: (hold) => Effect.asVoid(askedOf(() => session.holdValues(hold))),
   send: (click) => askedOf(() => session.send(click)),

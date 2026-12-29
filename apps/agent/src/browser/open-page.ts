@@ -11,6 +11,7 @@ export interface OpenPage {
   readonly visitor: BrowserVisitor;
   readonly session: BrowserSession;
   readonly close: Effect.Effect<void>;
+  readonly beforeClose: (work: Effect.Effect<void>) => Effect.Effect<void>;
 }
 
 export interface PageRequest {
@@ -32,7 +33,12 @@ export const openPage = (
       const session = yield* restore(
         engine.open(visitor, recordMachineTime).pipe(Scope.provide(scope))
       );
-      const page: OpenPage = { visitor, session, close };
+      const page: OpenPage = {
+        visitor,
+        session,
+        close,
+        beforeClose: (work) => Scope.addFinalizer(scope, work),
+      };
       end = endOfUse(page);
       return page;
     })

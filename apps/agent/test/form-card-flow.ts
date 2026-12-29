@@ -184,7 +184,8 @@ export const startFormJob = async (
 export const shownCards = () =>
   fakeTelegram.sent.flatMap(({ body }, index) => {
     const buttons = (body.reply_markup?.inline_keyboard.flat() ?? []).filter(
-      ({ callback_data }) => !callback_data.startsWith("undo:")
+      ({ callback_data, web_app }) =>
+        web_app === undefined && !callback_data.startsWith("undo:")
     );
     return buttons.length === 0
       ? []

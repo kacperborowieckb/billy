@@ -1,7 +1,16 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 
-import { Clock, Console, Data, Effect, Schedule, Schema } from "effect";
+import {
+  Clock,
+  Config,
+  Console,
+  Data,
+  Effect,
+  Fiber,
+  Schedule,
+  Schema,
+} from "effect";
 
 import {
   LookUpEvidenceSchema,
@@ -19,11 +28,16 @@ import {
   jobsTimeoutMillis,
   turnTimeoutMillis,
 } from "./eval/local-eval-agent.ts";
+import { watchedLines } from "./live-view.ts";
+import type { PhoneView } from "./live-view.ts";
 import { operatorPost } from "./operator-request.ts";
 import { addOwner } from "./operator.ts";
 
 const ownerTimeZone = "Europe/Warsaw";
 const observationInterval = "3 seconds";
+const firstTestTelegramUser = 7_000_000_000;
+const testTelegramUsers = 1_000_000_000;
+const lastLookOfView = "1 minute";
 
 class LookUpFailed extends Data.TaggedError("LookUpFailed")<{
   readonly detail: string;
@@ -102,10 +116,34 @@ const saveEvidence = (
     );
   });
 
+const watchFirstJob = Effect.fnUntraced(function* watchFirstJob(
+  observe: Effect.Effect<AgentObservation, unknown>,
+  job: Omit<Parameters<typeof watchedLines>[0], "botToken" | "jobId">
+) {
+  const botToken = yield* Config.String("TELEGRAM_BOT_TOKEN");
+  const { backgroundJobs } = yield* observe.pipe(
+    Effect.repeat({
+      schedule: Schedule.spaced(observationInterval),
+      until: (observation) => observation.backgroundJobs.length > 0,
+    })
+  );
+  return yield* Effect.promise((over) =>
+    watchedLines(
+      { ...job, botToken, jobId: backgroundJobs[0]?.jobId ?? "" },
+      over
+    )
+  );
+});
+
+interface LookUpRecord {
+  readonly directory: string;
+  readonly view: PhoneView | undefined;
+}
+
 export const runLookUp = Effect.fnUntraced(function* runLookUp(
   instance: LookUpInstance,
   { name, request }: LookUp,
-  directory: string
+  { directory, view }: LookUpRecord
 ) {
   const client = evalWorkerClient({
     workerUrl: new URL(instance.workerUrl),
@@ -113,9 +151,11 @@ export const runLookUp = Effect.fnUntraced(function* runLookUp(
     turnTimeoutMillis,
     jobsTimeoutMillis,
   });
+  const telegramUserId =
+    firstTestTelegramUser + Math.floor(Math.random() * testTelegramUsers);
   const { ownerId } = yield* addOwner({
     ...instance,
-    telegramUserId: undefined,
+    telegramUserId: view === undefined ? undefined : telegramUserId,
   });
   yield* client.seed({
     ownerId,
@@ -134,6 +174,15 @@ export const runLookUp = Effect.fnUntraced(function* runLookUp(
     clientMessageId: yield* newClientMessageId,
     text: request,
   });
+  const watching = yield* Effect.forkScoped(
+    view === undefined
+      ? Effect.succeed<readonly string[]>([])
+      : watchFirstJob(client.observe(ownerId), {
+          ...view,
+          workerUrl: instance.workerUrl,
+          telegramUserId,
+        })
+  );
   const observation = yield* client.observe(ownerId).pipe(
     Effect.repeat({
       schedule: Schedule.spaced(observationInterval),
@@ -146,6 +195,12 @@ export const runLookUp = Effect.fnUntraced(function* runLookUp(
   );
   const evidence = yield* evidenceOf(instance, ownerId);
   const messages = yield* messagesOfBilly(socket);
+  const viewLines = yield* Fiber.join(watching).pipe(
+    Effect.timeoutOrElse({
+      duration: lastLookOfView,
+      orElse: () => Effect.succeed(["The live view did not end."]),
+    })
+  );
   const costUsd = costOf(observation);
   yield* saveEvidence(
     directory,
@@ -157,6 +212,7 @@ export const runLookUp = Effect.fnUntraced(function* runLookUp(
       seconds,
       costUsd,
       messages,
+      view: viewLines,
       jobs: observation.backgroundJobs,
       toolCalls: observation.toolCalls,
       usage: observation.usage,
@@ -168,6 +224,7 @@ export const runLookUp = Effect.fnUntraced(function* runLookUp(
     [
       `${name}: ${seconds} s, ${costUsd.toFixed(4)} USD, ${evidence.moves.length} moves, ${evidence.pictures.length} pictures -> ${directory}`,
       ...messages.map((message) => `  Billy: ${message}`),
+      ...viewLines,
     ].join("\n")
   );
   return costUsd;

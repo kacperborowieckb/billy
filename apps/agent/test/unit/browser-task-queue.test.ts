@@ -22,6 +22,7 @@ const pageOfJob = () => {
     close: Effect.sync(() => {
       seen.closes += 1;
     }),
+    beforeClose: () => Effect.void,
   } as unknown as OpenPage;
   const entry: PageToHold = {
     jobId: "job",

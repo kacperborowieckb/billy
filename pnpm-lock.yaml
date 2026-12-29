@@ -281,6 +281,9 @@ importers:
 
   packages/billy-page:
     devDependencies:
+      '@repo/contracts':
+        specifier: workspace:*
+        version: link:../contracts
       '@repo/tokens':
         specifier: workspace:*
         version: link:../tokens

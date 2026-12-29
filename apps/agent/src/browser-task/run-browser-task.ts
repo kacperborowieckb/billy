@@ -267,7 +267,7 @@ const browseOn = (
     const { control, engine } = request;
     const page = yield* getPage;
     yield* control.whileOpen({
-      picture: page.session.picture,
+      page,
       doing: () => state.doing,
     });
     const end =

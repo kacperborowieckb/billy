@@ -11,8 +11,7 @@ import {
   renderAnswerWithoutText,
   renderChatActions,
 } from "./answer-without-text.ts";
-import { approveNewestRequest } from "./approve-request.ts";
-import type { ApproveRequest } from "./approve-request.ts";
+import { approveNewestRequestWhen } from "./approve-request.ts";
 import { fileReadLines } from "./attached-file.ts";
 import {
   compactionCallsOf,
@@ -21,11 +20,12 @@ import {
 } from "./compaction-wait.ts";
 import { setDailyCostLimit } from "./cost-limit.ts";
 import { partitionByDelivery, settledDelivery } from "./delivery.ts";
-import { startFakeMcpServer } from "./fake-mcp-http.ts";
+import { rewordToolsWhen, startFakeMcpServer } from "./fake-mcp-http.ts";
 import type { FakeTelegramEdit } from "./fake-telegram-buttons.ts";
 import { groupToSend, arrivedTelegramMessages } from "./group-to-send.ts";
 import { historyLines } from "./history-lines.ts";
 import { laterMcpCallLines, laterReplyWhen } from "./later-reply.ts";
+import { watchNewestJobWhen } from "./live-view.ts";
 import { startLocalFakes } from "./local-fakes.ts";
 import type { FakeTelegramMessage } from "./local-fakes.ts";
 import { startInspectableWorker } from "./local-worker.ts";
@@ -77,23 +77,6 @@ const modelRequestLines = (
   newestAgentModelRequest: () => ModelRequest | undefined
 ) => (shown ? renderModelRequest(newestAgentModelRequest()) : []);
 
-const approvalLinesOf = ({
-  approve,
-  ...request
-}: ApproveRequest & { readonly approve: boolean }) =>
-  approve || request.choiceLabel !== undefined
-    ? approveNewestRequest(request)
-    : Effect.succeed<readonly string[]>([]);
-
-const rewordToolsWhen = (
-  reworded: boolean,
-  fakeMcp: { readonly rewordTools: () => void } | undefined
-) => {
-  if (reworded) {
-    fakeMcp?.rewordTools();
-  }
-};
-
 export const requestReply = ({
   messages,
   contains,
@@ -109,6 +92,7 @@ export const requestReply = ({
   openPage = false,
   openPageOut,
   share = false,
+  liveView,
   sayAboutPage,
   expireApprovals,
   reminderCheck,
@@ -162,7 +146,7 @@ export const requestReply = ({
         ...modelVarsOf(fakes),
         ...requestChrome.vars,
         ...(fakeMcp === undefined ? {} : { MCP_TEST_SERVER_URL: fakeMcp.url }),
-        ...edgePublicUrlVarsWhen(pairPhone || openPage),
+        ...edgePublicUrlVarsWhen(pairPhone, openPage, liveView),
       },
       secrets,
       transcriptionUrl: fakes.transcriptionUrl,
@@ -204,6 +188,15 @@ export const requestReply = ({
 
     rewordToolsWhen(mcpReworded, fakeMcp);
 
+    const liveViewLines = yield* watchNewestJobWhen(
+      liveView,
+      fakes.sentTelegramMessages,
+      {
+        workerUrl: url.origin,
+        botToken: secrets.TELEGRAM_BOT_TOKEN,
+        telegramUserId: sampleTelegramUserId,
+      }
+    );
     let replyParts: readonly string[] = [];
     let previousReplyMessageId: number | undefined;
     const unprompted: FakeTelegramMessage[] = [];
@@ -312,8 +305,7 @@ export const requestReply = ({
     for (const review of fakes.reviews()) {
       lines.push(`Auto-review of ${review.tool}: ${review.answer}`);
     }
-    const approvalLines = approvalLinesOf({
-      approve,
+    const approvalLines = approveNewestRequestWhen(approve, {
       choiceLabel: choice,
       workerUrl: url,
       webhookSecret: secrets.TELEGRAM_WEBHOOK_SECRET,
@@ -347,6 +339,7 @@ export const requestReply = ({
           seenMessages: later.seenMessages,
           ...toWorker,
         })),
+        ...(yield* liveViewLines),
         ...(yield* requestChrome.lines),
         ...(yield* pairPhoneLinesWhen(pairPhone, {
           workerUrl: url,

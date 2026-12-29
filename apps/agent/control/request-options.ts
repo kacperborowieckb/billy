@@ -1,5 +1,6 @@
 import type { SiteSwitch } from "../browser-trial/booking-site/booking-record.ts";
 import type { ReviewAnswer } from "../src/auto-review/reviewer.ts";
+import type { PhoneView } from "./live-view.ts";
 import type { ChromeSites } from "./request-chrome.ts";
 import type { ReminderCheckMode } from "./worker-main.ts";
 
@@ -18,6 +19,7 @@ export interface RequestOptions {
   readonly openPage?: boolean;
   readonly openPageOut?: string | undefined;
   readonly share?: boolean;
+  readonly liveView?: PhoneView | undefined;
   readonly sayAboutPage?: readonly string[];
   readonly expireApprovals?: boolean;
   readonly reminderCheck?: ReminderCheckMode | undefined;

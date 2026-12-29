@@ -159,6 +159,7 @@ const send = async ({
         untilEnded: Effect.never,
         recordMachineTime: () => Effect.void,
         claim: Effect.succeed(mayClaim),
+        showLive: () => Effect.void,
       });
       return {
         card: formCardOf([form], details)?.text,

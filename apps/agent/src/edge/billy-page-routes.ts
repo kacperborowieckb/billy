@@ -15,21 +15,20 @@ import {
   UpdatePageRequestSchema,
 } from "@repo/contracts/billy-page";
 import type { PageRefusal } from "@repo/contracts/billy-page";
-import { Clock, Effect, Option, Schema } from "effect";
+import { Clock, Effect, Option } from "effect";
+import type { Schema } from "effect";
 
 import { appChannelName } from "../channels/app/mobile-channel.ts";
 import type { ChannelName } from "../channels/channel-name.ts";
 import { telegramChannelName } from "../channels/telegram/telegram-channel.ts";
-import { telegramIdentity } from "../channels/telegram/telegram-identity.ts";
-import { Directory } from "../directory/directory.ts";
 import type { OwnerId } from "../owner-id.ts";
 import { personalAgentFor } from "../personal-agent/personal-agent.ts";
 import { clientAddressOf, isOverLimit } from "./client-limits.ts";
 import { presentedDeviceOf } from "./device-authorization.ts";
-import { verifyMiniAppLogin } from "./mini-app-login.ts";
+import { bodyOf } from "./json-body.ts";
+import { miniAppLoginOf, ownerOfMiniApp } from "./mini-app-owner.ts";
 import { recordRefusal } from "./refusal-metric.ts";
-
-const miniAppScheme = "tma ";
+import { privateHeaders, telegramShellOf } from "./telegram-shell.ts";
 
 const pageLimitKeyPrefix = "pages-";
 
@@ -38,18 +37,6 @@ const pageShareLimitKeyPrefix = "page-share-";
 const pageAskLimitKeyPrefix = "page-ask-";
 
 const pageListLimitKeyPrefix = "page-list-";
-
-const telegramWebOrigin = "https://web.telegram.org";
-
-const privateHeaders = { "Cache-Control": "no-store" };
-
-const shellHeaders = {
-  "Content-Type": "text/html; charset=utf-8",
-  "Content-Security-Policy": `${telegramPolicy}; frame-ancestors ${telegramWebOrigin}`,
-  "Referrer-Policy": "no-referrer",
-  "X-Content-Type-Options": "nosniff",
-  ...privateHeaders,
-};
 
 const shell = telegramPageDocument({
   lastValuesPath: lastPageValuesPath,
@@ -60,7 +47,7 @@ const shell = telegramPageDocument({
 });
 
 export const handleOpenPage = () =>
-  Effect.succeed(new Response(shell, { headers: shellHeaders }));
+  Effect.succeed(telegramShellOf(shell, telegramPolicy));
 
 const refusalStatuses: Readonly<Record<PageRefusal, number>> = {
   invalid_request: 400,
@@ -89,36 +76,13 @@ const ownerOfDevice = (request: Request) =>
     )
   );
 
-const ownerOfMiniApp = Effect.fnUntraced(function* ownerOfMiniApp(
-  loginData: string,
-  env: Env
-) {
-  const login = yield* verifyMiniAppLogin(loginData, env.TELEGRAM_BOT_TOKEN);
-  if (login._tag === "Refused") {
-    return Option.none<OwnerId>();
-  }
-  const directory = yield* Directory;
-  const owner = yield* directory.findOwnerOnPrimary(
-    telegramIdentity(login.telegramUserId)
-  );
-  return owner.pipe(
-    Option.filter(({ status }) => status === "active"),
-    Option.map(({ ownerId }) => ownerId)
-  );
-});
-
-const proofOf = (request: Request) =>
-  request.headers.get("Authorization") ?? "";
-
 const channelOfProof = (request: Request): ChannelName =>
-  proofOf(request).startsWith(miniAppScheme)
-    ? telegramChannelName
-    : appChannelName;
+  Option.isSome(miniAppLoginOf(request)) ? telegramChannelName : appChannelName;
 
 const ownerInTelegram = (request: Request, env: Env) =>
-  channelOfProof(request) === telegramChannelName
-    ? ownerOfMiniApp(proofOf(request).slice(miniAppScheme.length), env)
-    : Effect.succeedNone;
+  ownerOfMiniApp(request, env).pipe(
+    Effect.map(Option.map(({ ownerId }) => ownerId))
+  );
 
 const pageOwnerOf = (request: Request, env: Env) =>
   channelOfProof(request) === telegramChannelName
@@ -128,12 +92,6 @@ const pageOwnerOf = (request: Request, env: Env) =>
 const refuseProof = (startedAt: number) =>
   recordRefusal("owner_proof_refused", undefined, startedAt).pipe(
     Effect.as(refuse("not_allowed"))
-  );
-
-const bodyOf = <Body>(request: Request, schema: Schema.Codec<Body, unknown>) =>
-  Effect.tryPromise(() => request.json()).pipe(
-    Effect.flatMap(Schema.decodeUnknownEffect(schema)),
-    Effect.option
   );
 
 const pagesOfOwner = (env: Env, ownerId: OwnerId) =>

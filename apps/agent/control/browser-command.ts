@@ -1,7 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 
-import { Config, Console, Data, Effect, Option, Schema, Stream } from "effect";
+import { Console, Data, Effect, Option, Schema, Stream } from "effect";
 import { Command, Flag } from "effect/cli";
 
 import { siteSwitches } from "../browser-trial/booking-site/booking-record.ts";
@@ -28,15 +28,17 @@ import type {
 } from "../browser-trial/trial-contract.ts";
 import type { BrowserElement } from "../src/browser/browser-look.ts";
 import { runLookUp } from "./browser-look-ups.ts";
+import { watch } from "./browser-watch.ts";
+import { deployedWorker, keyVariable } from "./deployed-trial.ts";
+import type { TrialWorker } from "./deployed-trial.ts";
 import { exitWithFailureWhen } from "./exit-code.ts";
+import { liveViewFlags } from "./live-view.ts";
 import {
   startFakeTrialWorker,
   startLocalChromeTrialWorker,
 } from "./local-trial-worker.ts";
 import { operatorPost } from "./operator-request.ts";
 import { operatorTokenFor } from "./operator.ts";
-
-const keyVariable = "BROWSER_TRIAL_KEY";
 
 class TrialRefused extends Data.TaggedError("TrialRefused")<{
   readonly detail: string;
@@ -45,17 +47,6 @@ class TrialRefused extends Data.TaggedError("TrialRefused")<{
     return `The browser trial Worker did not do the work: ${this.detail}`;
   }
 }
-
-interface TrialWorker {
-  readonly workerUrl: string;
-  readonly token: string;
-}
-
-const deployedWorker = (workerUrl: string) =>
-  Effect.map(Config.String(keyVariable), (token): TrialWorker => ({
-    workerUrl,
-    token,
-  }));
 
 const localTrialWorkerOf = (withLocalChrome: boolean) =>
   withLocalChrome ? startLocalChromeTrialWorker : startFakeTrialWorker;
@@ -368,13 +359,30 @@ const lookUpCommand = Command.make(
         "The directory for the record of the run and its screenshots"
       )
     ),
+    liveView: Flag.Boolean("live-view").pipe(
+      Flag.withDescription(
+        "Watch the job in the live view as Telegram does, until it ends. TELEGRAM_BOT_TOKEN holds the bot token of the Worker, which signs the login."
+      ),
+      Flag.withDefault(false)
+    ),
+    ...liveViewFlags,
   },
-  ({ name, url: workerUrl, report }) =>
+  ({ name, url: workerUrl, report, liveView, out, zoom, stopAt }) =>
     Effect.gen(function* lookUpCommandEffect() {
       const token = yield* operatorTokenFor(workerUrl);
       yield* Effect.forEach(
         lookUps.filter((lookUp) => lookUp.name === name),
-        (lookUp) => runLookUp({ workerUrl, token }, lookUp, report),
+        (lookUp) =>
+          runLookUp({ workerUrl, token }, lookUp, {
+            directory: report,
+            view: liveView
+              ? {
+                  out: Option.getOrUndefined(out),
+                  zoom,
+                  stopAt: Option.getOrUndefined(stopAt),
+                }
+              : undefined,
+          }),
         { discard: true }
       );
     })
@@ -394,6 +402,7 @@ export const browser = Command.make("browser").pipe(
     booking,
     senders,
     siteList,
+    watch,
     lookUpCommand,
   ])
 );

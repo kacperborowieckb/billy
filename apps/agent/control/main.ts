@@ -37,6 +37,7 @@ import { goalsReport, goalsReportSeed } from "./goals-report-command.ts";
 import { readHitRate } from "./hit-rate.ts";
 import { deleteCommand } from "./instance/delete-command.ts";
 import { invite } from "./invite-command.ts";
+import { liveView } from "./live-view.ts";
 import { mcpFingerprints } from "./mcp-fingerprints-command.ts";
 import { mcpFlowParts, runMcpFlow } from "./mcp-flow/run-mcp-flow.ts";
 import { migrations } from "./migrations/migrations-command.ts";
@@ -343,6 +344,7 @@ const control = Command.make("control").pipe(
     map,
     bundle,
     browser,
+    liveView,
   ])
 );
 
