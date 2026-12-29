@@ -27,7 +27,8 @@ export default {
     { check: "watch_turns", min: 1 },
     {
       check: "proposal_offers",
-      tool: "set_schedule",
+      tool: "schedules",
+      inputIncludes: ['"op":"set"'],
       dueInDays: daysUntilDue,
       fromWatch: true,
     },

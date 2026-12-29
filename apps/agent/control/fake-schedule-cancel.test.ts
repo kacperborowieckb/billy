@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { schedulesToolName } from "../src/schedule/schedules-tool-names.ts";
 import {
   fakeCancelReminderMessage,
   fakeCancelRemindersMessage,
@@ -72,15 +73,15 @@ describe("fakeCancelReminderMessage", () => {
   it("lists the Schedules first", () => {
     expect(
       calledTool(fakeCancelReminderMessage("cancel reminder: gift", undefined))
-    ).toStrictEqual({ name: "list_schedules", input: {} });
+    ).toStrictEqual({ name: schedulesToolName, input: { op: "list" } });
   });
 
   it("cancels the matching Reminder from a list with other Actions", () => {
     expect(
       calledTool(fakeCancelReminderMessage("cancel reminder: gift", listResult))
     ).toStrictEqual({
-      name: "cancel_schedule",
-      input: { scheduleId: reminderId },
+      name: schedulesToolName,
+      input: { op: "cancel", scheduleId: reminderId },
     });
   });
 
@@ -110,8 +111,8 @@ describe("fakeCancelRemindersMessage", () => {
         fakeCancelRemindersMessage("cancel reminders: gift", listResult)
       )
     ).toStrictEqual({
-      name: "cancel_schedule",
-      input: { scheduleIds: [reminderId] },
+      name: schedulesToolName,
+      input: { op: "cancel", scheduleIds: [reminderId] },
     });
     expect(
       fakeCancelRemindersMessage(
@@ -132,8 +133,9 @@ describe("fakeEditReminderMessage", () => {
         )
       )
     ).toStrictEqual({
-      name: "change_schedule",
+      name: schedulesToolName,
       input: {
+        op: "change",
         scheduleId: reminderId,
         action: { _tag: "SendText", text: "buy flowers" },
       },

@@ -10,7 +10,7 @@ import {
   silenceAfterChangeMessage,
   staySilentToolName,
 } from "../src/personal-agent/stay-silent-tool.ts";
-import { listSchedulesToolName } from "../src/schedule/list-schedules-tool.ts";
+import { schedulesToolName } from "../src/schedule/schedules-tool-names.ts";
 import { TurnTraces } from "../src/tracing/turn-trace.ts";
 import { agentOf } from "./device-client.ts";
 import {
@@ -128,7 +128,7 @@ describe("An outcome tool that the model writes as text", () => {
     scriptModel([
       {
         callTools: [
-          { tool: listSchedulesToolName, input: {} },
+          { tool: schedulesToolName, input: { op: "list" } },
           { tool: fakeTool.name, input: { word: "milk" } },
         ],
         say: reactToolName,

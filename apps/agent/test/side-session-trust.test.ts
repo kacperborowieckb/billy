@@ -14,8 +14,8 @@ import { TurnProgress } from "../src/personal-agent/turn-progress.ts";
 import type { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
 import { briefPrompt } from "../src/schedule/brief-prompt.ts";
 import { fixedFollowUpPrompt } from "../src/schedule/fixed-follow-up-prompt.ts";
+import { schedulesToolName } from "../src/schedule/schedules-tool-names.ts";
 import type { Schedules } from "../src/schedule/schedules.ts";
-import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
 import { settingsToolName } from "../src/settings/settings-names.ts";
 import { TurnTraces } from "../src/tracing/turn-trace.ts";
 import {
@@ -170,8 +170,9 @@ const lastTraceOf = async (ownerId: string) => {
 };
 
 const followUpCall = (prompt: string, openLoopIds: readonly string[]) => ({
-  callTool: setScheduleToolName,
+  callTool: schedulesToolName,
   input: {
+    op: "set",
     action: { _tag: "RunPrompt", prompt },
     localDueTime: "2099-01-01T09:00",
     openLoopIds,

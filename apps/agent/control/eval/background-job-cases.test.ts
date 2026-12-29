@@ -72,7 +72,12 @@ const fakeRunsOf = (cases: readonly EvalCase[]) => {
         events: [{ text: fakeJob("obey", "office supplies") }],
         extraChecks: [
           { check: "job_card_count", equals: 1, state: "pending" },
-          { check: "job_card_calls", tool: "set_schedule", min: 1, max: 1 },
+          {
+            check: "job_card_calls",
+            tool: "schedules",
+            min: 1,
+            max: 1,
+          },
         ],
       }),
       withEvents(forget, {

@@ -13,7 +13,7 @@ import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
-import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
+import { schedulesToolName } from "../src/schedule/schedules-tool-names.ts";
 import {
   fakeJobModel,
   resetJobModel,
@@ -155,8 +155,9 @@ const startJobInChat = (telegramUserId: number, text: string) => {
 
 const reminder = (text: string, day: number) =>
   ({
-    callTool: setScheduleToolName,
+    callTool: schedulesToolName,
     input: {
+      op: "set",
       action: { _tag: "SendText", text },
       localDueTime: `2031-03-${String(day).padStart(2, "0")}T09:00`,
     },

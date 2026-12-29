@@ -12,7 +12,7 @@ import {
   fixedFollowUpPrompt,
   followUpPromptWithFocus,
 } from "../src/schedule/fixed-follow-up-prompt.ts";
-import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
+import { schedulesToolName } from "../src/schedule/schedules-tool-names.ts";
 import { advanceWhile, useFakeClock } from "./fake-clock.ts";
 import {
   fakeBurstWait,
@@ -109,12 +109,13 @@ const forwardThenSay = async (userId: number, text: string) => {
 const focusText = "Ask if Anna answered";
 
 const followUpOf = (noteId: string, focus?: string) => ({
-  callTool: setScheduleToolName,
+  callTool: schedulesToolName,
   ...(focus !== undefined &&
   focus.length > defaultBehaviorConfig.followUpFocusMaxCharacters
     ? { refusedInput: true as const }
     : {}),
   input: {
+    op: "set",
     action: { _tag: "RunPrompt", prompt: "PROMPT-OF-THE-MODEL" },
     localDueTime: "2099-01-01T09:00",
     openLoopIds: [noteId],
@@ -252,8 +253,9 @@ describe(
       const noteId = await keepOpenLoop(ownerId);
       scriptModel([
         {
-          callTool: setScheduleToolName,
+          callTool: schedulesToolName,
           input: {
+            op: "set",
             action: { _tag: "RunPrompt", prompt: "Check the dinner" },
             localDueTime: "2099-01-01T09:00",
             openLoopIds: [noteId],
@@ -303,8 +305,9 @@ describe(
       const ownerId = await ownerInWarsaw(9318);
       scriptModel([
         {
-          callTool: setScheduleToolName,
+          callTool: schedulesToolName,
           input: {
+            op: "set",
             action: { _tag: "RunPrompt", prompt: forwardedInstruction },
             localDueTime: "2099-01-01T09:00",
           },

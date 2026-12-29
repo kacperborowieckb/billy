@@ -13,8 +13,8 @@ import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
 import { ProactiveMessages } from "../src/proactive/proactive-messages.ts";
 import { briefPrompt } from "../src/schedule/brief-prompt.ts";
+import { schedulesToolName } from "../src/schedule/schedules-tool-names.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
-import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
 import { settingsToolName } from "../src/settings/settings-names.ts";
 import {
   fakeMcpServer,
@@ -803,8 +803,9 @@ describe("make_proposal in a Proactive Turn", multiTurnTimeout, () => {
       const { ownerId, proposal } = await briefOffering(userId, (noteId) => [
         offerOf(
           choice("Check later", {
-            tool: setScheduleToolName,
+            tool: schedulesToolName,
             input: {
+              op: "set",
               action: { _tag: "RunPrompt", prompt },
               localDueTime: "2099-01-01T09:00",
               openLoopIds: [noteId],

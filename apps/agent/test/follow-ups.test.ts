@@ -10,9 +10,8 @@ import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import type { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
 import { briefPrompt } from "../src/schedule/brief-prompt.ts";
 import { fixedFollowUpPrompt } from "../src/schedule/fixed-follow-up-prompt.ts";
-import { listSchedulesToolName } from "../src/schedule/list-schedules-tool.ts";
+import { schedulesToolName } from "../src/schedule/schedules-tool-names.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
-import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
 import { settingsToolName } from "../src/settings/settings-names.ts";
 import type { TurnTraces } from "../src/tracing/turn-trace.ts";
 import {
@@ -162,8 +161,9 @@ const lastToolResultOf = (toolName: string) => {
 };
 
 const followUpCall = (openLoopIds: readonly string[], focus?: string) => ({
-  callTool: setScheduleToolName,
+  callTool: schedulesToolName,
   input: {
+    op: "set",
     action: { _tag: "RunPrompt", prompt: followUpPrompt },
     localDueTime: "2099-01-01T09:00",
     openLoopIds,
@@ -250,7 +250,7 @@ describe("a follow-up set in a proactive Turn", () => {
     await briefFires(ownerId, 1);
 
     expect(await schedulesOf(ownerId)).toEqual([]);
-    expect(lastToolResultOf(setScheduleToolName)).toMatchObject({
+    expect(lastToolResultOf(schedulesToolName)).toMatchObject({
       type: "execution-denied",
     });
   });
@@ -265,7 +265,7 @@ describe("a follow-up set in a proactive Turn", () => {
 
     await briefFires(ownerId, 1);
 
-    expect(lastToolResultOf(setScheduleToolName)).toMatchObject({
+    expect(lastToolResultOf(schedulesToolName)).toMatchObject({
       type: "json",
     });
     expect(await schedulesOf(ownerId)).toHaveLength(1);
@@ -296,7 +296,7 @@ describe("a follow-up set in a proactive Turn", () => {
     await briefFires(ownerId, 1);
 
     expect(await schedulesOf(ownerId)).toEqual([]);
-    expect(lastToolResultOf(setScheduleToolName)).toMatchObject({
+    expect(lastToolResultOf(schedulesToolName)).toMatchObject({
       type: "error-text",
       value: expect.stringContaining("no open Open Loop"),
     });
@@ -312,18 +312,18 @@ describe("a follow-up set in a proactive Turn", () => {
     expect(await linksOf(ownerId)).toEqual([]);
   });
 
-  it("shows who set a Schedule and its Open Loops in list_schedules", async () => {
+  it("shows who set a Schedule and its Open Loops in schedules with op list", async () => {
     const ownerId = await ownerInWarsaw(160_008);
     const note = await keepOpenLoop(ownerId, "Buy a gift for Ana");
     scriptModel([
       followUpCall([note.noteId]),
-      { callTool: listSchedulesToolName, input: {} },
+      { callTool: schedulesToolName, input: { op: "list" } },
       { say: "Good morning" },
     ]);
 
     await briefFires(ownerId, 1);
 
-    expect(lastToolResultOf(listSchedulesToolName)).toMatchObject({
+    expect(lastToolResultOf(schedulesToolName)).toMatchObject({
       type: "json",
       value: {
         schedules: expect.arrayContaining([
@@ -382,8 +382,9 @@ describe("a Schedule set in an owner message Turn", () => {
     const ownerId = await ownerInWarsaw(160_014);
     scriptModel([
       {
-        callTool: setScheduleToolName,
+        callTool: schedulesToolName,
         input: {
+          op: "set",
           action: { _tag: "RunPrompt", prompt: followUpPrompt },
           localDueTime: "2099-01-01T09:00",
         },
@@ -411,7 +412,7 @@ describe("the limit of active agent Schedules", () => {
 
     await briefFires(ownerId, 1);
 
-    expect(lastToolResultOf(setScheduleToolName)).toMatchObject({
+    expect(lastToolResultOf(schedulesToolName)).toMatchObject({
       type: "error-text",
       value: expect.stringContaining(
         `${maxActiveAgentSchedules} active Schedules`

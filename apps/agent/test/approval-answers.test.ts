@@ -23,12 +23,11 @@ import {
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { workingOnItNotice } from "../src/personal-agent/press-acknowledgement.ts";
 import { rejectReplyText } from "../src/personal-agent/reject-reply.ts";
-import { changeScheduleToolName } from "../src/schedule/change-schedule-tool.ts";
 import {
   noActiveScheduleMessage,
   noActiveScheduleReasonForOwner,
 } from "../src/schedule/schedule-presentation.ts";
-import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
+import { schedulesToolName } from "../src/schedule/schedules-tool-names.ts";
 import { settingsToolName } from "../src/settings/settings-names.ts";
 import { advanceWhile, useFakeClock } from "./fake-clock.ts";
 import {
@@ -62,6 +61,7 @@ interface PendingApprovalRow extends Record<string, SqlStorageValue> {
 }
 
 const movedScheduledTask = (scheduleId: string) => ({
+  op: "change",
   scheduleId,
   action: { _tag: "RunPrompt", prompt: "List my tasks" },
   localDueTime: "2099-11-27T10:00",
@@ -218,6 +218,7 @@ const setTimeZone = async (userId: number) => {
 };
 
 const scheduledTaskInput = {
+  op: "set",
   action: { _tag: "RunPrompt", prompt: "Call Ana about dinner" },
   localDueTime: "2099-11-26T09:00",
   ownerAskedForSchedule: true,
@@ -275,7 +276,7 @@ const askForScheduledTask = async (userId: number, sendsBefore = 0) => {
     await setTimeZone(userId);
   }
   scriptModel([
-    { callTool: setScheduleToolName, input: scheduledTaskInput },
+    { callTool: schedulesToolName, input: scheduledTaskInput },
     { say: "This Reminder waits for your Approval." },
   ]);
   await askInOwnWords(userId, ownerId);
@@ -310,7 +311,7 @@ useFakeClock();
 
 beforeEach(() => {
   resetFakes();
-  fakeLastingTools.add("set_schedule").add("change_schedule");
+  fakeLastingTools.add(schedulesToolName);
 });
 
 describe("Approve or Reject with a button", { timeout: 40_000 }, () => {
@@ -354,7 +355,7 @@ describe("Approve or Reject with a button", { timeout: 40_000 }, () => {
     expect(await ownerScheduleSetEntries(ownerId)).toHaveLength(1);
     expect(await conversationTexts(ownerId)).toContainEqual({
       role: "assistant",
-      content: `Approval ${id} (${setScheduleToolName}): approved, done`,
+      content: `Approval ${id} (schedules (op set)): approved, done`,
     });
     expect(await lastConversationEntry(ownerId)).toEqual({
       role: "assistant",
@@ -427,7 +428,7 @@ describe("Approve or Reject with a button", { timeout: 40_000 }, () => {
     expect(await journalOf(ownerId, "ApprovalRun")).toEqual([]);
     const entries = await conversationTexts(ownerId);
     expect(entries.slice(-2).map((entry) => entry.content)).toEqual([
-      `Approval ${id} (${setScheduleToolName}): rejected`,
+      `Approval ${id} (schedules (op set)): rejected`,
       rejectReplyText,
     ]);
     expect(fakeTelegram.sent.at(-1)?.body.text).toBe(rejectReplyText);
@@ -580,7 +581,7 @@ describe("Approve or Reject with a button", { timeout: 40_000 }, () => {
     const scheduleId = seeded?.schedule.scheduleId ?? "";
     scriptModel([
       {
-        callTool: changeScheduleToolName,
+        callTool: schedulesToolName,
         input: movedScheduledTask(scheduleId),
       },
       { say: "This waits for your Approval." },
@@ -602,7 +603,7 @@ describe("Approve or Reject with a button", { timeout: 40_000 }, () => {
 
     const edited = fakeTelegram.edits[0]?.body.text ?? "";
     expect(edited).toContain(failedStatus(noActiveScheduleReasonForOwner));
-    expect(edited).not.toContain(changeScheduleToolName);
+    expect(edited).not.toContain(schedulesToolName);
     expect(edited).not.toContain("Tell the Owner");
     expect(edited).not.toContain(scheduleId);
     const promptSentToModel = JSON.stringify(
@@ -620,7 +621,7 @@ describe("Approve or Reject with a button", { timeout: 40_000 }, () => {
     const scheduleId = seeded?.schedule.scheduleId ?? "";
     scriptModel([
       {
-        callTool: changeScheduleToolName,
+        callTool: schedulesToolName,
         input: movedScheduledTask(scheduleId),
       },
       { say: "This waits for your Approval." },
@@ -666,7 +667,7 @@ describe("Approve or Reject with a button", { timeout: 40_000 }, () => {
     scriptModel([
       {
         callTools: scheduleIds.map((scheduleId) => ({
-          tool: changeScheduleToolName,
+          tool: schedulesToolName,
           input: movedScheduledTask(scheduleId),
         })),
       },
@@ -700,7 +701,7 @@ describe("Approve or Reject with a button", { timeout: 40_000 }, () => {
     scriptModel([
       {
         callTools: [
-          { tool: setScheduleToolName, input: scheduledTaskInput },
+          { tool: schedulesToolName, input: scheduledTaskInput },
           { tool: fakeTool.name, input: { word: "dinner" } },
         ],
       },

@@ -8,7 +8,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { expiredStatus } from "../src/approval/approval-status.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
-import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
+import { schedulesToolName } from "../src/schedule/schedules-tool-names.ts";
 import { ownerWithDistantNightReview } from "./distant-night-review.ts";
 import { advanceWhile, useFakeClock } from "./fake-clock.ts";
 import {
@@ -127,6 +127,7 @@ const askInOwnWords = async (userId: number, ownerId: string) => {
 };
 
 const scheduledTaskInput = {
+  op: "set",
   action: { _tag: "RunPrompt", prompt: "Call Ana about dinner" },
   localDueTime: "2099-11-26T09:00",
   ownerAskedForSchedule: true,
@@ -158,7 +159,7 @@ const askForApprovals = async (
 
 const askForScheduledTask = async (userId: number) => {
   const { ownerId, approvals } = await askForApprovals(userId, [
-    { tool: setScheduleToolName, input: scheduledTaskInput },
+    { tool: schedulesToolName, input: scheduledTaskInput },
   ]);
   const [approval] = approvals;
   return {
@@ -174,7 +175,7 @@ useFakeClock();
 
 beforeEach(() => {
   resetFakes();
-  fakeLastingTools.add("set_schedule").add("change_schedule");
+  fakeLastingTools.add(schedulesToolName);
 });
 
 describe("Pending Approvals expire", { timeout: 40_000 }, () => {
@@ -209,7 +210,7 @@ describe("Pending Approvals expire", { timeout: 40_000 }, () => {
     ]);
     expect(await lastConversationEntry(ownerId)).toEqual({
       role: "assistant",
-      content: `Approval ${id} (${setScheduleToolName}): expired`,
+      content: `Approval ${id} (schedules (op set)): expired`,
     });
     expect(fakeModel.doGenerateCalls).toHaveLength(modelCalls);
     expect(await countOf(ownerId, "turn_traces")).toBe(traces);
@@ -251,7 +252,7 @@ describe("Pending Approvals expire", { timeout: 40_000 }, () => {
     const { ownerId, approvals } = await askForApprovals(
       7303,
       [
-        { tool: setScheduleToolName, input: scheduledTaskInput },
+        { tool: schedulesToolName, input: scheduledTaskInput },
         { tool: fakeTool.name, input: { word: "dinner" } },
       ],
       1

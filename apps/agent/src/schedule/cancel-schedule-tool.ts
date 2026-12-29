@@ -32,6 +32,8 @@ import { scheduleTargetText, spokenSchedule } from "./schedule-target-label.ts";
 import { scheduleTargetState } from "./schedule-target-state.ts";
 import type { ScheduleToolServices } from "./schedule-tool-services.ts";
 import type { Schedule } from "./schedule.ts";
+import { scheduleIdField, scheduleOpField } from "./schedules-input-fields.ts";
+import { schedulesToolName, schedulesWith } from "./schedules-tool-names.ts";
 
 const cancelledScheduleFields = {
   state: Schema.Literal("cancelled"),
@@ -86,8 +88,6 @@ const doneItemOfCancel = (
 const doneItemOf = (output: unknown): DoneItem | undefined =>
   Option.getOrUndefined(Option.map(decodeCancelled(output), doneItemOfCancel));
 
-export const cancelScheduleToolName = "cancel_schedule";
-
 export const scheduleNotCancelledMessage =
   "The Schedule was not cancelled. Tell the Owner that you could not cancel it.";
 
@@ -98,20 +98,13 @@ export const setCancelledNext =
   "Say it in one short sentence, with the number of what you cancelled in digits and what stays. Do not list each one, and do not offer an undo.";
 
 const CancelScheduleInput = Schema.Struct({
-  scheduleId: Schema.optionalKey(
-    Schema.String.pipe(
-      Schema.annotate({
-        description:
-          "The id of the active Schedule to cancel, from list_schedules or set_schedule. For more than one, use scheduleIds.",
-      })
-    )
-  ),
+  op: scheduleOpField("cancel"),
+  scheduleId: Schema.optionalKey(scheduleIdField),
   scheduleIds: Schema.optionalKey(
     Schema.Array(Schema.String).pipe(
       Schema.check(Schema.isMinLength(1)),
       Schema.annotate({
-        description:
-          "The id of each active Schedule to cancel, all in one call, so that one undo brings all of them back. When the Owner wants to cancel all or most of them, call list_schedules first and give the id of each one that goes.",
+        description: `The id of each active Schedule to cancel, all in one call, so that one undo brings all of them back. When the Owner wants to cancel all or most of them, call ${schedulesWith("list")} first and give the id of each one that goes.`,
       })
     )
   ),
@@ -186,7 +179,7 @@ export const cancelScheduleTool = (
   recordedTool(
     { eventId, progress, redactor },
     {
-      name: cancelScheduleToolName,
+      name: schedulesToolName,
       decidingValues: (call) =>
         scheduleRecordsOf(schedules).pipe(
           Effect.map((records) =>
@@ -244,12 +237,8 @@ export const cancelScheduleTool = (
         active.length === 1
           ? scheduleTargetState(active[0])
           : { schedules: active.map(scheduleTargetState) },
-      ability: {
-        group: "Schedules",
-        hint: "Cancel Schedules.",
-      },
       description:
-        "Cancel one active Schedule of the Owner, or several in one call with scheduleIds. A cancelled Schedule never fires. Fails with a message, and changes nothing, when no active Schedule has one of the ids.",
+        "{scheduleId?, scheduleIds?}: cancel one active Schedule, or several in one call with scheduleIds. A cancelled Schedule never fires.",
       inputSchema: CancelScheduleInput,
       failureMessage: scheduleNotCancelledMessage,
       work: Effect.fnUntraced(function* cancelActiveEffect(

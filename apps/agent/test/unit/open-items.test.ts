@@ -129,7 +129,7 @@ describe("The open items after a Summary", () => {
     }).split("\n");
 
     expect(lines).toContain("- 3 more: call notes with op open_loops.");
-    expect(lines).toContain("- 3 more: call list_schedules.");
+    expect(lines).toContain("- 3 more: call schedules with op list.");
     expect(lines).toContain("- 3 more.");
     expect(lines.filter((line) => line.startsWith("- "))).toHaveLength(
       3 * openItemsPerKind + 3

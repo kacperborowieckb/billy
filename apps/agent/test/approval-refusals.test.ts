@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
-import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
+import { schedulesToolName } from "../src/schedule/schedules-tool-names.ts";
 import {
   fakeLastingTools,
   fakeModel,
@@ -66,7 +66,7 @@ const refusedWith = async (
 
 beforeEach(() => {
   resetFakes();
-  fakeLastingTools.add("set_schedule").add("change_schedule");
+  fakeLastingTools.add(schedulesToolName);
 });
 
 describe("A call that its tool would refuse", () => {
@@ -80,8 +80,9 @@ describe("A call that its tool would refuse", () => {
     await refusedWith(
       { userId: 9311, ownerId },
       {
-        tool: setScheduleToolName,
+        tool: schedulesToolName,
         input: {
+          op: "set",
           action: { _tag: "RunPrompt", prompt: "List my notes" },
           localDueTime: "2099-11-26T09:00",
           ownerAskedForSchedule: true,

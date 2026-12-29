@@ -450,8 +450,8 @@ describe("Model Gateway transport", () => {
 
   const storedLoad = {
     loaded: [
-      { tool: "list_schedules", by: "group" },
-      { tool: "cancel_schedule", by: "group" },
+      { tool: "change_routine", by: "group" },
+      { tool: "read_file", by: "group" },
     ],
   };
 
@@ -464,39 +464,39 @@ describe("Model Gateway transport", () => {
 
   it("defers each Deferred tool on a Claude route and sends a stored load as references to the tools of this request", async () => {
     const all = await messagesBodyAfterLoad(claudeRoute, [
-      "list_schedules",
-      "cancel_schedule",
+      "change_routine",
+      "read_file",
     ]);
     const oneGone = await messagesBodyAfterLoad(claudeRoute, [
-      "list_schedules",
+      "change_routine",
     ]);
 
     expect(
       all?.tools.map(({ name, defer_loading: deferred }) => [name, deferred])
     ).toEqual([
       ["react", undefined],
-      ["list_schedules", true],
-      ["cancel_schedule", true],
+      ["change_routine", true],
+      ["read_file", true],
     ]);
     expect(all?.messages.at(-1)?.content).toEqual([
       {
         type: "tool_result",
         tool_use_id: "call-1",
         content: [
-          { type: "tool_reference", tool_name: "list_schedules" },
-          { type: "tool_reference", tool_name: "cancel_schedule" },
+          { type: "tool_reference", tool_name: "change_routine" },
+          { type: "tool_reference", tool_name: "read_file" },
         ],
       },
     ]);
     expect(oneGone?.messages.at(-1)?.content).toMatchObject([
-      { content: [{ type: "tool_reference", tool_name: "list_schedules" }] },
+      { content: [{ type: "tool_reference", tool_name: "change_routine" }] },
     ]);
   });
 
   it("sends a stored load as text on a route with no support for references, and defers nothing", async () => {
     const rolledBack = await messagesBodyAfterLoad(
       { ...claudeRoute, toolReferences: false },
-      ["list_schedules", "cancel_schedule"]
+      ["change_routine", "read_file"]
     );
     const openAi = await messagesBodyAfterLoad(
       {
@@ -505,7 +505,7 @@ describe("Model Gateway transport", () => {
         reasoningEffort: "none",
         prices: fakePrices,
       },
-      ["list_schedules", "cancel_schedule"]
+      ["change_routine", "read_file"]
     );
 
     expect(rolledBack?.messages.at(-1)?.content).toMatchObject([

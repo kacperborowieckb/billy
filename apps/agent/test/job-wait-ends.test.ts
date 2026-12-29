@@ -6,7 +6,7 @@ import { waitEndedByOwnerText } from "../src/background-job/job-wait-context.ts"
 import { listBackgroundJobsToolName } from "../src/background-job/list-background-jobs-tool-name.ts";
 import { messageBackgroundJobToolName } from "../src/background-job/message-background-job-tool-name.ts";
 import { notesToolName } from "../src/notes/notes-tool-names.ts";
-import { cancelScheduleToolName } from "../src/schedule/cancel-schedule-tool.ts";
+import { schedulesToolName } from "../src/schedule/schedules-tool-names.ts";
 import { localTimeOf } from "../src/time/local-time.ts";
 import { passTime, useFakeClock } from "./fake-clock.ts";
 import {
@@ -220,7 +220,7 @@ describe("During the Wait", slow, () => {
     await jobWaits(ownerId);
 
     await tellsOwner(userId, "Do not look any more", [
-      { callTool: cancelScheduleToolName, input: { scheduleId } },
+      { callTool: schedulesToolName, input: { op: "cancel", scheduleId } },
       { say: "It is off." },
     ]);
     await jobEndsAs(ownerId, "stopped");

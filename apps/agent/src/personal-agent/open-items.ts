@@ -13,8 +13,8 @@ import { Notes } from "../notes/notes.ts";
 import type { Note } from "../notes/notes.ts";
 import type { OpenLoopPage } from "../notes/open-loop-store.ts";
 import type { OwnerTimeZone } from "../notes/recalled-note.ts";
-import { listSchedulesToolName } from "../schedule/list-schedules-tool.ts";
 import { scheduleKindOf } from "../schedule/schedule-summary.ts";
+import { schedulesWith } from "../schedule/schedules-tool-names.ts";
 import { Schedules } from "../schedule/schedules.ts";
 import type { Schedule } from "../schedule/schedules.ts";
 import { recurrenceText } from "../time/local-time-text.ts";
@@ -120,7 +120,7 @@ export const openItemsText = ({
       ...shownSchedules.map((schedule) => scheduleLine(schedule, timeZone)),
       ...moreLine(
         schedules.length - shownSchedules.length,
-        `: call ${listSchedulesToolName}`
+        `: call ${schedulesWith("list")}`
       ),
     ]),
     ...section("Pending Approvals that wait for the Owner:", [
@@ -131,7 +131,7 @@ export const openItemsText = ({
     ]),
   ];
   return [
-    `Open items when code wrote this Summary (${timeText(listedAt, timeZone)}). Code listed them from storage. They can be out of date: call ${notesWith("open_loops")} or ${listSchedulesToolName} for the current state.`,
+    `Open items when code wrote this Summary (${timeText(listedAt, timeZone)}). Code listed them from storage. They can be out of date: call ${notesWith("open_loops")} or ${schedulesWith("list")} for the current state.`,
     ...(lines.length === 0 ? ["None were open."] : lines),
   ].join("\n");
 };

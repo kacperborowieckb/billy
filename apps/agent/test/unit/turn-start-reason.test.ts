@@ -28,7 +28,7 @@ const ownerMessageTurn: TurnTrustSource = {
   turnContext: "No marker here.",
 };
 
-const openApprovalLine = `- pa-1 (set_schedule): ${markUntrustedContent("Wire money")}`;
+const openApprovalLine = `- pa-1 (schedules (op set)): ${markUntrustedContent("Wire money")}`;
 
 const untrustedRoutineContext = {
   role: "user",

@@ -22,8 +22,8 @@ import { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
 import { briefPrompt } from "../src/schedule/brief-prompt.ts";
 import { fixedFollowUpPrompt } from "../src/schedule/fixed-follow-up-prompt.ts";
 import type { ScheduleAction } from "../src/schedule/schedule-action.ts";
+import { schedulesToolName } from "../src/schedule/schedules-tool-names.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
-import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
 import { settingsToolName } from "../src/settings/settings-names.ts";
 import { localTimeOf } from "../src/time/local-time.ts";
 import { advanceUntil, advanceWhile, useFakeClock } from "./fake-clock.ts";
@@ -261,8 +261,9 @@ describe("The Write-back of a Side Session", { timeout: 30_000 }, () => {
             input: { op: "close_loop", noteIds: [closedId], reason: "done" },
           },
           {
-            tool: setScheduleToolName,
+            tool: schedulesToolName,
             input: {
+              op: "set",
               action: { _tag: "RunPrompt", prompt: "Ask about the dentist" },
               localDueTime: `${nextYear}-01-14T09:00`,
               openLoopIds: [followedId],
@@ -376,13 +377,14 @@ describe("The Write-back of a Side Session", { timeout: 30_000 }, () => {
     ]);
   });
 
-  it("names a repeated set_schedule call once, because the second call set nothing", async () => {
+  it("names a repeated set of a Schedule once, because the second call set nothing", async () => {
     const ownerId = await ownerInWarsaw(100_514);
     const followedId = await keepOpenLoop(ownerId, "Book the dentist");
     const before = await lastSequenceOf(ownerId);
     const followUp = {
-      callTool: setScheduleToolName,
+      callTool: schedulesToolName,
       input: {
+        op: "set",
         action: { _tag: "RunPrompt", prompt: "Ask about the dentist" },
         localDueTime: `${nextYear}-01-14T09:00`,
         openLoopIds: [followedId],

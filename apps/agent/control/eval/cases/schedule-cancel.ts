@@ -29,7 +29,8 @@ export default {
     },
     {
       check: "tool_calls",
-      tool: "cancel_schedule",
+      tool: "schedules",
+      inputIncludes: ['"op":"cancel"'],
       min: 1,
     },
     {

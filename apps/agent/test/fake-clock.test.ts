@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
-import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
+import { schedulesToolName } from "../src/schedule/schedules-tool-names.ts";
 import { advanceUntil, advanceWhile, useFakeClock } from "./fake-clock.ts";
 import {
   fakeLastingTools,
@@ -42,8 +42,9 @@ const ownerWithAReminderDueTomorrow = async () => {
   const ownerId = await ownerInWarsaw(earlierTelegramUserId);
   scriptModel([
     {
-      callTool: setScheduleToolName,
+      callTool: schedulesToolName,
       input: {
+        op: "set",
         action: { _tag: "RunPrompt", prompt: "Call Ana about dinner" },
         localDueTime: "2099-11-26T09:00",
         ownerAskedForSchedule: true,
@@ -76,7 +77,7 @@ useFakeClock();
 
 beforeEach(() => {
   resetFakes();
-  fakeLastingTools.add(setScheduleToolName);
+  fakeLastingTools.add(schedulesToolName);
 });
 
 describe("an Owner of an earlier test", () => {

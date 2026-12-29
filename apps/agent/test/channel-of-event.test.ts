@@ -6,8 +6,8 @@ import type { ApprovalAnswered, Event, OwnerMessage } from "../src/event.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
+import { schedulesToolName } from "../src/schedule/schedules-tool-names.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
-import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
 import { fakeApp } from "./fake-app-channel.ts";
 import { advanceWhile, useFakeClock } from "./fake-clock.ts";
 import {
@@ -101,6 +101,7 @@ const restartRecordsOf = async (ownerId: string) => {
 };
 
 const scheduledTaskInput = {
+  op: "set",
   action: { _tag: "RunPrompt", prompt: "Call Ana about dinner" },
   localDueTime: "2099-11-26T09:00",
   ownerAskedForSchedule: true,
@@ -126,7 +127,7 @@ const approvalStateOf = async (ownerId: string) => {
 
 const askForApprovalInApp = async (ownerId: string) => {
   scriptModel([
-    { callTool: setScheduleToolName, input: scheduledTaskInput },
+    { callTool: schedulesToolName, input: scheduledTaskInput },
     { say: "This Reminder waits for your Approval." },
   ]);
   await seedUntrustedHistory(ownerId);
@@ -191,7 +192,7 @@ useFakeClock();
 
 beforeEach(() => {
   resetFakes();
-  fakeLastingTools.add("set_schedule").add("change_schedule");
+  fakeLastingTools.add(schedulesToolName);
 });
 
 describe("one Owner on two Channels", { timeout: 40_000 }, () => {

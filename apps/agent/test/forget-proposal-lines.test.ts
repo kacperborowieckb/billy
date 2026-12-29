@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { makeProposalToolName } from "../src/approval/proposal-tool-names.ts";
 import { forgetPreviewToolName } from "../src/forget/forget-preview-tool.ts";
 import { notesToolName } from "../src/notes/notes-tool-names.ts";
-import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
+import { schedulesToolName } from "../src/schedule/schedules-tool-names.ts";
 import { fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
 import {
   everyStoreText,
@@ -31,8 +31,9 @@ const proposalOf = (name: string) => ({
         name,
         actions: [
           {
-            tool: setScheduleToolName,
+            tool: schedulesToolName,
             input: {
+              op: "set",
               action: { _tag: "SendText", text: name },
               localDueTime: "2099-11-26T09:00",
               ownerAskedForSchedule: false,

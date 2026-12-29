@@ -1,5 +1,5 @@
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
-import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
+import { schedulesToolName } from "../src/schedule/schedules-tool-names.ts";
 
 export const jobChangeLimit = defaultBehaviorConfig.maxUnaskedChangesPerRun;
 
@@ -11,8 +11,9 @@ export const earlierItems: readonly string[] = Array.from(
 export const remindersUpToTheLimit = earlierItems.map(
   (text, index) =>
     ({
-      callTool: setScheduleToolName,
+      callTool: schedulesToolName,
       input: {
+        op: "set",
         action: { _tag: "SendText", text },
         localDueTime: `2031-03-${20 + index}T09:00`,
       },

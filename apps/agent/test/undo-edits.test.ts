@@ -4,8 +4,7 @@ import { updateProfileToolName } from "../src/profile/update-profile-tool.ts";
 import { receiptItemIdOf } from "../src/receipt/change-undos.ts";
 import { undoReceiptItemToolName } from "../src/receipt/undo-output.ts";
 import { changedSinceMessage } from "../src/receipt/undo-receipt-item-tool.ts";
-import { changeScheduleToolName } from "../src/schedule/change-schedule-tool.ts";
-import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
+import { schedulesToolName } from "../src/schedule/schedules-tool-names.ts";
 import { settingsToolName } from "../src/settings/settings-names.ts";
 import { advanceUntil, useFakeClock } from "./fake-clock.ts";
 import { fakeModel, resetFakes, scriptModel } from "./fakes.ts";
@@ -70,8 +69,9 @@ const timeZoneOf = (ownerId: string) =>
   );
 
 const editTo = (scheduleId: string, text: string): ScriptedToolCall => ({
-  tool: changeScheduleToolName,
+  tool: schedulesToolName,
   input: {
+    op: "change",
     scheduleId,
     action: { _tag: "SendText", text },
     repeat: { _tag: "Daily", time: "09:00" },
@@ -110,8 +110,9 @@ const seeded = async (userId: number) => {
 const withRepeating = async (userId: number) => {
   const owner = await seeded(userId);
   await run(userId, owner.ownerId, {
-    tool: setScheduleToolName,
+    tool: schedulesToolName,
     input: {
+      op: "set",
       action: { _tag: "SendText", text: "Stretch" },
       repeat: { _tag: "Daily", time: "07:00" },
     },
@@ -148,8 +149,9 @@ describe("the undo of a Schedule edit", { timeout: 60_000 }, () => {
     const { ownerId, scheduleId } = await seeded(9502);
 
     await run(9502, ownerId, {
-      tool: changeScheduleToolName,
+      tool: schedulesToolName,
       input: {
+        op: "change",
         scheduleId,
         action: { _tag: "SendText", text: seededReminderText },
       },

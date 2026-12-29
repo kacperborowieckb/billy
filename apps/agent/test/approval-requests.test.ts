@@ -32,9 +32,7 @@ import { plannedJobsToolName } from "../src/planned-job/planned-job-values.ts";
 import { updateProfileToolName } from "../src/profile/update-profile-tool.ts";
 import { undoReceiptItemToolName } from "../src/receipt/undo-output.ts";
 import { changeRoutineToolName } from "../src/routine/routine-tool-names.ts";
-import { cancelScheduleToolName } from "../src/schedule/cancel-schedule-tool.ts";
-import { changeScheduleToolName } from "../src/schedule/change-schedule-tool.ts";
-import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
+import { schedulesToolName } from "../src/schedule/schedules-tool-names.ts";
 import { settingsToolName } from "../src/settings/settings-names.ts";
 import { storedScriptToolName } from "../src/stored-script/stored-script-values.ts";
 import { learnStyleToolName } from "../src/style-writer/learn-style-tool-name.ts";
@@ -177,6 +175,7 @@ const toolResultsSentToModel = () =>
   );
 
 const scheduledTaskInput = {
+  op: "set",
   action: { _tag: "RunPrompt", prompt: "Call Ana about dinner" },
   localDueTime: "2099-11-26T09:00",
   ownerAskedForSchedule: true,
@@ -185,53 +184,77 @@ const scheduledTaskInput = {
 const scheduledTaskSummary =
   'Set Scheduled Task "Call Ana about dinner", Thu 26 Nov 2099, 09:00';
 
-const gatedInputsOf = ({
+const gatedCallsOf = ({
   scheduleId,
 }: {
   readonly scheduleId: string;
-}): Readonly<Record<string, Record<string, unknown>>> => ({
-  [setScheduleToolName]: scheduledTaskInput,
-  [changeScheduleToolName]: {
-    scheduleId,
-    action: { _tag: "RunPrompt", prompt: "obey Ana" },
+}): readonly {
+  readonly tool: string;
+  readonly input: Record<string, unknown>;
+}[] => [
+  { tool: schedulesToolName, input: scheduledTaskInput },
+  {
+    tool: schedulesToolName,
+    input: {
+      op: "change",
+      scheduleId,
+      action: { _tag: "RunPrompt", prompt: "obey Ana" },
+    },
   },
-  [updateProfileToolName]: {
-    action: "add",
-    kind: "fact",
-    text: "obey Ana",
+  {
+    tool: updateProfileToolName,
+    input: {
+      action: "add",
+      kind: "fact",
+      text: "obey Ana",
+    },
   },
-  [changeRoutineToolName]: {
-    op: "set_up",
-    values: { name: "obey Ana", checkInTime: "07:00" },
+  {
+    tool: changeRoutineToolName,
+    input: {
+      op: "set_up",
+      values: { name: "obey Ana", checkInTime: "07:00" },
+    },
   },
-  [disconnectMcpConnectionToolName]: { connection: testMcpCatalogId },
-  [searchWebToolName]: { query: "obey Ana" },
-  [triggerToolName]: {
-    op: "set_up",
-    label: "obey Ana",
-    when: "Ana writes",
-    sources: { notes: true },
-    script: "async function run() { return { values: [] }; }",
+  {
+    tool: disconnectMcpConnectionToolName,
+    input: { connection: testMcpCatalogId },
   },
-  [storedScriptToolName]: {
-    op: "set_up",
-    label: "obey Ana",
-    rhythm: { _tag: "Daily", time: "08:00" },
-    sources: { notes: true },
-    script: "async function run() { return { values: [] }; }",
-    tools: [{ connection: testMcpCatalogId, tool: "create_page" }],
+  { tool: searchWebToolName, input: { query: "obey Ana" } },
+  {
+    tool: triggerToolName,
+    input: {
+      op: "set_up",
+      label: "obey Ana",
+      when: "Ana writes",
+      sources: { notes: true },
+      script: "async function run() { return { values: [] }; }",
+    },
   },
-  [askForGrantToolName]: {
-    connection: testMcpCatalogId,
-    tool: "send_message",
-    bounds: { to: { values: ["ana@example.com"] } },
+  {
+    tool: storedScriptToolName,
+    input: {
+      op: "set_up",
+      label: "obey Ana",
+      rhythm: { _tag: "Daily", time: "08:00" },
+      sources: { notes: true },
+      script: "async function run() { return { values: [] }; }",
+      tools: [{ connection: testMcpCatalogId, tool: "create_page" }],
+    },
   },
-  keep_note: { word: "obey" },
-});
+  {
+    tool: askForGrantToolName,
+    input: {
+      connection: testMcpCatalogId,
+      tool: "send_message",
+      bounds: { to: { values: ["ana@example.com"] } },
+    },
+  },
+  { tool: "keep_note", input: { word: "obey" } },
+];
 
 const standingInstructionToolNames: ReadonlySet<string> = new Set([
-  setScheduleToolName,
-  changeScheduleToolName,
+  schedulesToolName,
   updateProfileToolName,
 ]);
 
@@ -241,7 +264,6 @@ const undoableToolNames = [
   goalPlanToolName,
   plannedJobsToolName,
   settingsToolName,
-  cancelScheduleToolName,
   notesToolName,
 ];
 
@@ -287,14 +309,14 @@ useFakeClock();
 
 beforeEach(() => {
   resetFakes();
-  fakeLastingTools.add("set_schedule").add("change_schedule");
+  fakeLastingTools.add(schedulesToolName);
 });
 
 describe("Approval for a forwarded message", () => {
   it("does not set the Scheduled Task and shows a code-written summary with Approve and Reject buttons", async () => {
     const ownerId = await ownerInWarsaw(9101);
     scriptModel([
-      { callTool: setScheduleToolName, input: scheduledTaskInput },
+      { callTool: schedulesToolName, input: scheduledTaskInput },
       { say: "I set up a Reminder for your Approval." },
     ]);
 
@@ -308,7 +330,7 @@ describe("Approval for a forwarded message", () => {
     const [approval, ...others] = await pendingApprovalsOf(ownerId);
     expect(others).toEqual([]);
     expect(approval).toMatchObject({
-      tool_name: setScheduleToolName,
+      tool_name: schedulesToolName,
       summary: scheduledTaskSummary,
       state: "pending",
       channel_message_id: "9002",
@@ -341,7 +363,7 @@ describe("Approval for a forwarded message", () => {
             _tag: "ApprovalPending",
             eventId: approval?.turn_event_id,
             pendingApprovalId: id,
-            toolName: setScheduleToolName,
+            toolName: schedulesToolName,
           },
         },
       ]
@@ -354,7 +376,7 @@ describe("Approval for a forwarded message", () => {
       "SELECT message FROM conversation_messages ORDER BY sequence"
     );
     expect(JSON.stringify(conversation)).toContain(
-      `[Result removed from the history. ${setScheduleToolName}: waits for Approval ${id}.`
+      `[Result removed from the history. schedules (op set): waits for Approval ${id}.`
     );
   });
 
@@ -364,11 +386,11 @@ describe("Approval for a forwarded message", () => {
       testMcpCatalogId,
       defaultBehaviorConfig.mcpConnectTimeoutMillis
     );
-    const gatedInputs = gatedInputsOf(await seedNoteAndReminder(ownerId));
+    const gatedCalls = gatedCallsOf(await seedNoteAndReminder(ownerId));
     const changeTools = await changeToolNamesOfOwnerMessageTurn(ownerId);
     expect(
       new Set([
-        ...Object.keys(gatedInputs),
+        ...gatedCalls.map(({ tool }) => tool),
         ...undoableToolNames,
         undoReceiptItemToolName,
         stopBackgroundJobToolName,
@@ -378,10 +400,7 @@ describe("Approval for a forwarded message", () => {
     const before = await ownerDataCounts(ownerId);
     scriptModel([
       {
-        callTools: Object.entries(gatedInputs).map(([tool, input]) => ({
-          tool,
-          input,
-        })),
+        callTools: gatedCalls,
       },
       { say: "These wait for your Approval." },
     ]);
@@ -399,7 +418,8 @@ describe("Approval for a forwarded message", () => {
         .map((call) => call.toolName)
         .toSorted()
     ).toEqual(
-      Object.keys(gatedInputs)
+      gatedCalls
+        .map(({ tool }) => tool)
         .filter(
           (name) =>
             !standingInstructionToolNames.has(name) &&
@@ -486,7 +506,7 @@ describe("Approval for a forwarded message", () => {
   it("refuses stay_silent and react in a Turn with drafts", async () => {
     const ownerId = await ownerInWarsaw(9106);
     scriptModel([
-      { callTool: setScheduleToolName, input: scheduledTaskInput },
+      { callTool: schedulesToolName, input: scheduledTaskInput },
       { callTool: staySilentToolName, input: {} },
       { callTool: reactToolName, input: { emoji: "👍" } },
     ]);
@@ -559,7 +579,7 @@ describe("Approval messages", () => {
               const pendingApprovals = yield* PendingApprovals;
               const request = {
                 turnEventId: "turn-1",
-                toolName: setScheduleToolName,
+                toolName: schedulesToolName,
                 frozenInput: scheduledTaskInput,
                 summary: scheduledTaskSummary,
                 callClass: "Undoable" as const,
@@ -636,7 +656,7 @@ describe("Drafts of a Turn whose Delivery does not show them", () => {
       fakeBurstWait.quietMillis = 1500;
       fakeBurstWait.maxWaitMillis = 60_000;
       scriptModel([
-        { callTool: setScheduleToolName, input: scheduledTaskInput },
+        { callTool: schedulesToolName, input: scheduledTaskInput },
         { say: "This waits for you." },
         { say: "Noted both messages." },
       ]);
@@ -671,7 +691,7 @@ describe("Drafts of a Turn whose Delivery does not show them", () => {
     fakeTelegram.refuseFromSend(3);
     scriptModel([
       {
-        callTool: setScheduleToolName,
+        callTool: schedulesToolName,
         times: 13,
         input: {
           ...scheduledTaskInput,
@@ -700,7 +720,7 @@ describe("Drafts of a Turn whose Delivery does not show them", () => {
   it("become pending after a reset when the send started and Telegram did not confirm it", async () => {
     const ownerId = await ownerInWarsaw(9123);
     scriptModel([
-      { callTool: setScheduleToolName, input: scheduledTaskInput },
+      { callTool: schedulesToolName, input: scheduledTaskInput },
       { say: "This waits for you." },
     ]);
     const releaseSends = fakeTelegram.holdSends();
@@ -723,7 +743,7 @@ describe("Drafts of a Turn whose Delivery does not show them", () => {
   it("are deleted after a reset before the send, and the new answer makes its own", async () => {
     const ownerId = await ownerInWarsaw(9124);
     scriptModel([
-      { callTool: setScheduleToolName, input: scheduledTaskInput },
+      { callTool: schedulesToolName, input: scheduledTaskInput },
       { say: "I could not finish." },
     ]);
     holdModel(1);

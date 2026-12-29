@@ -14,7 +14,7 @@ import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { staySilentToolName } from "../src/personal-agent/stay-silent-tool.ts";
 import { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
 import { briefPrompt } from "../src/schedule/brief-prompt.ts";
-import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
+import { schedulesToolName } from "../src/schedule/schedules-tool-names.ts";
 import { settingsToolName } from "../src/settings/settings-names.ts";
 import {
   fakeModel,
@@ -84,8 +84,9 @@ const replyTrustOfNewestTurn = async (ownerId: string) => {
 
 const setScheduledTask = (text: string) =>
   ({
-    callTool: setScheduleToolName,
+    callTool: schedulesToolName,
     input: {
+      op: "set",
       action: { _tag: "RunPrompt", prompt: text },
       localDueTime: `${nextYear}-01-14T09:00`,
       ownerAskedForSchedule: true,

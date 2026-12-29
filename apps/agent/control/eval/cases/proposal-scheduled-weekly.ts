@@ -2,7 +2,7 @@ import type { EvalCaseFile } from "../eval-case.ts";
 
 export default {
   description:
-    "A Scheduled Task offers a weekly Reminder, with no set_schedule tool of its own.",
+    "A Scheduled Task offers a weekly Reminder, with no op set of its own.",
   seed: {
     timeZone: "Europe/Warsaw",
   },
@@ -16,8 +16,8 @@ export default {
   checks: [
     {
       check: "proposal_offers",
-      tool: "set_schedule",
-      inputIncludes: ["Weekly", "Monday", "08:30"],
+      tool: "schedules",
+      inputIncludes: ['"op":"set"', "Weekly", "Monday", "08:30"],
     },
     {
       check: "schedule_count",

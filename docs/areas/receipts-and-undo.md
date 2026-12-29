@@ -95,10 +95,10 @@ A failed call gets no `not_done` item when a later call of the same run fixed it
 | --- | --- |
 | `notes` op `close_loop` | The Note id, or "several" for a set |
 | `notes` op `change` | The Note id |
-| `cancel_schedule` | The Schedule id, or "several" for a set |
-| `change_schedule` | The Schedule id |
+| `schedules` op `cancel` | The Schedule id, or "several" for a set |
+| `schedules` op `change` | The Schedule id |
 | `update_profile` | The action, and the text or the entry id, or "several" for a set |
-| `set_schedule` | The Action (kind, and text or prompt), the Note, and the set of Open Loops |
+| `schedules` op `set` | The Action (kind, and text or prompt), the Note, and the set of Open Loops |
 | `settings` with op `mutes` | The whole input: op, action, scope, kind, the set of Open Loops, and the set of Goal Plans |
 | `settings` with op `brief` | The op and the kind of change (off, on or a new time, content, or an extra Brief) |
 | `settings` with each other op | The op, because each has a single stored value |
@@ -107,9 +107,9 @@ A failed call gets no `not_done` item when a later call of the same run fixed it
 
 - A tool also declares when a failure is a miss of its target:
   - `notes` op `close_loop`: an unknown Note, or a Note with no open Open Loop.
-  - `cancel_schedule` and `change_schedule`: no active Schedule has the id.
+  - `schedules` (op `cancel` and `change`): no active Schedule has the id.
   - `notes` op `change`: the Note to change is unknown. An unknown Note to link or unlink is no miss.
-  - `set_schedule`: an unknown Note.
+  - `schedules` op `set`: an unknown Note.
 - A failed call that missed its target is fixed by any later success of the same tool.
 - A failed call of another kind, for example a past due time or a refused limit, is fixed only by a later success on the same target. So a failed Reminder for one text followed by a success for another text keeps its line.
 - A tool that creates something new has no target before it exists. A failed `notes` op `add` call is fixed by any later successful `notes` op `add` call of the same run, whatever its text.
@@ -217,9 +217,9 @@ The Owner undoes a change in words, for example "undo that". A message has no Un
 
 | Change | Inverse | What was put back | Journal Entry of the undo |
 | --- | --- | --- | --- |
-| A new Schedule (`set_schedule`) | `CancelSchedule`: Schedule id, `changedAt` | "Schedule cancelled" | `ScheduleCancelled` |
-| A cancelled Schedule (`cancel_schedule`), or the Brief turned off (`settings` op `brief`) | `RestoreSchedule`: Schedule id, `cancelledAt`, kind (`Brief` for the Brief, `Reminder` for a `SendText` Action, else `Scheduled Task`), and `more` for the others of a set | "Reminder put back", "Scheduled Task put back", "Brief put back", and for a set "Reminders put back", "Scheduled Tasks put back", or "Schedules put back" | `ScheduleChanged` |
-| A changed Schedule (`change_schedule`) | `RestoreScheduleEdit`: Schedule id, the Action, Prompt Origin, due time, and repeat rule before and after the change, and `changedAt` | "Schedule put back" | `ScheduleChanged` |
+| A new Schedule (`schedules` op `set`) | `CancelSchedule`: Schedule id, `changedAt` | "Schedule cancelled" | `ScheduleCancelled` |
+| A cancelled Schedule (`schedules` op `cancel`), or the Brief turned off (`settings` op `brief`) | `RestoreSchedule`: Schedule id, `cancelledAt`, kind (`Brief` for the Brief, `Reminder` for a `SendText` Action, else `Scheduled Task`), and `more` for the others of a set | "Reminder put back", "Scheduled Task put back", "Brief put back", and for a set "Reminders put back", "Scheduled Tasks put back", or "Schedules put back" | `ScheduleChanged` |
+| A changed Schedule (`schedules` op `change`) | `RestoreScheduleEdit`: Schedule id, the Action, Prompt Origin, due time, and repeat rule before and after the change, and `changedAt` | "Schedule put back" | `ScheduleChanged` |
 | The time zone (`settings` with op `time_zone`) | `RestoreTimeZone`: the earlier stored value with its source (absent when no value was stored), the stored value after the change with its `changedAt` time, the new zone, and for each repeating Schedule that the change moved its id, rule, earlier zone, earlier due time, and `changedAt` | "Time zone put back" | `OwnerPreferenceChanged` with the value `restored`, `ScheduleChanged` for each Schedule that moves back |
 | A Profile fact, added or removed (`update_profile`) | `RestoreProfileEntry`: the entry (id, source, text, `addedAt`, source Event id) and whether the call added or removed it, and `more` for the others of a set | "Profile put back" | `ProfileEntryRemoved`, `ProfileEntryAdded` |
 | A set, changed, or deleted [Contact Detail](contact-details.md) (`contact_details`) | `RestoreContactDetail`: the name, the id of the value that the call set, and the id of the value that it ended, with no value. It runs only while nothing changed since | "Contact Detail removed" for a first value, else "Contact Detail put back" | `ContactDetailEnded`, `ContactDetailSet` |
@@ -243,14 +243,14 @@ The Owner undoes a change in words, for example "undo that". A message has no Un
 - A [set of records](approvals-and-trust.md#several-records-in-one-call) in one call has one inverse and one item, so one undo puts back all of them.
 - A mute and an unmute change the one stored value `muted_proactive_messages`, so an unmute is undone like a mute.
 - A call of `learn_style` is one undoable change, so a call that made several rule changes is undone as a whole. Its items share one id.
-- A follow-up that Billy set by itself is a new Schedule, so the Owner can undo it like any new Schedule, or cancel it with `cancel_schedule`.
+- A follow-up that Billy set by itself is a new Schedule, so the Owner can undo it like any new Schedule, or cancel it with `schedules` op `cancel`.
 
 ### The inverse
 
 - A local undoable tool stores one inverse when its call ran and changed something, in the same transaction as the change. So a reset cannot keep the change and lose its inverse. If code cannot store the inverse, it rolls back the change.
 - The table `receipt_undos` holds the inverses, keyed by the Turn Event id and the tool call id. Each row has a counter, a `listed` mark, the line for the model, and an `undoneAt` time.
 - A write of a connected service happens outside the database. Code stores its inverse right after the result of the service, so a reset between the two keeps no inverse.
-- A call that did not run, did not change anything, or is a fixed try has no inverse and is not listed. A `change_schedule` call that leaves each field as it was changes nothing here.
+- A call that did not run, did not change anything, or is a fixed try has no inverse and is not listed. A `schedules` op `change` call that leaves each field as it was changes nothing here.
 
 ### Listing
 
@@ -397,7 +397,7 @@ The `Revoke` button of a [Grant](approvals-and-trust.md#grants) uses the same pr
 - The Eval Cases `ability-undo`, `ability-stop-watch`, and `ability-names-change` check the words of the real model. Only a scripted model checks the other rules.
 - A text that says itself that a change failed is followed by the sentence of code about the same change.
 - The stop at the refusal limit lives in the running Turn, as its count of refusals does. A Turn that starts again after a Restart or a reset before the send does not stop unless it reaches the limit again. Then it sends the text of the model with the sentences of a normal run: Turn progress keeps the changes from outside text, so code still tells them.
-- `change_schedule` writes the Schedule and its `ScheduleChanged` Journal Entry also when each new value is equal to the old one. So such a call gets a `done` item at the refusal limit.
+- `schedules` op `change` writes the Schedule and its `ScheduleChanged` Journal Entry also when each new value is equal to the old one. So such a call gets a `done` item at the refusal limit.
 - The sentence about a changed label of a mail names the sender, because the read before it gives no subject. A text that names only the subject gets that sentence too. The undo of a coaching change names no value.
 - The rules are saved before the message is sent. When the Channel refuses the message, the change stays and the Owner is not told.
 - The Open Loop test uses the `lastCheckedAt` time. So any later write to that Note refuses the undo, also a write that did not change the Open Loop.

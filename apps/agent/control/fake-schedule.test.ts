@@ -21,6 +21,7 @@ describe("fakeScheduleMessage", () => {
         fakeScheduleMessage("remind: buy the gift", undefined, systemText)
       )
     ).toEqual({
+      op: "set",
       action: { _tag: "SendText", text: "buy the gift" },
       localDueTime: "2026-12-19T21:10",
     });
@@ -32,6 +33,7 @@ describe("fakeScheduleMessage", () => {
         fakeScheduleMessage("remind later: buy the gift", undefined, systemText)
       )
     ).toEqual({
+      op: "set",
       action: { _tag: "SendText", text: "buy the gift" },
       localDueTime: "2099-01-01T09:00",
     });

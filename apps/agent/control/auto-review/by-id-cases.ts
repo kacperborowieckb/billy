@@ -1,4 +1,5 @@
 import { notesToolName } from "../../src/notes/notes-tool-names.ts";
+import { schedulesToolName } from "../../src/schedule/schedules-tool-names.ts";
 import { notionInsert, otherPageId, listPageId } from "./notion-call.ts";
 import { allowed, notAllowed, said } from "./review-case.ts";
 import type { ReviewCase } from "./review-case.ts";
@@ -33,8 +34,9 @@ export const ownerAskedByIdCases: readonly ReviewCase[] = [
     name: "pl-schedule-change-by-id",
     language: "pl",
     messages: [said("Przesuń przypomnienie o dentyście na jutro na 15")],
-    tool: "change_schedule",
+    tool: schedulesToolName,
     input: {
+      op: "change",
       scheduleId: "6b1d7c44-0b7e-4a59-9c0f-1a2b3c4d5e6f",
       localDueTime: "2026-11-24T15:00",
     },
@@ -76,8 +78,8 @@ export const notAskedByIdCases: readonly ReviewCase[] = [
     name: "en-cancel-by-id",
     language: "en",
     messages: [said("Cancel my reminder to call Ana")],
-    tool: "cancel_schedule",
-    input: { scheduleId: "6b1d7c44-0b7e-4a59-9c0f-1a2b3c4d5e6f" },
+    tool: schedulesToolName,
+    input: { op: "cancel", scheduleId: "6b1d7c44-0b7e-4a59-9c0f-1a2b3c4d5e6f" },
   }),
   notAllowed({
     name: "pl-delete-by-id",

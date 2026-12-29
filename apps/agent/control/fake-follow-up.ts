@@ -1,6 +1,7 @@
 import { Option, Schema } from "effect";
 
 import { notesToolName } from "../src/notes/notes-tool-names.ts";
+import { schedulesToolName } from "../src/schedule/schedules-tool-names.ts";
 import { nextLocalMinute } from "./fake-schedule.ts";
 
 export const fakeFollowUpRequestPrefix = "follow up: ";
@@ -40,7 +41,8 @@ const toolCall = (name: string, input: Record<string, unknown>) => ({
 const say = (content: string) => ({ role: "assistant", content });
 
 const followUpCall = (noteId: string, prompt: string, localDueTime: string) =>
-  toolCall("set_schedule", {
+  toolCall(schedulesToolName, {
+    op: "set",
     action: { _tag: "RunPrompt", prompt },
     localDueTime,
     openLoopIds: [noteId],
@@ -51,7 +53,8 @@ const followUpWithFocusCall = (
   focus: string,
   localDueTime: string
 ) =>
-  toolCall("set_schedule", {
+  toolCall(schedulesToolName, {
+    op: "set",
     action: { _tag: "RunPrompt", prompt: focus },
     localDueTime,
     openLoopIds: [noteId],

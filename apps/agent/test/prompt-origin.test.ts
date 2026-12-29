@@ -20,14 +20,12 @@ import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { TurnProgress } from "../src/personal-agent/turn-progress.ts";
 import type { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
 import { briefPrompt } from "../src/schedule/brief-prompt.ts";
-import { cancelScheduleToolName } from "../src/schedule/cancel-schedule-tool.ts";
-import { changeScheduleToolName } from "../src/schedule/change-schedule-tool.ts";
 import {
   fixedFollowUpPrompt,
   followUpPromptWithFocus,
 } from "../src/schedule/fixed-follow-up-prompt.ts";
+import { schedulesToolName } from "../src/schedule/schedules-tool-names.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
-import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
 import { settingsToolName } from "../src/settings/settings-names.ts";
 import type { TurnTraces } from "../src/tracing/turn-trace.ts";
 import { proactiveToolNames } from "./every-tool-set.ts";
@@ -295,8 +293,9 @@ const followUpCall = (
   openLoopIds: readonly string[],
   focus?: string
 ) => ({
-  callTool: setScheduleToolName,
+  callTool: schedulesToolName,
   input: {
+    op: "set",
     action: { _tag: "RunPrompt", prompt },
     localDueTime: "2099-01-01T09:00",
     openLoopIds,
@@ -317,8 +316,9 @@ describe("the origin of a stored prompt", multiTurnTimeout, () => {
     scriptModel([
       followUpCall("Ask about the gift", [note.noteId], "Ask about the gift"),
       {
-        callTool: setScheduleToolName,
+        callTool: schedulesToolName,
         input: {
+          op: "set",
           action: { _tag: "RunPrompt", prompt: "List my tasks" },
           localDueTime: "2099-01-02T09:00",
           ownerAskedForSchedule: true,
@@ -348,15 +348,15 @@ describe("the origin of a stored prompt", multiTurnTimeout, () => {
     });
   });
 
-  it("follows a new prompt that change_schedule stores, and stays when only the time changes", async () => {
+  it("follows a new prompt that a change of a Schedule stores, and stays when only the time changes", async () => {
     const ownerId = await ownerInWarsaw(100_340);
     const note = await keepOpenLoop(ownerId, "Buy a gift for Ana");
     const prompt = fixedFollowUpPrompt([note.noteId]);
     const { scheduleId } = await seedFollowUp(ownerId, prompt, [note.noteId]);
     scriptModel([
       {
-        callTool: changeScheduleToolName,
-        input: { scheduleId, localDueTime: "2099-01-02T09:00" },
+        callTool: schedulesToolName,
+        input: { op: "change", scheduleId, localDueTime: "2099-01-02T09:00" },
       },
       { say: "Moved" },
     ]);
@@ -367,8 +367,9 @@ describe("the origin of a stored prompt", multiTurnTimeout, () => {
     const moved = await scheduleRowOf(ownerId, scheduleId);
     scriptModel([
       {
-        callTool: changeScheduleToolName,
+        callTool: schedulesToolName,
         input: {
+          op: "change",
           scheduleId,
           action: { _tag: "RunPrompt", prompt: "Ask about the gift" },
         },
@@ -390,33 +391,37 @@ describe("the origin of a stored prompt", multiTurnTimeout, () => {
   });
 });
 
-describe("the result of a time-only change_schedule", multiTurnTimeout, () => {
-  it("marks the kept prompt of a Schedule that a model wrote", async () => {
-    const ownerId = await ownerInWarsaw(100_351);
-    const gift = await keepOpenLoop(ownerId, "Buy a gift for Ana");
-    const { scheduleId } = await seedFollowUp(ownerId, modelPrompt, [
-      gift.noteId,
-    ]);
-    scriptModel([
-      {
-        callTool: changeScheduleToolName,
-        input: { scheduleId, localDueTime: "2099-01-02T09:00" },
-      },
-      { say: "Moved" },
-    ]);
+describe(
+  "the result of a time-only schedules op change",
+  multiTurnTimeout,
+  () => {
+    it("marks the kept prompt of a Schedule that a model wrote", async () => {
+      const ownerId = await ownerInWarsaw(100_351);
+      const gift = await keepOpenLoop(ownerId, "Buy a gift for Ana");
+      const { scheduleId } = await seedFollowUp(ownerId, modelPrompt, [
+        gift.noteId,
+      ]);
+      scriptModel([
+        {
+          callTool: schedulesToolName,
+          input: { op: "change", scheduleId, localDueTime: "2099-01-02T09:00" },
+        },
+        { say: "Moved" },
+      ]);
 
-    await telegramWebhook(
-      textUpdate({ fromUserId: 100_351, text: "move that check" })
-    );
-    await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(2));
+      await telegramWebhook(
+        textUpdate({ fromUserId: 100_351, text: "move that check" })
+      );
+      await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(2));
 
-    expect(JSON.stringify(fakeModel.doGenerateCalls.at(-1)?.prompt)).toContain(
-      untrustedContentOpening
-    );
-  });
-});
+      expect(
+        JSON.stringify(fakeModel.doGenerateCalls.at(-1)?.prompt)
+      ).toContain(untrustedContentOpening);
+    });
+  }
+);
 
-describe("the result of cancel_schedule", multiTurnTimeout, () => {
+describe("the result of schedules op cancel", multiTurnTimeout, () => {
   it("marks the stored prompt of a Schedule that a model wrote", async () => {
     const ownerId = await ownerInWarsaw(100_352);
     const gift = await keepOpenLoop(ownerId, "Buy a gift for Ana");
@@ -424,7 +429,7 @@ describe("the result of cancel_schedule", multiTurnTimeout, () => {
       gift.noteId,
     ]);
     scriptModel([
-      { callTool: cancelScheduleToolName, input: { scheduleId } },
+      { callTool: schedulesToolName, input: { op: "cancel", scheduleId } },
       { say: "Cancelled" },
     ]);
 

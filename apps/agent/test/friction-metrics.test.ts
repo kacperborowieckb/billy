@@ -12,7 +12,10 @@ import {
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { briefPrompt } from "../src/schedule/brief-prompt.ts";
-import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
+import {
+  schedulesOperationKey,
+  schedulesToolName,
+} from "../src/schedule/schedules-tool-names.ts";
 import { settingsToolName } from "../src/settings/settings-names.ts";
 import { advanceUntil, advanceWhile, useFakeClock } from "./fake-clock.ts";
 import {
@@ -86,8 +89,9 @@ const forwardWithRequest = async (userId: number, request: string) => {
 };
 
 const scheduledTaskCall = {
-  callTool: setScheduleToolName,
+  callTool: schedulesToolName,
   input: {
+    op: "set",
     action: { _tag: "RunPrompt", prompt: "PRIVATE-REMINDER-TEXT" },
     localDueTime: "2099-11-26T09:00",
     ownerAskedForSchedule: true,
@@ -146,7 +150,7 @@ describe(
             path: "call_class",
           },
           {
-            tool: setScheduleToolName,
+            tool: schedulesOperationKey("set"),
             callClass: "Undoable",
             path: "undoable_change",
           },
@@ -226,8 +230,9 @@ describe(
       resetFakes();
       scriptModel([
         {
-          callTool: setScheduleToolName,
+          callTool: schedulesToolName,
           input: {
+            op: "set",
             action: { _tag: "RunPrompt", prompt: "PRIVATE-PROMPT" },
             localDueTime: "2099-01-01T09:00",
             openLoopIds: [noteId],
@@ -242,7 +247,7 @@ describe(
       expect(await waitForPoints("untapped_call", 1)).toMatchObject([
         {
           path: "follow_up",
-          tool: setScheduleToolName,
+          tool: schedulesOperationKey("set"),
           callClass: "Undoable",
         },
       ]);

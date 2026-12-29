@@ -14,9 +14,10 @@ import { jobControlTools, longWorkTools, stepTools } from "./job-tools.ts";
 import { notesTool } from "./notes-tool.ts";
 import { serviceTools, webTools } from "./outside-tools.ts";
 import { pageTools } from "./page-tools.ts";
-import { routineTools, scheduleTools, scriptTools } from "./record-tools.ts";
+import { routineTools, scriptTools } from "./record-tools.ts";
 import { runFacts } from "./run-facts.ts";
 import type { RunFacts } from "./run-facts.ts";
+import { schedulesTool } from "./schedules-tool.ts";
 import { isJoined, waysOf } from "./tool-declaration.ts";
 import type {
   DeclaredTool,
@@ -32,7 +33,7 @@ export const everyTool: readonly DeclaredTool[] = [
   notesTool,
   filesTool,
   ...ownerTools,
-  ...scheduleTools,
+  schedulesTool,
   ...routineTools,
   ...undoTools,
   ...serviceTools,

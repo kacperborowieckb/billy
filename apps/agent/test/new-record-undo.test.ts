@@ -5,7 +5,7 @@ import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { undoReceiptItemToolName } from "../src/receipt/undo-output.ts";
 import { changedSinceMessage } from "../src/receipt/undo-receipt-item-tool.ts";
 import { changeRoutineToolName } from "../src/routine/routine-tool-names.ts";
-import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
+import { schedulesToolName } from "../src/schedule/schedules-tool-names.ts";
 import { advanceUntil, useFakeClock } from "./fake-clock.ts";
 import {
   fakeUntappedTools,
@@ -150,8 +150,9 @@ describe(
         "SELECT sequence FROM receipt_undos ORDER BY sequence DESC"
       );
       await run(userId, ownerId, {
-        tool: setScheduleToolName,
+        tool: schedulesToolName,
         input: {
+          op: "set",
           action: { _tag: "SendText", text: "Call" },
           localDueTime: "2099-01-01T09:00",
           noteId: note?.note_id,

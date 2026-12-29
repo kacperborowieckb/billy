@@ -3,41 +3,25 @@ import { Schema } from "effect";
 import { defaultBehaviorConfig } from "../behavior/behavior-config.ts";
 import { notesToolName } from "../notes/notes-tool-names.ts";
 import {
-  localDueTimeFormat,
-  LocalDueTimeSchema,
-} from "../time/local-due-time.ts";
-import { RecurrenceRuleSchema } from "../time/recurrence-rule.ts";
-import {
   fixedFollowUpPrompt,
   followUpPromptWithFocus,
 } from "./fixed-follow-up-prompt.ts";
 import { ScheduleActionInputSchema } from "./schedule-action-input.ts";
+import {
+  fromNowField,
+  localDueTimeField,
+  repeatField,
+  scheduleOpField,
+} from "./schedules-input-fields.ts";
 
 export const maxOpenLoopIdsPerSchedule = 20;
 
-export const fromNowDescription =
-  'Set true with localDueTime only when the Owner gave a span from now, such as "in 20 minutes" or "in 2 hours". Leave it out for a clock time or a day.';
-
 export const SetScheduleInput = Schema.Struct({
+  op: scheduleOpField("set"),
   action: ScheduleActionInputSchema,
-  localDueTime: Schema.optionalKey(
-    LocalDueTimeSchema.pipe(
-      Schema.annotate({
-        description: `For a one-time Schedule: the local date and time of the Owner when it is due, as ${localDueTimeFormat} with no time zone or offset, for example 2026-11-19T09:00. Work it out from the current local time that you were given. Leave it out when you give repeat.`,
-      })
-    )
-  ),
-  fromNow: Schema.optionalKey(
-    Schema.Boolean.pipe(Schema.annotate({ description: fromNowDescription }))
-  ),
-  repeat: Schema.optionalKey(
-    RecurrenceRuleSchema.pipe(
-      Schema.annotate({
-        description:
-          'For a repeating Schedule: the rule, for example {"_tag":"Weekly","weekdays":["Monday"],"time":"09:00"}, {"_tag":"Daily","time":"08:00"}, or {"_tag":"Monthly","day":"last","time":"18:00"}. The time is the local time of the Owner and stays the same when daylight saving time changes or when the Owner moves to a new time zone. Leave out localDueTime when you give repeat.',
-      })
-    )
-  ),
+  localDueTime: Schema.optionalKey(localDueTimeField),
+  fromNow: Schema.optionalKey(fromNowField),
+  repeat: Schema.optionalKey(repeatField),
   noteId: Schema.optionalKey(
     Schema.String.pipe(
       Schema.annotate({
@@ -89,6 +73,7 @@ const followUpStoring = (
   { localDueTime, fromNow, repeat, openLoopIds = [] }: SetScheduleCall,
   prompt: string
 ): SetScheduleCall => ({
+  op: "set",
   action: { _tag: "RunPrompt", prompt },
   ...(localDueTime === undefined ? {} : { localDueTime }),
   ...(fromNow === undefined ? {} : { fromNow }),

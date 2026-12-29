@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { makeProposalToolName } from "../src/approval/proposal-tool-names.ts";
 import { ForgetPlans } from "../src/forget/forget-plans.ts";
 import { notesToolName } from "../src/notes/notes-tool-names.ts";
-import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
+import { schedulesToolName } from "../src/schedule/schedules-tool-names.ts";
 import { storageManifest } from "../src/storage-manifest/storage-manifest.ts";
 import { Triggers } from "../src/trigger/triggers.ts";
 import { fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
@@ -185,8 +185,9 @@ async function run(api) {
                 name: "Keep a task",
                 actions: [
                   {
-                    tool: setScheduleToolName,
+                    tool: schedulesToolName,
                     input: {
+                      op: "set",
                       action: { _tag: "SendText", text: "Pay Acme" },
                       localDueTime: "2099-11-26T09:00",
                       ownerAskedForSchedule: false,

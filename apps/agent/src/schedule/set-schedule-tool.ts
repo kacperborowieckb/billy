@@ -1,7 +1,6 @@
 import { DateTime, Effect, Option, Schema } from "effect";
 
 import { targetArguments, textArgument } from "../approval/deciding-values.ts";
-import { makeProposalToolName } from "../approval/proposal-tool-names.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import { closedOpenLoopsAmong, knownNotesOf } from "../notes/known-notes.ts";
 import { noteRecordsOf } from "../notes/note-records.ts";
@@ -43,6 +42,7 @@ import {
 } from "./schedule-target-label.ts";
 import type { ScheduleToolServices } from "./schedule-tool-services.ts";
 import { isStillSetAs } from "./schedule.ts";
+import { schedulesToolName, schedulesWith } from "./schedules-tool-names.ts";
 import {
   followUpWithFixedPrompt,
   followUpWithFocus,
@@ -51,21 +51,19 @@ import {
 } from "./set-schedule-input.ts";
 import type { SetScheduleCall } from "./set-schedule-input.ts";
 
-export const setScheduleToolName = "set_schedule";
-
 export const scheduleNotSetMessage =
   "The Schedule was not set. Tell the Owner that you could not set it.";
 
 export const noTimeZoneForScheduleMessage = `The time zone of the Owner is not known, so no Schedule was set. Ask the Owner where they live or for their time zone, call ${setTimeZoneCall}, and then set the Schedule.`;
 
-export const invalidLocalDueTimeMessage = `The due time is not a real local date and time in the form ${localDueTimeFormat}. No Schedule was set. Check the date and call ${setScheduleToolName} again.`;
+export const invalidLocalDueTimeMessage = `The due time is not a real local date and time in the form ${localDueTimeFormat}. No Schedule was set. Check the date and call ${schedulesWith("set")} again.`;
 
 export const dueTimeInThePastMessage =
   "The due time is in the past, so no Schedule was set. Tell the Owner that the time has passed and ask for a time in the future.";
 
-export const noDueGivenMessage = `Neither a local due time nor a repeat rule was given, so no Schedule was set. Ask the Owner when the Schedule is due, and call ${setScheduleToolName} again.`;
+export const noDueGivenMessage = `Neither a local due time nor a repeat rule was given, so no Schedule was set. Ask the Owner when the Schedule is due, and call ${schedulesWith("set")} again.`;
 
-export const dueAndRepeatGivenMessage = `Both a local due time and a repeat rule were given, so no Schedule was set. Give only one of them and call ${setScheduleToolName} again.`;
+export const dueAndRepeatGivenMessage = `Both a local due time and a repeat rule were given, so no Schedule was set. Give only one of them and call ${schedulesWith("set")} again.`;
 
 export const mutedOpenLoopsStart =
   "The Owner asked for less of these Open Loops: ";
@@ -73,10 +71,9 @@ export const mutedOpenLoopsStart =
 export const mutedOpenLoopsMessage = (noteIds: readonly string[]) =>
   `${mutedOpenLoopsStart}${noteIds.join(", ")}. No Schedule was set. They appear only in the Brief. Set no follow-up for them.`;
 
-export const scheduleChangedSinceSetMessage =
-  "This Schedule was set before and was changed or ended since, so nothing was changed. Tell the Owner this, and call list_schedules to see the active Schedules.";
+export const scheduleChangedSinceSetMessage = `This Schedule was set before and was changed or ended since, so nothing was changed. Tell the Owner this, and call ${schedulesWith("list")} to see the active Schedules.`;
 
-export const followUpNeedsOpenLoopsMessage = `A follow-up needs at least one Open Loop and the RunPrompt Action, so no Schedule was set. Pass the ids of the Open Loops in openLoopIds, with a RunPrompt action, and call ${setScheduleToolName} again.`;
+export const followUpNeedsOpenLoopsMessage = `A follow-up needs at least one Open Loop and the RunPrompt Action, so no Schedule was set. Pass the ids of the Open Loops in openLoopIds, with a RunPrompt action, and call ${schedulesWith("set")} again.`;
 
 const FollowUpOutputSchema = Schema.Struct({
   scheduleId: Schema.String,
@@ -236,7 +233,7 @@ export const setScheduleTool = (
   return recordedTool(
     { eventId, progress, redactor },
     {
-      name: setScheduleToolName,
+      name: schedulesToolName,
       change: changing("new Schedule"),
       callClass: "Undoable",
       resolve: resolveSet(services, eventId),
@@ -335,12 +332,7 @@ export const setScheduleTool = (
       },
       storesStandingInstruction: ({ action }) =>
         action._tag === "RunPrompt" ? { texts: [action.prompt] } : undefined,
-      ability: {
-        group: "Schedules",
-        hint: "Set a Reminder, a Scheduled Task, or a follow-up, once or repeating daily, weekly, or monthly.",
-        core: true,
-      },
-      description: `Set a Schedule for the Owner, one-time with localDueTime or repeating with repeat. The action says what happens at the due time. With SendText, the saved text is sent to the Owner in the chat; use it for fixed words for the Owner, such as a Reminder. With RunPrompt, the agent runs the saved prompt at the due time and sends the result. This is a Scheduled Task. A summary each morning or a plan of each day is the Brief and no Scheduled Task: use ${settingsWith("brief")}. Give its prompt in exactly the words of the Owner's message, with no rewording, because code refuses other words. A follow-up is a RunPrompt Schedule that you set yourself with openLoopIds, when the Owner did not ask for a Schedule (leave out ownerAskedForSchedule). For a follow-up, code writes the stored prompt: a fixed text that names the Open Loops. The text of prompt is not stored, so give any short text. Add what to check in focus, only a task about the Open Loops. Code stores the Focus only after a check. When it does not, the result says focusNotStored, and the follow-up runs with the fixed text alone. Use RunPrompt for work to do at the due time, such as listing open tasks from the Notes of that day. Give times as the local time of the Owner, and never compute a UTC offset. A repeating Schedule stays active after it runs. Another rule, such as every 2 weeks or every year, does not work yet: say so. Offer the nearest rule that works as a button with ${makeProposalToolName}, when you have it. Fails with a message when the time zone is not known, neither or both of localDueTime and repeat are given, the time is in the past, or the time is not real. Give the Owner the local date, weekday, and time of the first due time that it returns, and for a repeating Schedule how it repeats.`,
+      description: `{action, localDueTime?, fromNow?, repeat?, noteId?, openLoopIds?, focus?, ownerAskedForSchedule?}: set a new Schedule, due once with localDueTime or repeating with repeat. Give the prompt of a Scheduled Task in exactly the words of the Owner, because code refuses other words. A follow-up that you set yourself has a RunPrompt action and openLoopIds, and code writes its stored prompt. A summary each morning is the Brief: use ${settingsWith("brief")}.`,
       inputSchema: SetScheduleInput,
       followUp: {
         isInput: Schema.is(SetScheduleInput),

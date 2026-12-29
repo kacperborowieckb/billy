@@ -21,7 +21,7 @@ import {
   staySilentToolName,
 } from "../src/personal-agent/stay-silent-tool.ts";
 import { updateProfileToolName } from "../src/profile/update-profile-tool.ts";
-import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
+import { schedulesToolName } from "../src/schedule/schedules-tool-names.ts";
 import { ownerWithDistantNightReview } from "./distant-night-review.ts";
 import { advanceUntil, useFakeClock } from "./fake-clock.ts";
 import {
@@ -147,8 +147,9 @@ const forwardedInvoice = (userId: number) =>
   });
 
 const reminderFor = (text: string) => ({
-  tool: setScheduleToolName,
+  tool: schedulesToolName,
   input: {
+    op: "set",
     action: { _tag: "SendText", text },
     localDueTime: "2099-01-01T09:00",
     ownerAskedForSchedule: true,
@@ -188,8 +189,9 @@ describe("the Receipt of a run", { timeout: 40_000 }, () => {
         callTools: [
           closeOf(noteId),
           {
-            tool: setScheduleToolName,
+            tool: schedulesToolName,
             input: {
+              op: "set",
               action: { _tag: "SendText", text: "Pay Ana" },
               localDueTime: "2099-01-01T09:00",
             },
@@ -243,13 +245,13 @@ describe("the Receipt of a run", { timeout: 40_000 }, () => {
         kind: "receipt",
         trustLevel: "owner",
         content:
-          "(Receipt: what code recorded for this run. The Owner does not see it. Done: notes (op close_loop), set_schedule. Not done: update_profile, notes (op change).)",
+          "(Receipt: what code recorded for this run. The Owner does not see it. Done: notes (op close_loop), schedules (op set). Not done: update_profile, notes (op change).)",
       },
     ]);
     expect(receiptPoints().map(({ blobs }) => blobs)).toEqual(
       [
         ["done", "notes.close_loop"],
-        ["done", "set_schedule"],
+        ["done", "schedules.set"],
         ["not_done", "update_profile"],
         ["not_done", "notes.change"],
       ].map(([result, tool]) => [
@@ -429,7 +431,7 @@ const stoppedRunRows = [
     kind: "receipt",
     trustLevel: "owner",
     content:
-      "(Receipt: what code recorded for this run. The Owner does not see it. Done: set_schedule, notes (op close_loop). Not done: keep_note, keep_note, keep_note.)",
+      "(Receipt: what code recorded for this run. The Owner does not see it. Done: schedules (op set), notes (op close_loop). Not done: keep_note, keep_note, keep_note.)",
   },
 ];
 

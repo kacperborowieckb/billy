@@ -7,13 +7,11 @@ import { OwnerIdSchema } from "../src/owner-id.ts";
 import type { Inbox } from "../src/personal-agent/inbox.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
-import { changeScheduleToolName } from "../src/schedule/change-schedule-tool.ts";
-import { listSchedulesToolName } from "../src/schedule/list-schedules-tool.ts";
+import { schedulesToolName } from "../src/schedule/schedules-tool-names.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
 import {
   dueAndRepeatGivenMessage,
   noDueGivenMessage,
-  setScheduleToolName,
 } from "../src/schedule/set-schedule-tool.ts";
 import { settingsToolName } from "../src/settings/settings-names.ts";
 import { nextOccurrence } from "../src/time/next-occurrence.ts";
@@ -177,13 +175,14 @@ beforeEach(() => {
   resetFakes();
 });
 
-describe("set_schedule with a repeat rule", () => {
+describe("schedules op set with a repeat rule", () => {
   it("stores the rule and its time zone and tells the first local due time and the rule", async () => {
     const ownerId = await ownerIn(100_417, "Europe/Warsaw");
     scriptModel([
       {
-        callTool: setScheduleToolName,
+        callTool: schedulesToolName,
         input: {
+          op: "set",
           action: { _tag: "SendText", text: "Water the plants" },
           repeat: weeklyMondayAtNine,
         },
@@ -235,7 +234,7 @@ describe("set_schedule with a repeat rule", () => {
   ])("sets no Reminder with %s", async (_name, input, message) => {
     const ownerId = await ownerIn(170_002 + message.length, "Europe/Warsaw");
     scriptModel([
-      { callTool: setScheduleToolName, input },
+      { callTool: schedulesToolName, input: { op: "set", ...input } },
       { say: "Could not" },
     ]);
 
@@ -249,7 +248,7 @@ describe("set_schedule with a repeat rule", () => {
   });
 });
 
-describe("a repeated set_schedule call with a rule", () => {
+describe("a repeated set of a Schedule with a rule", () => {
   it("creates one Schedule when the same call arrives again after an occurrence", async () => {
     const ownerId = await ownerIn(100_418, "Europe/Warsaw");
     const request = (dueAt: DateTime.Utc) =>
@@ -277,7 +276,7 @@ describe("a repeated set_schedule call with a rule", () => {
   });
 });
 
-describe("list_schedules and change_schedule", () => {
+describe("schedules op list and op change", () => {
   it("lists the rule with the next local due time", async () => {
     const ownerId = await ownerIn(100_419, "Europe/Warsaw");
     await seedRepeating(
@@ -286,7 +285,7 @@ describe("list_schedules and change_schedule", () => {
       nextOccurrence(weeklyMondayAtNine, DateTime.nowUnsafe(), warsaw)
     );
     scriptModel([
-      { callTool: listSchedulesToolName, input: {} },
+      { callTool: schedulesToolName, input: { op: "list" } },
       { say: "Listed" },
     ]);
 
@@ -308,8 +307,8 @@ describe("list_schedules and change_schedule", () => {
     const { schedule_id: scheduleId } = await onlyScheduleOf(ownerId);
     scriptModel([
       {
-        callTool: changeScheduleToolName,
-        input: { scheduleId, repeat: dailyAtQuarterPastThree },
+        callTool: schedulesToolName,
+        input: { op: "change", scheduleId, repeat: dailyAtQuarterPastThree },
       },
       { say: "Changed" },
     ]);
@@ -326,8 +325,8 @@ describe("list_schedules and change_schedule", () => {
 
     scriptModel([
       {
-        callTool: changeScheduleToolName,
-        input: { scheduleId, localDueTime: "2099-01-04T10:00" },
+        callTool: schedulesToolName,
+        input: { op: "change", scheduleId, localDueTime: "2099-01-04T10:00" },
       },
       { say: "Changed again" },
     ]);

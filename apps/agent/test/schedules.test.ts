@@ -18,11 +18,9 @@ import {
 import { Inbox } from "../src/personal-agent/inbox.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
+import { schedulesToolName } from "../src/schedule/schedules-tool-names.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
-import {
-  noTimeZoneForScheduleMessage,
-  setScheduleToolName,
-} from "../src/schedule/set-schedule-tool.ts";
+import { noTimeZoneForScheduleMessage } from "../src/schedule/set-schedule-tool.ts";
 import { localTimeOf } from "../src/time/local-time.ts";
 import { TurnTraces } from "../src/tracing/turn-trace.ts";
 import { ownerWithDistantNightReview } from "./distant-night-review.ts";
@@ -120,8 +118,9 @@ const nextYear = DateTime.getPartUtc(DateTime.nowUnsafe(), "year") + 1;
 
 const setReminderStep = (localDueTime: string, noteId?: string) =>
   ({
-    callTool: setScheduleToolName,
+    callTool: schedulesToolName,
     input: {
+      op: "set",
       action: { _tag: "SendText", text: "Buy the gift for Ana" },
       localDueTime,
       ...(noteId === undefined ? {} : { noteId }),
@@ -173,7 +172,7 @@ beforeEach(() => {
   resetFakes();
 });
 
-describe("set_schedule", () => {
+describe("schedules op set", () => {
   it("stores one active Schedule at the UTC instant of the Warsaw time and tells the local time", async () => {
     const ownerId = await ownerWithDistantNightReview(100_477);
     scriptModel([
@@ -209,8 +208,9 @@ describe("set_schedule", () => {
         input: { op: "add", text: "buy the gift for Ana" },
       },
       {
-        callTool: setScheduleToolName,
+        callTool: schedulesToolName,
         input: ({ noteId }) => ({
+          op: "set",
           action: { _tag: "SendText", text: "Buy the gift for Ana" },
           localDueTime: `${nextYear}-01-14T09:00`,
           noteId,
@@ -278,7 +278,7 @@ describe("set_schedule", () => {
     await owner(100_480, "hello");
     await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(1));
     expect(toolNamesOf(fakeModel.doGenerateCalls[0] ?? {})).toContain(
-      setScheduleToolName
+      schedulesToolName
     );
 
     scriptModel([{ say: "ok" }]);
@@ -295,7 +295,7 @@ describe("set_schedule", () => {
     );
     await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(2));
     expect(toolNamesOf(fakeModel.doGenerateCalls[1] ?? {})).toContain(
-      setScheduleToolName
+      schedulesToolName
     );
   });
 });

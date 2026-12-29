@@ -1,3 +1,4 @@
+import { schedulesToolName } from "../src/schedule/schedules-tool-names.ts";
 import { matchedWatchMarker } from "../src/trigger/trigger-values.ts";
 import {
   fakeHandOverMessage,
@@ -199,8 +200,9 @@ const reminderOfferOf = (day: string) => ({
               name: "Remind me",
               actions: [
                 {
-                  tool: "set_schedule",
+                  tool: schedulesToolName,
                   input: {
+                    op: "set",
                     action: { _tag: "SendText", text: "Pay the invoice" },
                     localDueTime: `${day}T09:00`,
                   },

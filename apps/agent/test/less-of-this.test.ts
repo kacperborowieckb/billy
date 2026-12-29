@@ -9,8 +9,8 @@ import { Conversation } from "../src/personal-agent/conversation.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
 import { briefPrompt } from "../src/schedule/brief-prompt.ts";
+import { schedulesToolName } from "../src/schedule/schedules-tool-names.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
-import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
 import { settingsToolName } from "../src/settings/settings-names.ts";
 import {
   fakeModel,
@@ -350,15 +350,16 @@ describe("a follow-up for a muted Open Loop", () => {
   });
 });
 
-describe("set_schedule for a muted Open Loop", () => {
+describe("schedules op set for a muted Open Loop", () => {
   it("refuses a follow-up and stores nothing", async () => {
     const ownerId = await ownerInWarsaw(100_074);
     const note = await keepOpenLoop(ownerId, "Buy a gift for Ana");
     await muteOpenLoop(ownerId, note.noteId);
     scriptModel([
       {
-        callTool: setScheduleToolName,
+        callTool: schedulesToolName,
         input: {
+          op: "set",
           action: { _tag: "RunPrompt", prompt: followUpPrompt },
           localDueTime: "2099-01-01T09:00",
           openLoopIds: [note.noteId],
@@ -370,7 +371,7 @@ describe("set_schedule for a muted Open Loop", () => {
     await makeDue(ownerId, briefPrompt);
     await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(2));
 
-    expect(lastToolResultOf(setScheduleToolName)).toMatchObject({
+    expect(lastToolResultOf(schedulesToolName)).toMatchObject({
       type: "error-text",
       value: expect.stringContaining("less of these Open Loops"),
     });
@@ -533,7 +534,7 @@ describe("the tools of a Turn", () => {
     const offered = fakeModel.doGenerateCalls
       .at(-1)
       ?.tools?.map((tool) => tool.name);
-    expect(offered).toContain(setScheduleToolName);
+    expect(offered).toContain(schedulesToolName);
     expect(offered).not.toContain(settingsToolName);
   });
 });

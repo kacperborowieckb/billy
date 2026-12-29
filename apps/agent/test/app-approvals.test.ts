@@ -28,7 +28,7 @@ import { OwnerIdSchema } from "../src/owner-id.ts";
 import { detailsFilenameOf } from "../src/personal-agent/approval-details.ts";
 import { Inbox } from "../src/personal-agent/inbox.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
-import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
+import { schedulesToolName } from "../src/schedule/schedules-tool-names.ts";
 import { deviceClient, newClientMessageId } from "./device-client.ts";
 import { fakeApp } from "./fake-app-channel.ts";
 import { advanceWhile, useFakeClock } from "./fake-clock.ts";
@@ -108,6 +108,7 @@ const ownerSchedulesOf = (ownerId: string) =>
   );
 
 const scheduledTaskInput = {
+  op: "set",
   action: { _tag: "RunPrompt", prompt: "Call Ana about dinner" },
   localDueTime: "2099-11-26T09:00",
   ownerAskedForSchedule: true,
@@ -115,7 +116,7 @@ const scheduledTaskInput = {
 
 const askForSchedule = () =>
   scriptModel([
-    { callTool: setScheduleToolName, input: scheduledTaskInput },
+    { callTool: schedulesToolName, input: scheduledTaskInput },
     { say: "This Reminder waits for your Approval." },
   ]);
 
@@ -186,7 +187,7 @@ useFakeClock();
 
 beforeEach(() => {
   resetFakes();
-  fakeLastingTools.add("set_schedule").add("change_schedule");
+  fakeLastingTools.add(schedulesToolName);
   fakeApp.useMobileChannel();
 });
 
@@ -460,7 +461,7 @@ describe(
               const { pendingApprovalId } = yield* pendingApprovals.draft({
                 turnEventId: eventId,
                 toolCallId: "call-1",
-                toolName: setScheduleToolName,
+                toolName: schedulesToolName,
                 frozenInput: scheduledTaskInput,
                 summary: "Set a Reminder",
                 callClass: "Undoable",

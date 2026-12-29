@@ -10,9 +10,7 @@ import { UndoInverseJsonSchema } from "../src/receipt/undo-inverse.ts";
 import type { UndoInverse } from "../src/receipt/undo-inverse.ts";
 import { undoReceiptItemToolName } from "../src/receipt/undo-output.ts";
 import { changeRoutineToolName } from "../src/routine/routine-tool-names.ts";
-import { cancelScheduleToolName } from "../src/schedule/cancel-schedule-tool.ts";
-import { changeScheduleToolName } from "../src/schedule/change-schedule-tool.ts";
-import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
+import { schedulesToolName } from "../src/schedule/schedules-tool-names.ts";
 import { settingsToolName } from "../src/settings/settings-names.ts";
 import { learnStyleToolName } from "../src/style-writer/learn-style-tool-name.ts";
 import { advanceUntil, useFakeClock } from "./fake-clock.ts";
@@ -60,8 +58,9 @@ const undoableCalls: readonly UndoableCall[] = [
     name: "a new Schedule",
     inverse: "CancelSchedule",
     call: () => ({
-      tool: setScheduleToolName,
+      tool: schedulesToolName,
       input: {
+        op: "set",
         action: { _tag: "SendText", text: "Pay Ana" },
         localDueTime: "2099-01-01T09:00",
       },
@@ -71,16 +70,16 @@ const undoableCalls: readonly UndoableCall[] = [
     name: "a cancelled Schedule",
     inverse: "RestoreSchedule",
     call: ({ scheduleId }) => ({
-      tool: cancelScheduleToolName,
-      input: { scheduleId },
+      tool: schedulesToolName,
+      input: { op: "cancel", scheduleId },
     }),
   },
   {
     name: "a Schedule edit",
     inverse: "RestoreScheduleEdit",
     call: ({ scheduleId }) => ({
-      tool: changeScheduleToolName,
-      input: { scheduleId, localDueTime: "2099-02-01T09:00" },
+      tool: schedulesToolName,
+      input: { op: "change", scheduleId, localDueTime: "2099-02-01T09:00" },
     }),
   },
   {

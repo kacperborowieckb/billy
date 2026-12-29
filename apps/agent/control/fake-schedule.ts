@@ -1,5 +1,7 @@
 import { DateTime, Option, Schema } from "effect";
 
+import { schedulesToolName } from "../src/schedule/schedules-tool-names.ts";
+
 export const fakeReminderPrefix = "remind: ";
 
 export const fakeLaterReminderPrefix = "remind later: ";
@@ -37,8 +39,12 @@ const farScheduleCallOf = (
   id: `call-two-step-schedule-${words.replaceAll(" ", "-")}`,
   type: "function",
   function: {
-    name: "set_schedule",
-    arguments: JSON.stringify({ action, localDueTime: farLocalDueTime }),
+    name: schedulesToolName,
+    arguments: JSON.stringify({
+      op: "set",
+      action,
+      localDueTime: farLocalDueTime,
+    }),
   },
 });
 
@@ -179,14 +185,15 @@ export const fakeScheduleMessage = (
           id: "call-reminder-1",
           type: "function",
           function: {
-            name: "set_schedule",
+            name: schedulesToolName,
             arguments: JSON.stringify(
               repeatingPrefixes.has(prefix)
                 ? {
+                    op: "set",
                     action,
                     repeat: { _tag: "Daily", time: localDueTime.slice(-5) },
                   }
-                : { action, localDueTime }
+                : { op: "set", action, localDueTime }
             ),
           },
         },

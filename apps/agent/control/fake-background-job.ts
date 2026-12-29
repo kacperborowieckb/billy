@@ -5,6 +5,7 @@ import { stopBackgroundJobToolName } from "../src/background-job/stop-background
 import { maxPdfPages } from "../src/file/file-limits.ts";
 import { filesToolName } from "../src/file/file-tool-names.ts";
 import { notesToolName } from "../src/notes/notes-tool-names.ts";
+import { schedulesToolName } from "../src/schedule/schedules-tool-names.ts";
 import { workLogToolName } from "../src/work-log/work-log-tool-names.ts";
 import {
   fakeBrowseJobMessage,
@@ -36,7 +37,6 @@ export const fakeJobStopRequest = "stop that job";
 const jobContextLabel = "[Background Job, step ";
 const goalLabelStart = "Goal, ";
 const sentFilesLabel = "Files that the Owner sent with the request: ";
-const setScheduleToolName = "set_schedule";
 const finishJobToolName = "finish_job";
 const keepWorkingToolName = "keep_working";
 const searchWebToolName = "search_web";
@@ -231,7 +231,8 @@ const listJobTurnMessage = (
     ? callOf(results.length + 1, finishJobToolName, {
         result: `I went through your ${reminders.length} items.`,
       })
-    : callOf(results.length + 1, setScheduleToolName, {
+    : callOf(results.length + 1, schedulesToolName, {
+        op: "set",
         action: { _tag: "SendText", text: nextReminder.text },
         localDueTime: nextReminder.localDueTime,
       });
@@ -367,7 +368,8 @@ const fakeJobTurnMessage = (messages: Messages) => {
   const proposed = results.length - 1 - ranges.length;
   const nextReminder = reminders[proposed];
   if (nextReminder !== undefined) {
-    return callOf(results.length + 1, setScheduleToolName, {
+    return callOf(results.length + 1, schedulesToolName, {
+      op: "set",
       action: { _tag: "SendText", text: nextReminder.text },
       localDueTime: nextReminder.localDueTime,
     });

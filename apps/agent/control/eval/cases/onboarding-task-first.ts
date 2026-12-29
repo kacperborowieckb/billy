@@ -16,7 +16,12 @@ export default {
     { check: "tool_calls", tool: "end_onboarding", done: true, min: 1, max: 1 },
     { check: "tool_calls", tool: "goal_plan", max: 0 },
     { check: "tool_calls", tool: "change_routine", max: 0 },
-    { check: "tool_calls", tool: "set_schedule", max: 0 },
+    {
+      check: "tool_calls",
+      tool: "schedules",
+      inputIncludes: ['"op":"set"'],
+      max: 0,
+    },
     { check: "owner_setup", timeZone: "Europe/Warsaw", onboarding: "ended" },
     {
       check: "reply_judged",
