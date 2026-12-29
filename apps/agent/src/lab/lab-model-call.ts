@@ -74,6 +74,9 @@ const endOf = ({
 };
 
 const totalOf = (values: readonly (number | null)[]) => {
+  if (values.length === 0) {
+    return null;
+  }
   let total = 0;
   for (const value of values) {
     if (value === null) {

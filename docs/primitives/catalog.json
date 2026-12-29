@@ -753,6 +753,7 @@
       "id": "model-gateway",
       "purpose": [
         "The one interface to models.",
+        "It gives each call to the ModelCallKeeper, which keeps its Trace, unless the request says isTracedByCaller. A request whose text no record may hold in full has a tracedForm (decision 0176).",
         "It selects the route of a Model Task from one typed Model Route table (MODEL_ROUTES, decision 0034): a primary, a secondary, and a reviewer route, each a format, a model, a reasoning effort, and prices in USD per million tokens, and for each Model Task which of them it uses.",
         "The Gateway computes the cost of each model step from its tokens and the prices of the route (decision 0084).",
         "The format of a route is openai (the OpenAI chat format, for Workers AI models) or anthropic (the Anthropic Messages format, for Claude models, with automatic prompt caching (not for a request with messagesReadOnce, which no later request repeats), a cache breakpoint at the end of the system text, and the effort of the route, decision 0082). In the anthropic format, each tool call id of the prompt goes to Anthropic with each character other than a letter, a digit, _, or - replaced by _, because Anthropic refuses other ids (an approved call of a Batch has the id <Pending Approval id>.<index>).",

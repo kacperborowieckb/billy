@@ -2,6 +2,7 @@ import { env, runInDurableObject } from "cloudflare:test";
 import { DateTime, Effect, Fiber } from "effect";
 import { beforeEach, describe, expect, it } from "vitest";
 
+import { Reviewer } from "../src/auto-review/reviewer.ts";
 import { contactDetailMark } from "../src/contact-details/contact-detail-mask.ts";
 import { ContactDetails } from "../src/contact-details/contact-details.ts";
 import type { OpenedLabRun } from "../src/lab/lab-run-schema.ts";
@@ -11,6 +12,7 @@ import { OwnerIdSchema } from "../src/owner-id.ts";
 import { removedFromTrace } from "../src/tracing/read-tool-trace.ts";
 import { redactedMark } from "../src/tracing/redactor.ts";
 import { TraceRetentionDaysSchema } from "../src/tracing/trace-retention-days.ts";
+import { searchWebToolName } from "../src/web-search/web-search-names.ts";
 import { useFakeClock } from "./fake-clock.ts";
 import { fakeTraceRetention, holdModel, scriptModel } from "./fakes.ts";
 import {
@@ -40,7 +42,7 @@ const slow = { timeout: 60_000 };
 
 const withModel = async <A, E>(
   ownerId: string,
-  work: Effect.Effect<A, E, ModelGateway>
+  work: Effect.Effect<A, E, ModelGateway | Reviewer>
 ) =>
   runInDurableObject(await agentOf(ownerId), (instance) =>
     instance.runtime.runPromise(
@@ -260,6 +262,30 @@ describe("the content of a model call", slow, () => {
       }
     }
   );
+
+  it("of Auto-review has no query of a Web Search", async () => {
+    const ownerId = await addOwner(1_337_027);
+    await withModel(
+      ownerId,
+      Reviewer.use((reviewer) =>
+        reviewer.reviewPrivateAddition({
+          currentTime: "Tuesday 2026-12-29, 14:00",
+          ownerMessages: [],
+          plannedCall: {
+            tool: searchWebToolName,
+            input: { query: "flats near the park" },
+          },
+        })
+      ).pipe(Effect.ignore)
+    );
+
+    const stored = JSON.stringify(await storedCallsOf(ownerId));
+    expect(stored).toContain(removedFromTrace);
+    expect(stored).not.toContain("flats near the park");
+    expect(marksOfTail(await callOfKind(ownerId, "auto_review"))).toEqual([
+      "redacted",
+    ]);
+  });
 
   it("of a Browser Task has no goal, no typed value, no URL, and no text of the page", async () => {
     const ownerId = await jobThatPreparesAForm(1_337_026);

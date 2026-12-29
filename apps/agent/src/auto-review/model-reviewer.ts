@@ -1,7 +1,12 @@
+import type { ModelMessage } from "ai";
 import { Effect, Layer, Schema } from "effect";
 
 import { closingObjectOf } from "../model-gateway/closing-object.ts";
 import { ModelGateway } from "../model-gateway/model-gateway.ts";
+import {
+  tracedInputOf,
+  tracedMessageOf,
+} from "../tracing/outside-read-traces.ts";
 import { ReviewFailed } from "./review-failed.ts";
 import { ReviewRequestSchema } from "./review-request.ts";
 import type { ReviewRequest } from "./review-request.ts";
@@ -44,6 +49,19 @@ const privateAdditionJob: ReviewJobOfModel<
   answerSchema: PrivateAdditionAnswerSchema,
 };
 
+const reviewMessageOf = (request: ReviewRequest): ModelMessage => ({
+  role: "user",
+  content: encodeRequest(request),
+});
+
+const tracedRequestOf = ({
+  plannedCall: { tool, input },
+  ...request
+}: ReviewRequest): ReviewRequest => ({
+  ...request,
+  plannedCall: { tool, input: tracedInputOf(tool, input) },
+});
+
 const makeModelReviewer = Effect.gen(function* makeModelReviewerEffect() {
   const gateway = yield* ModelGateway;
 
@@ -58,7 +76,11 @@ const makeModelReviewer = Effect.gen(function* makeModelReviewerEffect() {
           task: "auto_review",
           ...(eventId === undefined ? {} : { eventId }),
           system: instructions,
-          messages: [{ role: "user", content: encodeRequest(request) }],
+          messages: [reviewMessageOf(request)],
+          tracedForm: {
+            messages: [reviewMessageOf(tracedRequestOf(request))],
+            responseOf: tracedMessageOf,
+          },
           stepLimit: 1,
         })
         .pipe(
