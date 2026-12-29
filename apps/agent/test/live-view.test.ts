@@ -206,6 +206,7 @@ describe("The live view in Telegram", { timeout: 60_000 }, () => {
 
     sending.release();
     expect(await viewer.untilEnd()).toEqual({ _tag: "Ended", text: endedText });
+    await waitForText("confirmed it");
     await waitForJobEnd(ownerId);
     expect(receivedForms()).toHaveLength(1);
   });
@@ -368,6 +369,7 @@ describe("who can open the live view", { timeout: 60_000 }, () => {
       }
     }
     click.release();
+    await waitForText("One flat fits.");
     await waitForJobEnd(ownerId);
   });
 
@@ -386,6 +388,7 @@ describe("who can open the live view", { timeout: 60_000 }, () => {
 
     expect(await waiting).toEqual(notAllowed);
     click.release();
+    await waitForText("One flat fits.");
     await waitForJobEnd(ownerId);
   });
 
