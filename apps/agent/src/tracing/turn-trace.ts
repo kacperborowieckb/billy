@@ -1,4 +1,4 @@
-import { asc, desc, eq, gt } from "drizzle-orm";
+import { and, asc, desc, eq, gt, lte } from "drizzle-orm";
 import { Context, DateTime, Effect, Layer, Schema } from "effect";
 
 import { jobOrigins } from "../background-job/background-job-values.ts";
@@ -383,16 +383,21 @@ const makeTurnTraces = (ownerId: OwnerId) =>
 
     const readNewest = ({
       since,
+      until,
       limit,
     }: {
-      readonly since: string | undefined;
+      readonly since?: string | undefined;
+      readonly until?: string | undefined;
       readonly limit: number;
     }) =>
       database
         .select()
         .from(turnTraces)
         .where(
-          since === undefined ? undefined : gt(turnTraces.recordedAt, since)
+          and(
+            since === undefined ? undefined : gt(turnTraces.recordedAt, since),
+            until === undefined ? undefined : lte(turnTraces.recordedAt, until)
+          )
         )
         .orderBy(desc(turnTraces.sequence))
         .limit(limit)

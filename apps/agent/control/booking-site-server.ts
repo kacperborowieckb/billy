@@ -97,13 +97,14 @@ export const startBookingSite = Effect.fnUntraced(function* startBookingSite() {
       sendJson(response, 500, { error: String(error) });
     }
   };
-  const port = yield* startLocalServer(answer, (request, socket) =>
-    countWebSocketMessages(request, socket, () =>
-      site.answer({
-        method: webSocketMethod,
-        url: `http://${request.headers.host}${request.url}`,
-      })
-    )
-  );
+  const port = yield* startLocalServer(answer, {
+    onUpgrade: (request, socket) =>
+      countWebSocketMessages(request, socket, () =>
+        site.answer({
+          method: webSocketMethod,
+          url: `http://${request.headers.host}${request.url}`,
+        })
+      ),
+  });
   return { port, deskUrl: `http://127.0.0.1:${port}` };
 });

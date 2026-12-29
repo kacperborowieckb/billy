@@ -9,15 +9,9 @@ import {
   outcomeKinds,
   startReasons,
 } from "../personal-agent/storage-values.ts";
+import { TraceUsageSchema } from "./trace-usage.ts";
 import { TracedRequestSchema } from "./traced-request.ts";
 import { TracedValueSourcesSchema } from "./value-source-schema.ts";
-
-const TraceUsageSchema = Schema.Struct({
-  inputTokens: Schema.NullOr(Schema.Number),
-  outputTokens: Schema.NullOr(Schema.Number),
-  cachedInputTokens: Schema.NullOr(Schema.Number),
-  costUsd: Schema.NullOr(Schema.Number),
-});
 
 const ToolCallSchema = Schema.Struct({
   callId: Schema.String,

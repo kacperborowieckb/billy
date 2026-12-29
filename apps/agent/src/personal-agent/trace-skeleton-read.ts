@@ -7,7 +7,7 @@ import type { McpCatalogTool } from "../mcp/mcp-catalog.ts";
 import { McpConnections } from "../mcp/mcp-connections.ts";
 import { fingerprintedMcpCopiesOf } from "../mcp/mcp-tool-fingerprint.ts";
 import type { FingerprintedMcpToolCopy } from "../mcp/mcp-tool-fingerprint.ts";
-import { ToolDefinitionsJsonSchema } from "../model-gateway/tool-definitions.ts";
+import { ToolDefinitionsJsonSchema } from "../model-gateway/tool-definition-schema.ts";
 import { newestTracesLimit } from "../tracing/newest-traces-limit.ts";
 import { offeredToolsOfDefinitions } from "../tracing/offered-tools.ts";
 import { traceSkeletonOf } from "../tracing/trace-skeleton.ts";

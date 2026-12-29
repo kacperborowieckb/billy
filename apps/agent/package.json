@@ -7,7 +7,7 @@
     "types": "wrangler types",
     "migrations:generate": "node --import ./control/load-sql-as-text.ts control/main.ts migrations generate",
     "migrations:rebase": "node --import ./control/load-sql-as-text.ts control/main.ts migrations rebase",
-    "typecheck": "wrangler types --check && tsc --project tsconfig.json && node control/typecheck-control.ts",
+    "typecheck": "wrangler types --check && tsc --project tsconfig.json && node control/typecheck-control.ts && tsc --project control/lab/page/tsconfig.json",
     "test": "vitest run",
     "verify:static": "pnpm typecheck && pnpm control map --check && pnpm control bundle",
     "verify:mcp-flow": "pnpm control mcp-flow",

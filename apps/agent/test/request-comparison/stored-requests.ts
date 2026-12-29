@@ -1,53 +1,46 @@
-import { runInDurableObject } from "cloudflare:test";
-import { Effect } from "effect";
-
-import type { ModelTask } from "../../src/model-gateway/model-provider.ts";
-import { replayTurn } from "../../src/tracing/trace-replay.ts";
-import type { TurnReplay } from "../../src/tracing/trace-replay.ts";
-import { TurnTraces } from "../../src/tracing/turn-trace.ts";
-import { agentOf } from "../forget-test-agent.ts";
+import type { Moment, OpenedLabRun } from "../../src/lab/lab-run-schema.ts";
+import { labRunsOf, openLabRun } from "../lab-routes.ts";
 import { bytesWhenSentAgain } from "./request-bytes.ts";
 import type { StoredRequest } from "./request-comparison.ts";
 
+const problemsOf = ({ system, toolDefinitions, messages }: Moment) =>
+  [
+    { part: "system", ...system },
+    { part: "tool_definitions", ...toolDefinitions },
+    ...messages.map(({ section, ...part }) => ({ part: section, ...part })),
+  ].flatMap(({ part, marks }) => marks.map((mark) => `${part} ${mark}`));
+
 const firstStepOf = async (
-  task: ModelTask,
-  replay: TurnReplay
+  task: StoredRequest["task"],
+  moment: Moment
 ): Promise<StoredRequest> => {
   const step = { task, step: "first" } as const;
-  if (replay._tag === "Replayed") {
-    return { ...step, bytes: await bytesWhenSentAgain(replay.request) };
+  const { system, toolDefinitions, messages } = moment;
+  if (system.content === null || toolDefinitions.content === null) {
+    return { ...step, problems: problemsOf(moment) };
   }
-  return {
-    ...step,
-    problems:
-      replay._tag === "PartsDiffer"
-        ? replay.problems.map(({ part, reason }) => `${part} ${reason}`)
-        : ["tool_definitions not stored"],
-  };
+  const problems = problemsOf(moment);
+  return problems.length > 0
+    ? { ...step, problems }
+    : {
+        ...step,
+        bytes: await bytesWhenSentAgain({
+          system: system.content,
+          toolDefinitions: toolDefinitions.content,
+          messages: messages.flatMap(({ content }) => content ?? []),
+        }),
+      };
 };
 
-const replaysOf = async (ownerId: string) =>
-  runInDurableObject(await agentOf(ownerId), (instance) =>
-    instance.runtime.runPromise(
-      Effect.gen(function* replaysOfEffect() {
-        const stored = yield* (yield* TurnTraces).read;
-        return yield* Effect.forEach(
-          stored.flatMap(({ trace }) =>
-            "request" in trace && trace.task !== "job_turn" ? [trace] : []
-          ),
-          (trace) =>
-            Effect.gen(function* replayOfEffect() {
-              const replay: TurnReplay = yield* replayTurn(trace);
-              return { task: trace.task, replay };
-            })
-        );
-      })
-    )
-  );
+const storedRequestOf = ({ run, request }: OpenedLabRun) =>
+  request.state === "kept"
+    ? [firstStepOf(run.kind as StoredRequest["task"], request.moment)]
+    : [];
 
 export const storedRequestsOf = async (ownerId: string) => {
-  const replays = await replaysOf(ownerId);
-  return Promise.all(
-    replays.map(({ task, replay }) => firstStepOf(task, replay))
+  const runs = await labRunsOf(ownerId);
+  const opened = await Promise.all(
+    runs.map(({ id }) => openLabRun(ownerId, id))
   );
+  return Promise.all(opened.flatMap(storedRequestOf));
 };

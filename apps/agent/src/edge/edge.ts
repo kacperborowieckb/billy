@@ -45,6 +45,7 @@ import {
   handleCancelInvite,
   handleListInvites,
 } from "./operator-invite-routes.ts";
+import { handleListLabRuns, handleOpenLabRun } from "./operator-lab-routes.ts";
 import {
   handleRemoveFriend,
   handleUndoRemoval,
@@ -114,6 +115,8 @@ const handlers: Record<
   "POST /operator/chrome/prepare": handlePrepareChrome,
   "GET /operator/deliveries": handleReadDelivery,
   "GET /operator/traces": handleReadTrace,
+  "GET /operator/lab/runs": handleListLabRuns,
+  "GET /operator/lab/run": handleOpenLabRun,
   "GET /operator/cost-limits": handleReadCostLimits,
   "POST /operator/cost-limits": handleSetCostLimit,
   "GET /operator/traces/newest": handleListNewestTraces,

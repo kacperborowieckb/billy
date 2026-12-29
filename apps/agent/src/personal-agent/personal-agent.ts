@@ -25,6 +25,7 @@ import type { FileBucket } from "../file/file-objects.ts";
 import type { ReceivedFile } from "../file/received-file.ts";
 import { runOpenForgetStepsAtAlarm } from "../forget/forget-steps.ts";
 import type { ForgetStep } from "../forget/forget-steps.ts";
+import { LabRunsPort } from "../lab/lab-runs-port.ts";
 import { LiveViewPort } from "../live-view/live-view-port.ts";
 import { mcpCatalogFor } from "../mcp/mcp-catalog-for-env.ts";
 import type { McpCatalog } from "../mcp/mcp-catalog.ts";
@@ -291,19 +292,14 @@ export class PersonalAgent extends Agent<Env> {
     );
   }
 
-  async receiveMcpConnectionState(
-    catalogId: string,
-    state: McpConnectionState
-  ): Promise<void> {
-    await this.runtime.runPromise(
+  receiveMcpConnectionState(catalogId: string, state: McpConnectionState) {
+    return this.runtime.runPromise(
       receiveMcpConnectionState(this.mcpCatalog, catalogId, state)
     );
   }
 
-  async deliveryOfOwnerMessage(channelMessageId: string) {
-    return await this.runtime.runPromise(
-      deliveryOfOwnerMessage(channelMessageId)
-    );
+  deliveryOfOwnerMessage(channelMessageId: string) {
+    return this.runtime.runPromise(deliveryOfOwnerMessage(channelMessageId));
   }
 
   async costLimits() {
@@ -329,6 +325,10 @@ export class PersonalAgent extends Agent<Env> {
       run: (effect) => this.runtime.runPromise(effect),
       behavior: this.behavior,
     });
+  }
+
+  labRuns() {
+    return new LabRunsPort(this.runWork);
   }
 
   billyPages() {
@@ -385,10 +385,9 @@ export class PersonalAgent extends Agent<Env> {
   ) =>
     Effect.suspend(() => {
       const services = this.turnServices(this.env, this.ownerId);
-      return effect.pipe(
-        Effect.provide(
-          this.access.hasEnded() ? withSilentChannels(services) : services
-        )
+      return Effect.provide(
+        effect,
+        this.access.hasEnded() ? withSilentChannels(services) : services
       );
     });
 

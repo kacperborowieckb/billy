@@ -23,6 +23,7 @@
     "dev-worker.ts",
     "fake-ai-worker.ts",
     "fake-metrics-worker.ts",
+    "lab/page",
     "local-browser-worker.ts",
     "short-approval-expiry-worker.ts",
     "soon-reminder-check-worker.ts",

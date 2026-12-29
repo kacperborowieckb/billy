@@ -108,6 +108,18 @@ export const inviteDirectory = (database: D1Database) => {
     return Option.fromNullishOr(inviter?.ownerId);
   });
 
+  const joinedWithInvite = Effect.fnUntraced(function* joinedWithInvite(
+    ownerId: OwnerId
+  ) {
+    const db = yield* primary();
+    const rows = yield* db
+      .select({ inviteId: invites.inviteId })
+      .from(invites)
+      .where(eq(invites.ownerId, ownerId))
+      .pipe(Effect.mapError(unavailable));
+    return rows.length > 0;
+  });
+
   const listInvites = Effect.fnUntraced(function* listInvites(now: string) {
     const db = yield* primary();
     const rows = yield* db
@@ -171,6 +183,7 @@ export const inviteDirectory = (database: D1Database) => {
     findUsableInvite,
     joinWithInvite,
     inviterOwnerId,
+    joinedWithInvite,
     listInvites,
     cancelInvite,
   };

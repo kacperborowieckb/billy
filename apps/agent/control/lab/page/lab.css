@@ -1,0 +1,144 @@
+:root {
+  color-scheme: light dark;
+  --line: light-dark(#d8d8d4, #3a3a38);
+  --soft: light-dark(#f4f4f1, #242423);
+  --quiet: light-dark(#5e5e59, #a9a9a3);
+  --warn: light-dark(#8a4b00, #ffc277);
+  --warn-soft: light-dark(#fff3df, #3a2a12);
+  --bad: light-dark(#a3221b, #ff9d94);
+  font:
+    15px/1.5 system-ui,
+    sans-serif;
+}
+
+body {
+  margin: 0;
+}
+
+header {
+  display: flex;
+  gap: 24px;
+  align-items: baseline;
+  padding: 12px 24px;
+  border-bottom: 1px solid var(--line);
+}
+
+nav a {
+  margin-right: 16px;
+}
+
+nav a[aria-current="page"] {
+  font-weight: 600;
+  text-decoration: none;
+}
+
+main {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 24px;
+}
+
+h1 {
+  font-size: 22px;
+  margin: 0 0 16px;
+}
+
+h2 {
+  font-size: 17px;
+  margin: 32px 0 8px;
+}
+
+h3 {
+  font-size: 15px;
+  margin: 16px 0 4px;
+}
+
+p {
+  margin: 4px 0;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  padding: 8px 12px 8px 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: break-word;
+}
+
+th {
+  color: var(--quiet);
+  font-weight: 500;
+}
+
+td.short {
+  white-space: nowrap;
+}
+
+pre {
+  margin: 4px 0;
+  padding: 12px;
+  max-height: 480px;
+  overflow: auto;
+  background: var(--soft);
+  border-radius: 6px;
+  font:
+    13px/1.5 ui-monospace,
+    monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+details {
+  margin: 6px 0;
+}
+
+details > :not(summary) {
+  margin-left: 16px;
+}
+
+summary {
+  cursor: pointer;
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+select,
+button {
+  font: inherit;
+  padding: 4px 8px;
+}
+
+.quiet {
+  color: var(--quiet);
+}
+
+.mark {
+  margin: 4px 0;
+  padding: 6px 12px;
+  color: var(--warn);
+  background: var(--warn-soft);
+  border-radius: 6px;
+}
+
+.outcome-failed {
+  color: var(--bad);
+  font-weight: 600;
+}
+
+.step {
+  margin: 16px 0;
+  padding: 4px 16px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
