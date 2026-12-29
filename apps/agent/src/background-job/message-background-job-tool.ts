@@ -12,7 +12,10 @@ import type { Inbox } from "../personal-agent/inbox.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type { RecordedToolServices } from "../personal-agent/recorded-tool.ts";
 import { jobIdField } from "./background-jobs-input-fields.ts";
-import { backgroundJobsToolName } from "./background-jobs-tool-names.ts";
+import {
+  backgroundJobsToolName,
+  backgroundJobsWith,
+} from "./background-jobs-tool-names.ts";
 import type { BackgroundJobOp } from "./background-jobs-tool-names.ts";
 import type { BackgroundJobs } from "./background-jobs.ts";
 import type { JobHold, JobHoldOf } from "./job-hold.ts";
@@ -32,8 +35,7 @@ export const jobNotFoundMessage =
 
 export const noRunningJobMessage = `No Background Job runs now. ${startAgainRule} Else tell the Owner plainly that there is no running job to pass this to and that nothing changed.`;
 
-export const severalRunningJobsMessage =
-  "More than one Background Job runs now. Call it again with the jobId of the job that the Owner means. If you do not know which job, ask the Owner. Nothing changed.";
+export const severalRunningJobsMessage = `More than one Background Job runs now. Call ${backgroundJobsWith("message")} again and the jobId of the job that the Owner means. If you do not know which job, ask the Owner. Nothing changed.`;
 
 export const jobNotSteeredMessage =
   "Code could not pass the words to the Background Job. Tell the Owner that nothing changed.";

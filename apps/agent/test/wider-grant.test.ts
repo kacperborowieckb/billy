@@ -26,6 +26,7 @@ import {
   toolOutputOf,
 } from "./mcp-approval-flow.ts";
 import type { ApprovalRow } from "./mcp-approval-flow.ts";
+import { keepUntrustedNote, readUntrustedNote } from "./untrusted-note.ts";
 
 const calendar = calendarCatalogEntry.catalogId;
 
@@ -179,6 +180,22 @@ describe("a wider Grant from the Owner's words", { timeout: 60_000 }, () => {
     expect(lastText()).toContain(
       "calendar Personal, Tue 17:00-21:00, title Yoga, no guests"
     );
+  });
+
+  it("asks in a Turn that read text from outside too, and stores no Grant before the tap", async () => {
+    const userId = 910_051;
+    const ownerId = await calendarOwner(userId);
+    await keepUntrustedNote(ownerId, "Yoga is on Tuesday");
+    scriptModel([
+      readUntrustedNote,
+      askForGrant(yogaBounds),
+      { say: "Tap to allow it." },
+    ]);
+    await answered(userId, yogaWords, "Tap to allow it.");
+
+    const pending = await pendingOf(ownerId);
+    expect(pending.map(({ summary }) => summary)).toEqual([yogaLine]);
+    expect(await liveGrantsOf(ownerId)).toEqual([]);
   });
 
   it("covers a later event inside the bounds with no card, and not one outside them", async () => {
