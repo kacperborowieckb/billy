@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeGmailInbox } from "../control/mcp-flow/fake-gmail-inbox.ts";
 import type { FakeMail } from "../control/mcp-flow/fake-gmail-inbox.ts";
 import { createFakeGmailMailbox } from "../control/mcp-flow/fake-gmail.ts";
+import { labEdgeRoutes } from "../src/edge/lab-edge-routes.ts";
 import { ListNewestTracesResponseSchema } from "../src/edge/operator-contract.ts";
 import { edgeRoutes } from "../src/edge/routes.ts";
 import { firstLookPromise } from "../src/first-look/first-look-text.ts";
@@ -131,9 +132,17 @@ const sentinelMail: FakeMail = {
   labelIds: ["INBOX"],
 };
 
-const operatorViewsOf = () =>
+const pathsWithContent: ReadonlySet<string> = new Set(
+  labEdgeRoutes.map(({ path }) => path)
+);
+
+const operatorViewsWithNoContent = () =>
   edgeRoutes.flatMap(({ method, path }) =>
-    method === "GET" && path.startsWith("/operator/") ? [path] : []
+    method === "GET" &&
+    path.startsWith("/operator/") &&
+    !pathsWithContent.has(path)
+      ? [path]
+      : []
   );
 
 const operatorRequest = (
@@ -161,7 +170,7 @@ const newestTraceIdOf = (text: string) =>
     Schema.fromJsonString(ListNewestTracesResponseSchema)
   )(text).traces.at(-1)?.sequence;
 
-describe("the Operator views after mail was read", () => {
+describe("the Operator views with no content after mail was read", () => {
   it("show no text, subject, or address of a mail, and no part of a send card", async () => {
     const lines: string[] = [];
     const log = vi.spyOn(console, "log").mockImplementation((...parts) => {
@@ -240,7 +249,7 @@ describe("the Operator views after mail was read", () => {
       "/operator/wake-reasons": { ownerId, day: since.slice(0, 10) },
     };
     expect(Object.keys(queries).toSorted()).toEqual(
-      operatorViewsOf().toSorted()
+      operatorViewsWithNoContent().toSorted()
     );
     const views = await Promise.all(
       Object.entries(queries).map(([path, query]) => viewTextOf(path, query))

@@ -97,6 +97,7 @@ describe("the server of Billy Lab", () => {
   });
 
   it("serves no file outside the page, and changes nothing", async () => {
+    expect(await statusFor({ path: "//" })).toMatchObject({ status: 404 });
     expect(await statusFor({ path: "/page/../lab-server.ts" })).toMatchObject({
       status: 404,
     });

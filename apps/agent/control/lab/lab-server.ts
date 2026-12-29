@@ -62,7 +62,7 @@ export const labListener = (
     if (!isFromThisMachine(request.headers)) {
       return refused;
     }
-    const url = new URL(request.url ?? "/", "http://localhost");
+    const url = new URL(`http://localhost${request.url ?? "/"}`);
     const key = `${request.method} ${url.pathname}`;
     if (isRouteKey(routes, key)) {
       const route = routes[key];
