@@ -36,7 +36,8 @@ This record answers the "Revisit if" item of [0051](archive/0051-web-search.md):
 
 ### The found-URL rule
 
-- A URL is **found** when its exact string is in the Owner words of the Turn, or in a `search_web` or `read_page` result of the same run (the run of the Turn, Side Session, or Job Turn). Code finds the URLs of a text by their shape (`http://` or `https://` up to white space), and it also accepts a found URL with its last punctuation removed, so that `(https://a.example/x).` finds `https://a.example/x`. A shorter part of a found URL is not found. Chosen in this record.
+- A URL is **found** when its address is in the Owner words of the Turn, or in a `search_web` or `read_page` result of the same run (the run of the Turn, Side Session, or Job Turn). Code finds the URLs of a text by their shape (`http://` or `https://` up to white space), and it also accepts a found URL with its last punctuation removed, so that `(https://a.example/x).` finds `https://a.example/x`. A shorter part of a found URL is not found. Chosen in this record.
+- Two spellings of one address match, and code opens the one spelling that it compared, so the spelling carries no data ([#1323](https://github.com/kacperborowieckb/billy/issues/1323)). The current comparison is in the [Page read](../areas/mcp-connections.md#page-read) section.
 - The model only chose a found URL. It did not write it, so the URL carries no Owner data.
 - The source rule of 0102 decides, with this change for `read_page`:
   - In a run that read no outside text (an `owner` Turn), any URL is read with no tap.

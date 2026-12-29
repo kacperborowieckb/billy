@@ -4,7 +4,7 @@ import { isFoundAmong, urlsInText } from "../approval/found-urls.ts";
 import type { BackgroundJobs } from "../background-job/background-jobs.ts";
 import type { NewestWords } from "../background-job/job-steering.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
-import { pageHostOf } from "../page-read/page-url.ts";
+import { pageAddressOf, pageHostOf } from "../page-read/page-url.ts";
 import { formsOfReport } from "../prepared-form/prepared-form.ts";
 import type {
   FormReport,
@@ -112,7 +112,7 @@ export const withFormToChange = Effect.fnUntraced(function* withFormToChange(
     change: {
       lastPlan: planOfReport(stored.report),
       formsOnOpenPage: preparedForms.filter(
-        (form) => startOfForm(form) === startUrl
+        (form) => pageAddressOf(startOfForm(form)) === pageAddressOf(startUrl)
       ),
     },
   };

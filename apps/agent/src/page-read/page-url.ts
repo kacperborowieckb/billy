@@ -23,6 +23,19 @@ export const PageUrl = Schema.String.pipe(
   )
 );
 
+const urlParts = /^https?:\/\/(?<authority>[^/\\?#]+)(?<pathAndMore>.*)$/isu;
+
+const withPath = (pathAndMore: string) =>
+  /^(?:$|[?#])/u.test(pathAndMore) ? `/${pathAndMore}` : pathAndMore;
+
+export const pageAddressOf = (url: string) => {
+  const parsed = URL.parse(url);
+  const { authority = "", pathAndMore = "" } = urlParts.exec(url)?.groups ?? {};
+  return parsed === null || authority === "" || authority.includes("@")
+    ? url
+    : `${parsed.protocol}//${parsed.host}${withPath(pathAndMore)}`;
+};
+
 export const pageHostOf = (url: string) => URL.parse(url)?.host ?? "";
 
 export const isWebAddress = (url: string) => /^https?:/iu.test(url);

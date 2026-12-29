@@ -5,7 +5,7 @@ import type { JournalRecord } from "../journal/journal-record.ts";
 import type { Journal } from "../journal/journal.ts";
 import type { PageReadFailureReason } from "../personal-agent/storage-values.ts";
 import type { PageReader, ReadPage } from "./page-reader.ts";
-import { pageHostOf } from "./page-url.ts";
+import { pageAddressOf, pageHostOf } from "./page-url.ts";
 import { isEmptyPage } from "./read-page-output.ts";
 import { withImagesAsAltText } from "./short-markdown.ts";
 
@@ -30,7 +30,7 @@ export const readPageOutcome = (
 ): Effect.Effect<PageReadOutcome> =>
   pageReader
     .read({
-      url,
+      url: pageAddressOf(url),
       timeoutMillis: timeouts.pageReadTimeoutMillis,
       navigationTimeoutMillis: timeouts.pageNavigationTimeoutMillis,
     })

@@ -4,12 +4,20 @@ import { runBrowserTaskToolName } from "../browser-task/browser-task-names.ts";
 import { readFileToolName } from "../file/file-tool-names.ts";
 import { webJobTextIn } from "../file/web-job-text.ts";
 import { readPageToolName } from "../page-read/page-read-names.ts";
+import { pageAddressOf } from "../page-read/page-url.ts";
 import { searchWebToolName } from "../web-search/web-search-names.ts";
 import type { ToolResultOfTurn } from "./source-connections.ts";
 
 const urlPattern = /https?:\/\/[^\s<>"'`]+/giu;
 
-const closingPunctuation = /^[.,;:!?)\]}*_]+$/u;
+const closingMark = String.raw`[.,;:!?)\]}*_]`;
+
+const onlyClosingMarks = new RegExp(`^${closingMark}*$`, "u");
+
+const closingMarksAtEnd = new RegExp(
+  `(?<!${closingMark})${closingMark}+$`,
+  "u"
+);
 
 const urlFindingTools: ReadonlySet<string> = new Set([
   searchWebToolName,
@@ -47,10 +55,18 @@ export const foundUrlsOfResults = (
       : [];
   });
 
-export const isFoundAmong = (url: string, foundUrls: readonly string[]) =>
-  foundUrls.some(
+const isEqualUpToClosingMarks = (url: string, found: string) =>
+  found.startsWith(url) && onlyClosingMarks.test(found.slice(url.length));
+
+const addressWithoutClosingMarks = (found: string) =>
+  pageAddressOf(found.replace(closingMarksAtEnd, ""));
+
+export const isFoundAmong = (url: string, foundUrls: readonly string[]) => {
+  const address = pageAddressOf(url);
+  return foundUrls.some(
     (found) =>
-      found === url ||
-      (found.startsWith(url) &&
-        closingPunctuation.test(found.slice(url.length)))
+      isEqualUpToClosingMarks(url, found) ||
+      isEqualUpToClosingMarks(address, pageAddressOf(found)) ||
+      address === addressWithoutClosingMarks(found)
   );
+};
