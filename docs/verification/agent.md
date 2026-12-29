@@ -3173,6 +3173,7 @@ A command that sends the Operator token (`owner add`, `claim link`, `claim statu
 - It then connects the Google Calendar entry to a fake Calendar server and shows the Approval lines of calendar deletes.
 - It then makes a page of the week with the fake calendar and a Reminder, opens it two times, and opens it again after a changed tool definition ([Billy Pages](../areas/billy-pages.md#a-read-of-a-connected-service)).
 - It then connects the Gmail entry to a fake Gmail server from the chat, asks about a mail, sends one mail and saves one draft from the mail card, disconnects, and asks again. For a second Owner who has only Gmail, it archives and labels a conversation with an Undo of each, moves a mail to Trash with one tap, tries a blocked tool, and sets up a watch on mail. See [Gmail](#mcp-connections-gmail).
+- Has no Quiet Hours. The daily Brief and the night run take their clock time from Quiet Hours, so the flow Worker sets that time half a day away from the run (`control/mcp-flow/flow-behavior.ts`). An unasked message would take the place of the message that a step waits for.
 - Prints the chat, the Edge answers, the file of Details, and the MCP, Approval, and Auto-review Journal Entries.
 - Exits with 1 at the first step that does not happen.
 - With `--part <name>`, it runs only one part of the flow, with only the setup that the part needs, for a short try of a changed step. An unknown name fails and prints the list of names. `pnpm verify` and CI run the command with no `--part`, so they always run the full flow.
