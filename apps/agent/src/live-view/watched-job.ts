@@ -8,7 +8,7 @@ import { longestWatchWaitMillis } from "@repo/contracts/live-view";
 import { Effect, Option } from "effect";
 
 import { BackgroundJobs } from "../background-job/background-jobs.ts";
-import { isSendOnItsWay } from "../background-job/job-forms.ts";
+import { isBeyondStop } from "../background-job/job-forms.ts";
 import { jobWithoutScreenText } from "../background-job/job-without-screen.ts";
 import { base64OfBytes } from "../base64.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
@@ -23,9 +23,9 @@ const jobOfOwner = Effect.fnUntraced(function* jobOfOwner(jobId: string) {
   return Option.filter(job, ({ status }) => status !== "forgotten");
 });
 
-const isFormOnItsWay = (jobId: string) =>
+const hasSendStarted = (jobId: string) =>
   BackgroundJobs.use(({ forms }) => forms.ofJob(jobId)).pipe(
-    Effect.map((forms) => forms.some(isSendOnItsWay))
+    Effect.map((forms) => forms.some(isBeyondStop))
   );
 
 const shownPictureOf = ({
@@ -72,7 +72,7 @@ export const watchJob = Effect.fnUntraced(function* watchJob({
     return Option.some({
       _tag: "Live",
       ...shown,
-      isSending: yield* isFormOnItsWay(jobId),
+      hasSendStarted: yield* hasSendStarted(jobId),
     });
   }
   return Option.some(
@@ -80,7 +80,7 @@ export const watchJob = Effect.fnUntraced(function* watchJob({
       ? {
           _tag: "NoBrowser",
           text: jobWithoutScreenText(job.value),
-          isSending: yield* isFormOnItsWay(jobId),
+          hasSendStarted: yield* hasSendStarted(jobId),
         }
       : { _tag: "Ended", text: endedWorkTextOf(job.value) }
   );

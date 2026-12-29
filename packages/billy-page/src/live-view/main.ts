@@ -30,13 +30,14 @@ const endedText = "Ended";
 const closedText = "Closed";
 const refusedWords =
   "This view does not open here. Tap Show me in your own chat with Billy.";
-const sendingNote = "The form is on its way. Stop cannot take it back.";
+const sendStartedNote =
+  "The send of the form already started. Stop cannot take it back.";
 const notStoppedNote = "I could not stop it. Try again.";
 
 let seenPictureId: string | undefined;
 let stopControl: "hidden" | "ready" | "waiting" = "ready";
 let stopNote = "";
-let isSending = false;
+let hasSendStarted = false;
 let isClosed = false;
 let oldTimer: ReturnType<typeof setTimeout> | undefined;
 let textWhenOld = lostText;
@@ -71,7 +72,8 @@ const showLostConnection = () => {
 };
 
 const showFooter = () => {
-  const warning = isSending && stopControl !== "hidden" ? sendingNote : "";
+  const warning =
+    hasSendStarted && stopControl !== "hidden" ? sendStartedNote : "";
   showNote(`${warning} ${stopNote}`.trim());
   showStop(isClosed ? "hidden" : stopControl);
 };
@@ -89,7 +91,7 @@ const showWithoutPicture = (
 const close = (stateText: string, words: string) => {
   clearTimeout(oldTimer);
   isClosed = true;
-  isSending = false;
+  hasSendStarted = false;
   showFooter();
   showWithoutPicture("ended", stateText, words);
 };
@@ -110,7 +112,7 @@ const show = async (view: LiveView) => {
     close(endedText, view.text);
     return;
   }
-  ({ isSending } = view);
+  ({ hasSendStarted } = view);
   showFooter();
   if (view._tag === "NoBrowser") {
     startOldTimer();

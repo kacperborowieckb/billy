@@ -50,12 +50,19 @@ const isForm = ({ jobId, formNumber }: FormKey) =>
     eq(backgroundJobForms.formNumber, formNumber)
   );
 
-export const isSendOnItsWay = ({
+const outcomesWithNothingSent: ReadonlySet<SendOutcomeName> = new Set([
+  "changed",
+  "expired",
+  "failed",
+  "withdrawn",
+]);
+
+export const isBeyondStop = ({
   sendStartedAt,
   sendOutcome,
 }: Pick<JobForm, "sendOutcome" | "sendStartedAt">) =>
   sendStartedAt !== null &&
-  (sendOutcome === null || sendOutcome === "asks_code");
+  (sendOutcome === null || !outcomesWithNothingSent.has(sendOutcome));
 
 const isNotSent = (jobId: string, formNumbers: readonly number[]) =>
   and(

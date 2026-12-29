@@ -13,6 +13,7 @@ import { startBackgroundJobToolName } from "../src/background-job/start-backgrou
 import { runBrowserTaskToolName } from "../src/browser-task/browser-task-names.ts";
 import {
   fakeJobModel,
+  holdJobModel,
   resetJobModel,
   scriptJobModel,
 } from "./fake-job-model.ts";
@@ -121,6 +122,15 @@ const jobStatusOf = async (ownerId: string) => {
   return job?.["status"];
 };
 
+const waitForInstanceEnd = (ownerId: string) =>
+  waitFor(async () => {
+    const [job] = await rowsOf(
+      ownerId,
+      "SELECT instance_deleted_at FROM background_jobs"
+    );
+    expect(job?.["instance_deleted_at"]).not.toBeNull();
+  });
+
 const viewWhere = (viewer: Viewer, part: string) =>
   waitFor(async () => {
     const view = await viewer.next();
@@ -188,7 +198,7 @@ describe("The live view in Telegram", { timeout: 60_000 }, () => {
       line: expect.stringMatching(
         /^I am on site\.test and I am clicking ".+"\.$/u
       ),
-      isSending: false,
+      hasSendStarted: false,
     });
     expect(textInView(first)).toContain("3000");
 
@@ -216,7 +226,7 @@ describe("The live view in Telegram", { timeout: 60_000 }, () => {
     expect(await viewer.next()).toEqual({
       _tag: "NoBrowser",
       text: expect.stringContaining("Look at the flats"),
-      isSending: false,
+      hasSendStarted: false,
     });
 
     start.release();
@@ -252,7 +262,7 @@ describe("The live view in Telegram", { timeout: 60_000 }, () => {
     expect(waiting).toMatchObject({
       _tag: "Live",
       line: "I am on booking.test and I am waiting for your tap.",
-      isSending: false,
+      hasSendStarted: false,
     });
 
     const sending = fakeOwnerBrowser.holdNextSend("before_the_click");
@@ -262,7 +272,7 @@ describe("The live view in Telegram", { timeout: 60_000 }, () => {
     expect(sent).toMatchObject({
       _tag: "Live",
       line: "I am on booking.test and I am sending the form.",
-      isSending: true,
+      hasSendStarted: true,
     });
     expect(textInView(sent)).toContain(ownerDetails.phone);
 
@@ -286,13 +296,30 @@ describe("The live view in Telegram", { timeout: 60_000 }, () => {
     await tap(9976, card);
     await isHeldAt(click);
 
-    expect(await viewer.next()).toMatchObject({ isSending: true });
+    expect(await viewer.next()).toMatchObject({ hasSendStarted: true });
     expect(await viewer.stop()).toBe(
-      "I stopped this work. A form was already on its way, and Stop cannot take it back."
+      "I stopped this work. The send of a form already started, and Stop cannot take it back."
     );
     expect(await jobStatusOf(ownerId)).toBe("stopped");
     click.release();
     await waitFor(() => expect(fakeOwnerBrowser.running).toBe(0));
+    expect(receivedForms()).toHaveLength(1);
+  });
+
+  it("says that Stop cannot take back a form that the site confirmed, while the job goes on", async () => {
+    const { ownerId, card } = await startHeldForm(9968);
+    const viewer = await viewerOf(9968);
+    const goOn = holdJobModel(fakeJobModel.doGenerateCalls.length);
+    await tap(9968, card);
+    await waitForText("confirmed it");
+
+    expect(await viewer.next()).toMatchObject({ hasSendStarted: true });
+    expect(await viewer.stop()).toBe(
+      "I stopped this work. The send of a form already started, and Stop cannot take it back."
+    );
+    expect(await jobStatusOf(ownerId)).toBe("stopped");
+    goOn();
+    await waitForInstanceEnd(ownerId);
     expect(receivedForms()).toHaveLength(1);
   });
 

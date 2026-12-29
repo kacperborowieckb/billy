@@ -59,7 +59,7 @@ after(() => browser.close());
 const liveWith = (picture: number, line = "I am on site.test."): LiveView => ({
   _tag: "Live",
   line,
-  isSending: false,
+  hasSendStarted: false,
   picture: {
     pictureId: `picture-${picture}`,
     takenAtMillis: Date.now(),
@@ -70,7 +70,7 @@ const liveWith = (picture: number, line = "I am on site.test."): LiveView => ({
 const sameAs = (picture: number, line = "I am on site.test."): LiveView => ({
   _tag: "Live",
   line,
-  isSending: false,
+  hasSendStarted: false,
   picture: { pictureId: `picture-${picture}`, takenAtMillis: Date.now() },
 });
 
@@ -302,7 +302,7 @@ describe("the live view", () => {
     const view = await openView({
       _tag: "NoBrowser",
       text: "I work on the flats.",
-      isSending: false,
+      hasSendStarted: false,
     });
     await view.stateIs("no_browser");
     view.answerWith("hang");
@@ -316,10 +316,10 @@ describe("the live view", () => {
     const view = await openView({
       _tag: "NoBrowser",
       text: "I work on the flats.",
-      isSending: false,
+      hasSendStarted: false,
     });
     await view.stateIs("no_browser");
-    view.answerWith({ _tag: "Live", line: "I click.", isSending: false });
+    view.answerWith({ _tag: "Live", line: "I click.", hasSendStarted: false });
     await view.page.getByText("I click.").waitFor();
     assert.equal(
       await view.page.getByText("I work on the flats.").isVisible(),
@@ -334,14 +334,14 @@ describe("the live view", () => {
   it("keeps the warning of a form on its way after a Stop that failed, and shows no Stop after the end", async () => {
     const view = await openView({
       ...liveWith(0),
-      isSending: true,
+      hasSendStarted: true,
     } as LiveView);
     await view.stateIs("live");
     view.failStop();
     await view.page.locator("#stop").tap();
     await view.page
       .getByText(
-        "The form is on its way. Stop cannot take it back. I could not stop it. Try again."
+        "The send of the form already started. Stop cannot take it back. I could not stop it. Try again."
       )
       .waitFor();
     const held = view.holdStop();
@@ -364,7 +364,11 @@ describe("the live view", () => {
 
     const silent = await openView(liveWith(0));
     await silent.stateIs("live");
-    silent.answerWith({ _tag: "Live", line: "I click.", isSending: false });
+    silent.answerWith({
+      _tag: "Live",
+      line: "I click.",
+      hasSendStarted: false,
+    });
     await silent.stateIs("old");
     assert.equal(
       await silent.page.locator("#state").textContent(),
@@ -377,7 +381,7 @@ describe("the live view", () => {
     const view = await openView({
       _tag: "NoBrowser",
       text: "I work on the flats.",
-      isSending: false,
+      hasSendStarted: false,
     });
     await view.page.getByText("I work on the flats.").waitFor();
     assert.equal(await view.page.locator("#picture").isVisible(), false);
@@ -449,10 +453,12 @@ describe("the live view", () => {
   it("says before a tap on Stop that a form on its way cannot come back", async () => {
     const view = await openView({
       ...liveWith(0),
-      isSending: true,
+      hasSendStarted: true,
     } as LiveView);
     await view.page
-      .getByText("The form is on its way. Stop cannot take it back.")
+      .getByText(
+        "The send of the form already started. Stop cannot take it back."
+      )
       .waitFor();
     await view.close();
   });

@@ -36,12 +36,12 @@ export type LivePicture = typeof LivePictureSchema.Type;
 export const LiveViewSchema = Schema.Union([
   Schema.TaggedStruct("Live", {
     line: Schema.String,
-    isSending: Schema.Boolean,
+    hasSendStarted: Schema.Boolean,
     picture: Schema.optionalKey(LivePictureSchema),
   }),
   Schema.TaggedStruct("NoBrowser", {
     text: Schema.String,
-    isSending: Schema.Boolean,
+    hasSendStarted: Schema.Boolean,
   }),
   Schema.TaggedStruct("Ended", { text: Schema.String }),
 ]);

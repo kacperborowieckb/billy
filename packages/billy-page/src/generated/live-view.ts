@@ -268,12 +268,12 @@ export const liveViewScript = [
   "  var endedText = \"Ended\";",
   "  var closedText = \"Closed\";",
   "  var refusedWords = \"This view does not open here. Tap Show me in your own chat with Billy.\";",
-  "  var sendingNote = \"The form is on its way. Stop cannot take it back.\";",
+  "  var sendStartedNote = \"The send of the form already started. Stop cannot take it back.\";",
   "  var notStoppedNote = \"I could not stop it. Try again.\";",
   "  var seenPictureId;",
   "  var stopControl = \"ready\";",
   "  var stopNote = \"\";",
-  "  var isSending = false;",
+  "  var hasSendStarted = false;",
   "  var isClosed = false;",
   "  var oldTimer;",
   "  var textWhenOld = lostText;",
@@ -302,7 +302,7 @@ export const liveViewScript = [
   "    showOld();",
   "  };",
   "  var showFooter = () => {",
-  "    const warning = isSending && stopControl !== \"hidden\" ? sendingNote : \"\";",
+  "    const warning = hasSendStarted && stopControl !== \"hidden\" ? sendStartedNote : \"\";",
   "    showNote(`${warning} ${stopNote}`.trim());",
   "    showStop(isClosed ? \"hidden\" : stopControl);",
   "  };",
@@ -314,7 +314,7 @@ export const liveViewScript = [
   "  var close = (stateText, words2) => {",
   "    clearTimeout(oldTimer);",
   "    isClosed = true;",
-  "    isSending = false;",
+  "    hasSendStarted = false;",
   "    showFooter();",
   "    showWithoutPicture(\"ended\", stateText, words2);",
   "  };",
@@ -333,7 +333,7 @@ export const liveViewScript = [
   "      close(endedText, view.text);",
   "      return;",
   "    }",
-  "    ({ isSending } = view);",
+  "    ({ hasSendStarted } = view);",
   "    showFooter();",
   "    if (view._tag === \"NoBrowser\") {",
   "      startOldTimer();",
@@ -408,7 +408,7 @@ export const liveViewScript = [
 ].join("\n");
 
 export const liveViewScriptHash = [
-  "sha256-ll7BJt/zfQ6jVyYRma+lHG/YQvV08+R4UB5RgxwLjMU=",
+  "sha256-rNwrKQy5jJ3mpo85xfSbbS4hSb2h+F4wIK2J3uh2Q10=",
 ].join("\n");
 
 export const liveViewStyle = [

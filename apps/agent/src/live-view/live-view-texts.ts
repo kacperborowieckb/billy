@@ -14,7 +14,7 @@ export const endedWorkTextOf = ({ status }: Pick<BackgroundJob, "status">) =>
 
 export const stopTexts = {
   Stopped: "I stopped this work.",
-  StoppedDuringSend:
-    "I stopped this work. A form was already on its way, and Stop cannot take it back.",
+  StoppedAfterSendStarted:
+    "I stopped this work. The send of a form already started, and Stop cannot take it back.",
   NotRunning: "This work already ended.",
 } as const satisfies Record<JobStop, string>;

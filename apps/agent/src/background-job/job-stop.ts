@@ -9,11 +9,11 @@ import {
   showWithdrawnCards,
   withdrawOpenCardsOf,
 } from "./job-cards-withdraw.ts";
-import { isSendOnItsWay } from "./job-forms.ts";
+import { isBeyondStop } from "./job-forms.ts";
 import { giveFreePlaces } from "./job-place-wait.ts";
 import { jobTurnEventIdOf } from "./job-turn-event-id.ts";
 
-export type JobStop = "Stopped" | "StoppedDuringSend" | "NotRunning";
+export type JobStop = "Stopped" | "StoppedAfterSendStarted" | "NotRunning";
 
 export type StopJobForOwner = (
   behavior: BehaviorConfig,
@@ -27,7 +27,9 @@ const stopInStore = (jobId: string, eventId: string) =>
     const jobs = yield* BackgroundJobs;
     return yield* database.transaction(() =>
       Effect.gen(function* stopInTransaction() {
-        const isSending = (yield* jobs.forms.ofJob(jobId)).some(isSendOnItsWay);
+        const hasSendStarted = (yield* jobs.forms.ofJob(jobId)).some(
+          isBeyondStop
+        );
         const stopped = yield* jobs.markStopped(jobId);
         if (Option.isNone(stopped)) {
           return Option.none();
@@ -40,7 +42,7 @@ const stopInStore = (jobId: string, eventId: string) =>
         return Option.some({
           runnerId: stopped.value.runnerId,
           withdrawn,
-          isSending,
+          hasSendStarted,
         });
       })
     );
@@ -78,13 +80,15 @@ export const stopBackgroundJob = Effect.fnUntraced(function* stopBackgroundJob(
   if (Option.isNone(stopped)) {
     return "NotRunning" satisfies JobStop;
   }
-  const { runnerId, withdrawn, isSending } = stopped.value;
+  const { runnerId, withdrawn, hasSendStarted } = stopped.value;
   yield* afterStop(jobId, showWithdrawnCards(withdrawn));
   if (runnerId !== undefined) {
     yield* wakeToEnd(runnerId);
   }
   yield* (yield* Schedules).rearmWithoutFailing;
-  return (isSending ? "StoppedDuringSend" : "Stopped") satisfies JobStop;
+  return (
+    hasSendStarted ? "StoppedAfterSendStarted" : "Stopped"
+  ) satisfies JobStop;
 });
 
 export const stopJobForOwner = Effect.fnUntraced(function* stopJobForOwner(

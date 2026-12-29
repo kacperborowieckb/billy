@@ -106,10 +106,10 @@ const watchPage = Effect.fnUntraced(function* watchPage({
   return Option.isSome(browser) && browser.value.jobId === jobId
     ? {
         _tag: "Live",
-        isSending: false,
+        hasSendStarted: false,
         ...(yield* pictureInView(browser.value, seenPictureId)),
       }
-    : { _tag: "NoBrowser", text: "No page is open.", isSending: false };
+    : { _tag: "NoBrowser", text: "No page is open.", hasSendStarted: false };
 });
 
 export class LiveViewTrial extends DurableObject<LiveTrialEnv> {
