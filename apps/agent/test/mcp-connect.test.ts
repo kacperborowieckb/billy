@@ -21,6 +21,7 @@ import {
   resetFakes,
   scriptModel,
 } from "./fakes.ts";
+import { rowsOf } from "./forget-test-agent.ts";
 import {
   authorizationUrlOf,
   getConsent,
@@ -117,6 +118,12 @@ describe("the Connect button", () => {
         `Connect Test server\n${firstLookPromise}`,
       ])
     );
+    expect(
+      await rowsOf(
+        ownerId,
+        "SELECT DISTINCT trust_level FROM conversation_messages WHERE kind = 'reply'"
+      )
+    ).toEqual([{ trust_level: "untrusted" }]);
   });
 });
 

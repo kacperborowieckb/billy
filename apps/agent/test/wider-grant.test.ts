@@ -195,6 +195,7 @@ describe("a wider Grant from the Owner's words", { timeout: 60_000 }, () => {
 
     const pending = await pendingOf(ownerId);
     expect(pending.map(({ summary }) => summary)).toEqual([yogaLine]);
+    expect(pending.map((card) => card["trust_level"])).toEqual(["untrusted"]);
     expect(await liveGrantsOf(ownerId)).toEqual([]);
   });
 

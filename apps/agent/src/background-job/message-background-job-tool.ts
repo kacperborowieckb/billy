@@ -35,7 +35,7 @@ export const jobNotFoundMessage =
 
 export const noRunningJobMessage = `No Background Job runs now. ${startAgainRule} Else tell the Owner plainly that there is no running job to pass this to and that nothing changed.`;
 
-export const severalRunningJobsMessage = `More than one Background Job runs now. Call ${backgroundJobsWith("message")} again and the jobId of the job that the Owner means. If you do not know which job, ask the Owner. Nothing changed.`;
+export const severalRunningJobsMessage = `More than one Background Job runs now. Call ${backgroundJobsWith("message")} again with the jobId of the job that the Owner means. If you do not know which job, ask the Owner. Nothing changed.`;
 
 export const jobNotSteeredMessage =
   "Code could not pass the words to the Background Job. Tell the Owner that nothing changed.";
