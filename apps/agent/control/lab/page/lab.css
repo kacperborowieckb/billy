@@ -174,3 +174,7 @@ textarea {
 .removed > summary {
   text-decoration: line-through;
 }
+
+details > textarea {
+  width: calc(100% - 16px);
+}
