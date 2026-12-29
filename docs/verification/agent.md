@@ -951,6 +951,28 @@ The Operator adds the Owner with `POST /operator/owners`. This route needs `Auth
 
 See it with made-up data: run `pnpm control dev`, add an Owner with `pnpm control owner add --telegram-user <id>`, send some Telegram updates, and run `pnpm control lab`. The Map needs no Worker: run `pnpm control lab` alone and open Map. After a change of a prompt, reload the page. To try a change with the fake model, open a run and click Try at a step.
 
+### Use the Lab on the real Billy
+
+1. **Open.** Run these lines one at a time in `apps/agent`, because a paste of all lines can go into the hidden input. The first `read` takes the [Operator token](#operator-token), and the second one takes the `AI_GATEWAY_URL` of the running version ([Deploy an Instance](#deploy-an-instance), step 3). Both hide the input. The Map shows the code of the checkout, so use the commit that `running-version` prints.
+
+   ```sh
+   read -rs OPERATOR_TOKEN && export OPERATOR_TOKEN
+   read -rs AI_GATEWAY_URL && export AI_GATEWAY_URL
+   export AI_GATEWAY_TOKEN="$(WRANGLER_WRITE_LOGS=false pnpm exec wrangler auth token | tail -n 1)"
+   pnpm control running-version --url https://<Edge domain>
+   pnpm control lab --url https://<Edge domain> --real-model
+   ```
+
+   Then open `http://localhost:8790`. To only read runs, leave out `--real-model` and the two gateway values. The token of the `wrangler` login ends after some time. When a try fails with HTTP 401, stop the Lab, and run the `export AI_GATEWAY_TOKEN` line and the last line again in the same terminal. An Instance whose claim link nobody opened has no runs: open the link first, and then start the Lab again. After the work, stop the Lab with Ctrl+C and run `unset OPERATOR_TOKEN AI_GATEWAY_URL AI_GATEWAY_TOKEN`.
+
+2. **Find a run.** In Runs, use the filters for kind, outcome, and tool. They look only at the loaded runs, so click "Load older runs" for an earlier time. For a run that sent nothing, set the outcome to `silent`. A wake that called no model has no step to try. Click the time of a run to open it. A run from before Billy Lab was deployed has marks at the parts that its Trace did not keep.
+3. **Make a Variant.** At a model step, click "Try this Moment with other words, tools, or another model". Change the system text, a tool, the model, or the reasoning effort. Set "Runs for each side", and click "Show the calls and the cost". Read the change and the highest cost, and then click "Start ... runs and pay for them". The Lab shows the old and the new answers next to each other, and the real cost.
+4. **Keep a Moment.** On the same page, open "Keep this Moment with its Variant", write a name and what Billy must do there, and click "Keep". Try lists the kept Moments. Delete one there when you do not need it, because a Forget does not reach it.
+
+The Lab reads the real Billy and changes nothing there. Put no text, picture, name, id, or URL of a real run into the repository, an issue, or a PR, because the repository is public.
+
+**The paid check.** On 2026-12-29, one local reply of Claude Haiku 5.5 with made-up data had two tool calls. Its second step was sent again through the Lab: one time as sent and one time with one more line in the system text. The provider accepted both. The unchanged request read 23,068 of its 23,070 input tokens from the prefix cache of the first run, so the Lab sent the same prefix as Billy. The two calls cost 0.005 USD. The Moment had no thinking, so a try with thinking is not proven with the real provider.
+
 ## Find why a Turn failed
 
 Decision [0045](../decisions/archive/0045-failed-turn-visibility.md). Each failed Turn has one failure kind:
