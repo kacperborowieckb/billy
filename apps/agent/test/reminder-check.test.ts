@@ -29,9 +29,9 @@ import {
   keepNote,
   noteIdOf,
   rowsOf,
-  tapApprove,
   waitForReplies,
 } from "./forget-test-agent.ts";
+import { pressApprove } from "./mcp-approval-flow.ts";
 import {
   brief,
   briefEnds,
@@ -42,6 +42,7 @@ import {
 } from "./nights-and-briefs.ts";
 import { longWait } from "./nights.ts";
 import { telegramWebhook, textUpdate } from "./telegram-requests.ts";
+import { forgetPlanCard } from "./trigger-forget-flow.ts";
 
 const { reminderCheckLeadMillis: leadMillis } = defaultBehaviorConfig;
 const hourMillis = 60 * 60 * 1000;
@@ -622,17 +623,8 @@ const forgetsNote = async (userId: number, ownerId: string, noteId: string) => {
     textUpdate({ fromUserId: userId, text: "Forget it", messageId: 8200 })
   );
   await waitForReplies(sent + 2);
-  const [approval] = await rowsOf<{
-    pending_approval_id: string;
-    channel_message_id: string;
-  }>(
-    ownerId,
-    "SELECT pending_approval_id, channel_message_id FROM pending_approvals WHERE kind = 'forget_plan' AND state = 'pending' AND channel_message_id IS NOT NULL"
-  );
-  await tapApprove(userId, {
-    pendingApprovalId: approval?.pending_approval_id ?? "",
-    messageId: Number(approval?.channel_message_id),
-  });
+  const approval = await forgetPlanCard(ownerId);
+  await pressApprove(userId, approval);
   await vi.waitFor(
     async () =>
       expect(

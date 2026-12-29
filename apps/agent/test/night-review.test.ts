@@ -27,9 +27,9 @@ import {
   keepNote,
   noteIdOf,
   rowsOf,
-  tapApprove,
   waitForReplies,
 } from "./forget-test-agent.ts";
+import { pressApprove } from "./mcp-approval-flow.ts";
 import {
   longWait,
   night,
@@ -42,6 +42,7 @@ import {
 } from "./nights.ts";
 import { ownerInWarsaw } from "./owner-with-data.ts";
 import { telegramWebhook, textUpdate } from "./telegram-requests.ts";
+import { forgetPlanCard } from "./trigger-forget-flow.ts";
 
 const { maxUnaskedChangesPerRun, ownerDailyCostLimitUsd } =
   defaultBehaviorConfig;
@@ -619,17 +620,8 @@ describe("a Forget and the Night Review", { timeout: 60_000 }, () => {
       textUpdate({ fromUserId: userId, text: "Forget the project" })
     );
     await waitForReplies(sent + 2);
-    const [approval] = await rowsOf<{
-      pending_approval_id: string;
-      channel_message_id: string;
-    }>(
-      ownerId,
-      "SELECT pending_approval_id, channel_message_id FROM pending_approvals WHERE kind = 'forget_plan' AND channel_message_id IS NOT NULL"
-    );
-    await tapApprove(userId, {
-      pendingApprovalId: approval?.pending_approval_id ?? "",
-      messageId: Number(approval?.channel_message_id),
-    });
+    const approval = await forgetPlanCard(ownerId);
+    await pressApprove(userId, approval);
     await vi.waitFor(
       async () =>
         expect(await noteTexts(ownerId)).toEqual(["Ana lives in Porto"]),

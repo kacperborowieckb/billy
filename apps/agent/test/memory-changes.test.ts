@@ -24,8 +24,9 @@ import {
   execute,
   noteIdOf,
   rowsOf,
-  tapApprove,
 } from "./forget-test-agent.ts";
+import { pressApprove, statesOf } from "./mcp-approval-flow.ts";
+import { openCard } from "./open-card.ts";
 import { ownerInWarsaw } from "./owner-with-data.ts";
 import { telegramWebhook, textUpdate } from "./telegram-requests.ts";
 
@@ -150,39 +151,14 @@ const listChanges = async (owner: Owner, offset?: number) => {
   return toolOutputOf(listChangesToolName) as unknown as ChangesPage;
 };
 
-const newestApproval = async (ownerId: string) => {
-  const [approval] = await rowsOf<{
-    pending_approval_id: string;
-    channel_message_id: string;
-  }>(
-    ownerId,
-    "SELECT pending_approval_id, channel_message_id FROM pending_approvals WHERE state = 'pending' AND channel_message_id IS NOT NULL"
-  );
-  return {
-    pendingApprovalId: approval?.pending_approval_id ?? "",
-    messageId: Number(approval?.channel_message_id),
-  };
-};
-
 const approves = async ({ userId, ownerId }: Owner) => {
-  await vi.waitFor(
-    async () =>
-      expect(await newestApproval(ownerId)).not.toMatchObject({
-        pendingApprovalId: "",
-      }),
-    longWait
-  );
-  const approval = await newestApproval(ownerId);
+  const card = await openCard(ownerId);
   scriptModel([{ say: "Ok." }]);
-  await tapApprove(userId, approval);
+  await pressApprove(userId, card);
   await vi.waitFor(
-    async () =>
-      expect(await newestApproval(ownerId)).toMatchObject({
-        pendingApprovalId: "",
-      }),
+    async () => expect(await statesOf(ownerId)).not.toContain("pending"),
     longWait
   );
-  await nothingPending(ownerId);
 };
 
 const undoes = async (owner: Owner, itemId: string) => {

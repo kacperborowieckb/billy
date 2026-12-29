@@ -4,9 +4,9 @@ import { runScriptToolName } from "../src/code-mode/script-api.ts";
 import { forgetPreviewToolName } from "../src/forget/forget-preview-tool.ts";
 import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
 import { fakeModel, fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
-import { tapApprove } from "./forget-test-agent.ts";
-import { say } from "./mcp-approval-flow.ts";
+import { say, pressApprove } from "./mcp-approval-flow.ts";
 import { lastToolResult, ownerInWarsaw, sqlIn } from "./routine-flow.ts";
+import { forgetPlanCard } from "./trigger-forget-flow.ts";
 
 const multiTurnTimeout = { timeout: 30_000 };
 
@@ -109,18 +109,9 @@ const storedTextOf = async (ownerId: string) => {
 };
 
 const approveForgetPreview = async (userId: number, ownerId: string) => {
-  const [preview] = await sqlIn<{
-    pending_approval_id: string;
-    channel_message_id: string;
-  }>(
-    ownerId,
-    "SELECT pending_approval_id, channel_message_id FROM pending_approvals WHERE kind = 'forget_plan' AND channel_message_id IS NOT NULL"
-  );
+  const preview = await forgetPlanCard(ownerId);
   const sentBefore = fakeTelegram.sent.length;
-  await tapApprove(userId, {
-    pendingApprovalId: preview?.pending_approval_id ?? "",
-    messageId: Number(preview?.channel_message_id),
-  });
+  await pressApprove(userId, preview);
   await expect
     .poll(() => fakeTelegram.sent.length, { timeout: 10_000 })
     .toBeGreaterThan(sentBefore);

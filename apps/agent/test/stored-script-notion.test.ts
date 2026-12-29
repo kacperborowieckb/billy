@@ -23,7 +23,7 @@ import {
   press,
   pressApprove,
 } from "./mcp-approval-flow.ts";
-import type { ApprovalRow } from "./mcp-approval-flow.ts";
+import { openCard } from "./open-card.ts";
 import { quietHoursLaterToday } from "./quiet-hours-setup.ts";
 import { withTold } from "./receipt-lines.ts";
 import { telegramWebhook, textUpdate } from "./telegram-requests.ts";
@@ -183,8 +183,8 @@ describe("the Sunday task move as a Stored Script", { timeout: 90_000 }, () => {
       "every Sunday at 19:00 move my unfinished tasks to next week",
       "Run a Stored Script"
     );
-    const [startCard] = await pendingOf(ownerId);
-    await pressApprove(100_931, startCard as ApprovalRow);
+    const startCard = await openCard(ownerId);
+    await pressApprove(100_931, startCard);
     await vi.waitFor(async () => {
       const [row] = await rowsOf<{ state: string }>(
         ownerId,
@@ -196,12 +196,12 @@ describe("the Sunday task move as a Stored Script", { timeout: 90_000 }, () => {
     await seedUntrustedHistory(ownerId);
     scriptModel([markStatusDone, { say: "It waits." }]);
     await sayAndWait(100_931, "mark rent done", "waits for your Approval");
-    const [card] = await pendingOf(ownerId);
+    const card = await openCard(ownerId);
     scriptModel([{ say: "Marked it done." }]);
     await press(
       100_931,
-      `always:${(card as ApprovalRow).pending_approval_id}`,
-      Number((card as ApprovalRow).channel_message_id)
+      `always:${card.pending_approval_id}`,
+      Number(card.channel_message_id)
     );
     await vi.waitFor(() =>
       expect(fakeTelegram.sent.at(-1)?.body.text).toContain("Marked it done.")

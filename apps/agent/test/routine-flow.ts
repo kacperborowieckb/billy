@@ -181,7 +181,11 @@ export const tapChoice = async (
   ownerId: string,
   choice: number
 ) => {
-  const approval = await checkInApprovalOf(ownerId);
+  const approval = await vi.waitFor(async () => {
+    const newest = await checkInApprovalOf(ownerId);
+    expect(newest?.channel_message_id).toEqual(expect.any(String));
+    return newest;
+  });
   await press(
     userId,
     `choose${choice}:${approval?.pending_approval_id ?? ""}`,

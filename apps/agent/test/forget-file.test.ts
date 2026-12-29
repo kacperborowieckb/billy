@@ -20,11 +20,12 @@ import {
   keepNote,
   noteIdOf,
   rowsOf,
-  tapApprove,
   waitForReplies,
 } from "./forget-test-agent.ts";
 import { keptPhoto } from "./kept-files.ts";
+import { pressApprove } from "./mcp-approval-flow.ts";
 import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
+import { forgetPlanCard } from "./trigger-forget-flow.ts";
 
 const extractText = "The notice period is 90 days";
 
@@ -74,19 +75,9 @@ const previewAndApprove = async (
     textUpdate({ fromUserId: userId, text: "Forget my lease" })
   );
   await waitForReplies(2);
-  const [approval] = await rowsOf<{
-    pending_approval_id: string;
-    channel_message_id: string;
-    owner_summary: string;
-  }>(
-    ownerId,
-    "SELECT pending_approval_id, channel_message_id, owner_summary FROM pending_approvals WHERE kind = 'forget_plan' AND channel_message_id IS NOT NULL"
-  );
-  const preview = approval?.owner_summary ?? "";
-  await tapApprove(userId, {
-    pendingApprovalId: approval?.pending_approval_id ?? "",
-    messageId: Number(approval?.channel_message_id),
-  });
+  const approval = await forgetPlanCard(ownerId);
+  const preview = String(approval["owner_summary"]);
+  await pressApprove(userId, approval);
   await waitForReplies(3);
   return preview;
 };

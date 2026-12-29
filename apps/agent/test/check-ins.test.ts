@@ -9,6 +9,7 @@ import {
 } from "../src/routine/routine-period.ts";
 import { fakeModel, fakeTelegram, resetFakes } from "./fakes.ts";
 import { agentOf, press } from "./mcp-approval-flow.ts";
+import { openCards } from "./open-card.ts";
 import {
   everyCall,
   pauses,
@@ -197,11 +198,9 @@ describe("Check-ins due together", multiTurnTimeout, () => {
       ).toBe(true);
     }
 
-    const proposals = await sqlIn<SentProposal>(
-      ownerId,
-      "SELECT pending_approval_id, channel_message_id FROM pending_approvals WHERE kind = 'choice_proposal' ORDER BY position"
-    );
-    expect(proposals).toHaveLength(2);
+    const proposals = await openCards(ownerId, 2, {
+      kind: "choice_proposal",
+    });
     const [first, second] = proposals;
     await tapDoneAndWait(userId, first);
     await tapDoneAndWait(userId, second);

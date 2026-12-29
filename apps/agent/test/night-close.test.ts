@@ -23,9 +23,9 @@ import {
   everyStoreText,
   execute,
   rowsOf,
-  tapApprove,
   waitForReplies,
 } from "./forget-test-agent.ts";
+import { pressApprove } from "./mcp-approval-flow.ts";
 import {
   brief,
   briefEnds,
@@ -41,6 +41,7 @@ import {
   telegramWebhook,
   textUpdate,
 } from "./telegram-requests.ts";
+import { forgetPlanCard } from "./trigger-forget-flow.ts";
 
 const report = "Send the report";
 const gift = "Buy a gift for Ana";
@@ -389,17 +390,8 @@ describe("the stored data of a close", { timeout: 60_000 }, () => {
         textUpdate({ fromUserId: userId, text: "Forget that task" })
       );
       await waitForReplies(sent + 2);
-      const [approval] = await rowsOf<{
-        pending_approval_id: string;
-        channel_message_id: string;
-      }>(
-        ownerId,
-        "SELECT pending_approval_id, channel_message_id FROM pending_approvals WHERE kind = 'forget_plan' AND channel_message_id IS NOT NULL"
-      );
-      await tapApprove(userId, {
-        pendingApprovalId: approval?.pending_approval_id ?? "",
-        messageId: Number(approval?.channel_message_id),
-      });
+      const approval = await forgetPlanCard(ownerId);
+      await pressApprove(userId, approval);
       await vi.waitFor(
         async () =>
           expect(await rowsOf(ownerId, "SELECT note_id FROM notes")).toEqual(

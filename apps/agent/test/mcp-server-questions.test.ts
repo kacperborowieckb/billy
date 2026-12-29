@@ -39,6 +39,7 @@ import {
   waitForSentAfter,
 } from "./mcp-approval-flow.ts";
 import type { ApprovalRow } from "./mcp-approval-flow.ts";
+import { openCard } from "./open-card.ts";
 import { telegramWebhook, textUpdate } from "./telegram-requests.ts";
 
 useFakeClock();
@@ -573,16 +574,16 @@ describe(
       await pressApprove(9730, approval);
       await waitForSentAfter(sentBefore, 2);
 
-      const [marked, question] = await approvalsOf(ownerId);
+      const question = await openCard(ownerId, { kind: "server_question" });
+      const [marked] = await approvalsOf(ownerId);
       expect(marked?.state).toBe("asked");
-      expect(question?.state).toBe("pending");
       expect(question?.["kind"]).toBe("server_question");
       expect(deleteCalls()).toHaveLength(1);
       expect(fakeTelegram.sent.at(-1)?.body.text).toContain(
         'Notion asks: "Delete the event Lunch with Ana?"'
       );
 
-      await answerAndWait(() => choose(9730, question as ApprovalRow, 0));
+      await answerAndWait(() => choose(9730, question, 0));
 
       expect(deleteCalls().map((params) => params.arguments)).toEqual([
         { ...args, user_confirmed: true },
