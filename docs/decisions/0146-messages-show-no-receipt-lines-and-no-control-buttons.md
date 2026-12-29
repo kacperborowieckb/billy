@@ -4,7 +4,7 @@ Status: accepted
 
 Date: 2026-12-24
 
-Partly superseded: [0152](0152-the-brief-is-permanent.md): with no active Brief, the line about a new plan of the night comes in a message of a Quiet Look. [0171](0171-the-live-view-of-a-browser-task.md): in Telegram, Show me opens the live view, which has a Stop button (rule 6).
+Partly superseded: [0152](0152-the-brief-is-permanent.md): with no active Brief, the line about a new plan of the night comes in a message of a Quiet Look. [0171](0171-the-live-view-of-a-browser-task.md): Show me opens the live view, which has a Stop button (rule 6).
 
 Issue [#1154](https://github.com/kacperborowieckb/billy/issues/1154). The repository owner approved the scope of the spec. The current rules are in [Receipts and undo](../areas/receipts-and-undo.md#what-the-owner-is-told). Terms follow [CONTEXT.md](../../CONTEXT.md).
 

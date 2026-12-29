@@ -1609,6 +1609,7 @@
         "The chat shows an Owner proof link item as a button: a tap asks the Edge for an Owner proof token with the device secret and opens the Edge page with the token in an auth session (expo-web-browser).",
         "The Devices screen lists the Devices of the Owner, revokes another Device, and unpairs this iPhone. The app ends its pairing on the DeviceRevoked frame, a close with code 4403, or a 401 from the device list after a failed connect: it deletes the Keychain pairing, every row of the phone cache, and the opened document.",
         "The Allowed without asking screen (app/grants.tsx) opens from the ... menu: it reads the live Grants over the device socket on focus, shows each with its use count and last use, and revokes one with RevokeGrant.",
+        "The live view screen (app/live, src/live-view) opens from the button Show me: the open browser of a Background Job with zoom, one line about the step, and Stop, with the device secret on each request and no picture in a cache (decision 0171).",
         "The Progress screen (app/progress.tsx, src/progress) is the first entry of the Pages screen: it shows each Routine with its pinned Metrics as metric tiles, with choice chips to pick one Routine. It shows the cached list at once and reads a new Progress frame on focus, after each connect, and after each TranscriptChanged; the phone cache keeps only the newest list, so a forgotten Routine leaves the screen and the cache.",
         "The Pages screen (app/pages, src/pages) opens from the ... menu and lists Progress and each Billy Page, the last used first, with a search field. One page screen shows any page in a web view: the values that the phone keeps, then the current ones, also offline. A Page card in the chat opens it, and a new transcript revision removes the kept pages.",
         "The paperclip menu and the voice memo button send a File: the app keeps a copy and an outbox row, uploads it with a client message id to POST /app/files while the socket is connected, tries again until it is stored, and shows a stored File by its name and kind."
@@ -1772,8 +1773,8 @@
         "taken-pictures gives each picture of a job and its Parts a number (background_job_pictures).",
         "job-message-items turns the result of finish_job (texts, pictures with a comment, albums) into the items of one message, which job-messages sends one by one and resumes after the last sent item.",
         "send_pictures queues pictures while the job runs.",
-        "current-screen takes a new picture of the open browser of a job with one line about the step, for the button Show me of the app and of an earlier message (offer id b<job id>) and the chat tool show_current_screen.",
-        "In Telegram, a new button Show me opens the live view when the Instance has a public address (decision 0171).",
+        "current-screen takes a new picture of the open browser of a job with one line about the step, for the button Show me of an earlier message (offer id b<job id>) and the chat tool show_current_screen.",
+        "A new button Show me opens the live view (decision 0171), in Telegram only when the Instance has a public address.",
         "list_background_jobs is a Read tool of the Owner message Turn that lists the running jobs of the Owner, with whether each waits for a tap; BackgroundJobs.start refuses a chat job when maxRunningBackgroundJobs (3) chat jobs run, parked jobs included. A job of a Scheduled Task, a watch, or a goal does not count.",
         "Code bounds each job by the job limits of the Behavior Config (jobCostCapUsd, jobMaxJobTurns, jobTimeLimitMillis), counted from the use at the last Keep going; at a limit the job pauses and sends one keep_going message with the buttons Keep going (offer id k<job id>) and Stop, and keepBackgroundJobGoing gives one more allowance of the same size and wakes the Workflow. A wait for the Owner or for a cost reset uses no job time.",
         "stopEveryJob stops each job of a removed Owner, deleteEveryJob deletes each Workflow instance and fails when one stays, and no job sends a message while the access of the Owner is ended."
@@ -2300,7 +2301,9 @@
         "watch-pass signs the proof of an open view for one Telegram account and one job, for 10 minutes.",
         "mini-app-owner finds the active Owner of a Mini App request, telegram-shell gives a document with no data, json-body reads a request, and hmac signs with a key of the bot token.",
         "The routes of Billy Pages use them too.",
-        "undoKeyboardOf makes the button Show me open the view when the Instance has a public address.",
+        "live-viewer finds who asks (login of Telegram, watch pass, or device secret) and checks the access again after the wait for a picture.",
+        "startLiveWatch (@repo/billy-page/live-watch) holds the rules of the view for Telegram and the app: when a picture is old, what the view says, and Stop.",
+        "undoButtonsOf names the job on the button Show me (watchedJobId): the app then opens its live view screen, and undoKeyboardOf opens the page of Telegram when the Instance has a public address.",
         "pnpm control live-view opens the view of a job as the Owner, and pnpm control request --live-view does it for the first job of a local Worker.",
         "Both print the lines and the numbers of the pictures, and with --live-view-out they also record the page at phone width.",
         "It keeps no picture and logs none."
@@ -2308,6 +2311,9 @@
       "roots": [
         "apps/agent/src/live-view",
         "apps/agent/src/edge/live-view-routes.ts",
+        "apps/agent/src/edge/live-viewer.ts",
+        "apps/mobile/src/live-view",
+        "packages/billy-page/src/live-view/live-watch.ts",
         "apps/agent/src/edge/watch-pass.ts",
         "apps/agent/control/live-view.ts",
         "apps/agent/control/live-view-watch.ts"

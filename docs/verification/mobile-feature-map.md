@@ -10,6 +10,7 @@
 | `/grants`      | `apps/mobile/app/grants.tsx`       |
 | `/`            | `apps/mobile/app/index.tsx`        |
 | `/lab`         | `apps/mobile/app/lab.tsx`          |
+| `/live/:job`   | `apps/mobile/app/live/[job].tsx`   |
 | `/pages/:page` | `apps/mobile/app/pages/[page].tsx` |
 | `/pages`       | `apps/mobile/app/pages/index.tsx`  |
 | `/pair`        | `apps/mobile/app/pair.tsx`         |

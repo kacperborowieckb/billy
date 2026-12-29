@@ -417,6 +417,10 @@ export const undoButtonsOf = (
           {
             receiptItemId: offer.receiptItemId,
             label: labelOf(offer, offers),
+            ...Option.match(jobIdOfShowOfferId(offer.receiptItemId), {
+              onNone: () => ({}),
+              onSome: (watchedJobId) => ({ watchedJobId }),
+            }),
           },
         ]
   );

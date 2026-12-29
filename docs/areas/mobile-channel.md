@@ -99,7 +99,7 @@ The current rules for the Mobile Channel: Pairing, Devices and their revoke, the
 - **Details.** A tap on Details sends `ShowApprovalDetails` with a new press id and the Pending Approval id. The Personal Agent answers the press with `PressAnswered` and sends the details file as a `BillyDocument` item, as for Telegram ([Reactions, reply quotes, and documents](#reactions-reply-quotes-and-documents)). A Details press changes no state and is not sent again after a reconnect.
 - **A card of Telegram.** When Telegram confirms an Approval message, the Telegram adapter also stores a `BillyApprovals` item of the Channel `telegram` with the same Approvals, so the app shows the card with its buttons. The Pending Approvals keep the id of that item as their app copy, and every edit writes it. A card from before this rule has no copy. When the copy cannot be stored, or a reset comes between the Telegram send and its record, the app can show no card or a card that takes no edit. A press on it still follows the Pending Approval.
 - **A card of the app.** Code does not send it to Telegram. A press of either Channel follows [Answering](approvals-and-trust.md#answering).
-- **Undo.** A `BillyText` item can hold control buttons, for example the Undo button of a queued send or of a message of an earlier version. A tap sends `PressUndo` with a new press id, the item id, and the Receipt item id. The server answers `PressStored` and later `PressAnswered`. An edit writes the text and the buttons of the item and adds a `BillyTextEdited` item, as an Approval edit does. The app shows the newest edit and no row for it. The rules are in [Receipts and undo](receipts-and-undo.md#the-undo-button).
+- **Undo.** A `BillyText` item can hold control buttons, for example the Undo button of a queued send or of a message of an earlier version. A tap sends `PressUndo` with a new press id, the item id, and the Receipt item id. The server answers `PressStored` and later `PressAnswered`. The button Show me opens the [live view](#the-live-view) in place of a press. An edit writes the text and the buttons of the item and adds a `BillyTextEdited` item, as an Approval edit does. The app shows the newest edit and no row for it. The rules are in [Receipts and undo](receipts-and-undo.md#the-undo-button).
 - **The edit.** An edit of an Approval message (a status, Expired, the outcome) writes the Approvals of that item again, with their status, in the `BillyApprovals` item, and in the same transaction adds an `ApprovalsEdited` item with the id of the edited item and the same Approvals. The new item has a new cursor, so the sync by cursor brings the edit to every Device, also one that was offline. The app shows the newest `ApprovalsEdited` of an item in place of its Approvals and shows no row for the edit item. An answered Approval shows its status and no buttons.
 - **Recovery.** After a reset between the stored `BillyApprovals` item and the record of the send, recovery records the send with the item id and opens the Pending Approvals of the Turn with that item, so a press in the app still answers them.
 
@@ -157,6 +157,17 @@ The ... menu of the app opens the screen "Allowed without asking" ([Grants](appr
 - On focus with an open socket, the app sends `ReadGrants`. The Personal Agent answers with a `Grants` frame of the live Grants, oldest first.
 - Revoke sends `RevokeGrant` with the Grant id. The Personal Agent revokes and answers with a new `Grants` frame. Revoke asks for no confirmation, because it only takes freedom away.
 - The phone cache does not keep the list. Before the first answer, an offline screen says to connect. After an answer, an offline screen keeps that list until the next read.
+
+## The live view
+
+The app shows the [live view](background-jobs.md#the-live-view) of a Background Job as a screen (`live/<job id>`). The rules of what it shows are in Background Jobs. These rules are only for the app.
+
+- **The way in.** A tap on Show me under a message opens the screen when the shown button has `watchedJobId`. This is also true for a message that went to Telegram. The button of an earlier message has no such field, and a tap sends `PressUndo`, which brings one picture.
+- **The proof.** Each `POST /live/watch` and `POST /live/stop` has the device authorization. The Edge checks the Device before and after the wait for a picture. A 401 ends the view and takes the picture away. The clear signal of a revoke also closes the screen and opens Connect to Billy.
+- **The zoom** is the zoom of iOS. A new picture changes only the image, so the zoom and the place stay.
+- **In the background.** When the app is not active, the picture is faded and the view says that the connection is lost. When the app comes back, it asks for a new picture and is live only after that picture is on the screen. A picture that fails, or is not on the screen in 5 seconds, goes away, and the app asks again.
+- **No copy.** The picture is only in memory. It is in no phone cache, in no file, and in no image cache.
+- **VoiceOver** reads the state and the line as text, the picture as an image with a name, and Stop as a button. The app speaks each change of the state.
 
 ## Owner proof link in the app
 

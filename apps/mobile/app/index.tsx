@@ -113,6 +113,12 @@ const usePageOpener = () => {
     router.push({ pathname: "/pages/[page]", params: { page: pageId } });
 };
 
+const useLiveViewOpener = () => {
+  const router = useRouter();
+  return (jobId: string) =>
+    router.push({ pathname: "/live/[job]", params: { job: jobId } });
+};
+
 const ChatScreen = ({
   chat,
   pairing,
@@ -123,6 +129,7 @@ const ChatScreen = ({
   const [replyTarget, setReplyTarget] = useReplyTarget();
   const openDocumentItem = useDocumentOpener(chat);
   const openPage = usePageOpener();
+  const openLiveView = useLiveViewOpener();
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const insets = useSafeAreaInsets();
   const isNearEnd = useRef(true);
@@ -238,6 +245,7 @@ const ChatScreen = ({
                   undo={{
                     presses: chat.undoPresses,
                     onUndo: chat.pressUndo,
+                    onWatch: openLiveView,
                   }}
                 />
               );

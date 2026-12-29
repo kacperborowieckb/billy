@@ -15,10 +15,35 @@ import {
 import type { LiveView } from "@repo/contracts/live-view";
 import { env } from "cloudflare:test";
 import { Schema } from "effect";
+import { expect } from "vitest";
 
 import { textInFakePicture } from "../browser-trial/test-site/fake-browser-engine.ts";
-import { fakeTelegram } from "./fakes.ts";
-import { sendToEdge } from "./telegram-requests.ts";
+import { testSitePath } from "../browser-trial/test-site/test-site.ts";
+import { finishJobToolName } from "../src/background-job/job-turn-tools.ts";
+import { startBackgroundJobToolName } from "../src/background-job/start-background-job-tool-name.ts";
+import { runBrowserTaskToolName } from "../src/browser-task/browser-task-names.ts";
+import { scriptJobModel } from "./fake-job-model.ts";
+import type { ScriptedJobStep } from "./fake-job-model.ts";
+import type { fakeOwnerBrowser } from "./fake-owner-browser.ts";
+import { fakeTelegram, scriptModel } from "./fakes.ts";
+import {
+  cardNumber,
+  endQuietly,
+  keepWorking,
+  offerForm,
+  prepareBooking,
+  rowsOf,
+  startFormJob,
+  step,
+  waitFor,
+  waitForText,
+} from "./form-card-flow.ts";
+import {
+  addOwner,
+  sendToEdge,
+  telegramWebhook,
+  textUpdate,
+} from "./telegram-requests.ts";
 
 const bytesOfBase64 = Schema.decodeSync(Schema.Uint8ArrayFromBase64);
 
@@ -108,7 +133,9 @@ export class Viewer {
     const { view, watchPass } = Schema.decodeUnknownSync(
       WatchLiveViewAnswerSchema
     )(await response.json());
-    this.#proof = `${watchPassScheme}${watchPass}`;
+    if (watchPass !== undefined) {
+      this.#proof = `${watchPassScheme}${watchPass}`;
+    }
     if (view._tag === "Live") {
       this.#seenPictureId = view.picture?.pictureId ?? this.#seenPictureId;
     }
@@ -137,3 +164,63 @@ export class Viewer {
 
 export const viewerOf = async (telegramUserId: number, jobId?: string) =>
   new Viewer(await loginOf(telegramUserId), jobId);
+
+export const endedText =
+  "This work ended. If it has a result, the result is in the chat.";
+const flatsUrl = `https://site.test${testSitePath}/flats`;
+const flat = "Flat by the park: 2 rooms, 2800 zł";
+const flatsJob: readonly ScriptedJobStep[] = [
+  step(runBrowserTaskToolName, {
+    goal: "Find it on the site",
+    startUrl: flatsUrl,
+    locale: "en-GB",
+  }),
+  step("type_text", { element: 1, text: "3000" }),
+  step("click", { element: 3 }),
+  step("finish", { result: "found", quotes: [flat], answer: "2800 zł." }),
+  step(finishJobToolName, { result: "One flat fits." }),
+];
+
+export const startFlatsJob = async (telegramUserId: number) => {
+  const ownerId = await addOwner(telegramUserId);
+  scriptJobModel(flatsJob);
+  scriptModel([
+    { callTool: startBackgroundJobToolName, input: {} },
+    { say: "I am on it." },
+  ]);
+  await telegramWebhook(
+    textUpdate({ fromUserId: telegramUserId, text: "Look at the flats" })
+  );
+  await waitForText("I am on it.");
+  return ownerId;
+};
+
+type Held = ReturnType<typeof fakeOwnerBrowser.holdNext>;
+
+export const isHeldAt = (held: Held) =>
+  waitFor(() => expect(held.hasArrived()).toBe(true));
+
+export const jobStatusOf = async (ownerId: string) => {
+  const [job] = await rowsOf(ownerId, "SELECT status FROM background_jobs");
+  return job?.["status"];
+};
+
+const offered = [...prepareBooking(), offerForm(1), keepWorking];
+
+export const startHeldForm = async (telegramUserId: number) => {
+  const ownerId = await startFormJob(telegramUserId, [
+    ...offered,
+    endQuietly(1),
+  ]);
+  return { ownerId, card: await cardNumber(1) };
+};
+
+export const suspend = (ownerId: string) =>
+  env.DIRECTORY.prepare(
+    "UPDATE owners SET status = 'suspended' WHERE owner_id = ?"
+  )
+    .bind(ownerId)
+    .run();
+
+export const notAllowed = { status: 401, body: { refusal: "not_allowed" } };
+export const noSuchJob = { status: 404, body: { refusal: "no_such_job" } };

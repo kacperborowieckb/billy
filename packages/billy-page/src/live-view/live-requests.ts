@@ -4,9 +4,12 @@ import type {
 } from "@repo/contracts/live-view";
 
 import { loginData } from "../telegram/telegram-app.ts";
-
-const watchWaitMillis = 5000;
-const stopWaitMillis = 6000;
+import {
+  stopWaitMillis,
+  ViewRefusedError,
+  watchWaitMillis,
+} from "./live-watch.ts";
+import type { LiveRequests } from "./live-watch.ts";
 
 const {
   watchPath = "",
@@ -17,16 +20,6 @@ const {
 const jobId = new URL(window.location.href).searchParams.get("job") ?? "";
 
 let proof = `tma ${loginData}`;
-
-export class ViewRefusedError extends Error {
-  override readonly name = "ViewRefusedError";
-  readonly status: number;
-
-  constructor(status: number) {
-    super(`The live view answered ${status}`);
-    this.status = status;
-  }
-}
 
 const ask = async <Answer>(
   path: string,
@@ -45,7 +38,7 @@ const ask = async <Answer>(
   return await response.json();
 };
 
-export const watchNext = async (seenPictureId: string | undefined) => {
+const watchNext: LiveRequests["watchNext"] = async (seenPictureId) => {
   const { view, watchPass } = await ask<WatchLiveViewAnswer>(
     watchPath,
     { seenPictureId },
@@ -57,5 +50,7 @@ export const watchNext = async (seenPictureId: string | undefined) => {
   return view;
 };
 
-export const stopWork = () =>
-  ask<StopLiveViewAnswer>(stopPath, {}, stopWaitMillis);
+export const liveRequests: LiveRequests = {
+  watchNext,
+  stopWork: () => ask<StopLiveViewAnswer>(stopPath, {}, stopWaitMillis),
+};

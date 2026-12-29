@@ -1,7 +1,7 @@
 import { jobIdParameter, openLiveViewPath } from "@repo/contracts/live-view";
-import { Option } from "effect";
+import type { ShownUndoButton } from "@repo/contracts/transcript";
 
-import { jobIdOfShowOfferId, undoButtonsOf } from "../undo-offer.ts";
+import { undoButtonsOf } from "../undo-offer.ts";
 import type { ShownUndoOffer } from "../undo-offer.ts";
 import type {
   InlineKeyboard,
@@ -20,18 +20,16 @@ export const undoPressDataOf = (data: string) =>
 
 const buttonOf = (
   edgeUrl: string,
-  { receiptItemId, label }: ReturnType<typeof undoButtonsOf>[number]
-): InlineKeyboardButton => {
-  const watchedJobId = jobIdOfShowOfferId(receiptItemId);
-  return Option.isSome(watchedJobId) && edgeUrl !== ""
+  { receiptItemId, label, watchedJobId }: ShownUndoButton
+): InlineKeyboardButton =>
+  watchedJobId !== undefined && edgeUrl !== ""
     ? {
         text: label,
         web_app: {
-          url: `${edgeUrl}${openLiveViewPath}?${jobIdParameter}=${watchedJobId.value}`,
+          url: `${edgeUrl}${openLiveViewPath}?${jobIdParameter}=${watchedJobId}`,
         },
       }
     : { text: label, callback_data: undoCallbackData(receiptItemId) };
-};
 
 export const undoKeyboardOf = (
   { edgeUrl }: Pick<TelegramConfig, "edgeUrl">,

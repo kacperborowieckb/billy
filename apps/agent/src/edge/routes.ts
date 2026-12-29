@@ -369,7 +369,7 @@ export const edgeRoutes = [
     method: "POST",
     path: "/live/watch",
     access:
-      "The login data of the Telegram Mini App as Authorization: tma <data> (signed with the bot token, fresh, and from the Channel Identity of an active Owner), with a rate limit for each IP address, or the watch pass of the last answer as Authorization: live <pass> (signed with the bot token for one person and one job, and valid for 10 minutes). Each request looks up the Owner again",
+      "The login data of the Telegram Mini App as Authorization: tma <data> (signed with the bot token, fresh, and from the Channel Identity of an active Owner), with a rate limit for each IP address, or the watch pass of the last answer as Authorization: live <pass> (signed with the bot token for one person and one job, and valid for 10 minutes), or the secret of a paired Device of an active Owner as Authorization: Bearer <deviceId>.<secret>. A proof that is not valid counts for the rate limit of its IP address. Each request looks up the Owner again, before and after the wait",
     purpose:
       "Gives the live view of one Background Job of that Owner (JSON body jobId and seenPictureId): the next picture of the open browser and the line about the step, or what the job does when no browser is open, or that the job ended. It waits at most 2 seconds for a new picture. It keeps no picture, starts no machine, and calls no model. An unknown job and a job of another Owner answer the same 404.",
   },

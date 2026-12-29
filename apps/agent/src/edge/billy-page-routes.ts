@@ -24,7 +24,7 @@ import { telegramChannelName } from "../channels/telegram/telegram-channel.ts";
 import type { OwnerId } from "../owner-id.ts";
 import { personalAgentFor } from "../personal-agent/personal-agent.ts";
 import { clientAddressOf, isOverLimit } from "./client-limits.ts";
-import { presentedDeviceOf } from "./device-authorization.ts";
+import { ownerOfDevice } from "./device-authorization.ts";
 import { bodyOf } from "./json-body.ts";
 import { miniAppLoginOf, ownerOfMiniApp } from "./mini-app-owner.ts";
 import { recordRefusal } from "./refusal-metric.ts";
@@ -66,15 +66,6 @@ const answerWith = (answer: object | undefined) =>
   answer === undefined
     ? refuse("no_such_page")
     : Response.json(answer, { headers: privateHeaders });
-
-const ownerOfDevice = (request: Request) =>
-  presentedDeviceOf(request).pipe(
-    Effect.map((device) =>
-      device._tag === "Active"
-        ? Option.some(device.ownerId)
-        : Option.none<OwnerId>()
-    )
-  );
 
 const channelOfProof = (request: Request): ChannelName =>
   Option.isSome(miniAppLoginOf(request)) ? telegramChannelName : appChannelName;

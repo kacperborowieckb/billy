@@ -1,8 +1,5 @@
-import type { LivePicture } from "@repo/contracts/live-view";
-
+import type { LiveScreen } from "./live-watch.ts";
 import { letPictureZoom } from "./picture-zoom.ts";
-
-export type ScreenState = "ended" | "live" | "no_browser" | "old" | "opening";
 
 const partOf = <Part extends HTMLElement>(selector: string) => {
   const part = document.querySelector<Part>(selector);
@@ -27,16 +24,16 @@ const setText = (part: HTMLElement, text: string) => {
   }
 };
 
-export const showState = (name: ScreenState, text: string) => {
+const showState: LiveScreen["showState"] = (name, text) => {
   document.body.dataset["state"] = name;
   setText(state, text);
 };
 
-export const showLine = (text: string) => setText(line, text);
+const showLine: LiveScreen["showLine"] = (text) => setText(line, text);
 
-export const showNote = (text: string) => setText(note, text);
+const showNote: LiveScreen["showNote"] = (text) => setText(note, text);
 
-export const showPicture = async ({ jpegBase64 }: LivePicture) => {
+const showPicture: LiveScreen["showPicture"] = async ({ jpegBase64 }) => {
   if (jpegBase64 === undefined) {
     return;
   }
@@ -50,7 +47,7 @@ export const showPicture = async ({ jpegBase64 }: LivePicture) => {
   keepPlacement();
 };
 
-export const showWords = (text: string) => {
+const showWords: LiveScreen["showWords"] = (text) => {
   picture.hidden = true;
   picture.removeAttribute("src");
   showLine("");
@@ -58,16 +55,23 @@ export const showWords = (text: string) => {
   words.hidden = false;
 };
 
-export const hasPicture = () => !picture.hidden;
-
 export const onStop = (stop: () => Promise<void>) => {
   stopButton.addEventListener("click", () => {
     void stop();
   });
 };
 
-export const showStop = (shown: "hidden" | "ready" | "waiting") => {
+const showStop: LiveScreen["showStop"] = (shown) => {
   stopButton.hidden = shown === "hidden";
   stopButton.disabled = shown === "waiting";
   setText(stopButton, shown === "waiting" ? "Stopping…" : "Stop");
+};
+
+export const liveScreen: LiveScreen = {
+  showState,
+  showLine,
+  showNote,
+  showPicture,
+  showWords,
+  showStop,
 };
