@@ -8,7 +8,7 @@ import {
   firstLookFailureText,
   firstLookPromise,
 } from "../src/first-look/first-look-text.ts";
-import { goalPlanToolName } from "../src/goal-plan/goal-plan-tool-name.ts";
+import { goalsToolName } from "../src/goal-plan/goals-tool-names.ts";
 import { Journal } from "../src/journal/journal.ts";
 import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
 import { callMcpToolToolName } from "../src/mcp/mcp-tool-names.ts";
@@ -16,7 +16,7 @@ import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { endOnboardingToolName } from "../src/onboarding/end-onboarding-tool.ts";
 import { onboardingQuestion } from "../src/onboarding/onboarding-question.ts";
 import { voiceCard } from "../src/onboarding/voice-card.ts";
-import { changeRoutineToolName } from "../src/routine/routine-tool-names.ts";
+import { routinesToolName } from "../src/routine/routine-tool-names.ts";
 import { schedulesToolName } from "../src/schedule/schedules-tool-names.ts";
 import { settingsToolName } from "../src/settings/settings-names.ts";
 import { advanceUntil, passTime, useFakeClock } from "./fake-clock.ts";
@@ -54,7 +54,7 @@ const dayDump =
   "i want to run a marathon, gym 3x a week, and call mum about her visit";
 
 const startGoal = {
-  tool: goalPlanToolName,
+  tool: goalsToolName,
   input: {
     op: "start",
     goal: "run a marathon",
@@ -67,14 +67,12 @@ const startGoal = {
 
 const setUpTimedThings = [
   {
-    tool: changeRoutineToolName,
+    tool: routinesToolName,
     input: {
       op: "set_up",
-      values: {
-        name: "Gym",
-        checkInTime: "18:00",
-        rhythm: { weekdays: ["Monday", "Wednesday", "Friday"] },
-      },
+      name: "Gym",
+      checkInTime: "18:00",
+      rhythm: { weekdays: ["Monday", "Wednesday", "Friday"] },
     },
   },
   {

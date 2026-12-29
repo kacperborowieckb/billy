@@ -12,7 +12,7 @@ import {
   routineNotChangedMessage,
   staleRoutineReasonForOwner,
 } from "./change-routine-input.ts";
-import type { ChangeRoutineCall } from "./change-routine-input.ts";
+import type { ChangeRoutineCall } from "./change-routine-values.ts";
 import type { CurrentRoutine } from "./routine-changes.ts";
 import { writtenLabelValuesOf } from "./routine-labels.ts";
 import type { RoutineChangeKind } from "./routine-receipt.ts";

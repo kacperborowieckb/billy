@@ -99,7 +99,7 @@ describe("The Map of Billy Lab", () => {
     const { system, tools } = await callNamed("Chat reply", shippedMapState);
     const abilities = abilitiesInText(system);
 
-    expect(abilities.get("change_routine")?.group).toBe("Routines");
+    expect(abilities.get("routines")?.group).toBe("Routines");
     expect(
       tools
         .filter(({ definition }) => definition.deferred === true)

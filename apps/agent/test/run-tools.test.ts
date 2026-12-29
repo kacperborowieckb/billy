@@ -211,7 +211,7 @@ describe("A tool", () => {
       ].flatMap(({ groups }) => groups?.["name"] ?? [])
     );
 
-    expect(named.length).toBeGreaterThan(50);
+    expect(named.length).toBeGreaterThan(45);
     expect(named.filter((name) => !declaredNames.has(name)).toSorted()).toEqual(
       [batchToolName, loadToolsToolName]
     );

@@ -183,11 +183,11 @@ describe("A stored call of a tool from before the settings tool", () => {
       loadedToolNamesOf({
         loaded: [
           { tool: "quiet_hours", by: "group" },
-          { tool: "change_routine", by: "name" },
+          { tool: "routines", by: "name" },
           { tool: "set_time_zone", by: "group" },
         ],
       })
-    ).toStrictEqual(["settings", "change_routine"]);
+    ).toStrictEqual(["settings", "routines"]);
   });
 
   it("leaves a call of each other tool as it is", () => {

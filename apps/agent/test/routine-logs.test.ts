@@ -3,10 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { makeProposalToolName } from "../src/approval/proposal-tool-names.ts";
 import { loggedPeriodOf } from "../src/routine/routine-period.ts";
-import {
-  changeRoutineToolName,
-  routinesToolName,
-} from "../src/routine/routine-tool-names.ts";
+import { routinesToolName } from "../src/routine/routine-tool-names.ts";
 import {
   fakeUntappedTools,
   fakeTelegram,
@@ -92,7 +89,7 @@ const ownerWithRun = async (userId: number) => {
 const logRun = (userId: number, routineId: string, distance: string) =>
   callRoutineTool(userId, `ran ${distance}`, {
     op: "log",
-    values: { entries: [{ routineId, values: { distance } }] },
+    entries: [{ routineId, values: { distance } }],
   });
 
 const forwarded = async (userId: number, text: string) => {
@@ -111,7 +108,7 @@ const forwarded = async (userId: number, text: string) => {
 };
 
 const pendingRoutineApproval = (ownerId: string) =>
-  openCard(ownerId, { toolName: changeRoutineToolName });
+  openCard(ownerId, { toolName: routinesToolName });
 
 const approve = async (userId: number, ownerId: string) => {
   await pressApprove(userId, await pendingRoutineApproval(ownerId));
@@ -151,12 +148,16 @@ describe("a log in words", multiTurnTimeout, () => {
 
     await callRoutineTool(userId, "ran 5k, read 30 min", {
       op: "log",
-      values: {
-        entries: [
-          { routineId: runId, values: { distance: "5 km" } },
-          { routineId: readId, values: { minutes: 30 } },
-        ],
-      },
+      entries: [
+        {
+          routineId: runId,
+          values: { distance: "5 km" },
+        },
+        {
+          routineId: readId,
+          values: { minutes: 30 },
+        },
+      ],
     });
 
     const period = today();
@@ -190,12 +191,16 @@ describe("a log in words", multiTurnTimeout, () => {
 
     await callRoutineTool(userId, "ran 5k and read a bit", {
       op: "log",
-      values: {
-        entries: [
-          { routineId: runId, values: { distance: "5 km" } },
-          { routineId: readId, values: { pages: 12 } },
-        ],
-      },
+      entries: [
+        {
+          routineId: runId,
+          values: { distance: "5 km" },
+        },
+        {
+          routineId: readId,
+          values: { pages: 12 },
+        },
+      ],
     });
 
     expect(await countOf(ownerId, "tracker_entries")).toBe(0);
@@ -211,23 +216,23 @@ describe("a log in words", multiTurnTimeout, () => {
 
     await callRoutineTool(userId, "yesterday too", {
       op: "log",
-      values: {
-        entries: [
-          { routineId: runId, values: { distance: 3 }, period: yesterday },
-        ],
-      },
+      entries: [
+        {
+          routineId: runId,
+          values: { distance: 3 },
+          period: yesterday,
+        },
+      ],
     });
     await callRoutineTool(userId, "and tomorrow", {
       op: "log",
-      values: {
-        entries: [
-          {
-            routineId: runId,
-            values: { distance: 3 },
-            period: dayBefore(today(), -1),
-          },
-        ],
-      },
+      entries: [
+        {
+          routineId: runId,
+          values: { distance: 3 },
+          period: dayBefore(today(), -1),
+        },
+      ],
     });
 
     const rows = await entryRowsOf(ownerId);
@@ -236,7 +241,7 @@ describe("a log in words", multiTurnTimeout, () => {
   });
 
   it("keeps the earlier values of a correction as a revision, and a delete removes both", async () => {
-    fakeUntappedTools.add("change_routine");
+    fakeUntappedTools.add(routinesToolName);
     const userId = 6404;
     const { ownerId, runId } = await ownerWithRun(userId);
     await logRun(userId, runId, "5 km");
@@ -244,7 +249,8 @@ describe("a log in words", multiTurnTimeout, () => {
 
     await callRoutineTool(userId, "it was 8.5", {
       op: "correct",
-      values: { entryId: entry?.entry_id, values: { distance: "8.5 km" } },
+      entryId: entry?.entry_id,
+      values: { distance: "8.5 km" },
     });
 
     expect(await entryValuesOf(ownerId)).toEqual([
@@ -261,7 +267,7 @@ describe("a log in words", multiTurnTimeout, () => {
 
     await callRoutineTool(userId, "delete that run", {
       op: "delete_entry",
-      values: { entryId: entry?.entry_id },
+      entryId: entry?.entry_id,
     });
 
     expect(await countOf(ownerId, "tracker_entries")).toBe(0);
@@ -281,10 +287,10 @@ describe("a log from text outside", multiTurnTimeout, () => {
     const gymId = await routineIdNamed(ownerId, "Gym");
     scriptModel([
       {
-        callTool: changeRoutineToolName,
+        callTool: routinesToolName,
         input: {
           op: "log",
-          values: { entries: [{ routineId: gymId, values: { sessions: 10 } }] },
+          entries: [{ routineId: gymId, values: { sessions: 10 } }],
         },
       },
       {
@@ -295,14 +301,14 @@ describe("a log from text outside", multiTurnTimeout, () => {
               name: "Log this",
               actions: [
                 {
-                  tool: changeRoutineToolName,
+                  tool: routinesToolName,
                   input: {
                     op: "confirm",
-                    values: {
-                      entryIds: (
-                        output.drafts as readonly { entryId: string }[]
-                      ).map(({ entryId }) => entryId),
-                    },
+                    entryIds: (
+                      output.drafts as readonly {
+                        entryId: string;
+                      }[]
+                    ).map(({ entryId }) => entryId),
                   },
                 },
               ],
@@ -369,12 +375,20 @@ describe("a change of a Routine in words", multiTurnTimeout, () => {
 
     await callRoutineTool(userId, "also track how I felt, and use miles", {
       op: "change",
-      values: {
-        routineId: runId,
-        version: 1,
-        addFields: [{ key: "felt", type: "scale" }],
-        units: [{ key: "distance", unit: "mi" }],
-      },
+      routineId: runId,
+      version: 1,
+      addFields: [
+        {
+          key: "felt",
+          type: "scale",
+        },
+      ],
+      units: [
+        {
+          key: "distance",
+          unit: "mi",
+        },
+      ],
     });
 
     expect(await routineRowOf(ownerId, runId)).toMatchObject({
@@ -389,9 +403,15 @@ describe("a change of a Routine in words", multiTurnTimeout, () => {
 
     await callRoutineTool(userId, "ran 2 miles, felt great", {
       op: "log",
-      values: {
-        entries: [{ routineId: runId, values: { distance: 2, felt: 5 } }],
-      },
+      entries: [
+        {
+          routineId: runId,
+          values: {
+            distance: 2,
+            felt: 5,
+          },
+        },
+      ],
     });
     const entries = await readRoutines(userId, {
       op: "entries",
@@ -430,7 +450,8 @@ describe("a paused or held Routine", multiTurnTimeout, () => {
 
     await callRoutineTool(userId, "pause my reading", {
       op: "pause",
-      values: { routineId, version: 1 },
+      routineId,
+      version: 1,
     });
     let sentBefore = fakeTelegram.sent.length;
     await fireCheckIn(ownerId);
@@ -439,7 +460,9 @@ describe("a paused or held Routine", multiTurnTimeout, () => {
 
     await callRoutineTool(userId, "I'm away until tomorrow", {
       op: "hold",
-      values: { routineId, version: 2, until: dayBefore(today(), -1) },
+      routineId,
+      version: 2,
+      until: dayBefore(today(), -1),
     });
     sentBefore = fakeTelegram.sent.length;
     await fireCheckIn(ownerId);
@@ -447,7 +470,8 @@ describe("a paused or held Routine", multiTurnTimeout, () => {
 
     await callRoutineTool(userId, "resume reading", {
       op: "resume",
-      values: { routineId, version: 3 },
+      routineId,
+      version: 3,
     });
     expect(await routineRowOf(ownerId, routineId)).toMatchObject({
       state: "active",
@@ -468,8 +492,12 @@ describe("a Routine change from text outside", multiTurnTimeout, () => {
     const ownerId = await ownerInWarsaw(userId);
     scriptModel([
       {
-        callTool: changeRoutineToolName,
-        input: { op: "set_up", values: { ...run, name: "Gym" } },
+        callTool: routinesToolName,
+        input: {
+          op: "set_up",
+          ...run,
+          name: "Gym",
+        },
       },
       { say: "It waits for your tap." },
     ]);
@@ -521,14 +549,18 @@ describe("a Routine change from text outside", multiTurnTimeout, () => {
     const { ownerId, runId } = await ownerWithRun(userId);
     scriptModel([
       {
-        callTool: changeRoutineToolName,
+        callTool: routinesToolName,
         input: {
           op: "change",
-          values: {
-            routineId: runId,
-            version: 1,
-            addFields: [{ key: "route", type: "choice", options: ["Park"] }],
-          },
+          routineId: runId,
+          version: 1,
+          addFields: [
+            {
+              key: "route",
+              type: "choice",
+              options: ["Park"],
+            },
+          ],
         },
       },
       { say: "It waits for your tap." },
@@ -559,9 +591,15 @@ describe("a Routine change from text outside", multiTurnTimeout, () => {
 
     await callRoutineTool(userId, "ran 4 km in the park", {
       op: "log",
-      values: {
-        entries: [{ routineId: runId, values: { distance: 4, route: "Park" } }],
-      },
+      entries: [
+        {
+          routineId: runId,
+          values: {
+            distance: 4,
+            route: "Park",
+          },
+        },
+      ],
     });
     await sqlIn(
       ownerId,
@@ -583,8 +621,12 @@ describe("a Routine change from text outside", multiTurnTimeout, () => {
     const { ownerId, runId } = await ownerWithRun(userId);
     scriptModel([
       {
-        callTool: changeRoutineToolName,
-        input: { op: "pause", values: { routineId: runId, version: 1 } },
+        callTool: routinesToolName,
+        input: {
+          op: "pause",
+          routineId: runId,
+          version: 1,
+        },
       },
       { say: "It waits for your tap." },
     ]);

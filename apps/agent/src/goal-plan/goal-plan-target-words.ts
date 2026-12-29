@@ -61,9 +61,6 @@ const changedHelpRulesOf = ({
 
 export const approvalSummaryOf = (target: GoalPlanTarget) => {
   switch (target.op) {
-    case "list": {
-      return "List the Goal Plans";
-    }
     case "start": {
       return [
         "Start a Goal Plan",
@@ -95,11 +92,8 @@ const spokenVerbs = {
   noted: "change",
 } as const satisfies Record<GoalPlanChange, SpokenChange["verb"]>;
 
-export const targetLabelOf = (target: GoalPlanTarget): TargetLabel => {
-  if (target.op === "list") {
-    return {};
-  }
-  return target.op === "start"
+export const targetLabelOf = (target: GoalPlanTarget): TargetLabel =>
+  target.op === "start"
     ? {
         ran: `Goal Plan ${targetTitle(target.goal)}`,
         notRun: "new Goal Plan",
@@ -119,7 +113,6 @@ export const targetLabelOf = (target: GoalPlanTarget): TargetLabel => {
           [spokenNameOf(target.plan.goal)]
         )
       );
-};
 
 export const targetStateOf = (target: GoalPlanTarget): JSONValue | undefined =>
   target.op === "edit"

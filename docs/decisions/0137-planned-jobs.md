@@ -12,6 +12,8 @@ The mark **(chosen in this record)** shows a rule that the spec does not say.
 
 The current rules are in [Goals](../areas/goals.md#planned-jobs).
 
+[0177](0177-one-tool-for-each-object-with-operations.md) changes the chat tool: `goals` with op `list`, `plan_job`, `change_job`, and `stop_job` takes the place of `planned_jobs`.
+
 ## Decision
 
 ### 1. An active Goal Plan is the permission

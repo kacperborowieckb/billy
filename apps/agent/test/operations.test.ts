@@ -160,6 +160,7 @@ describe.each(operationTables)("The tool $tool", (table) => {
         callClass,
         ownerTap,
         reversal,
+        storesInverseWithoutDeclaringIt = false,
         gate,
       } of table.calls) {
         if (!takesCall(tool, input)) {
@@ -168,7 +169,9 @@ describe.each(operationTables)("The tool $tool", (table) => {
         const where = `${JSON.stringify(input)} in ${kind}`;
         expect(tool.callClassOf(input), where).toBe(callClass);
         expect(tool.ownerTapOf(input), where).toBe(ownerTap);
-        expect(tool.isUndoable(input), where).toBe(reversal !== undefined);
+        expect(tool.isUndoable(input), where).toBe(
+          reversal !== undefined && !storesInverseWithoutDeclaringIt
+        );
         expect(gateOf(tool, input), where).toEqual(gate);
       }
     }

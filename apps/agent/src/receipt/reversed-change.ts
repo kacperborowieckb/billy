@@ -7,15 +7,21 @@ import {
 } from "../billy-page/page-delete.ts";
 import { contactDetailWords } from "../contact-details/contact-detail-names.ts";
 import { contactDetailsToolName } from "../contact-details/contact-details-tool-name.ts";
-import { goalPlanToolName } from "../goal-plan/goal-plan-tool-name.ts";
+import {
+  goalsOperationKey,
+  goalsToolName,
+} from "../goal-plan/goals-tool-names.ts";
 import { callMcpToolToolName } from "../mcp/mcp-tool-names.ts";
 import { followUpHabitText } from "../night-review/follow-up-habit-words.ts";
 import { notesOperationKey } from "../notes/notes-tool-names.ts";
 import { isSameOpenLoop } from "../notes/open-loop.ts";
-import { plannedJobsToolName } from "../planned-job/planned-job-values.ts";
 import { entryChangeKindOf } from "../routine/entry-state.ts";
 import type { EntryChange } from "../routine/entry-state.ts";
-import { changeRoutineToolName } from "../routine/routine-tool-names.ts";
+import {
+  routinesOperationKey,
+  routinesToolName,
+} from "../routine/routine-tool-names.ts";
+import type { RoutineOp } from "../routine/routine-tool-names.ts";
 import { schedulesOperationKey } from "../schedule/schedules-tool-names.ts";
 import { meteredSettingOf } from "../settings/settings-names.ts";
 import { learnStyleToolName } from "../style-writer/learn-style-tool-name.ts";
@@ -103,6 +109,13 @@ const noteWordsOf = (inverse: NoteInverse): ReversedChangeWords => {
   };
 };
 
+const opOfEntryChange = {
+  logged: "log",
+  deleted: "delete_entry",
+  corrected: "correct",
+  confirmed: "confirm",
+} as const satisfies Record<ReturnType<typeof entryChangeKindOf>, RoutineOp>;
+
 const entryWordsOf = (changes: readonly EntryChange[]): ReversedChangeWords => {
   const entries = countedText(changes.length, "entry", "entries");
   const kind = entryChangeKindOf(changes);
@@ -124,13 +137,13 @@ const entryWordsOf = (changes: readonly EntryChange[]): ReversedChangeWords => {
       undo: `make the ${entries} drafts again`,
     },
   }[kind];
-  return { tool: changeRoutineToolName, ...words };
+  return { tool: routinesOperationKey(opOfEntryChange[kind]), ...words };
 };
 
 const goalPlanWordsOf = (
   inverse: Extract<UndoInverse, { readonly _tag: "RestoreGoalPlan" }>
 ): ReversedChangeWords => ({
-  tool: goalPlanToolName,
+  tool: goalsToolName,
   change: `A Goal Plan was started or changed to version ${inverse.version}`,
   undo:
     inverse.earlier.state === "ended"
@@ -147,19 +160,19 @@ const plannedJobWordsOf = ({
 >): ReversedChangeWords => {
   if (openedId === undefined) {
     return {
-      tool: plannedJobsToolName,
+      tool: goalsOperationKey("stop_job"),
       change: "A Planned Job was stopped",
       undo: "put the Planned Job back",
     };
   }
   return closedId === undefined
     ? {
-        tool: plannedJobsToolName,
+        tool: goalsOperationKey("plan_job"),
         change: "A Planned Job was made",
         undo: "remove the Planned Job",
       }
     : {
-        tool: plannedJobsToolName,
+        tool: goalsToolName,
         change: "A Planned Job was changed or replaced",
         undo: "put the earlier Planned Job back",
       };
@@ -254,7 +267,7 @@ const fixedChangeWords = {
     undo: "put the page back as it was before the change",
   },
   DeleteRoutine: {
-    tool: changeRoutineToolName,
+    tool: routinesOperationKey("set_up"),
     change: "A Routine was set up with a check-in",
     undo: "remove the Routine and cancel its check-in",
   },
@@ -302,14 +315,14 @@ export const reversedChangeWordsOf = (
     }
     case "RestoreCoaching": {
       return {
-        tool: changeRoutineToolName,
+        tool: routinesOperationKey("coaching"),
         change: `Coaching changed: ${inverse.restores.map(({ key }) => coachingKeyWords[key]).join(" and ")}`,
         undo: "put the coaching back as it was",
       };
     }
     case "RestoreRoutine": {
       return {
-        tool: changeRoutineToolName,
+        tool: routinesToolName,
         change: `A Routine was changed, paused, held, or resumed to version ${inverse.version}`,
         undo: `put the Routine back as it was in version ${inverse.earlier.version}`,
       };

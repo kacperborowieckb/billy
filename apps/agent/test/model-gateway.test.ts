@@ -450,7 +450,7 @@ describe("Model Gateway transport", () => {
 
   const storedLoad = {
     loaded: [
-      { tool: "change_routine", by: "group" },
+      { tool: "routines", by: "group" },
       { tool: "read_file", by: "group" },
     ],
   };
@@ -464,18 +464,16 @@ describe("Model Gateway transport", () => {
 
   it("defers each Deferred tool on a Claude route and sends a stored load as references to the tools of this request", async () => {
     const all = await messagesBodyAfterLoad(claudeRoute, [
-      "change_routine",
+      "routines",
       "read_file",
     ]);
-    const oneGone = await messagesBodyAfterLoad(claudeRoute, [
-      "change_routine",
-    ]);
+    const oneGone = await messagesBodyAfterLoad(claudeRoute, ["routines"]);
 
     expect(
       all?.tools.map(({ name, defer_loading: deferred }) => [name, deferred])
     ).toEqual([
       ["react", undefined],
-      ["change_routine", true],
+      ["routines", true],
       ["read_file", true],
     ]);
     expect(all?.messages.at(-1)?.content).toEqual([
@@ -483,20 +481,20 @@ describe("Model Gateway transport", () => {
         type: "tool_result",
         tool_use_id: "call-1",
         content: [
-          { type: "tool_reference", tool_name: "change_routine" },
+          { type: "tool_reference", tool_name: "routines" },
           { type: "tool_reference", tool_name: "read_file" },
         ],
       },
     ]);
     expect(oneGone?.messages.at(-1)?.content).toMatchObject([
-      { content: [{ type: "tool_reference", tool_name: "change_routine" }] },
+      { content: [{ type: "tool_reference", tool_name: "routines" }] },
     ]);
   });
 
   it("sends a stored load as text on a route with no support for references, and defers nothing", async () => {
     const rolledBack = await messagesBodyAfterLoad(
       { ...claudeRoute, toolReferences: false },
-      ["change_routine", "read_file"]
+      ["routines", "read_file"]
     );
     const openAi = await messagesBodyAfterLoad(
       {
@@ -505,7 +503,7 @@ describe("Model Gateway transport", () => {
         reasoningEffort: "none",
         prices: fakePrices,
       },
-      ["change_routine", "read_file"]
+      ["routines", "read_file"]
     );
 
     expect(rolledBack?.messages.at(-1)?.content).toMatchObject([

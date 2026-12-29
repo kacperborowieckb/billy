@@ -2,91 +2,38 @@ import { DateTime, Effect, Option, Result, Schema } from "effect";
 
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import { setTimeZoneCall } from "../settings/settings-names.ts";
-import { LocalClockTimeSchema } from "../time/recurrence-rule.ts";
-import { rhythmOfInput, RhythmInputSchema } from "./check-in-rhythm.ts";
+import {
+  ChangeValues,
+  ConfirmValues,
+  CorrectValues,
+  EntryValues,
+  HoldValues,
+  LogValues,
+  SetUpValues,
+  VersionedValues,
+} from "./change-routine-values.ts";
+import type { ChangeRoutineCall } from "./change-routine-values.ts";
+import { rhythmOfInput } from "./check-in-rhythm.ts";
 import { coachingChangeOf } from "./coaching-call.ts";
 import { changedPinnedMetricsOf } from "./pinned-metrics.ts";
 import {
   changedCheckInOf,
   changedFieldsOf,
   changesAnything,
-  DayMeaningSchema,
   fieldsWithNew,
-  NewFieldSchema,
-  RoutineChangeSchema,
-  RoutineNameSchema,
 } from "./routine-change.ts";
-import {
-  defaultCheckInConditions,
-  maxRoutineNameCharacters,
-} from "./routine-manifest.ts";
-import {
-  localPeriodOf,
-  loggedPeriodOf,
-  PeriodSchema,
-} from "./routine-period.ts";
+import { defaultCheckInConditions } from "./routine-manifest.ts";
+import { localPeriodOf, loggedPeriodOf } from "./routine-period.ts";
 import { routineLabelOf } from "./routine-presentation.ts";
 import type { NamedEntryToLog, RoutineTarget } from "./routine-target.ts";
-import {
-  changeRoutineToolName,
-  routinesToolName,
-} from "./routine-tool-names.ts";
+import { routinesToolName, routinesWith } from "./routine-tool-names.ts";
+import type { RoutineChangeOp } from "./routine-tool-names.ts";
 import type { RoutineToolServices } from "./routine-tool-services.ts";
 import { fieldsOfRoutine } from "./routine-tracker.ts";
 import type { EntryToLog } from "./tracker-entries.ts";
-import { fieldTypes, yesOrNoHabitFields } from "./tracker-fields.ts";
+import { yesOrNoHabitFields } from "./tracker-fields.ts";
 import type { TrackerField } from "./tracker-fields.ts";
-import {
-  presets,
-  workoutSetFieldsOf,
-  workoutWeightUnits,
-} from "./workout-set.ts";
-
-export const routineOps = [
-  "set_up",
-  "log",
-  "correct",
-  "delete_entry",
-  "confirm",
-  "change",
-  "pause",
-  "hold",
-  "resume",
-  "coaching",
-] as const;
-
-export type RoutineOp = (typeof routineOps)[number];
-
-export const ChangeRoutineInput = Schema.Struct({
-  op: Schema.Literals(routineOps),
-  values: Schema.Record(Schema.String, Schema.Json).annotate({
-    description: `set_up {name (≤${maxRoutineNameCharacters} chars), checkInTime HH:mm, rhythm?, preset?: workout_set (exercise, weight, reps, sets; unit? kg|lb), fields?: [{key, type, unit?, options?}]}, rhythm daily|weekdays|{weekdays: [Monday]}|{everyDays: n}, type one of ${fieldTypes.filter((type) => type !== "done").join(", ")}. log {entries: [{routineId, values, period?}]}; bench 80x5x3 = {exercise, weight 80, reps 5, sets 3}. correct {entryId, values}. delete_entry {entryId}. change {routineId, version, any of name, checkInTime, rhythm, onlyIfNotLogged, nudge, addFields, renameFields: [{key, label}], units: [{key, unit}], target, coachingLevel, pin: [{name, query: {aggregate, field?, where?, derived?}}], unpin: [name]}. pause, resume {routineId, version}. hold {routineId, version, until}. Dates are YYYY-MM-DD.`,
-  }),
-});
-
-export const LogEntriesInput = Schema.Struct({
-  op: Schema.Literal("log"),
-  values: Schema.Record(Schema.String, Schema.Json).annotate({
-    description:
-      "{entries: [{routineId, values, period?}]}; values has one value for each field key.",
-  }),
-});
-
-export type ChangeRoutineCall = typeof ChangeRoutineInput.Type;
-
-const ValuesSchema = Schema.Record(Schema.String, Schema.Json);
-
-const SetUpValues = Schema.Struct({
-  name: RoutineNameSchema,
-  checkInTime: LocalClockTimeSchema,
-  preset: Schema.optionalKey(Schema.Literals(presets)),
-  unit: Schema.optionalKey(Schema.Literals(workoutWeightUnits)),
-  rhythm: Schema.optionalKey(RhythmInputSchema),
-  onlyIfNotLogged: Schema.optionalKey(Schema.Boolean),
-  nudge: Schema.optionalKey(Schema.Boolean),
-  fields: Schema.optionalKey(Schema.Array(NewFieldSchema)),
-  dayMeaning: Schema.optionalKey(DayMeaningSchema),
-});
+import { workoutSetFieldsOf } from "./workout-set.ts";
 
 const presetFieldsOf = ({
   preset = "yes_or_no",
@@ -95,42 +42,6 @@ const presetFieldsOf = ({
   preset === "workout_set"
     ? [...yesOrNoHabitFields, ...workoutSetFieldsOf(unit)]
     : yesOrNoHabitFields;
-
-const LogValues = Schema.Struct({
-  entries: Schema.NonEmptyArray(
-    Schema.Struct({
-      routineId: Schema.String,
-      values: ValuesSchema,
-      period: Schema.optionalKey(PeriodSchema),
-    })
-  ),
-});
-
-const CorrectValues = Schema.Struct({
-  entryId: Schema.String,
-  values: ValuesSchema,
-});
-
-const EntryValues = Schema.Struct({ entryId: Schema.String });
-
-const ConfirmValues = Schema.Struct({
-  entryIds: Schema.NonEmptyArray(Schema.String),
-});
-
-const VersionedValues = Schema.Struct({
-  routineId: Schema.String,
-  version: Schema.Int,
-});
-
-const ChangeValues = Schema.Struct({
-  ...VersionedValues.fields,
-  ...RoutineChangeSchema.fields,
-});
-
-const HoldValues = Schema.Struct({
-  ...VersionedValues.fields,
-  until: PeriodSchema,
-});
 
 export const routineNotChangedMessage =
   "The Routine was not changed. Tell the Owner that it did not work.";
@@ -144,14 +55,14 @@ export const routineGoneReasonForOwner = "The Routine is gone";
 
 export const entryGoneReasonForOwner = "The logged entry is gone";
 
-const valuesMessageOf = (op: RoutineOp, problems: readonly string[]) =>
-  `The values do not fit ${op}, so nothing changed: ${problems.join("; ")}. Check the values against the description of ${changeRoutineToolName} and the fields from ${routinesToolName}, and call again. When the Owner's words do not say a required value, ask the Owner one question with ${changeRoutineToolName} calls as Choices, and write nothing before the answer. When no Routine fits, offer to set one up with a ${changeRoutineToolName} set_up call as a Choice.`;
+const valuesMessageOf = (op: RoutineChangeOp, problems: readonly string[]) =>
+  `The values do not fit ${op}, so nothing changed: ${problems.join("; ")}. Check the values against the description of ${routinesToolName} and the fields from ${routinesWith("list")}, and call again. When the Owner's words do not say a required value, ask the Owner one question with ${routinesToolName} calls as Choices, and write nothing before the answer. When no Routine fits, offer to set one up with a ${routinesWith("set_up")} call as a Choice.`;
 
-export const failWith = (op: RoutineOp, problems: readonly string[]) =>
+export const failWith = (op: RoutineChangeOp, problems: readonly string[]) =>
   new ToolFailed({ message: valuesMessageOf(op, problems) });
 
 const decoded = <A>(
-  op: RoutineOp,
+  op: RoutineChangeOp,
   schema: Schema.Codec<A, unknown>,
   values: unknown
 ) =>
@@ -176,13 +87,13 @@ const currentRoutine = Effect.fnUntraced(function* currentRoutine(
   const routine = yield* routines.byId(routineId).pipe(Effect.orDie);
   if (Option.isNone(routine)) {
     return yield* new ToolFailed({
-      message: `No Routine has the id ${routineId}. Call ${routinesToolName} with op list.`,
+      message: `No Routine has the id ${routineId}. Call ${routinesWith("list")}.`,
       reasonForOwner: routineGoneReasonForOwner,
     });
   }
   if (routine.value.version !== version) {
     return yield* new ToolFailed({
-      message: `The Routine is now at version ${routine.value.version}, so this call for version ${version} changed nothing. Read it again with ${routinesToolName} before you change it.`,
+      message: `The Routine is now at version ${routine.value.version}, so this call for version ${version} changed nothing. Read it again with ${routinesWith("list")} before you change it.`,
       reasonForOwner: staleRoutineReasonForOwner,
     });
   }
@@ -196,7 +107,7 @@ const storedEntry = Effect.fnUntraced(function* storedEntry(
   const entry = yield* routines.entryById(entryId).pipe(Effect.orDie);
   if (Option.isNone(entry)) {
     return yield* new ToolFailed({
-      message: `No logged entry has the id ${entryId}. Call ${routinesToolName} with op entries.`,
+      message: `No logged entry has the id ${entryId}. Call ${routinesWith("entries")}.`,
       reasonForOwner: entryGoneReasonForOwner,
     });
   }
@@ -265,7 +176,7 @@ const draftEntries = Effect.fnUntraced(function* draftEntries(
   );
   if (drafts.length === 0) {
     return yield* new ToolFailed({
-      message: `None of these entries is a draft any more, so nothing changed. Call ${routinesToolName} with op entries and drafts true.`,
+      message: `None of these entries is a draft any more, so nothing changed. Call ${routinesWith("entries")} and drafts true.`,
       reasonForOwner: "These entries are already logged or gone",
     });
   }
@@ -372,7 +283,7 @@ export const resolveRoutineCall =
   (services: RoutineToolServices) =>
   ({
     op,
-    values,
+    ...values
   }: ChangeRoutineCall): Effect.Effect<RoutineTarget, ToolFailed> => {
     switch (op) {
       case "set_up": {

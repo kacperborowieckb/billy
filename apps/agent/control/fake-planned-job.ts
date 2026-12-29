@@ -1,7 +1,9 @@
 import { DateTime, Option, Schema } from "effect";
 
-import { goalPlanToolName } from "../src/goal-plan/goal-plan-tool-name.ts";
-import { plannedJobsToolName } from "../src/planned-job/planned-job-values.ts";
+import {
+  goalsToolName,
+  noPlannedJobText,
+} from "../src/goal-plan/goals-tool-names.ts";
 import { planningMarker } from "../src/planned-job/planning-instructions.ts";
 import { PlanningRequestSchema } from "../src/planned-job/planning-request-schema.ts";
 import type { ChatCompletionBodySchema } from "./fake-completion.ts";
@@ -28,23 +30,16 @@ const PlannedJobSchema = Schema.Struct({
 const decodeListed = Schema.decodeUnknownOption(
   Schema.fromJsonString(
     Schema.Struct({
-      goals: Schema.Array(
+      plans: Schema.Array(
         Schema.Struct({
           goalPlanId: Schema.String,
           goal: Schema.String,
-          plannedJob: Schema.optionalKey(PlannedJobSchema),
+          plannedJob: Schema.Union([
+            PlannedJobSchema,
+            Schema.Literal(noPlannedJobText),
+          ]),
           lastPlannedJob: Schema.optionalKey(PlannedJobSchema),
         })
-      ),
-    })
-  )
-);
-
-const decodeGoals = Schema.decodeUnknownOption(
-  Schema.fromJsonString(
-    Schema.Struct({
-      plans: Schema.Array(
-        Schema.Struct({ goalPlanId: Schema.String, goal: Schema.String })
       ),
     })
   )
@@ -97,13 +92,13 @@ export const isFakePlannedJobMessage = (request: string) =>
   request.startsWith(fakePlannedJobPrefix);
 
 const listedText = (toolResult: string) => {
-  const goals = Option.match(decodeListed(toolResult), {
+  const plans = Option.match(decodeListed(toolResult), {
     onNone: () => [],
-    onSome: (listed) => listed.goals,
+    onSome: (listed) => listed.plans,
   });
-  const lines = goals.flatMap(({ goal, plannedJob, lastPlannedJob }) =>
+  const lines = plans.flatMap(({ goal, plannedJob, lastPlannedJob }) =>
     [plannedJob, lastPlannedJob].flatMap((job) =>
-      job === undefined
+      job === undefined || job === noPlannedJobText
         ? []
         : [
             `${goal}: "${job.task}", ${job.due}, ${job.state}, because ${job.reason}`,
@@ -117,26 +112,24 @@ export const fakePlannedJobMessage = (
   request: string,
   toolResult: string | undefined
 ) => {
-  if (request === fakePlannedJobsRequest) {
-    return toolResult === undefined
-      ? callOf(plannedJobsToolName, { op: "list" })
-      : says(listedText(toolResult));
-  }
   if (toolResult === undefined) {
-    return callOf(goalPlanToolName, { op: "list" });
+    return callOf(goalsToolName, { op: "list" });
   }
-  const goals = decodeGoals(toolResult);
-  if (Option.isNone(goals)) {
+  if (request === fakePlannedJobsRequest) {
+    return says(listedText(toolResult));
+  }
+  const listed = decodeListed(toolResult);
+  if (Option.isNone(listed)) {
     return says(`Result: ${toolResult}`);
   }
   const [op, goal, fields = "{}"] = request
     .slice(fakePlannedJobPrefix.length)
     .split("|");
-  const plan = goals.value.plans.find((listed) => listed.goal === goal);
+  const plan = listed.value.plans.find((one) => one.goal === goal);
   return plan === undefined
     ? says("I found no plan for this goal.")
-    : callOf(plannedJobsToolName, {
-        op,
+    : callOf(goalsToolName, {
+        op: `${op}_job`,
         goalPlanId: plan.goalPlanId,
         ...JSON.parse(fields),
       });

@@ -11,10 +11,11 @@ import type {
   LabelledRecord,
 } from "../approval/deciding-values.ts";
 import { LocalClockTimeSchema } from "../time/recurrence-rule.ts";
-import type { ChangeRoutineCall, RoutineOp } from "./change-routine-input.ts";
+import type { ChangeRoutineCall } from "./change-routine-values.ts";
 import { checkedValuesOf } from "./owner-words.ts";
 import { routineRecordsOf } from "./routine-records.ts";
 import type { RoutineTarget } from "./routine-target.ts";
+import type { RoutineChangeOp } from "./routine-tool-names.ts";
 import type { RoutineToolServices } from "./routine-tool-services.ts";
 import { trackerOfRoutine } from "./routine-tracker.ts";
 import type { TrackerField } from "./tracker-fields.ts";
@@ -22,7 +23,7 @@ import type { TrackerField } from "./tracker-fields.ts";
 const routineArguments = (
   routineIds: readonly string[],
   records: readonly LabelledRecord[]
-) => targetArguments("values.routineId", routineIds, records);
+) => targetArguments("routineId", routineIds, records);
 
 const entryArguments = (
   argument: string,
@@ -58,9 +59,9 @@ const checkInArguments = ({
   readonly onlyIfNotLogged?: boolean | undefined;
   readonly nudge?: boolean | undefined;
 }) => [
-  ...valueArgument("values.rhythm", Schema.Unknown, rhythm),
-  ...valueArgument("values.onlyIfNotLogged", Schema.Boolean, onlyIfNotLogged),
-  ...valueArgument("values.nudge", Schema.Boolean, nudge),
+  ...valueArgument("rhythm", Schema.Unknown, rhythm),
+  ...valueArgument("onlyIfNotLogged", Schema.Boolean, onlyIfNotLogged),
+  ...valueArgument("nudge", Schema.Boolean, nudge),
 ];
 
 const trackerArguments = Effect.fnUntraced(function* trackerArguments(
@@ -74,10 +75,10 @@ const trackerArguments = Effect.fnUntraced(function* trackerArguments(
     { onNone: () => [], onSome: (tracker) => tracker.fields }
   );
   return Option.match(checkedValuesOf(fields, raw), {
-    onNone: () => valueArgument("values.values", Schema.Unknown, raw),
+    onNone: () => valueArgument("values", Schema.Unknown, raw),
     onSome: (values): DecidingArguments => [
       {
-        argument: "values.values",
+        argument: "values",
         deciding: { _tag: "TrackerValues", fields, values },
       },
     ],
@@ -101,15 +102,15 @@ const argumentsOfTarget = Effect.fnUntraced(function* argumentsOfTarget(
   switch (target.op) {
     case "set_up": {
       return [
-        ...textArgument("values.name", target.name),
+        ...textArgument("name", target.name),
         ...valueArgument(
-          "values.checkInTime",
+          "checkInTime",
           LocalClockTimeSchema,
           target.checkIn.time
         ),
         ...checkInArguments(target.checkIn),
-        ...keyArguments("values.fields.key", target.writtenFields),
-        ...unitArguments("values.fields.unit", target.writtenFields),
+        ...keyArguments("fields.key", target.writtenFields),
+        ...unitArguments("fields.unit", target.writtenFields),
       ];
     }
     case "log": {
@@ -127,7 +128,7 @@ const argumentsOfTarget = Effect.fnUntraced(function* argumentsOfTarget(
     }
     case "correct": {
       return [
-        ...entryArguments("values.entryId", [target.entry]),
+        ...entryArguments("entryId", [target.entry]),
         ...routineArguments([target.entry.routineId], records),
         ...(yield* trackerArguments(
           services,
@@ -138,13 +139,13 @@ const argumentsOfTarget = Effect.fnUntraced(function* argumentsOfTarget(
     }
     case "delete_entry": {
       return [
-        ...entryArguments("values.entryId", [target.entry]),
+        ...entryArguments("entryId", [target.entry]),
         ...routineArguments([target.entry.routineId], records),
       ];
     }
     case "confirm": {
       return [
-        ...entryArguments("values.entryIds", target.entries),
+        ...entryArguments("entryIds", target.entries),
         ...routineArguments(
           target.entries.map(({ routineId }) => routineId),
           records
@@ -162,16 +163,14 @@ const argumentsOfTarget = Effect.fnUntraced(function* argumentsOfTarget(
       } = target.change;
       return [
         ...routineArguments([target.routine.routineId], records),
-        ...textArgument("values.name", name),
+        ...textArgument("name", name),
         ...checkInArguments(target.change),
-        ...keyArguments("values.addFields.key", addFields),
-        ...unitArguments("values.addFields.unit", addFields),
-        ...labelArguments("values.renameFields.label", renameFields),
-        ...unitArguments("values.units.unit", units),
-        ...pin.flatMap((pinned) =>
-          textArgument("values.pin.name", pinned.name)
-        ),
-        ...unpin.flatMap((unpinned) => textArgument("values.unpin", unpinned)),
+        ...keyArguments("addFields.key", addFields),
+        ...unitArguments("addFields.unit", addFields),
+        ...labelArguments("renameFields.label", renameFields),
+        ...unitArguments("units.unit", units),
+        ...pin.flatMap((pinned) => textArgument("pin.name", pinned.name)),
+        ...unpin.flatMap((unpinned) => textArgument("unpin", unpinned)),
       ];
     }
     case "pause":
@@ -181,11 +180,11 @@ const argumentsOfTarget = Effect.fnUntraced(function* argumentsOfTarget(
     case "hold": {
       return [
         ...routineArguments([target.routine.routineId], records),
-        ...valueArgument("values.until", Schema.String, target.until),
+        ...valueArgument("until", Schema.String, target.until),
       ];
     }
     case "coaching": {
-      return valueArgument("values.level", Schema.String, target.level);
+      return valueArgument("level", Schema.String, target.level);
     }
     default: {
       return target satisfies never;
@@ -208,7 +207,7 @@ export const routineDecidingValues =
           Effect.flatMap((target) => argumentsOfTarget(services, target))
         );
 
-const opsThatNeedOnlyTheOwnerMessage: ReadonlySet<RoutineOp> = new Set([
+const opsThatNeedOnlyTheOwnerMessage: ReadonlySet<RoutineChangeOp> = new Set([
   "set_up",
   "change",
   "pause",

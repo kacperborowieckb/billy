@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { goalPlanToolName } from "../src/goal-plan/goal-plan-tool-name.ts";
+import { goalsToolName } from "../src/goal-plan/goals-tool-names.ts";
 import {
   closedWatchPressNotice,
   fullWatchPressNotice,
@@ -72,7 +72,7 @@ const editsGoal = async (
   const words = `About the marathon: ${Object.values(edit).join(" ")}`;
   scriptModel([
     {
-      callTool: goalPlanToolName,
+      callTool: goalsToolName,
       input: { goalPlanId: plan?.goal_plan_id, ownerSaid: words, ...edit },
     },
     { say: "Ok." },

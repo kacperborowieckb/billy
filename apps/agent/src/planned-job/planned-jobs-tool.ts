@@ -1,12 +1,9 @@
 import type { JSONValue } from "ai";
-import { DateTime, Effect, Option } from "effect";
+import { DateTime, Effect } from "effect";
+import type { Schema } from "effect";
 
 import { quoted } from "../approval/approval-summary.ts";
-import {
-  noDecidingValues,
-  targetArguments,
-  textArgument,
-} from "../approval/deciding-values.ts";
+import { targetArguments, textArgument } from "../approval/deciding-values.ts";
 import {
   savedText,
   savingRunOfCall,
@@ -17,12 +14,12 @@ import { jobTrustOf, raisedTrust } from "../background-job/job-trust.ts";
 import type { JobTrust } from "../background-job/job-trust.ts";
 import { helpKindWords } from "../goal-lesson/help-kind-words.ts";
 import { goalPlanRecordsOf } from "../goal-plan/goal-plan-records.ts";
-import { goalPlanToolName } from "../goal-plan/goal-plan-tool-name.ts";
+import type { GoalChangeTurn } from "../goal-plan/goal-plan-tool.ts";
+import { goalsToolName } from "../goal-plan/goals-tool-names.ts";
+import type { PlannedJobOp } from "../goal-plan/goals-tool-names.ts";
 import { privateWordsIn } from "../goal-work/private-query-words.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
-import { markUntrustedContent } from "../notes/note.ts";
 import { ownerWordsOfTurn } from "../personal-agent/burst.ts";
-import type { Burst } from "../personal-agent/burst.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type {
   RecordedToolServices,
@@ -34,14 +31,9 @@ import { changing } from "../receipt/tool-change.ts";
 import { localTimeOf } from "../time/local-time.ts";
 import { mergedRecordIds } from "../work-log/records-read.ts";
 import { trustOfOwnerWords } from "../work-log/work-log-entry.ts";
-import { workLogWith } from "../work-log/work-log-tool-names.ts";
-import { plannedJobsToolName } from "./planned-job-values.ts";
-import type { PlannedJobState } from "./planned-job-values.ts";
-import type { PlannedJob, PlannedWork } from "./planned-job.ts";
-import {
-  PlannedJobsInput,
-  ShownPlannedJobsInput,
-} from "./planned-jobs-input.ts";
+import { listedJobOf } from "./listed-planned-job.ts";
+import type { PlannedWork } from "./planned-job.ts";
+import { plannedJobInputs } from "./planned-jobs-input.ts";
 import type { PlannedJobsCall } from "./planned-jobs-input.ts";
 import { targetLabelOf } from "./planned-jobs-target-label.ts";
 import { targetOfCall } from "./planned-jobs-target.ts";
@@ -52,7 +44,7 @@ import type {
 import type { PlannedJobChange } from "./planned-jobs.ts";
 
 export const plannedJobsNotChangedMessage =
-  "The Planned Jobs could not be read or changed. Tell the Owner that nothing changed.";
+  "The Planned Job could not be changed. Tell the Owner that nothing changed.";
 
 export const plannedJobNeedsOwnerMessage =
   "Nothing changed. A Planned Job starts, changes, or stops here only in a reply to a message that the Owner wrote.";
@@ -66,43 +58,8 @@ export interface PlannedJobsToolServices
 
 type PlanningTarget = Extract<
   PlannedJobsTarget,
-  { readonly op: "change" | "plan" }
+  { readonly op: "change_job" | "plan_job" }
 >;
-
-const stateWords = {
-  open: "waits for its time",
-  started: "started its job",
-  missed: "did not run, because its time was in a pause or another job ran",
-  replaced: "replaced by a newer Planned Job",
-  stopped: "stopped by the Owner",
-  closed: "removed, because the goal or its permission changed",
-} as const satisfies Record<PlannedJobState, string>;
-
-const listedJobOf = (
-  {
-    plannedJobId,
-    task,
-    reason,
-    kind,
-    dueAt,
-    state,
-    trust,
-    findingIds,
-  }: PlannedJob,
-  timeZone: DateTime.TimeZone
-) => {
-  const shown = (text: string) =>
-    trust.trustLevel === "untrusted" ? markUntrustedContent(text) : text;
-  return {
-    plannedJobId,
-    task: shown(task),
-    reason: shown(reason),
-    help: kind,
-    due: localTimeOf(DateTime.makeUnsafe(dueAt), timeZone),
-    state: stateWords[state],
-    ...(findingIds.length === 0 ? {} : { findingIds: [...findingIds] }),
-  };
-};
 
 const wasMarkedUntrusted = ({ markedUntrusted, ownerApproval }: WorkCall) =>
   ownerApproval === undefined
@@ -180,7 +137,7 @@ const trustedWorkOf = Effect.fnUntraced(function* trustedWorkOf(
       ? trustOfTurn
       : mergedTrust(sameTask, othersWithTask);
   const earlierReason =
-    op === "change" && earlier?.task === work.task
+    op === "change_job" && earlier?.task === work.task
       ? earlier.reason
       : reasonOfOwnerTask;
   return {
@@ -205,7 +162,7 @@ const trustedWorkOf = Effect.fnUntraced(function* trustedWorkOf(
 
 const workOf = (services: PlannedJobsToolServices, turn: PlanningTurn) => {
   const { eventId } = turn;
-  const { goalPlans, plannedJobs, undos, ownerTimeZone } = services;
+  const { plannedJobs, undos } = services;
 
   const recordUndo = ({ toolCallId }: WorkCall, change: PlannedJobChange) =>
     undos
@@ -215,39 +172,6 @@ const workOf = (services: PlannedJobsToolServices, turn: PlanningTurn) => {
         inverse: { _tag: "RestorePlannedJob", ...change },
       })
       .pipe(Effect.orDie);
-
-  const list = Effect.gen(function* listEffect() {
-    const timeZone = Option.getOrElse(yield* ownerTimeZone, () =>
-      DateTime.zoneMakeOffset(0)
-    );
-    const goals = yield* Effect.forEach(yield* goalPlans.list, (plan) =>
-      Effect.gen(function* listedGoalEffect() {
-        const { goalPlanId, goal } = plan;
-        const open = yield* plannedJobs.openOf(goalPlanId);
-        const [last] = yield* plannedJobs.newestOf(
-          goalPlanId,
-          ["started", "missed", "stopped", "closed"],
-          1
-        );
-        return {
-          goalPlanId,
-          goal,
-          ...Option.match(open, {
-            onNone: () => ({}),
-            onSome: (job) => ({ plannedJob: listedJobOf(job, timeZone) }),
-          }),
-          ...(last === undefined
-            ? {}
-            : { lastPlannedJob: listedJobOf(last, timeZone) }),
-        };
-      })
-    );
-    return {
-      goals: goals.filter(
-        (goal) => "plannedJob" in goal || "lastPlannedJob" in goal
-      ),
-    };
-  });
 
   const plan = Effect.fnUntraced(function* plan(
     target: PlanningTarget,
@@ -266,7 +190,7 @@ const workOf = (services: PlannedJobsToolServices, turn: PlanningTurn) => {
   });
 
   const stop = Effect.fnUntraced(function* stop(
-    { open }: Extract<PlannedJobsTarget, { readonly op: "stop" }>,
+    { open }: Extract<PlannedJobsTarget, { readonly op: "stop_job" }>,
     call: WorkCall
   ) {
     yield* recordUndo(call, yield* plannedJobs.stop(open, eventId));
@@ -278,14 +202,11 @@ const workOf = (services: PlannedJobsToolServices, turn: PlanningTurn) => {
     call: WorkCall
   ): Effect.Effect<JSONValue, unknown> => {
     switch (target.op) {
-      case "list": {
-        return list;
-      }
-      case "plan":
-      case "change": {
+      case "plan_job":
+      case "change_job": {
         return plan(target, call);
       }
-      case "stop": {
+      case "stop_job": {
         return stop(target, call);
       }
       default: {
@@ -297,17 +218,14 @@ const workOf = (services: PlannedJobsToolServices, turn: PlanningTurn) => {
 
 const summaryOf = (target: PlannedJobsTarget) => {
   switch (target.op) {
-    case "list": {
-      return "List the Planned Jobs";
-    }
-    case "stop": {
+    case "stop_job": {
       return `Stop the Planned Job of the goal ${targetTitle(target.plan.goal)}`;
     }
-    case "plan":
-    case "change": {
+    case "plan_job":
+    case "change_job": {
       const { plan, work, timeZone, op } = target;
       return [
-        `${op === "plan" ? "Plan a job" : "Change the Planned Job"} for the goal ${targetTitle(plan.goal)}`,
+        `${op === "plan_job" ? "Plan a job" : "Change the Planned Job"} for the goal ${targetTitle(plan.goal)}`,
         `Task: ${quoted(work.task)}`,
         `Kind: ${helpKindWords[work.kind]}`,
         `Time: ${localTimeOf(DateTime.makeUnsafe(work.dueAt), timeZone)}`,
@@ -320,11 +238,8 @@ const summaryOf = (target: PlannedJobsTarget) => {
   }
 };
 
-const targetStateOf = (target: PlannedJobsTarget): JSONValue | undefined => {
-  if (target.op === "list") {
-    return;
-  }
-  const open = target.op === "stop" ? target.open : target.earlier;
+const targetStateOf = (target: PlannedJobsTarget): JSONValue => {
+  const open = target.op === "stop_job" ? target.open : target.earlier;
   return {
     goalPlanId: target.plan.goalPlanId,
     plannedJobId: open?.plannedJobId ?? null,
@@ -332,11 +247,11 @@ const targetStateOf = (target: PlannedJobsTarget): JSONValue | undefined => {
 };
 
 const taskOf = (call: PlannedJobsCall) =>
-  call.op === "plan" || call.op === "change" ? call.task : undefined;
+  call.op === "plan_job" || call.op === "change_job" ? call.task : undefined;
 
 const plannedArgumentsOf = (
   { goalPlans }: PlannedJobsToolServices,
-  call: Exclude<PlannedJobsCall, { readonly op: "list" }>
+  call: PlannedJobsCall
 ) =>
   goalPlanRecordsOf(goalPlans).pipe(
     Effect.map((records) => [
@@ -350,34 +265,38 @@ const ownerValuesNeededOf = (
   call: PlannedJobsCall,
   { readOutsideText }: RunOfOwnerValues
 ) =>
-  call.op === "list" || taskOf(call) === undefined || !readOutsideText
+  taskOf(call) === undefined || !readOutsideText
     ? undefined
     : plannedArgumentsOf(services, call);
 
-export const plannedJobsTool = (
+const descriptions = {
+  plan_job:
+    "{goalPlanId, task, help, localDueTime, reason, privateWords, findingIds?}: plan your next job for an active goal. It replaces the open one, and its result waits for the morning message. For a message at a set time, set a Schedule.",
+  change_job:
+    "{goalPlanId, task?, help?, localDueTime?, reason?, privateWords?, findingIds?}: change only the given fields of the open Planned Job.",
+  stop_job: "{goalPlanId}: remove the open Planned Job.",
+} as const satisfies Record<PlannedJobOp, string>;
+
+export const plannedJobTool = (
   services: PlannedJobsToolServices,
-  burst: Option.Option<Burst>,
-  eventId: string
+  { burst, eventId }: GoalChangeTurn,
+  op: PlannedJobOp
 ) => {
   const { progress, redactor } = services;
+  const inputSchema: Schema.Codec<PlannedJobsCall, unknown> =
+    plannedJobInputs[op];
   const ownerWords = ownerWordsOfTurn(burst);
   const turnHasOwnerWords = ownerWords !== undefined;
   const work = workOf(services, { eventId, ownerWords });
   return recordedTool(
     { eventId, progress, redactor },
     {
-      name: plannedJobsToolName,
-      callClass: "Read",
-      callClassOfInput: ({ op }) => (op === "list" ? "Read" : "Undoable"),
-      undoable: ({ op }) => op !== "list",
-      change: ({ op }) => {
-        if (op === "list") {
-          return;
-        }
-        return changing(
-          op === "plan" ? "new Planned Job" : "change to a Planned Job"
-        );
-      },
+      name: goalsToolName,
+      callClass: "Undoable",
+      undoable: () => true,
+      change: changing(
+        op === "plan_job" ? "new Planned Job" : "change to a Planned Job"
+      ),
       resolve: (call) =>
         targetOfCall(services, call).pipe(
           Effect.mapError((failure) =>
@@ -386,27 +305,17 @@ export const plannedJobsTool = (
               : new ToolFailed({ message: plannedJobsNotChangedMessage })
           )
         ),
-      decidingValues: (call) =>
-        call.op === "list"
-          ? noDecidingValues()
-          : plannedArgumentsOf(services, call),
+      decidingValues: (call) => plannedArgumentsOf(services, call),
       ownerValuesNeededOf: (call, run) =>
         ownerValuesNeededOf(services, call, run),
       approvalSummary: summaryOf,
       targetState: targetStateOf,
       targetLabel: targetLabelOf,
-      ability: {
-        group: "Goals",
-        hint: "List, plan, change, or stop your next job for a goal.",
-      },
-      description: `Keep the Planned Jobs: the one next job that you do alone for an active goal at a set time. You also plan them yourself after a job. list gives for each goal the open one with its time and its reason, and the last one with what came of it: tell these facts when the Owner asks what you plan or why, and guess no other reason. plan makes one for a goal, and it replaces the open one. change takes only the fields that change. stop removes the open one. Take goalPlanId from ${goalPlanToolName}, op list, and the ids of findings from ${workLogWith("list")}. The result waits for the morning message: a Planned Job sends no message at its time. For a message at a set time, set a Schedule. The task gives the job no permission.`,
-      inputSchema: PlannedJobsInput,
-      shownInputSchema: ShownPlannedJobsInput,
+      description: descriptions[op],
+      inputSchema,
       failureMessage: plannedJobsNotChangedMessage,
       work: (target: PlannedJobsTarget, call: WorkCall) =>
-        target.op !== "list" &&
-        !turnHasOwnerWords &&
-        call.ownerApproval === undefined
+        !turnHasOwnerWords && call.ownerApproval === undefined
           ? Effect.fail(
               new ToolFailed({ message: plannedJobNeedsOwnerMessage })
             )

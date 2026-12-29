@@ -16,7 +16,7 @@ import { entrySourceOf } from "./routine-owner-words.ts";
 import type { EntryWords } from "./routine-owner-words.ts";
 import { entryOutputOf, valuesForModelOf } from "./routine-presentation.ts";
 import type { RoutineTarget } from "./routine-target.ts";
-import { changeRoutineToolName } from "./routine-tool-names.ts";
+import { routinesToolName } from "./routine-tool-names.ts";
 import type { RoutineToolServices } from "./routine-tool-services.ts";
 import { trackerOfRoutine } from "./routine-tracker.ts";
 import type { StoredEntry } from "./tracker-entries.ts";
@@ -25,7 +25,7 @@ export const confirmOnlyFromTapMessage =
   'confirm runs only from a tap of a "Log this?" Choice. Offer the drafts with a Proposal instead.';
 
 const draftsNextStep = (entries: readonly StoredEntry[]) =>
-  `These entries are drafts, because this run read text from outside. No query counts them. Offer them with ${makeProposalToolName}: one Choice named "Log this" with the action ${changeRoutineToolName} {"op": "confirm", "values": {"entryIds": ${JSON.stringify(entries.map(({ entryId }) => entryId))}}}.`;
+  `These entries are drafts, because this run read text from outside. No query counts them. Offer them with ${makeProposalToolName}: one Choice named "Log this" with the action ${routinesToolName} {"op": "confirm", "entryIds": ${JSON.stringify(entries.map(({ entryId }) => entryId))}}.`;
 
 export const draftsOfJobNextStep =
   "These entries are drafts, because a Background Job wrote them. No query counts them. Say in the result that they are drafts, so that the Owner can confirm them in the chat.";

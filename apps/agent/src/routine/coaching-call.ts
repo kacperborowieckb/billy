@@ -12,7 +12,7 @@ export const lastSuggestion = "last";
 export const noSuggestionSentMessage =
   "No coaching suggestion was sent yet, so nothing was muted. Ask the Owner which kind of suggestion to mute.";
 
-const CoachingValues = Schema.Struct({
+export const CoachingValues = Schema.Struct({
   level: Schema.optionalKey(CoachingLevelSchema),
   mute: Schema.optionalKey(
     Schema.Union([

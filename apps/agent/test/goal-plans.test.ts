@@ -5,17 +5,17 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { forgetPreviewToolName } from "../src/forget/forget-preview-tool.ts";
 import { goalNotInOwnersWordsMessage } from "../src/goal-plan/goal-plan-target.ts";
-import { goalPlanToolName } from "../src/goal-plan/goal-plan-tool-name.ts";
 import { planNeedsOwnerWordsMessage } from "../src/goal-plan/goal-plan-tool.ts";
 import { GoalPlans } from "../src/goal-plan/goal-plans.ts";
 import { goalReviewInstructions } from "../src/goal-plan/goal-review-instructions.ts";
+import { goalsToolName } from "../src/goal-plan/goals-tool-names.ts";
 import type { UsageLedger } from "../src/model-gateway/usage-ledger.ts";
 import { selfStartedBudgetToday } from "../src/personal-agent/self-started-budget.ts";
 import type { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
 import { profileLimitsOf } from "../src/profile/profile-limits.ts";
 import { Profile } from "../src/profile/profile.ts";
 import { changesToolName } from "../src/receipt/changes-tool-names.ts";
-import { changeRoutineToolName } from "../src/routine/routine-tool-names.ts";
+import { routinesToolName } from "../src/routine/routine-tool-names.ts";
 import { searchWebToolName } from "../src/web-search/web-search-names.ts";
 import { earlierVersionSent } from "./earlier-undo-message.ts";
 import { useFakeClock } from "./fake-clock.ts";
@@ -78,7 +78,7 @@ const planOf = (
 ) => ({ source, goal, ...notes, ...extra });
 
 const startCall = (goal: string, extra: Record<string, unknown> = {}) => ({
-  callTool: goalPlanToolName,
+  callTool: goalsToolName,
   input: { op: "start", goal, ...notes, ...extra },
 });
 
@@ -239,14 +239,18 @@ const looksReached: ScriptedGoalReview = ({ ownerMessages }) => ({
 const setsUpRun = async (userId: number, ownerId: string) => {
   await says(userId, "Set up a daily Run habit at 07:00", [
     {
-      callTool: changeRoutineToolName,
+      callTool: routinesToolName,
       input: {
         op: "set_up",
-        values: {
-          name: "Run",
-          checkInTime: "07:00",
-          fields: [{ key: "distance", type: "number", unit: "km" }],
-        },
+        name: "Run",
+        checkInTime: "07:00",
+        fields: [
+          {
+            key: "distance",
+            type: "number",
+            unit: "km",
+          },
+        ],
       },
     },
     { say: "Ready." },
@@ -327,7 +331,7 @@ describe("a goal that the Owner names in the chat", { timeout: 60_000 }, () => {
     const { ownerId, plan } = await plannedMarathon(userId);
     const { goalPlanId } = plan;
     const op = (input: Record<string, unknown>) => [
-      { callTool: goalPlanToolName, input: { goalPlanId, ...input } },
+      { callTool: goalsToolName, input: { goalPlanId, ...input } },
       { say: "Ok." },
     ];
 
@@ -380,7 +384,7 @@ describe("a goal that the Owner names in the chat", { timeout: 60_000 }, () => {
     const endAfterSearch = (ownerSaid: string) => [
       { callTool: searchWebToolName, input: { query: "weather" } },
       {
-        callTool: goalPlanToolName,
+        callTool: goalsToolName,
         input: { op: "end", goalPlanId: plan.goalPlanId, ownerSaid },
       },
       { say: "Ok." },
@@ -397,7 +401,7 @@ describe("a goal that the Owner names in the chat", { timeout: 60_000 }, () => {
     expect(
       await rowsOf(
         ownerId,
-        `SELECT 1 AS found FROM pending_approvals WHERE tool_name = '${goalPlanToolName}' AND state = 'pending'`
+        `SELECT 1 AS found FROM pending_approvals WHERE tool_name = '${goalsToolName}' AND state = 'pending'`
       )
     ).toHaveLength(1);
 
@@ -453,7 +457,7 @@ const goalPlanCardOf = async (ownerId: string) => {
     channel_message_id: string;
   }>(
     ownerId,
-    `SELECT pending_approval_id, channel_message_id FROM pending_approvals WHERE tool_name = '${goalPlanToolName}' AND state = 'pending' AND channel_message_id IS NOT NULL`
+    `SELECT pending_approval_id, channel_message_id FROM pending_approvals WHERE tool_name = '${goalsToolName}' AND state = 'pending' AND channel_message_id IS NOT NULL`
   );
   return card;
 };
@@ -466,7 +470,7 @@ const approvedAfterSearch = async (
   const sent = fakeTelegram.sent.length;
   scriptModel([
     searchCall,
-    { callTool: goalPlanToolName, input },
+    { callTool: goalsToolName, input },
     { say: "Tap Approve to save it." },
   ]);
   await telegramWebhook(textUpdate({ fromUserId: userId, text: words }));
@@ -501,7 +505,7 @@ const ownerWithUntrustedPlan = async (userId: number) => {
   const changes = (words: string, input: Record<string, unknown>) =>
     says(userId, words, [
       {
-        callTool: goalPlanToolName,
+        callTool: goalsToolName,
         input: { op: "change", goalPlanId, ownerSaid: words, ...input },
       },
       { say: "Ok." },
@@ -573,7 +577,7 @@ describe("the Trust Level of the notes of a plan", { timeout: 60_000 }, () => {
 
   it("in a run with no outside text becomes owner by a change of all four notes, and a list of untrusted notes marks the run", async () => {
     const changeEveryNote = (goalPlanId: string, planNotes: typeof notes) => ({
-      callTool: goalPlanToolName,
+      callTool: goalsToolName,
       input: {
         op: "change",
         goalPlanId,
@@ -607,7 +611,7 @@ describe("the Trust Level of the notes of a plan", { timeout: 60_000 }, () => {
       `UPDATE goal_plans SET why = '${sentinel}'`,
     ]);
     await says(961_106, `Update the plan to ${marathon}`, [
-      { callTool: goalPlanToolName, input: { op: "list" } },
+      { callTool: goalsToolName, input: { op: "list" } },
       changeEveryNote(listed.goalPlanId, { ...notes, why: sentinel }),
       { say: "Ok." },
     ]);
@@ -1077,7 +1081,7 @@ describe("the plans of two Owners", { timeout: 60_000 }, () => {
     expect(await plansOf(otherId)).toEqual([]);
     await says(961_061, "End the marathon plan", [
       {
-        callTool: goalPlanToolName,
+        callTool: goalsToolName,
         input: {
           op: "end",
           goalPlanId: plan.goalPlanId,

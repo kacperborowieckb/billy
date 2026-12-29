@@ -2,16 +2,16 @@ import { DateTime, Effect, Option, Schema } from "effect";
 
 import { helpRulesAfter } from "../goal-lesson/help-rule.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
-import { routinesToolName } from "../routine/routine-tool-names.ts";
+import { routinesWith } from "../routine/routine-tool-names.ts";
 import type { Routines } from "../routine/routines.ts";
 import type { GoalPlanCall } from "./goal-plan-input.ts";
-import { goalPlanToolName } from "./goal-plan-tool-name.ts";
 import type { GoalPlanChange } from "./goal-plan-values.ts";
 import { PlanNotesSchema } from "./goal-plan.ts";
 import type { GoalPlan, GoalPlanContent, PlanNotes } from "./goal-plan.ts";
 import type { GoalPlans } from "./goal-plans.ts";
+import { goalsWith } from "./goals-tool-names.ts";
 
-export const unknownGoalPlanMessage = `No Goal Plan has this id, so nothing changed. Call ${goalPlanToolName} with op list and use a goalPlanId that it returns.`;
+export const unknownGoalPlanMessage = `No Goal Plan has this id, so nothing changed. Call ${goalsWith("list")} and use a goalPlanId that it returns.`;
 
 export const goalNotInOwnersWordsMessage =
   "Nothing changed. goal must be words that the Owner wrote: copy the part of their message or Profile fact that names the goal, and change nothing in it.";
@@ -22,7 +22,7 @@ export const incompletePlanMessage =
 export const nothingToChangeMessage =
   "Nothing changed. change needs at least one of goal, why, doneWhen, nextStep, billyCan, routineIds, webSearch, stopHelp, and startHelpAgain.";
 
-export const unknownRoutineForGoalMessage = `Nothing changed. One of the routineIds is not a Routine. Call ${routinesToolName} with op list and use its ids.`;
+export const unknownRoutineForGoalMessage = `Nothing changed. One of the routineIds is not a Routine. Call ${routinesWith("list")} and use its ids.`;
 
 interface TargetServices {
   readonly goalPlans: GoalPlans["Service"];
@@ -30,7 +30,6 @@ interface TargetServices {
 }
 
 export type GoalPlanTarget =
-  | { readonly op: "list" }
   | {
       readonly op: "start";
       readonly goal: string;
@@ -163,9 +162,6 @@ export const targetOfCall = Effect.fnUntraced(function* targetOfCall(
   services: TargetServices,
   call: GoalPlanCall
 ) {
-  if (call.op === "list") {
-    return { op: "list" } satisfies GoalPlanTarget;
-  }
   yield* checkGoal(services, call);
   yield* checkRoutines(services, call);
   if (call.op !== "start") {

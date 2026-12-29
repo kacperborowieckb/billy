@@ -85,7 +85,7 @@ describe("renderTrace", () => {
               failed: false,
               loadedTools: [
                 { tool: "settings", by: "name" },
-                { tool: "change_routine", by: "group" },
+                { tool: "routines", by: "group" },
               ],
               noMatchCount: 1,
             },
@@ -105,7 +105,7 @@ describe("renderTrace", () => {
     });
 
     expect(rendered).toContain(
-      "    load_tools\n      loaded settings by name\n      loaded change_routine by group\n      words with no match: 1"
+      "    load_tools\n      loaded settings by name\n      loaded routines by group\n      words with no match: 1"
     );
     expect(rendered).toContain("    settings (op quiet_hours) (Deferred tool)");
   });

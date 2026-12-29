@@ -53,23 +53,42 @@ const ownerWithReadingAndGym = async (userId: number) => {
   const gymId = await routineIdNamed(ownerId, "Gym");
   await callRoutineTool(userId, "read and gym", {
     op: "log",
-    values: {
-      entries: [
-        { routineId: readId, period: day(0), values: { done: true } },
-        { routineId: readId, period: day(1), values: { done: true } },
-        { routineId: readId, period: day(9), values: { done: true } },
-        {
-          routineId: gymId,
-          period: day(0),
-          values: { exercise: "bench", weight: 80, reps: 5, sets: 3 },
+    entries: [
+      {
+        routineId: readId,
+        period: day(0),
+        values: { done: true },
+      },
+      {
+        routineId: readId,
+        period: day(1),
+        values: { done: true },
+      },
+      {
+        routineId: readId,
+        period: day(9),
+        values: { done: true },
+      },
+      {
+        routineId: gymId,
+        period: day(0),
+        values: {
+          exercise: "bench",
+          weight: 80,
+          reps: 5,
+          sets: 3,
         },
-        {
-          routineId: gymId,
-          period: day(15),
-          values: { exercise: "squat", weight: "200 lb", reps: 5 },
+      },
+      {
+        routineId: gymId,
+        period: day(15),
+        values: {
+          exercise: "squat",
+          weight: "200 lb",
+          reps: 5,
         },
-      ],
-    },
+      },
+    ],
   });
   return { ownerId, readId, gymId };
 };
@@ -243,20 +262,24 @@ describe("the progress screen of the app", multiTurnTimeout, () => {
     const pinSquatSets = (version: number) =>
       callRoutineTool(userId, "show my squat sets in place of the volume", {
         op: "change",
-        values: {
-          routineId: gymId,
-          version,
-          unpin: ["volume"],
-          pin: [
-            {
-              name: "Squat sets",
-              query: {
-                aggregate: "count",
-                where: [{ field: "exercise", op: "=", value: "squat" }],
-              },
+        routineId: gymId,
+        version,
+        unpin: ["volume"],
+        pin: [
+          {
+            name: "Squat sets",
+            query: {
+              aggregate: "count",
+              where: [
+                {
+                  field: "exercise",
+                  op: "=",
+                  value: "squat",
+                },
+              ],
             },
-          ],
-        },
+          },
+        ],
       });
 
     await pinSquatSets(1);
@@ -279,7 +302,8 @@ describe("the progress screen of the app", multiTurnTimeout, () => {
     await pinSquatSets(3);
     await callRoutineTool(userId, "pause the gym", {
       op: "pause",
-      values: { routineId: gymId, version: 4 },
+      routineId: gymId,
+      version: 4,
     });
     expect(await namesOf(gymId)).toStrictEqual(["Done days", "Squat sets"]);
   });
@@ -290,11 +314,9 @@ describe("the progress screen of the app", multiTurnTimeout, () => {
 
     await callRoutineTool(userId, "unpin the steps", {
       op: "change",
-      values: {
-        routineId: gymId,
-        version: 1,
-        unpin: ["Steps"],
-      },
+      routineId: gymId,
+      version: 1,
+      unpin: ["Steps"],
     });
     expect(JSON.stringify(lastToolResult())).toContain(
       "Steps is not a pinned Metric"
@@ -302,17 +324,21 @@ describe("the progress screen of the app", multiTurnTimeout, () => {
 
     await callRoutineTool(userId, "pin my streak and my last exercise", {
       op: "change",
-      values: {
-        routineId: gymId,
-        version: 1,
-        pin: [
-          { name: "Streak", query: { aggregate: "streak" } },
-          {
-            name: "Last exercise",
-            query: { aggregate: "last", field: "exercise" },
+      routineId: gymId,
+      version: 1,
+      pin: [
+        {
+          name: "Streak",
+          query: { aggregate: "streak" },
+        },
+        {
+          name: "Last exercise",
+          query: {
+            aggregate: "last",
+            field: "exercise",
           },
-        ],
-      },
+        },
+      ],
     });
     const refused = JSON.stringify(lastToolResult());
     expect(refused).toContain("Streak: a streak has no groups");

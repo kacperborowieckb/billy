@@ -142,7 +142,9 @@ describe("the condition only if not logged today", multiTurnTimeout, () => {
 
     await callRoutineTool(userId, "ask me even when I logged", {
       op: "change",
-      values: { routineId, version: 1, onlyIfNotLogged: false },
+      routineId,
+      version: 1,
+      onlyIfNotLogged: false,
     });
     sentBefore = fakeTelegram.sent.length;
 
@@ -296,7 +298,9 @@ describe("a snooze chip of an older Routine version", multiTurnTimeout, () => {
     await fireCheckIn(ownerId);
     await callRoutineTool(userId, "rename it", {
       op: "change",
-      values: { routineId, version: 1, name: "Read 30 minutes" },
+      routineId,
+      version: 1,
+      name: "Read 30 minutes",
     });
 
     await tapChoice(userId, ownerId, choices.later);

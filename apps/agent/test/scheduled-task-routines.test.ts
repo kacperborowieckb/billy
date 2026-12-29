@@ -65,7 +65,9 @@ describe("the routines tool in a Scheduled Task Turn", () => {
     const { ownerId, routineId } = await ownerWithLaterCheckIn(userId);
     await callRoutineTool(userId, "aim for 4 days a week", {
       op: "change",
-      values: { routineId, version: 1, target: { perWeek: 4 } },
+      routineId,
+      version: 1,
+      target: { perWeek: 4 },
     });
     await seedDoneDays(ownerId, [checkInPeriod()]);
 

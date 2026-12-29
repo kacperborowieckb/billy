@@ -37,8 +37,7 @@ import {
   staySilentToolName,
 } from "../src/personal-agent/stay-silent-tool.ts";
 import type { UndoInverse } from "../src/receipt/undo-inverse.ts";
-import { routineOps } from "../src/routine/change-routine-input.ts";
-import type { RoutineOp } from "../src/routine/change-routine-input.ts";
+import { routinesToolName } from "../src/routine/routine-tool-names.ts";
 import { schedulesToolName } from "../src/schedule/schedules-tool-names.ts";
 import { everyToolSet } from "./every-tool-set.ts";
 import { takesCall } from "./operation-table.ts";
@@ -662,14 +661,13 @@ describe("The gate by the kind of a write", () => {
         entryId: "a",
       }),
       habit: classOf("learn_style", {}),
-      routine: classOf("change_routine", { op: "set_up", values: {} }),
-      routineLog: classOf("change_routine", { op: "log", values: {} }),
-      routinePause: classOf("change_routine", { op: "pause", values: {} }),
-      routineCorrection: classOf("change_routine", {
+      routine: classOf(routinesToolName, { op: "set_up" }),
+      routineLog: classOf(routinesToolName, { op: "log" }),
+      routinePause: classOf(routinesToolName, { op: "pause" }),
+      routineCorrection: classOf(routinesToolName, {
         op: "correct",
-        values: {},
       }),
-      routineConfirm: classOf("change_routine", { op: "confirm", values: {} }),
+      routineConfirm: classOf(routinesToolName, { op: "confirm" }),
       linkedCapture: classOf(notesToolName, {
         op: "add",
         text: "b",
@@ -706,27 +704,15 @@ type Reversal = UndoInverse["_tag"] | "cannot be undone";
 interface LocalChange {
   readonly input: unknown;
   readonly reversal: Reversal;
+  readonly storesInverseWithoutDeclaringIt?: boolean;
 }
-
-const routineReversals: Readonly<Record<RoutineOp, UndoInverse["_tag"]>> = {
-  set_up: "DeleteRoutine",
-  log: "RestoreEntries",
-  correct: "RestoreEntries",
-  delete_entry: "RestoreEntries",
-  confirm: "RestoreEntries",
-  change: "RestoreRoutine",
-  pause: "RestoreRoutine",
-  hold: "RestoreRoutine",
-  resume: "RestoreRoutine",
-  coaching: "RestoreCoaching",
-};
 
 const localChanges: Readonly<Record<string, readonly LocalChange[]>> = {
   offer_form: [{ input: { form: 1 }, reversal: "cannot be undone" }],
   ...Object.fromEntries(
     operationTables.flatMap(({ tool, calls }) => {
-      const changes = calls.flatMap(({ input, reversal }) =>
-        reversal === undefined ? [] : [{ input, reversal }]
+      const changes = calls.flatMap(({ reversal, ...call }) =>
+        reversal === undefined ? [] : [{ ...call, reversal }]
       );
       return changes.length === 0 ? [] : [[tool, changes] as const];
     })
@@ -775,37 +761,13 @@ const localChanges: Readonly<Record<string, readonly LocalChange[]>> = {
       reversal: "RestoreProfileEntry",
     },
   ],
-  learn_style: [{ input: {}, reversal: "RestoreStyleRules" }],
-  goal_plan: [
-    { input: { op: "start" }, reversal: "RestoreGoalPlan" },
+  learn_style: [
     {
-      input: { op: "change", goalPlanId: "a" },
-      reversal: "RestoreGoalPlan",
+      input: {},
+      reversal: "RestoreStyleRules",
+      storesInverseWithoutDeclaringIt: true,
     },
   ],
-  planned_jobs: [
-    {
-      input: {
-        op: "plan",
-        goalPlanId: "a",
-        task: "b",
-        help: "research",
-        localDueTime: "2026-01-01T09:00",
-        reason: "c",
-        privateWords: [],
-      },
-      reversal: "RestorePlannedJob",
-    },
-    {
-      input: { op: "change", goalPlanId: "a" },
-      reversal: "RestorePlannedJob",
-    },
-    { input: { op: "stop", goalPlanId: "a" }, reversal: "RestorePlannedJob" },
-  ],
-  change_routine: routineOps.map((op) => ({
-    input: { op, values: {} },
-    reversal: routineReversals[op],
-  })),
   connections: [
     {
       input: { op: "disconnect", connection: "a" },
@@ -837,7 +799,6 @@ const readTools = [
   "wait_until",
   "finish_job",
   "complete_form_details",
-  "routines",
   "run_script",
   "find_mcp_tools",
   "call_mcp_tool",
@@ -859,8 +820,6 @@ const toolsWithNoLocalChange = new Set(
   )
 );
 
-const toolsThatStoreAnInverseWithoutDeclaringIt = new Set(["learn_style"]);
-
 describe("Every local change", () => {
   it("is Undoable when it has an inverse, and a higher class when it cannot be undone", async () => {
     const toolSets = await everyToolSet();
@@ -873,7 +832,11 @@ describe("Every local change", () => {
         }
         const changes = localChanges[toolName] ?? [];
         expect(changes, where).not.toEqual([]);
-        for (const { input, reversal } of changes) {
+        for (const {
+          input,
+          reversal,
+          storesInverseWithoutDeclaringIt = false,
+        } of changes) {
           if (!takesCall(tool, input)) {
             continue;
           }
@@ -886,12 +849,9 @@ describe("Every local change", () => {
             continue;
           }
           expect(tool.callClassOf(input), call).toBe("Undoable");
-          if (!toolsThatStoreAnInverseWithoutDeclaringIt.has(toolName)) {
-            expect(
-              tool.isUndoable(input) || toolName === "change_routine",
-              call
-            ).toBe(true);
-          }
+          expect(tool.isUndoable(input), call).toBe(
+            !storesInverseWithoutDeclaringIt
+          );
         }
       }
     }

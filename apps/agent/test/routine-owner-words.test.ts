@@ -5,7 +5,7 @@ import { untrustedContentOpening } from "../src/notes/note.ts";
 import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { codeStatusOpening } from "../src/personal-agent/code-status-text.ts";
 import { changesToolName } from "../src/receipt/changes-tool-names.ts";
-import { changeRoutineToolName } from "../src/routine/routine-tool-names.ts";
+import { routinesToolName } from "../src/routine/routine-tool-names.ts";
 import { searchWebToolName } from "../src/web-search/web-search-names.ts";
 import {
   fakeModel,
@@ -68,7 +68,7 @@ const pendingRoutineApprovals = (ownerId: string) =>
   sqlIn<{ owner_summary: string | null; state: string }>(
     ownerId,
     "SELECT owner_summary, state FROM pending_approvals WHERE tool_name = ?",
-    changeRoutineToolName
+    routinesToolName
   );
 
 const entryStatesOf = (ownerId: string) =>
@@ -114,7 +114,7 @@ const logIn = (
 ) =>
   callRoutineTool(userId, text, {
     op: "log",
-    values: { entries: [entry] },
+    entries: [entry],
   });
 
 beforeEach(() => {
@@ -131,7 +131,8 @@ describe(
 
       await callRoutineTool(userId, "help me read 20 minutes a day", {
         op: "set_up",
-        values: { name: "Read 20 minutes", checkInTime: "21:00" },
+        name: "Read 20 minutes",
+        checkInTime: "21:00",
       });
 
       expect(lastSentText()).toBe("Done.");
@@ -225,11 +226,13 @@ describe(
 
       await callRoutineTool(userId, "it was 8.5", {
         op: "correct",
-        values: { entryId, values: { distance: 8.5 } },
+        entryId,
+        values: { distance: 8.5 },
       });
       await callRoutineTool(userId, "fix the run", {
         op: "correct",
-        values: { entryId, values: { distance: 12 } },
+        entryId,
+        values: { distance: 12 },
       });
 
       expect(await entryStatesOf(ownerId)).toEqual([
@@ -249,8 +252,8 @@ describe(
       const ownerId = await withUntrustedHistory(userId);
       await forward(userId, "Set up a gym habit for me", [
         {
-          callTool: changeRoutineToolName,
-          input: { op: "set_up", values: gym },
+          callTool: routinesToolName,
+          input: { op: "set_up", ...gym },
         },
         { say: "It waits for your tap." },
       ]);
@@ -271,7 +274,7 @@ describe(
         texts.slice(1).filter((text) => text.includes(": approved, done"))
       ).toEqual([
         expect.stringContaining(
-          `${codeStatusOpening} Approval ${approval?.pending_approval_id ?? ""} (${changeRoutineToolName}): approved, done)`
+          `${codeStatusOpening} Approval ${approval?.pending_approval_id ?? ""} (${routinesToolName} (op set_up)): approved, done)`
         ),
       ]);
       expect(
@@ -291,16 +294,16 @@ describe(
       const ownerId = await ownerInWarsaw(userId);
       await forward(userId, "Set up a gym habit for me", [
         {
-          callTool: changeRoutineToolName,
-          input: { op: "set_up", values: gym },
+          callTool: routinesToolName,
+          input: { op: "set_up", ...gym },
         },
         { say: "It waits for your tap." },
       ]);
       const approval = await openCard(ownerId);
       scriptModel([
         {
-          callTool: changeRoutineToolName,
-          input: { op: "set_up", values: run },
+          callTool: routinesToolName,
+          input: { op: "set_up", ...run },
         },
         { say: "Gym is set, and Run waits for your tap." },
       ]);
@@ -341,7 +344,8 @@ describe(
         "coach me harder, and no more record news",
         {
           op: "coaching",
-          values: { level: "strong", mute: ["best"] },
+          level: "strong",
+          mute: ["best"],
         }
       );
 
@@ -421,7 +425,7 @@ describe(
 
       await callRoutineTool(userId, "delete the 8 km run", {
         op: "delete_entry",
-        values: { entryId: entry?.entry_id ?? "" },
+        entryId: entry?.entry_id ?? "",
       });
 
       const approval = await openCard(ownerId);
@@ -454,7 +458,8 @@ describe(
 
       await callRoutineTool(userId, "help me track gym", {
         op: "set_up",
-        values: { name: "Gym", checkInTime: "21:00" },
+        name: "Gym",
+        checkInTime: "21:00",
       });
       scriptModel([{ say: "Sure." }]);
       await say(userId, "hi", fakeTelegram.sent.length);
@@ -476,11 +481,14 @@ describe(
 
       await callRoutineTool(userId, "help me track gym", {
         op: "set_up",
-        values: {
-          name: "Gym",
-          checkInTime: "21:00",
-          fields: [{ key: "sessions", type: "count" }],
-        },
+        name: "Gym",
+        checkInTime: "21:00",
+        fields: [
+          {
+            key: "sessions",
+            type: "count",
+          },
+        ],
       });
       scriptModel([{ say: "Sure." }]);
       await say(userId, "hi", fakeTelegram.sent.length);
@@ -498,7 +506,8 @@ describe(
       const ownerId = await withUntrustedHistory(userId);
       await callRoutineTool(userId, "help me read more", {
         op: "set_up",
-        values: { name: "Reading", checkInTime: "21:00" },
+        name: "Reading",
+        checkInTime: "21:00",
       });
       const routineId = await routineIdNamed(ownerId, "Reading");
       expect(await sqlIn(ownerId, "SELECT trust_level FROM routines")).toEqual([
@@ -507,7 +516,9 @@ describe(
 
       await callRoutineTool(userId, "rename it to Books", {
         op: "change",
-        values: { routineId, version: 1, name: "Books" },
+        routineId,
+        version: 1,
+        name: "Books",
       });
 
       expect(
@@ -520,17 +531,16 @@ describe(
       const ownerId = await withUntrustedHistory(userId);
       await callRoutineTool(userId, "track gym", {
         op: "set_up",
-        values: { ...gym, preset: "workout_set" },
+        ...gym,
+        preset: "workout_set",
       });
       const gymId = await routineIdNamed(ownerId, "Gym");
 
       await callRoutineTool(userId, "pin my best bench", {
         op: "change",
-        values: {
-          routineId: gymId,
-          version: 1,
-          pin: [pinned("Best bench", "bench")],
-        },
+        routineId: gymId,
+        version: 1,
+        pin: [pinned("Best bench", "bench")],
       });
       expect(await sqlIn(ownerId, "SELECT trust_level FROM routines")).toEqual([
         { trust_level: "owner" },
@@ -538,11 +548,9 @@ describe(
 
       await callRoutineTool(userId, "pin my best squat", {
         op: "change",
-        values: {
-          routineId: gymId,
-          version: 2,
-          pin: [pinned("Best squat", "Ana's plan")],
-        },
+        routineId: gymId,
+        version: 2,
+        pin: [pinned("Best squat", "Ana's plan")],
       });
       expect(await sqlIn(ownerId, "SELECT trust_level FROM routines")).toEqual([
         { trust_level: "untrusted" },
@@ -559,11 +567,14 @@ describe(
       const ownerId = await withUntrustedHistory(userId);
       await callRoutineTool(userId, "track gym with a field session_count", {
         op: "set_up",
-        values: {
-          name: "Gym",
-          checkInTime: "21:00",
-          fields: [{ key: "session_count", type: "count" }],
-        },
+        name: "Gym",
+        checkInTime: "21:00",
+        fields: [
+          {
+            key: "session_count",
+            type: "count",
+          },
+        ],
       });
       const gymId = await routineIdNamed(ownerId, "Gym");
       expect(await sqlIn(ownerId, "SELECT trust_level FROM routines")).toEqual([
@@ -572,11 +583,14 @@ describe(
 
       await callRoutineTool(userId, "also track it", {
         op: "change",
-        values: {
-          routineId: gymId,
-          version: 1,
-          addFields: [{ key: "mood", type: "scale" }],
-        },
+        routineId: gymId,
+        version: 1,
+        addFields: [
+          {
+            key: "mood",
+            type: "scale",
+          },
+        ],
       });
 
       expect(await sqlIn(ownerId, "SELECT trust_level FROM routines")).toEqual([
@@ -591,7 +605,7 @@ const webSentinel = "Sentinel 1033 Habit";
 const searchThenRoutine = async (
   userId: number,
   text: string,
-  input: { readonly op: string; readonly values: Record<string, unknown> }
+  input: Readonly<Record<string, unknown>> & { readonly op: string }
 ) => {
   fakeWebSearch.answerWith([
     {
@@ -602,7 +616,7 @@ const searchThenRoutine = async (
   ]);
   scriptModel([
     { callTool: searchWebToolName, input: { query: "habits" } },
-    { callTool: changeRoutineToolName, input },
+    { callTool: routinesToolName, input },
     { say: "Done." },
   ]);
   await say(userId, text, fakeTelegram.sent.length);
@@ -618,7 +632,8 @@ describe(
 
       await searchThenRoutine(userId, "find me a habit and set it up", {
         op: "set_up",
-        values: { name: webSentinel, checkInTime: "21:00" },
+        name: webSentinel,
+        checkInTime: "21:00",
       });
 
       expect(
@@ -634,7 +649,7 @@ describe(
 
       await searchThenRoutine(userId, "look up my run and log it", {
         op: "log",
-        values: { entries: [{ routineId: runId, values: { distance: 7.3 } }] },
+        entries: [{ routineId: runId, values: { distance: 7.3 } }],
       });
 
       expect(await entryStatesOf(ownerId)).toEqual([
@@ -656,11 +671,14 @@ describe(
 
       await searchThenRoutine(userId, "look up habits and improve my gym", {
         op: "change",
-        values: {
-          routineId: gymId,
-          version: 1,
-          addFields: [{ key: "sentinel_habit", type: "count" }],
-        },
+        routineId: gymId,
+        version: 1,
+        addFields: [
+          {
+            key: "sentinel_habit",
+            type: "count",
+          },
+        ],
       });
 
       expect(await sqlIn(ownerId, "SELECT trust_level FROM routines")).toEqual([
@@ -684,7 +702,8 @@ describe(
 
       await searchThenRoutine(userId, "look up my run and fix it", {
         op: "correct",
-        values: { entryId: entry?.entry_id ?? "", values: { distance: 7.3 } },
+        entryId: entry?.entry_id ?? "",
+        values: { distance: 7.3 },
       });
       const approval = await openCard(ownerId);
 
@@ -717,7 +736,7 @@ describe(
       const runId = await routineIdNamed(ownerId, "Run");
       const logSix = {
         op: "log",
-        values: { entries: [{ routineId: runId, values: { distance: 6 } }] },
+        entries: [{ routineId: runId, values: { distance: 6 } }],
       };
       scriptModel([
         {
@@ -726,7 +745,7 @@ describe(
             choices: [
               {
                 name: "Log this",
-                actions: [{ tool: changeRoutineToolName, input: logSix }],
+                actions: [{ tool: routinesToolName, input: logSix }],
               },
             ],
           },
@@ -736,7 +755,7 @@ describe(
       await say(userId, "ran 6 km, should I log it?", fakeTelegram.sent.length);
       const proposal = await openCard(ownerId, { kind: "choice_proposal" });
       scriptModel([
-        { callTool: changeRoutineToolName, input: logSix },
+        { callTool: routinesToolName, input: logSix },
         { say: "Logged." },
       ]);
 
@@ -778,14 +797,15 @@ describe(
                 name: "Log this",
                 actions: [
                   {
-                    tool: changeRoutineToolName,
+                    tool: routinesToolName,
                     input: {
                       op: "log",
-                      values: {
-                        entries: [
-                          { routineId: runId, values: { distance: 6 } },
-                        ],
-                      },
+                      entries: [
+                        {
+                          routineId: runId,
+                          values: { distance: 6 },
+                        },
+                      ],
                     },
                   },
                 ],

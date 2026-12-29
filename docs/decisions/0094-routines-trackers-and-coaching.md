@@ -6,7 +6,7 @@ Date: 2026-12-06
 
 Issue [#628](https://github.com/kacperborowieckb/billy/issues/628), spec [#187](https://github.com/kacperborowieckb/billy/issues/187), umbrella [#565](https://github.com/kacperborowieckb/billy/issues/565). The repository owner gave the direction on 2026-12-06 ([comment on #187](https://github.com/kacperborowieckb/billy/issues/187#issuecomment-7464762344)) and the #565 decisions on 2026-12-03 and 2026-12-04. Terms follow [CONTEXT.md](../../CONTEXT.md).
 
-[0095](0095-routine-changes-in-the-owners-own-words.md) supersedes the rules of sections 4, 5, and 7 that it names. [0107](0107-code-mode-and-read-only-compute.md) changes the rejected option "Model-written scripts for queries" and two rules of section 6: a question that the language cannot answer gets a Script in an Owner message Turn, and a number in a reply can also come from a Script run (origin `model_code`). The query language stays the `code` path and the first choice. All other rules of this record stay in force.
+[0095](0095-routine-changes-in-the-owners-own-words.md) supersedes the rules of sections 4, 5, and 7 that it names. [0107](0107-code-mode-and-read-only-compute.md) changes the rejected option "Model-written scripts for queries" and two rules of section 6: a question that the language cannot answer gets a Script in an Owner message Turn, and a number in a reply can also come from a Script run (origin `model_code`). The query language stays the `code` path and the first choice. [0177](0177-one-tool-for-each-object-with-operations.md) changes the tools of section 7: `routines` has all the reads and changes, and its input is flat, with no `values` object around the fields. All other rules of this record stay in force.
 
 This record has no code. No code of #187 merges before it. Each later ticket of #187 follows it, and it must follow [0089](0089-forget-contract-and-storage-manifest.md) (storage manifest and Forget), [0090](0090-owner-cost-limit.md) (Owner Cost Limit), and [0088](0088-offer-a-set-of-changes-with-one-button.md) (one button for a set of changes).
 
@@ -188,13 +188,13 @@ Each ticket of #187 adds the checks of its part and runs `pnpm verify`:
 - **Signal engine**: unit tests for each signal kind with fixed series: threshold, minimum sample, cool-down, Mutes, daily allowance, and the health caps.
 - **Check-in runner**: tests that a `CheckIn` makes no model call, goes through the proactive gate, and applies its conditions.
 - **Forget**: the storage manifest test, and a Forget test that makes a Routine with entries, revisions, answers, signals, and Proposals, then reads each table and Schedule after the Forget.
-- **Cache and tools**: the test that the tool definitions are the same bytes between Turns, and a check that the Owner message tool definitions grow by at most 1,250 tokens (1,000 before [#984](https://github.com/kacperborowieckb/billy/issues/984): the tools are Deferred tools since [0115](0115-core-and-deferred-tools.md), and their description got the rules for coaching).
+- **Cache and tools**: the test that the tool definitions are the same bytes between Turns, and a check that the Owner message tool definitions grow by at most 2,100 tokens (1,250 before [#1354](https://github.com/kacperborowieckb/billy/issues/1354): one flat input for each Operation puts each field also in the action forms of `make_proposal`; 1,000 before [#984](https://github.com/kacperborowieckb/billy/issues/984): the tools are Deferred tools since [0115](0115-core-and-deferred-tools.md), and their description got the rules for coaching).
 - **Real Instance**: control CLI proof of the tracer bullet: setup, Check-in tap, query, correction, pause, and Forget.
 
 ## Revisit if
 
 - The query misses show a question kind that the language cannot answer and that Owners ask often.
-- The Owner message tool definitions grow by more than 1,250 tokens.
+- The Owner message tool definitions grow by more than 2,100 tokens.
 - A Routine member kind other than Tracker, Check-in, target, pinned Metric, or Coaching Level is needed.
 
 ## Rollback

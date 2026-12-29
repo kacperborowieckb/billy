@@ -5,7 +5,7 @@ import { expect, vi } from "vitest";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
 import { localPeriodOf } from "../src/routine/routine-period.ts";
-import { changeRoutineToolName } from "../src/routine/routine-tool-names.ts";
+import { routinesToolName } from "../src/routine/routine-tool-names.ts";
 import { settingsToolName } from "../src/settings/settings-names.ts";
 import { fakeModel, fakeTelegram, scriptModel } from "./fakes.ts";
 import { agentOf, press, say } from "./mcp-approval-flow.ts";
@@ -80,14 +80,14 @@ export const ownerInWarsaw = async (userId: number) => {
 export const callRoutineTool = async (
   userId: number,
   text: string,
-  input: { readonly op: string; readonly values: Record<string, unknown> }
+  input: Readonly<Record<string, unknown>> & { readonly op: string }
 ) => {
-  scriptModel([{ callTool: changeRoutineToolName, input }, { say: "Done." }]);
+  scriptModel([{ callTool: routinesToolName, input }, { say: "Done." }]);
   await say(userId, text, fakeTelegram.sent.length);
 };
 
 export const setUpRoutine = (userId: number, values: Record<string, unknown>) =>
-  callRoutineTool(userId, "help me with a habit", { op: "set_up", values });
+  callRoutineTool(userId, "help me with a habit", { op: "set_up", ...values });
 
 export const ownerWithRoutine = async (userId: number) => {
   const ownerId = await ownerInWarsaw(userId);

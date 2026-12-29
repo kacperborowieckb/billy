@@ -12,7 +12,7 @@ import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
 import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { draftsOfJobNextStep } from "../src/routine/entry-calls.ts";
-import { changeRoutineToolName } from "../src/routine/routine-tool-names.ts";
+import { routinesToolName } from "../src/routine/routine-tool-names.ts";
 import {
   lookForWatchToolName,
   startWatchToolName,
@@ -204,10 +204,10 @@ describe("A Background Job that changes records", { timeout: 60_000 }, () => {
 
     await startsJob(11_104, [
       {
-        callTool: changeRoutineToolName,
+        callTool: routinesToolName,
         input: {
           op: "log",
-          values: { entries: [{ routineId, values: { done: true } }] },
+          entries: [{ routineId, values: { done: true } }],
         },
       },
     ]);
@@ -229,19 +229,19 @@ describe("A Background Job that changes records", { timeout: 60_000 }, () => {
 
     await startsJob(11_105, [
       {
-        callTool: changeRoutineToolName,
-        input: { op: "pause", values: { routineId } },
+        callTool: routinesToolName,
+        input: { op: "pause", routineId },
       },
       ...remindersUpToTheLimit,
       {
-        callTool: changeRoutineToolName,
+        callTool: routinesToolName,
         input: {
           op: "log",
-          values: { entries: [{ routineId, values: { done: true } }] },
+          entries: [{ routineId, values: { done: true } }],
         },
       },
     ]);
-    const card = await openCardOf(ownerId, changeRoutineToolName);
+    const card = await openCardOf(ownerId, routinesToolName);
     expect(
       await sqlIn(ownerId, "SELECT 1 FROM routines WHERE state != 'active'")
     ).toEqual([]);

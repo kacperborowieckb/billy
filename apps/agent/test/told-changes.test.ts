@@ -5,7 +5,7 @@ import {
   notesToolName,
 } from "../src/notes/notes-tool-names.ts";
 import { reactToolName } from "../src/personal-agent/react-tool.ts";
-import { changeRoutineToolName } from "../src/routine/routine-tool-names.ts";
+import { routinesToolName } from "../src/routine/routine-tool-names.ts";
 import { schedulesToolName } from "../src/schedule/schedules-tool-names.ts";
 import { deviceClient, rowsOf } from "./device-client.ts";
 import { fakeApp } from "./fake-app-channel.ts";
@@ -123,10 +123,11 @@ describe("a message about a change", { timeout: 60_000 }, () => {
       userId: 115_403,
       request: "help me read 20 minutes, ask at 21:00",
       change: {
-        callTool: changeRoutineToolName,
+        callTool: routinesToolName,
         input: {
           op: "set_up",
-          values: { name: "Read 20 minutes", checkInTime: "21:00" },
+          name: "Read 20 minutes",
+          checkInTime: "21:00",
         },
       },
     },

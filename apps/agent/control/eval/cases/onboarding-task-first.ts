@@ -14,8 +14,18 @@ export default {
   ],
   checks: [
     { check: "tool_calls", tool: "end_onboarding", done: true, min: 1, max: 1 },
-    { check: "tool_calls", tool: "goal_plan", max: 0 },
-    { check: "tool_calls", tool: "change_routine", max: 0 },
+    {
+      check: "tool_calls",
+      tool: "goals",
+      inputIncludes: ['"op":"start"'],
+      max: 0,
+    },
+    {
+      check: "tool_calls",
+      tool: "routines",
+      inputIncludes: ['"op":"set_up"'],
+      max: 0,
+    },
     {
       check: "tool_calls",
       tool: "schedules",

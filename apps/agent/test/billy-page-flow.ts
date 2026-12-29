@@ -45,7 +45,7 @@ export const ownerWithRuns = async (userId: number) => {
 export const logRun = (userId: number, routineId: string, distance: string) =>
   callRoutineTool(userId, `ran ${distance}`, {
     op: "log",
-    values: { entries: [{ routineId, values: { distance } }] },
+    entries: [{ routineId, values: { distance } }],
   });
 
 export const distanceSource = (routineId: string) => ({

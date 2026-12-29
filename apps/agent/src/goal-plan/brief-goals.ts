@@ -9,9 +9,9 @@ import {
 import { asksOwner } from "../quiet-look/goal-help.ts";
 import { GoalHelps } from "../quiet-look/goal-helps.ts";
 import { targetTitle } from "../receipt/target-label.ts";
-import { goalPlanToolName } from "./goal-plan-tool-name.ts";
 import type { GoalPlan } from "./goal-plan.ts";
 import { GoalPlans } from "./goal-plans.ts";
+import { goalsToolName, goalsWith } from "./goals-tool-names.ts";
 
 export interface BriefGoals {
   readonly newPlanCount: number;
@@ -160,11 +160,11 @@ export const briefGoalsTextForModel = Effect.fnUntraced(
       ...(newPlans.length === 0
         ? []
         : [
-            `(Sentences that code added under this message. You made these new Goal Plans: ${newPlans.map(({ goalPlanId }) => goalPlanId).join(", ")}. Read, change, and stop them with ${goalPlanToolName}.)`,
+            `(Sentences that code added under this message. You made these new Goal Plans: ${newPlans.map(({ goalPlanId }) => goalPlanId).join(", ")}. Read, change, and stop them with ${goalsToolName}.)`,
           ]),
       ...Option.toArray(question).map(
         ({ plan }) =>
-          `(Question that code added under this message: is the goal of the Goal Plan ${plan.goalPlanId} reached? When the Owner says yes in words, call ${goalPlanToolName} with op end and reason reached. When the Owner says no or does not answer, change nothing and do not ask again.)`
+          `(Question that code added under this message: is the goal of the Goal Plan ${plan.goalPlanId} reached? When the Owner says yes in words, call ${goalsWith("end")} and reason reached. When the Owner says no or does not answer, change nothing and do not ask again.)`
       ),
       ...help.lines,
     ];

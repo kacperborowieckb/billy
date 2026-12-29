@@ -3,7 +3,7 @@ import { DateTime, Effect, Option, Schema } from "effect";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
-import { goalPlanToolName } from "../src/goal-plan/goal-plan-tool-name.ts";
+import { goalsToolName } from "../src/goal-plan/goals-tool-names.ts";
 import type { SetScheduleRequest } from "../src/schedule/schedules.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
 import { runTraceRetentionWhenDue } from "../src/tracing/trace-retention.ts";
@@ -500,7 +500,7 @@ describe("the chat", slow, () => {
     await resumes(userId);
 
     await says(userId, "why did you do nothing for my marathon?", [
-      { callTool: goalPlanToolName, input: { op: "list" } },
+      { callTool: goalsToolName, input: { op: "list" } },
       { say: "I looked in the morning, and then you paused me." },
     ]);
 

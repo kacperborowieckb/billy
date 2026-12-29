@@ -1,3 +1,5 @@
+import { routinesToolName } from "../src/routine/routine-tool-names.ts";
+
 export const fakeRoutinePrefix = "routine: ";
 export const fakeForgetRoutinePrefix = "forget routine: ";
 export const fakeRoutineOpPrefix = "routine op: ";
@@ -78,12 +80,9 @@ export const isFakeRoutineMessage = (ownerText: string) =>
 const decodedJsonObject = (text: string | undefined): Record<string, unknown> =>
   text === undefined || text === "" ? {} : JSON.parse(text);
 
-const routinesReadOps = new Set([
-  "list",
-  "describe",
-  "entries",
-  "cannot_compute",
-]);
+const opsOfARoutine = new Set(["describe", "entries", "cannot_compute"]);
+
+const opsOfARoutineVersion = new Set(["change", "pause", "hold", "resume"]);
 
 const routineOpCallOf = (
   op: string,
@@ -92,21 +91,22 @@ const routineOpCallOf = (
 ) => {
   const routineId = listed["id"] ?? "";
   const version = Number(listed["version"]);
-  if (routinesReadOps.has(op)) {
-    return toolCall("routines", { op, routineId, ...values });
+  if (opsOfARoutine.has(op)) {
+    return toolCall(routinesToolName, { op, routineId, ...values });
   }
   if (op === "query") {
-    return toolCall("routines", { op, routineId, query: values });
+    return toolCall(routinesToolName, { op, routineId, query: values });
   }
   if (op === "log") {
-    return toolCall("change_routine", {
+    return toolCall(routinesToolName, {
       op,
-      values: { entries: [{ routineId, values }] },
+      entries: [{ routineId, values }],
     });
   }
-  return toolCall("change_routine", {
+  return toolCall(routinesToolName, {
     op,
-    values: { routineId, version, ...values },
+    ...(opsOfARoutineVersion.has(op) ? { routineId, version } : {}),
+    ...values,
   });
 };
 
@@ -171,13 +171,11 @@ const fakeSetUpMessage = (
 ) => {
   const [name = "", json] = command.split("|");
   if (toolResult === undefined) {
-    return toolCall("change_routine", {
+    return toolCall(routinesToolName, {
       op: "set_up",
-      values: {
-        name,
-        checkInTime: nextMinuteOf(systemText),
-        ...decodedJsonObject(json),
-      },
+      name,
+      checkInTime: nextMinuteOf(systemText),
+      ...decodedJsonObject(json),
     });
   }
   return {

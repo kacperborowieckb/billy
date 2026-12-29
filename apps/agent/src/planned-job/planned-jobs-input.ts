@@ -1,6 +1,8 @@
 import { Schema } from "effect";
 
 import { goalJobKinds } from "../goal-lesson/goal-lesson-values.ts";
+import { GoalPlanIdField } from "../goal-plan/goal-plan-id-field.ts";
+import type { PlannedJobOp } from "../goal-plan/goals-tool-names.ts";
 import { LocalDueTimeSchema } from "../time/local-due-time.ts";
 import { maxPlannedTextCharacters } from "./planned-job-values.ts";
 import { PlannedTextSchema } from "./planning-request-schema.ts";
@@ -9,8 +11,6 @@ const described = <Value extends Schema.Top>(
   schema: Value,
   description: string
 ) => schema.pipe(Schema.annotate({ description }));
-
-const GoalPlanId = described(Schema.String, "The id of the Goal Plan.");
 
 const workFields = {
   task: described(
@@ -49,26 +49,22 @@ const changedFields = {
   findingIds: Schema.optionalKey(findingIds),
 };
 
-export const PlannedJobsInput = Schema.Union([
-  Schema.Struct({ op: Schema.Literal("list") }),
-  Schema.Struct({
-    op: Schema.Literal("plan"),
-    goalPlanId: GoalPlanId,
+export const plannedJobInputs = {
+  plan_job: Schema.Struct({
+    op: Schema.Literal("plan_job"),
+    goalPlanId: GoalPlanIdField,
     ...workFields,
     findingIds: Schema.optionalKey(findingIds),
   }),
-  Schema.Struct({
-    op: Schema.Literal("change"),
-    goalPlanId: GoalPlanId,
+  change_job: Schema.Struct({
+    op: Schema.Literal("change_job"),
+    goalPlanId: GoalPlanIdField,
     ...changedFields,
   }),
-  Schema.Struct({ op: Schema.Literal("stop"), goalPlanId: GoalPlanId }),
-]);
+  stop_job: Schema.Struct({
+    op: Schema.Literal("stop_job"),
+    goalPlanId: GoalPlanIdField,
+  }),
+} as const satisfies Record<PlannedJobOp, Schema.Top>;
 
-export const ShownPlannedJobsInput = Schema.Struct({
-  op: Schema.Literals(["list", "plan", "change", "stop"]),
-  goalPlanId: Schema.optionalKey(GoalPlanId),
-  ...changedFields,
-});
-
-export type PlannedJobsCall = typeof PlannedJobsInput.Type;
+export type PlannedJobsCall = (typeof plannedJobInputs)[PlannedJobOp]["Type"];

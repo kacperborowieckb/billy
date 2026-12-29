@@ -31,7 +31,7 @@ import { staySilentToolName } from "../src/personal-agent/stay-silent-tool.ts";
 import { TurnProgress } from "../src/personal-agent/turn-progress.ts";
 import { updateProfileToolName } from "../src/profile/update-profile-tool.ts";
 import { ChangeUndos } from "../src/receipt/change-undos.ts";
-import { changeRoutineToolName } from "../src/routine/routine-tool-names.ts";
+import { routinesToolName } from "../src/routine/routine-tool-names.ts";
 import { fixedFollowUpPrompt } from "../src/schedule/fixed-follow-up-prompt.ts";
 import { schedulesToolName } from "../src/schedule/schedules-tool-names.ts";
 import { nothingToMuteMessage } from "../src/settings/mutes-setting.ts";
@@ -468,11 +468,12 @@ const cases: readonly ActionCase[] = [
   },
   {
     name: "set up a Routine",
-    tool: changeRoutineToolName,
+    tool: routinesToolName,
     seed: [warsaw],
     input: () => ({
       op: "set_up",
-      values: { name: "Reading", checkInTime: "21:00" },
+      name: "Reading",
+      checkInTime: "21:00",
     }),
     line: 'Set up the Routine "Reading" with a check-in daily at 21:00',
     undoable: true,
@@ -522,7 +523,10 @@ const decodeToolFields = Schema.decodeUnknownSync(
   })
 );
 
-const fieldsOfNoteReads = ["query", "limit", "offset"];
+const fieldsOnlyOfReads: Readonly<Record<string, readonly string[]>> = {
+  [notesToolName]: ["query", "limit", "offset"],
+  [routinesToolName]: ["query", "from", "to", "drafts", "kind"],
+};
 
 const formLinesOf = (description: string, toolName: string) => {
   const lines = description.split("\n");
@@ -610,10 +614,7 @@ describe("each local change as an action", multiTurnTimeout, () => {
       const forms = formLinesOf(input.description, toolName);
       const fields = Object.keys(
         decodeToolFields(inputSchemaOf(toolName)).properties
-      ).filter(
-        (field) =>
-          toolName !== notesToolName || !fieldsOfNoteReads.includes(field)
-      );
+      ).filter((field) => !fieldsOnlyOfReads[toolName]?.includes(field));
       expect(forms, toolName).toMatch(/^(?:input \{.*\}\n?)+$/u);
       for (const field of fields) {
         expect(forms).toMatch(new RegExp(`[{ ]${field}\\??: `, "u"));

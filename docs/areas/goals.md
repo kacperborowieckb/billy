@@ -7,9 +7,9 @@ The current rules for Goal Plans: the plan that Billy keeps for each goal of the
 - **Fields.** `goal` is the words of the Owner, copied from a message or a Profile fact. `why`, `doneWhen`, `nextStep`, and `billyCan` are notes of Billy. Each text has at most `maxPlanTextCharacters` (200) characters.
 - **State.** `active`, `paused`, or `ended`. An ended plan has the reason `reached` or `stopped` and stays in the store.
 - **One plan for each goal.** Code starts no plan when another plan has the same goal. It compares the words with no regard to case, spaces, and punctuation. In the Night Review, a goal whose words hold the goal of a plan, or the other way round, is the same goal too.
-- **A plan is data.** It is no Standing Instruction, raises no Trust Level, and permits no change in a service. Its one permission is that Billy can [plan the next job](#planned-jobs) of an active goal. It is not in the Owner Context Block: the model reads the plans with `goal_plan`.
+- **A plan is data.** It is no Standing Instruction, raises no Trust Level, and permits no change in a service. Its one permission is that Billy can [plan the next job](#planned-jobs) of an active goal. It is not in the Owner Context Block: the model reads the plans with `goals` op `list`.
 - **Untrusted notes.** A plan has one Trust Level for its notes. `untrusted` notes are in the Untrusted Content marker when a tool gives them to the model, and they never enter the goal step.
-- **Trust of the notes follows the value source.** `goal_plan` uses the shared rule for saved values (`approval/saved-value-trust.ts`). The note in [decision 0121](../decisions/0121-goal-job.md#2-the-consent-rule) also states this rule.
+- **Trust of the notes follows the value source.** `goals` uses the shared rule for saved values (`approval/saved-value-trust.ts`). The note in [decision 0121](../decisions/0121-goal-job.md#2-the-consent-rule) also states this rule.
   - A text in the Owner words of the Turn is `owner`, also in an `untrusted` Turn.
   - Another text is `owner` only when the run read no outside text.
   - Thus a plan gets `owner` notes in an `untrusted` chat when its goal and its four notes are in the Owner words.
@@ -19,7 +19,7 @@ The current rules for Goal Plans: the plan that Billy keeps for each goal of the
   - An `owner` plan stays `owner` when each written text is `owner`.
   - An `untrusted` plan becomes `owner` only when a change writes all four notes.
   - In a run that read outside text, the four notes, the goal, and `ownerSaid` must also be in the Owner words.
-  - In a run that read no outside text, the change of all four notes is enough. That run cannot see the old notes: `goal_plan` gives `untrusted` notes in the Untrusted Content marker, and that marker makes the run read outside text.
+  - In a run that read no outside text, the change of all four notes is enough. That run cannot see the old notes: `goals` op `list` gives `untrusted` notes in the Untrusted Content marker, and that marker makes the run read outside text.
   - A change with no goal and no notes keeps the level, for example `stopHelp`, `startHelpAgain`, `webSearch`, or a pause. An undo puts back the earlier level.
   - After a tap on an Approval card, the Owner words are those of the question Turn. The tap itself does not make a text `owner`.
 - **Routines.** A plan holds the ids of its [Routines](routines.md) and no numbers. The Routine counts, and the model reads the numbers with the Routine tools.
@@ -28,7 +28,7 @@ The current rules for Goal Plans: the plan that Billy keeps for each goal of the
 
 ## In the chat
 
-- **The tool.** `goal_plan` has the ops `list`, `start`, `change`, `pause`, `continue`, and `end`. It is a Deferred tool of the main Conversation, in each Channel. `list` is `Read`, and each other op is `Undoable`.
+- **The tool.** `goals` is a [joined tool](background-jobs.md#joined-tools). Its ops for a plan are `start`, `change`, `pause`, `continue`, and `end`, and its ops for the [Planned Job](#in-the-chat-1) are `plan_job`, `change_job`, and `stop_job`. `list` gives each plan with its Planned Job. It is a Deferred tool of the main Conversation, in each Channel. `list` is `Read`, and each other op is `Undoable`.
 - **Start.** When the Owner names a goal, the model starts a plan with no question. Code refuses a `goal` that is not in an own message or a Profile fact of the Owner.
 - **Owner words.** A start or a change runs only in a reply to a message that the Owner wrote, or after a tap of the Owner. The goal of a start, and the `ownerSaid` of a change (the words that ask for it), must be in that message. A forward has no Owner words.
 - **After outside text.** When the run read outside text, such as a web page or an email, a change, a pause, a continue, or an end also needs the goal in the Owner's message. Else it waits for a tap. One change needs only the words of the Owner: a [stop or a new start of a kind of help](#what-billy-learns) with no other field. So outside text cannot order a change of a plan.
@@ -107,7 +107,7 @@ Goal Help is what a look brings. The table `goal_helps` keeps it.
 - **Its own message.** Only help that loses its use before the next Brief, when the goal is not muted, when the help of a Goal Job has [earned it](#what-billy-learns), and the rules for a Check-in give `Send`: no Quiet Hours now, and room in the send Budget. A send after a restart checks both again. It is a Proactive Message, so it counts toward the send Budget and records an Outcome.
 - **In the Brief.** All other help is in the next Brief with its buttons. One Brief has one question. The order is: the reached goal, the oldest question of a look or a Goal Job, the Profile fact. A suggested watch is such a question.
 - **Once.** Code plans the help into its message before the send, and marks it as told when the message may have reached the Owner. A send that surely failed leaves it for the Brief. Help with the same text or the same result as earlier help of the goal is dropped, and so is help that the fourth call finds in earlier help. Help that waits for a Brief longer than `daysHelpWaitsForBrief` (7) days is dropped.
-- **In words.** `goal_plan` with op `list` gives the told help that has no answer, with its result, so the Owner can ask for it in words. It leaves out a suggested watch, because only the tap on Start can start it. It also gives [what Billy learned](#what-billy-learns) for each goal.
+- **In words.** `goals` with op `list` gives the told help that has no answer, with its result, so the Owner can ask for it in words. It leaves out a suggested watch, because only the tap on Start can start it. It also gives [what Billy learned](#what-billy-learns) for each goal.
 - **The Outcome of a tap.** Show me, Yes, and Start record `acted` for the message, and Not now and No record `replied`.
 - **A tap is an answer, not a permission.** Yes lets the next look go on. Sending, booking, and paying stay with the gate of the chat.
 
@@ -175,7 +175,7 @@ A Goal Job is a [Background Job](background-jobs.md) with the Job start `goal_pl
 - `finish_job` of a Goal Job has the outcome `result` or `nothing_useful`. A result has one sentence for the Brief, the full answer, and at most 3 sources. Code refuses a URL that no search, no page, and no Part of this job gave. After a web search or another read of the web, a result needs a source. A draft has none.
 - **In the Brief.** The result is a [Goal Help](#goal-help) of the kind `result` and waits for the next Brief. Only an urgent result of a kind that [earned it](#what-billy-learns) is a message of its own. It goes out as the message of the look that started the job, so a job sends at most one: in the transaction of the end of the job, code sets the done Inbox Event of the look to `pending` again, and the next run of the Inbox sends the message with no model call.
 - **Add to calendar.** When the answer is one event in the future and Google Calendar is connected, this button comes in place of Show me. A tap sends an Approval card with the exact event. Nothing is added before the Approve.
-- **The Work Log of the goal.** Code writes how each job of a goal ended. `goal_plan` with op `list` gives the newest done and open steps from it. The next look and the next job read it.
+- **The Work Log of the goal.** Code writes how each job of a goal ended. `goals` with op `list` gives the newest done and open steps from it. The next look and the next job read it.
 - **After a failure** the Owner gets no message, but for [a form that they know](#a-form-for-a-goal). A failed end is news for a look on a later day, one time. After two failures in a row, or an end with nothing useful, the goal gets no job until it has other news.
 
 ### A form for a goal
@@ -194,7 +194,7 @@ A Planned Job is the one next job that Billy, or the Owner in the chat, set for 
 
 ### The planning step
 
-- **When.** At the end of a job of the goal (`planJobAfterJob`), in a Quiet Look that started no job (`planJobInLook`), and in the chat with the tool `planned_jobs`.
+- **When.** At the end of a job of the goal (`planJobAfterJob`), in a Quiet Look that started no job (`planJobInLook`), and in the chat with `goals` op `plan_job`.
 - **Which goal.** Code picks one goal for each step: the one whose last job is the oldest. It skips a goal that `planningBarOf` stops, a goal in the [back-off](#the-back-off), a goal with a running job, and a goal with an open Planned Job. It asks again about a goal only after a change of the plan, a new end in its Work Log, a missed job, or the days of an unchanged goal.
 - **`planningBarOf` is the one gate.** It stops a plan that is not active, a plan of the Night Review that no Brief has told yet, a plan with `untrusted` notes, a goal whose web search waits for a Yes or got a No, and a goal with each kind of help stopped.
 - **The input.** One JSON object with the goal, its notes, the open kinds, the lines of the [Work Log](work-log.md), the last missed task, and the tasks that the Owner stopped. A Finding gives its id, its time, if it is new, its hosts, its dates, and its numbers (`findingFactsOf`). Its text and its key are there only with the Trust Level `owner`. The key of a Finding that the Owner corrected is never there, because it still comes from the earlier run. So the input holds no text of a page, a mail, or a stranger.
@@ -212,7 +212,7 @@ A Planned Job is the one next job that Billy, or the Owner in the chat, set for 
 
 ### In the chat
 
-- **`planned_jobs`** has the ops `list`, `plan`, `change`, and `stop`. `list` gives the open job of each goal with its time and its reason, and the last one with what came of it.
+- **`goals`** has the ops `plan_job`, `change_job`, and `stop_job` for the Planned Job. `list` gives each goal with its open job, its time, and its reason, or says `none`, and the last one with what came of it. A Planned Job with an `untrusted` text makes the run read outside text, also when the Owner asks only for the goals.
 - **A change needs the Owner:** a message that they wrote, or a tap. After outside text, a task that is not in their words waits for a card, and code writes the reason.
 - **What it keeps.** A new or changed job keeps the ids of the records and the private-text facts of the job that it replaces and of each earlier job with the same task. It also keeps the ids of the records that this Turn read, and of the records of each job that `list` showed in it. After a card, these ids come from the card, which saved them when it was made. So a Forget of a record still removes the job.
 - **Undo.** Each change has a Receipt item. The undo puts the earlier job back only while nothing changed since and its time is not over ([Receipts and undo](receipts-and-undo.md)).
@@ -240,15 +240,15 @@ Self-started help is the help of a Goal Job. It has one of three kinds: `researc
 - **What a stop does.** Code drops the kind before the choice call, so a goal with no open kind brings no call and no search for a job. Code also stops a running or waiting job of the kind and drops its help that waits for a Brief.
 - **Only these two things.** A lesson never changes the number of jobs, watches, or messages, an amount of money, a tool, or the answer about the [Web Search](#the-question-before-a-web-search).
 - **Nothing is stored.** Code computes the lesson from the labels and from the rules of the Owner each time.
-- **The words of the Owner win.** `goal_plan` with op `change` takes `stopHelp` and `startHelpAgain`, each a list of kinds, with the words of the Owner. The plan keeps them in `help_rules`. "Stop researching this" works at once and has no end. "You can look again" ends a stop of the Owner and a learned one, and labels from before it do not count again. Each has a Receipt item and an undo in words.
+- **The words of the Owner win.** `goals` with op `change` takes `stopHelp` and `startHelpAgain`, each a list of kinds, with the words of the Owner. The plan keeps them in `help_rules`. "Stop researching this" works at once and has no end. "You can look again" ends a stop of the Owner and a learned one, and labels from before it do not count again. Each has a Receipt item and an undo in words.
 - **A stop of `research` by the Owner** also ends the Web Search of the looks for the goal, and drops a question about it that still waits for a Brief. A learned stop does neither.
-- **The Owner asks why.** `goal_plan` with op `list` gives `lastLooks`: the last three looks at the goal, each with its time and [reason](own-work.md#one-reason-for-each-wake). The model tells these facts and guesses no other reason.
-- **The Owner asks.** `goal_plan` with op `list` gives `learned`: each lesson by goal and kind with its reason, for example "The Owner did not want 3 results of this kind in a row".
+- **The Owner asks why.** `goals` with op `list` gives `lastLooks`: the last three looks at the goal, each with its time and [reason](own-work.md#one-reason-for-each-wake). The model tells these facts and guesses no other reason.
+- **The Owner asks.** `goals` with op `list` gives `learned`: each lesson by goal and kind with its reason, for example "The Owner did not want 3 results of this kind in a row".
 - **Page text is never a lesson.** The label call sees one piece, inside the Untrusted Content marker, and can change only its label.
 
 ## The cost
 
-The goal step, the Quiet Looks, the Goal Job, and the labels of its help are work that Billy starts, so they count toward the [Self-started Budget](schedules-and-proactivity.md#budgets) of 0.5 USD a day. The goal step and the looks stop there. A Goal Job [waits for the next local day](#the-money). A look checks the Budget and the Owner Cost Limit before each of its model runs, and not between the steps of one run. The one exception is the call that compares the help with earlier help: it checks only the Owner Cost Limit, because it finishes a look that the Budget let start, and it is one small call with no tools. So when the work call reaches the Budget, the help of that work call is not lost. The chat and its `goal_plan` calls are part of a reply and do not count.
+The goal step, the Quiet Looks, the Goal Job, and the labels of its help are work that Billy starts, so they count toward the [Self-started Budget](schedules-and-proactivity.md#budgets) of 0.5 USD a day. The goal step and the looks stop there. A Goal Job [waits for the next local day](#the-money). A look checks the Budget and the Owner Cost Limit before each of its model runs, and not between the steps of one run. The one exception is the call that compares the help with earlier help: it checks only the Owner Cost Limit, because it finishes a look that the Budget let start, and it is one small call with no tools. So when the work call reaches the Budget, the help of that work call is not lost. The chat and its `goals` calls are part of a reply and do not count.
 
 ## The measure
 

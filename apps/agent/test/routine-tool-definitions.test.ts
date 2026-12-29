@@ -11,10 +11,7 @@ import { OwnerIdSchema } from "../src/owner-id.ts";
 import { agentToolServices } from "../src/personal-agent/agent-tool-services.ts";
 import type { Burst } from "../src/personal-agent/burst.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
-import {
-  changeRoutineToolName,
-  routinesToolName,
-} from "../src/routine/routine-tool-names.ts";
+import { routinesToolName } from "../src/routine/routine-tool-names.ts";
 import { Routines } from "../src/routine/routines.ts";
 import { messageTools } from "./every-tool-set.ts";
 import { fakeTurnServicesOf } from "./worker.ts";
@@ -23,7 +20,7 @@ const ownerId = OwnerIdSchema.make("routine-tool-definitions-owner");
 
 const charactersPerToken = 3;
 
-const maxGrowthTokens = 1250;
+const maxGrowthTokens = 2100;
 
 const burst: Burst = [
   {
@@ -43,11 +40,10 @@ const burst: Burst = [
 
 const withoutRoutineTools = ({
   [routinesToolName]: _routines,
-  [changeRoutineToolName]: _changeRoutine,
   [makeProposalToolName]: makeProposal,
   ...others
 }: AgentTools): AgentTools => {
-  const { [changeRoutineToolName]: _offered, ...offered } =
+  const { [routinesToolName]: _offered, ...offered } =
     makeProposal?.offeredActionTools ?? {};
   return { ...others, [makeProposalToolName]: makeProposalTool(offered) };
 };
@@ -101,7 +97,7 @@ const setUpRoutine = async () =>
   );
 
 describe("the tool definitions of the Owner message Turn with the Routine tools", () => {
-  it("grow by at most 1,250 tokens and stay the same bytes after a Routine is set up", async () => {
+  it("grow by at most 2,100 tokens and stay the same bytes after a Routine is set up", async () => {
     const first = await ownerMessageDefinitions();
     await setUpRoutine();
     const second = await ownerMessageDefinitions();

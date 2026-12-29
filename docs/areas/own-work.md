@@ -65,7 +65,7 @@ Each wake that could start work writes one row in `wake_reasons` for each subjec
 - **Early ends** have a reason too: `paused`, `budget`, `cost_limit`, `message_limit`, `daily_limit`, `quiet_hours`, `not_trusted`, `no_consent`, `too_late`, `failed`, and others.
 - **No row.** A Reminder, a check of a Trigger that does not fire, and a Quiet Look with no active goal write none.
 - **The Operator** reads the reasons of one Owner and one local day with `GET /operator/wake-reasons` or `pnpm control wake-reasons`. With no time zone, the day is the UTC day.
-- **The Owner** asks in the chat. `goal_plan` with op `list` gives `lastLooks`: the last three looks at each goal, with the time and the sentence of the reason. The model tells these facts.
+- **The Owner** asks in the chat. `goals` with op `list` gives `lastLooks`: the last three looks at each goal, with the time and the sentence of the reason. The model tells these facts.
 - **How long.** 30 days, as a Trace. The retention step of the Traces deletes them. A Forget of the goal, the Schedule, or the watch deletes its rows, and the deletion of the Owner deletes all.
 
 ## Known limits

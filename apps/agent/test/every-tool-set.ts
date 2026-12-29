@@ -48,7 +48,7 @@ export const scheduledTaskToolNames = [
 export const jobToolNames = [
   "billy_pages",
   "call_mcp_tool",
-  "change_routine",
+  "routines",
   "complete_form_details",
   "files",
   "find_mcp_tools",

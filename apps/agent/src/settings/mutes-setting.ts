@@ -9,6 +9,7 @@ import {
 import { goalPlanRecordsOf } from "../goal-plan/goal-plan-records.ts";
 import type { GoalPlan } from "../goal-plan/goal-plan.ts";
 import type { GoalPlans } from "../goal-plan/goal-plans.ts";
+import { goalsWith } from "../goal-plan/goals-tool-names.ts";
 import type { Journal } from "../journal/journal.ts";
 import { ToolFailed } from "../model-gateway/tool-failed.ts";
 import { noteRecordsOf } from "../notes/note-records.ts";
@@ -41,7 +42,7 @@ export const unknownOpenLoopsMessage = (noteIds: readonly string[]) =>
   `These ids are not Notes of the Owner: ${noteIds.join(", ")}. Nothing was changed. Use ids from ${notesWith("open_loops")} or ${notesWith("search")}.`;
 
 export const unknownMutedGoalsMessage = (goalPlanIds: readonly string[]) =>
-  `These ids are not Goal Plans of the Owner: ${goalPlanIds.join(", ")}. Nothing was changed. Use ids from goal_plan with op list.`;
+  `These ids are not Goal Plans of the Owner: ${goalPlanIds.join(", ")}. Nothing was changed. Use ids from ${goalsWith("list")}.`;
 
 export interface MutesServices extends SettingServices {
   readonly notes: Notes["Service"];

@@ -14,7 +14,6 @@ import type { McpToolServices } from "../src/mcp/mcp-tool-services.ts";
 import { reviewedMcpProfiles } from "../src/mcp/profiles/reviewed-profiles.ts";
 import type { AgentTool } from "../src/model-gateway/agent-tool.ts";
 import { toolOfInput } from "../src/model-gateway/tool-of-call.ts";
-import { routineOps } from "../src/routine/change-routine-input.ts";
 import { everyToolSet } from "./every-tool-set.ts";
 import { takesCall } from "./operation-table.ts";
 import { operationTables } from "./operation-tables.ts";
@@ -46,7 +45,6 @@ const localTable: Readonly<Record<string, readonly Row[]>> = {
   finish_job: [row("Read")],
   offer_form: [row("AlwaysAsk", { form: 1 })],
   complete_form_details: [row("Read", { form: 1 })],
-  routines: [row("Read")],
   run_script: [row("Read", { sources: { trackerIds: ["a"] }, script: "b" })],
   triggers: [row("Read", { op: "list" }), row("AlwaysAsk", { op: "set_up" })],
   stored_scripts: [
@@ -91,29 +89,6 @@ const localTable: Readonly<Record<string, readonly Row[]>> = {
     row("Undoable", { op: "brief", brief: "off" }),
     row("Undoable", { op: "brief", extraBriefAt: "now" }),
   ],
-  goal_plan: [
-    row("Read", { op: "list" }),
-    row("Undoable", { op: "start" }),
-    row("Undoable", { op: "change", goalPlanId: "a" }),
-    row("Undoable", { op: "pause", goalPlanId: "a" }),
-    row("Undoable", { op: "continue", goalPlanId: "a" }),
-    row("Undoable", { op: "end", goalPlanId: "a" }),
-  ],
-  planned_jobs: [
-    row("Read", { op: "list" }),
-    row("Undoable", {
-      op: "plan",
-      goalPlanId: "a",
-      task: "b",
-      help: "research",
-      localDueTime: "2026-01-01T09:00",
-      reason: "c",
-      privateWords: [],
-    }),
-    row("Undoable", { op: "change", goalPlanId: "a" }),
-    row("Undoable", { op: "stop", goalPlanId: "a" }),
-  ],
-  change_routine: routineOps.map((op) => row("Undoable", { op, values: {} })),
   billy_pages: [
     row("Read", { op: "make" }),
     row("Read", { op: "send", pageId: "a" }),
@@ -234,29 +209,30 @@ const asksTheOwner = (tool: AgentTool, input: unknown) => {
 };
 
 const localCallsThatAsked = [
-  "change_routine change",
-  "change_routine coaching",
-  "change_routine confirm",
-  "change_routine correct",
-  "change_routine delete_entry",
-  "change_routine hold",
-  "change_routine pause",
-  "change_routine resume",
-  "change_routine set_up",
   "changes undo",
   "connections disconnect",
-  "goal_plan change",
-  "goal_plan continue",
-  "goal_plan end",
-  "goal_plan pause",
-  "goal_plan start",
+  "goals change",
+  "goals change_job",
+  "goals continue",
+  "goals end",
+  "goals pause",
+  "goals plan_job",
+  "goals start",
   "grants ask",
   "make_proposal",
   "notes close_loop",
   "offer_form",
   "offer_voices",
-  "planned_jobs plan",
   "read_page",
+  "routines change",
+  "routines coaching",
+  "routines confirm",
+  "routines correct",
+  "routines delete_entry",
+  "routines hold",
+  "routines pause",
+  "routines resume",
+  "routines set_up",
   "schedules cancel",
   "settings own_work",
   "start_part",
@@ -315,7 +291,6 @@ const askedBefore = (input: ReturnType<typeof serviceInput>) =>
   serviceArgumentsThatAsked.has(JSON.stringify(input));
 
 const rowsOfNarrowJobTools: Readonly<Record<string, readonly Row[]>> = {
-  change_routine: [row("Undoable", { op: "log", values: {} })],
   triggers: [row("AlwaysAsk", { op: "set_up" })],
   billy_pages: [
     row("Read", { op: "make" }),

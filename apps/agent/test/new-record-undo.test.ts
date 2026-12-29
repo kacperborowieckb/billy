@@ -4,7 +4,7 @@ import { makeProposalToolName } from "../src/approval/proposal-tool-names.ts";
 import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { changesToolName } from "../src/receipt/changes-tool-names.ts";
 import { changedSinceMessage } from "../src/receipt/undo-receipt-item-tool.ts";
-import { changeRoutineToolName } from "../src/routine/routine-tool-names.ts";
+import { routinesToolName } from "../src/routine/routine-tool-names.ts";
 import { schedulesToolName } from "../src/schedule/schedules-tool-names.ts";
 import { advanceUntil, useFakeClock } from "./fake-clock.ts";
 import {
@@ -65,8 +65,8 @@ const undoLast = async (userId: number, ownerId: string) => {
 };
 
 const routineCall = (op: string, values: Record<string, unknown>) => ({
-  tool: changeRoutineToolName,
-  input: { op, values },
+  tool: routinesToolName,
+  input: { op, ...values },
 });
 
 const recordsOf = (ownerId: string) =>
@@ -222,7 +222,7 @@ describe(
     });
 
     it("removes logged entries, restores a correction, and puts back a deleted entry", async () => {
-      fakeUntappedTools.add("change_routine");
+      fakeUntappedTools.add(routinesToolName);
       const userId = 9803;
       const { ownerId, log } = await ownerWithRoutine(userId);
       const empty = await recordsOf(ownerId);
@@ -249,7 +249,7 @@ describe(
     });
 
     it("keeps a logged entry that was corrected after the log", async () => {
-      fakeUntappedTools.add("change_routine");
+      fakeUntappedTools.add(routinesToolName);
       const userId = 9804;
       const { ownerId, log } = await ownerWithRoutine(userId);
       await run(userId, ownerId, log);

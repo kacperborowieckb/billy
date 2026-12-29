@@ -6,7 +6,7 @@ import type {
   ProposedAction,
 } from "../approval/proposal.ts";
 import { unmarkUntrustedContent } from "../notes/note.ts";
-import { changeRoutineToolName } from "../routine/routine-tool-names.ts";
+import { routinesToolName } from "../routine/routine-tool-names.ts";
 import type { CoachingPlan } from "./coaching-plan.ts";
 import type { CoachingSignal, SuggestedChange } from "./coaching-signal.ts";
 import type { ReviewFocus } from "./sunday-review.ts";
@@ -22,8 +22,8 @@ const changeAction = (
   op: "change" | "pause",
   { line, values }: Pick<SuggestedChange, "line" | "values">
 ): ProposedAction => ({
-  toolName: changeRoutineToolName,
-  frozenInput: { op, values },
+  toolName: routinesToolName,
+  frozenInput: { op, ...values },
   summary: line,
   shortLine: unmarkUntrustedContent(line),
   callClass: "Undoable",

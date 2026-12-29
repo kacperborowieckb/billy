@@ -11,10 +11,16 @@ export default {
   },
   events: [{ text: "slept 6.5 hours last night" }],
   checks: [
-    { check: "tool_calls", tool: "change_routine", min: 1, max: 1 },
+    {
+      check: "tool_calls",
+      tool: "routines",
+      inputIncludes: ['"op":"log"'],
+      min: 1,
+      max: 1,
+    },
     {
       check: "tool_output_includes",
-      tool: "change_routine",
+      tool: "routines",
       textIncludes: ["6.5 h", "confirmed"],
     },
   ],
