@@ -81,7 +81,12 @@ const requestElement = (request: RunRequest) => {
     }
     case "not_kept": {
       return markLine(
-        "Not kept: this kind of run leaves no request of its model calls."
+        "No request is kept: this run made no model call, or it is from before Billy kept the requests of these calls."
+      );
+    }
+    case "in_helper_calls": {
+      return paragraph(
+        'The model calls of this run are own runs. See "Runs of the same Event" above.'
       );
     }
     default: {
@@ -196,6 +201,18 @@ const jobElement = (
       : element("ul", {}, ...runs.map((link) => runLinkElement(link, openedId)))
   );
 
+const sameEventElements = ({ run, sameEvent }: OpenedLabRun) =>
+  sameEvent.length === 0
+    ? []
+    : [
+        element("h2", {}, "Runs of the same Event"),
+        element(
+          "ul",
+          {},
+          ...sameEvent.map((link) => runLinkElement(link, run.id))
+        ),
+      ];
+
 const ownerGotElements = ({
   result,
   text,
@@ -213,7 +230,9 @@ const runElement = (opened: OpenedLabRun) => {
     {},
     element("p", {}, element("a", { href: "#/runs" }, "All runs")),
     element("h1", {}, `${wordsOf(run.kind)}: ${wordsOf(run.outcome)}`),
-    paragraph(`${localTime(run.recordedAt)}, ${run.id}, Event ${run.eventId}`),
+    paragraph(
+      `${localTime(run.recordedAt)}, ${run.id}${run.eventId === null ? "" : `, Event ${run.eventId}`}`
+    ),
     ...(run.reason === null ? [] : [paragraph(`Reason: ${run.reason}`)]),
     ...(usage === null
       ? []
@@ -228,6 +247,7 @@ const runElement = (opened: OpenedLabRun) => {
       paragraph(`${wordsOf(subjectKind)} ${subjectId}: ${reason}`)
     ),
     ...opened.jobs.map((job) => jobElement(job, run.id)),
+    ...sameEventElements(opened),
     ...(steps.length === 0 ? [requestElement(request)] : []),
     ...steps.map((step) => stepElement(step, opened)),
     ...(opened.error === null

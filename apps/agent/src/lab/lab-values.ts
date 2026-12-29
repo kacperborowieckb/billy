@@ -20,6 +20,7 @@ export const partMarks = [
   "not_kept",
   "copy_not_checked",
   "thinking_left_out",
+  "file_left_out",
 ] as const;
 
 export type PartMark = (typeof partMarks)[number];

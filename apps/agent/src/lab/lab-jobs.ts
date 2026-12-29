@@ -56,7 +56,9 @@ const linkedTraces = Effect.fnUntraced(function* linkedTraces(
   return traces.map(linkOfTrace);
 });
 
-const startersOf = Effect.fnUntraced(function* startersOf(eventId: string) {
+export const runsOfEvent = Effect.fnUntraced(function* runsOfEvent(
+  eventId: string
+) {
   const traces = yield* linkedTraces(eq(turnTraces.eventId, eventId));
   if (traces.length > 0) {
     return traces;
@@ -99,7 +101,7 @@ export const jobsOfEvent = Effect.fnUntraced(function* jobsOfEvent(
     .orderBy(asc(backgroundJobs.startedAt));
   return yield* Effect.forEach(rows, ({ startEventId, ...job }) =>
     Effect.all({
-      startedBy: startersOf(startEventId),
+      startedBy: runsOfEvent(startEventId),
       runs: runsOfJob(job.jobId),
     }).pipe(Effect.map((links): LabJob => ({ ...job, ...links })))
   );

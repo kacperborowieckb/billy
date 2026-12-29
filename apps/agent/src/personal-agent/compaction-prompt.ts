@@ -1,6 +1,7 @@
 import type { ModelMessage } from "ai";
 import { Option } from "effect";
 
+import { tracedMessageOf } from "../tracing/outside-read-traces.ts";
 import type { CompactionBlock } from "./compaction-block.ts";
 import { summaryEndLabel, summaryLabel } from "./context-labels.ts";
 
@@ -39,6 +40,19 @@ export const compactionInput = (
     chat: block.chat,
   }),
 });
+
+export const tracedCompactionInput = (
+  { previousSummary, chat, ...block }: CompactionBlock,
+  summaryTarget: number
+) =>
+  compactionInput(
+    {
+      ...block,
+      previousSummary: Option.map(previousSummary, tracedMessageOf),
+      chat: chat.map((item) => ("stub" in item ? item : tracedMessageOf(item))),
+    },
+    summaryTarget
+  );
 
 export const summaryMessage = (
   prose: string,

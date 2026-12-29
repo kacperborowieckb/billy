@@ -6,11 +6,16 @@ import { estimatedTokensOf } from "../model-gateway/estimated-tokens.ts";
 import { ModelGateway } from "../model-gateway/model-gateway.ts";
 import type { ModelReply } from "../model-gateway/model-gateway.ts";
 import type { OwnerId } from "../owner-id.ts";
+import { tracedMessageOf } from "../tracing/outside-read-traces.ts";
 import { burstWaitOf } from "./burst-wait.ts";
 import { compactionBlockOf } from "./compaction-block.ts";
 import type { CompactionBlock } from "./compaction-block.ts";
 import { compactionInstructions } from "./compaction-instructions.ts";
-import { compactionInput, summaryMessage } from "./compaction-prompt.ts";
+import {
+  compactionInput,
+  summaryMessage,
+  tracedCompactionInput,
+} from "./compaction-prompt.ts";
 import { Conversation } from "./conversation.ts";
 import { Inbox } from "./inbox.ts";
 import { recordCompactionSteps } from "./model-step-metrics.ts";
@@ -86,6 +91,10 @@ const compactionCall = Effect.fnUntraced(function* compactionCall({
       eventId: compactionId,
       system: compactionInstructions,
       messages: [compactionInput(block, summaryTarget)],
+      tracedForm: {
+        messages: [tracedCompactionInput(block, summaryTarget)],
+        responseOf: tracedMessageOf,
+      },
       stepLimit: 1,
       maxOutputTokens: behavior.compactionOutputTokenLimit,
     })

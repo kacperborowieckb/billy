@@ -753,6 +753,7 @@
       "id": "model-gateway",
       "purpose": [
         "The one interface to models.",
+        "It gives each call to the ModelCallKeeper, which keeps its Trace, unless the request says isTracedByCaller. A request whose text no record may hold in full has a tracedForm (decision 0176).",
         "It selects the route of a Model Task from one typed Model Route table (MODEL_ROUTES, decision 0034): a primary, a secondary, and a reviewer route, each a format, a model, a reasoning effort, and prices in USD per million tokens, and for each Model Task which of them it uses.",
         "The Gateway computes the cost of each model step from its tokens and the prices of the route (decision 0084).",
         "The format of a route is openai (the OpenAI chat format, for Workers AI models) or anthropic (the Anthropic Messages format, for Claude models, with automatic prompt caching (not for a request with messagesReadOnce, which no later request repeats), a cache breakpoint at the end of the system text, and the effort of the route, decision 0082). In the anthropic format, each tool call id of the prompt goes to Anthropic with each character other than a letter, a digit, _, or - replaced by _, because Anthropic refuses other ids (an approved call of a Batch has the id <Pending Approval id>.<index>).",
@@ -1261,6 +1262,7 @@
         "Each version of those three parts is stored once under its hash in trace_request_parts.",
         "The tail of a Job Turn or a Part holds all its messages, and its record holds the names of the offered tools and of their input fields (offered-tools) for the Trace skeleton.",
         "trace_step_responses holds what the model wrote in each step (step-response, trace-step-responses). A new kind of model call gives its responses to recordModelTurn, and the request of a later step is the first request and the responses before it.",
+        "model_call_traces holds each helper model call (model-call-traces, decision 0176): modelCallKeeperLayer gives the ModelCallKeeper that the Model Gateway and the FileExtractor use. A new model call is kept with no work. A caller that writes its own Trace sets isTracedByCaller, and a caller with text that no record may hold gives a tracedForm. A Forget empties each row.",
         "replayTurn builds the exact request from the versions and rows, checks each hash, and reports a part that is missing, changed, or removed by Forget.",
         "test/request-comparison compares each request that the fake provider got with the one that the Trace gives again, for every Model Task, and names the known gaps.",
         "Retention deletes, once a day on the fireDueSchedules alarm, the Traces, the compacted Conversation rows, and the wake reasons older than traceRetentionDays and the stored versions that are not current and have no Trace, and a storage trigger refuses every update and a delete of a Trace newer than 7 days.",
@@ -1295,6 +1297,7 @@
         "docs/decisions/0004-owners-and-channels.md",
         "docs/decisions/0007-typed-queries-and-migrations.md",
         "docs/decisions/0174-each-model-call-keeps-a-trace-that-can-give-its-request-again.md",
+        "docs/decisions/0176-helper-model-calls-keep-their-own-traces.md",
         "docs/areas/schedules-and-proactivity.md",
         "docs/areas/conversation-and-turns.md",
         "docs/areas/approvals-and-trust.md",
@@ -2192,7 +2195,7 @@
       "id": "billy-lab",
       "purpose": [
         "Billy Lab: a local page that shows the runs of one Owner with their content, as the model saw them, for the Operator.",
-        "newestLabRuns lists each Trace and each wake with no Trace as one LabRun, and openedLabRun gives one run as a timeline. Both only read and mask secrets and Contact Details.",
+        "newestLabRuns lists each Trace, each helper model call, and each wake with no Trace as one LabRun, and openedLabRun gives one run as a timeline. Both only read and mask secrets and Contact Details.",
         "A Moment is one model request with a mark on each part that is not the exact sent one. runRequestOf builds it from a stored Trace, and momentOfStep adds the responses of the earlier steps.",
         "jobsOfEvent gives the Background Job of an Event with links to its starter, its Job Turns, and its Parts.",
         "The Operator routes refuse an Owner who joined with an Invite.",
@@ -2211,6 +2214,7 @@
         "docs/decisions/0173-the-operator-reads-the-content-of-their-own-runs-in-billy-lab.md",
         "docs/decisions/0174-each-model-call-keeps-a-trace-that-can-give-its-request-again.md",
         "docs/decisions/0175-a-try-runs-no-tool.md",
+        "docs/decisions/0176-helper-model-calls-keep-their-own-traces.md",
         "docs/areas/conversation-and-turns.md"
       ]
     },

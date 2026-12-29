@@ -24,6 +24,7 @@ import { settlePlannedJobsAfterForget } from "../planned-job/planned-job-forget.
 import { deleteUnusedReminderChecksOnForget } from "../reminder-check/reminder-check-forget.ts";
 import { Schedules } from "../schedule/schedules.ts";
 import { settleStoredScriptsAfterForget } from "../stored-script/stored-script-forget.ts";
+import { removeModelCallContent } from "../tracing/model-call-trace-forget.ts";
 import {
   releaseCancelledFires,
   settleWatchesAfterForget,
@@ -215,7 +216,7 @@ const makeForgetExecutor = Effect.gen(function* makeForgetExecutorEffect() {
       yield* countedDeletion("mcp_read_ids", sql`event_id IS NULL`),
       yield* countedDeletion(
         "trace_request_parts",
-        sql`NOT EXISTS (SELECT 1 FROM trace_request_part_uses u WHERE u.kind = trace_request_parts.kind AND u.task = trace_request_parts.task AND u.hash = trace_request_parts.hash)`
+        sql`NOT EXISTS (SELECT 1 FROM trace_request_part_uses u WHERE u.kind = trace_request_parts.kind AND u.task = trace_request_parts.task AND u.hash = trace_request_parts.hash) AND NOT EXISTS (SELECT 1 FROM model_call_traces c WHERE c.task = trace_request_parts.task AND trace_request_parts.hash IN (c.system_hash, c.tool_definitions_hash))`
       ),
       yield* countedDeletion(
         "notes_fts",
@@ -306,6 +307,7 @@ const makeForgetExecutor = Effect.gen(function* makeForgetExecutorEffect() {
       yield* deleteUndoneSavesOnForget();
       yield* deleteUnusedReminderChecksOnForget();
       yield* breakMainConversationPrefix(database, "stub_in_turn_before");
+      const modelCalls = yield* removeModelCallContent(database);
       const leftovers = yield* removeLeftovers(request.forgetId, scope);
       const traceUses = {
         store: "trace_request_part_uses",
@@ -315,6 +317,7 @@ const makeForgetExecutor = Effect.gen(function* makeForgetExecutorEffect() {
       const counts = [
         ...treated,
         ...checkTraces,
+        ...modelCalls,
         ...leftovers,
         ...(traceUses.rows > 0 ? [traceUses] : []),
       ];

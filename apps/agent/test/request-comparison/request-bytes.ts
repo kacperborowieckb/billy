@@ -1,28 +1,39 @@
 import { generateText, jsonSchema, tool } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
 
+import { messagesReadOnce } from "../../src/model-gateway/messages-read-once.ts";
+import type { ModelRequest } from "../../src/model-gateway/model-gateway.ts";
 import type { ReplayedRequest } from "../../src/tracing/trace-replay.ts";
 
 export type ProviderCall = Pick<
   MockLanguageModelV4["doGenerateCalls"][number],
-  "prompt" | "tools"
+  "maxOutputTokens" | "prompt" | "providerOptions" | "tools"
 >;
 
-export const requestParts = ["system", "tool_definitions", "messages"] as const;
+export const requestParts = [
+  "system",
+  "tool_definitions",
+  "messages",
+  "limits",
+] as const;
 
 export interface RequestBytes {
   readonly system: string;
   readonly tool_definitions: string;
   readonly messages: string;
+  readonly limits: string;
 }
 
 export const requestBytesOf = ({
   prompt,
   tools,
+  maxOutputTokens,
+  providerOptions = {},
 }: ProviderCall): RequestBytes => ({
   system: JSON.stringify(prompt.filter(({ role }) => role === "system")),
   tool_definitions: JSON.stringify(tools ?? []),
   messages: JSON.stringify(prompt.filter(({ role }) => role !== "system")),
+  limits: JSON.stringify({ maxOutputTokens, providerOptions }),
 });
 
 const unusedAnswer = {
@@ -39,7 +50,10 @@ export const bytesWhenSentAgain = async ({
   system,
   toolDefinitions,
   messages,
-}: ReplayedRequest) => {
+  maxOutputTokens,
+  messagesReadOnce: isReadOnce,
+}: ReplayedRequest &
+  Pick<ModelRequest, "maxOutputTokens" | "messagesReadOnce">) => {
   const provider = new MockLanguageModelV4({
     doGenerate: () => Promise.resolve(unusedAnswer),
   });
@@ -47,6 +61,8 @@ export const bytesWhenSentAgain = async ({
     model: provider,
     system,
     messages: [...messages],
+    ...(maxOutputTokens === undefined ? {} : { maxOutputTokens }),
+    ...(isReadOnce === true ? { providerOptions: messagesReadOnce } : {}),
     tools: Object.fromEntries(
       toolDefinitions.map(({ name, description, inputSchema, deferred }) => [
         name,

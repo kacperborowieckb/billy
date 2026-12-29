@@ -1,12 +1,20 @@
 import type { JournalEntry } from "../journal/journal.ts";
+import type { StoredModelCall } from "../tracing/model-call-traces.ts";
 import type { StoredTurnTrace, TurnTrace } from "../tracing/turn-trace.ts";
 import type { wakeReasonRows } from "../wake-reason/wake-reason-schema.ts";
 import { wakeReasonText } from "../wake-reason/wake-reason-text.ts";
 import { labGateOf } from "./lab-gate.ts";
+import {
+  labRunOfModelCall,
+  starterOfModelCall,
+  usageOfModelCall,
+} from "./lab-model-call.ts";
+import { requestInHelperCalls } from "./lab-moment.ts";
 import type {
   Fact,
   LabJob,
   LabRun,
+  LabRunLink,
   LabStep,
   OpenedLabRun,
   RunRequest,
@@ -21,6 +29,8 @@ export interface RunRecords {
   readonly entries: readonly JournalEntry[];
   readonly wakes: readonly WakeRow[];
   readonly jobs: readonly LabJob[];
+  readonly traces: readonly LabRunLink[];
+  readonly modelCalls: readonly LabRunLink[];
 }
 
 export interface RunRequests {
@@ -94,8 +104,12 @@ const withoutModelFields = {
   error: null,
 };
 
-const recordFieldsOf = ({ entries, jobs, wakes }: RunRecords) => ({
+const recordFieldsOf = (
+  runId: string,
+  { entries, jobs, wakes, traces, modelCalls }: RunRecords
+) => ({
   jobs,
+  sameEvent: [...traces, ...modelCalls].filter(({ id }) => id !== runId),
   wakes: wakes.map(({ subjectKind, subjectId, reason }) => ({
     subjectKind,
     subjectId,
@@ -112,15 +126,18 @@ export const openedRunOfTrace = (
   stored: StoredTurnTrace,
   { request, responses }: RunRequests,
   records: RunRecords
-): OpenedLabRun => ({
-  run: labRunOfTrace(stored, records.entries),
-  startedBy: starterOfTask[stored.trace.task],
-  request,
-  ...modelFieldsOf(stored.trace, responses),
-  ownerGot: ownerGotOf(stored.trace, records.entries),
-  details: detailsOf(stored.trace),
-  ...recordFieldsOf(records),
-});
+): OpenedLabRun => {
+  const run = labRunOfTrace(stored, records.entries);
+  return {
+    run,
+    startedBy: starterOfTask[stored.trace.task],
+    request,
+    ...modelFieldsOf(stored.trace, responses),
+    ownerGot: ownerGotOf(stored.trace, records.entries),
+    details: detailsOf(stored.trace),
+    ...recordFieldsOf(run.id, records),
+  };
+};
 
 export const openedRunOfWake = (
   run: LabRun,
@@ -128,9 +145,33 @@ export const openedRunOfWake = (
 ): OpenedLabRun => ({
   run,
   startedBy: "A wake that left no Trace.",
-  request: { state: "not_kept" },
+  request: requestInHelperCalls(records.modelCalls),
   ...withoutModelFields,
   ownerGot: ownerGotOf(undefined, records.entries),
   details: [],
-  ...recordFieldsOf(records),
+  ...recordFieldsOf(run.id, records),
 });
+
+export const openedRunOfModelCall = (
+  call: StoredModelCall,
+  {
+    request,
+    steps,
+  }: { readonly request: RunRequest; readonly steps: readonly LabStep[] },
+  records: RunRecords
+): OpenedLabRun => {
+  const run = labRunOfModelCall(call);
+  return {
+    run,
+    startedBy: starterOfModelCall(call),
+    request,
+    steps,
+    usage: usageOfModelCall(call),
+    modelLatencyMillis: call.record.latencyMillis,
+    modelText: null,
+    error: null,
+    ownerGot: { result: "nothing", text: null, emoji: null },
+    details: [],
+    ...recordFieldsOf(run.id, records),
+  };
+};

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { removedFromTrace } from "../../src/tracing/read-tool-trace.ts";
 import {
   comparedRequestsOf,
   coverageProblemsOf,
@@ -10,7 +11,12 @@ import type {
   SentRequest,
 } from "../request-comparison/request-comparison.ts";
 
-const bytes = { system: "s", tool_definitions: "[]", messages: "[]" };
+const bytes = {
+  system: "s",
+  tool_definitions: "[]",
+  messages: "[]",
+  limits: "{}",
+};
 
 const sent: SentRequest = {
   task: "dream",
@@ -25,7 +31,7 @@ const gap: KnownGap = {
   reason: "no Trace keeps a dream",
 };
 
-const equal = comparedRequestsOf([sent], [{ ...sent, bytes }]);
+const equal = comparedRequestsOf([sent], [{ ...sent, marks: [] }]);
 
 const missing = comparedRequestsOf([sent], []);
 
@@ -86,8 +92,12 @@ describe("The coverage of the request comparison", () => {
     const [compared] = comparedRequestsOf(
       [sent],
       [
-        { ...sent, bytes: { ...bytes, system: "t", messages: "[1]" } },
-        { ...sent, bytes: { ...bytes, system: "t" } },
+        {
+          ...sent,
+          marks: [],
+          bytes: { ...bytes, system: "t", messages: "[1]" },
+        },
+        { ...sent, marks: [], bytes: { ...bytes, system: "t" } },
       ]
     );
 
@@ -96,4 +106,27 @@ describe("The coverage of the request comparison", () => {
       differences: ["system differs"],
     });
   });
+
+  it.each([
+    { messages: '["Goal: find a flat. Page: 2 rooms"]', isEqual: true },
+    { messages: '["Goal: find a flat. Side: 2 rooms"]', isEqual: false },
+  ])(
+    "compares the text around a removed text: $messages",
+    ({ messages, isEqual }) => {
+      const stored = `["Goal: ${removedFromTrace}. Page: ${removedFromTrace}"]`;
+
+      expect(
+        comparedRequestsOf(
+          [{ ...sent, bytes: { ...bytes, messages } }],
+          [
+            {
+              ...sent,
+              marks: ["tail redacted"],
+              bytes: { ...bytes, messages: stored },
+            },
+          ]
+        )
+      ).toMatchObject([{ isEqual }]);
+    }
+  );
 });

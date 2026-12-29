@@ -24,8 +24,15 @@ import {
 
 const htmlText = '<img src="https://made-up.example/x.png"><script>1</script>';
 
+const tracedRunsOf = async (ownerId: string) => {
+  const runs = await labRunsOf(ownerId);
+  return runs.filter(({ id }) => id.startsWith("trace-"));
+};
+
 const runCountIs = (ownerId: string, count: number) =>
-  vi.waitFor(async () => expect(await labRunsOf(ownerId)).toHaveLength(count));
+  vi.waitFor(async () =>
+    expect(await tracedRunsOf(ownerId)).toHaveLength(count)
+  );
 
 const ownerWithReply = async (userId: number, text = "Water the plants?") => {
   const ownerId = await addOwner(userId);
@@ -35,7 +42,7 @@ const ownerWithReply = async (userId: number, text = "Water the plants?") => {
 };
 
 const newestRunOf = async (ownerId: string) => {
-  const [newest] = await labRunsOf(ownerId);
+  const [newest] = await tracedRunsOf(ownerId);
   if (newest === undefined) {
     throw new Error("The Owner has no run");
   }

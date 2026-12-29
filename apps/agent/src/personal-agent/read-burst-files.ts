@@ -65,6 +65,7 @@ const extractionOf = Effect.fnUntraced(function* extractionOf(
   }
   return yield* extractor
     .extract({
+      eventId,
       kind: file.kind,
       bytes: bytes.value,
       mediaType: file.mediaType,

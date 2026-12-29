@@ -171,6 +171,7 @@ const runModel = Effect.fnUntraced(function* runModel(
     const generated = yield* gateway
       .generate({
         task: request.task,
+        isTracedByCaller: true,
         system: request.system,
         messages: [
           ...request.messages,

@@ -35,7 +35,7 @@ export const approveForget = async (
     messageId: Number(card.channel_message_id),
   });
   await vi.waitFor(
-    () => expect(sentTexts().at(-1)).toContain("I emptied my records"),
+    () => expect(sentTexts().join("\n")).toContain("I emptied my records"),
     { timeout: 10_000 }
   );
 };

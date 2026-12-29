@@ -85,6 +85,24 @@ export const traceStepResponses = sqliteTable(
   ]
 );
 
+export const modelCallTraces = sqliteTable(
+  "model_call_traces",
+  {
+    sequence: integer("sequence").primaryKey({ autoIncrement: true }),
+    recordedAt: text("recorded_at").notNull(),
+    eventId: text("event_id"),
+    task: text("task", { enum: modelTasks }).notNull(),
+    systemHash: text("system_hash").notNull(),
+    toolDefinitionsHash: text("tool_definitions_hash").notNull(),
+    record: text("record").notNull(),
+    content: text("content").notNull(),
+    removedByForget: integer("removed_by_forget", { mode: "boolean" })
+      .notNull()
+      .default(false),
+  },
+  (table) => [index("model_call_traces_event").on(table.eventId)]
+);
+
 export const traceRetentionRuns = sqliteTable(
   "trace_retention_runs",
   {

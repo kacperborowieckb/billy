@@ -5,6 +5,7 @@ import { ModelAttempts } from "../model-gateway/model-call-policy.ts";
 import { ModelGateway } from "../model-gateway/model-gateway.ts";
 import type { ModelStep } from "../model-gateway/model-step.ts";
 import type { ModelUnavailable } from "../model-gateway/model-unavailable.ts";
+import { sentLimitsOf } from "../model-gateway/sent-limits.ts";
 import type { ToolAbility } from "../model-gateway/tool-ability.ts";
 import { sumUsage, UsageLedger } from "../model-gateway/usage-ledger.ts";
 import { abilitiesInText } from "../personal-agent/abilities-list.ts";
@@ -89,6 +90,7 @@ export const runSideOnce = (
         isStopped,
       }),
       stepLimit: highestCallsOf(moment),
+      ...sentLimitsOf(moment),
     });
     return {
       outcome: reply.reachedOutputLimit ? "cut_off" : "answered",

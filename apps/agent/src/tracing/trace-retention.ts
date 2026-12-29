@@ -1,4 +1,14 @@
-import { and, eq, isNotNull, lt, lte, max, min, notExists } from "drizzle-orm";
+import {
+  and,
+  eq,
+  isNotNull,
+  lt,
+  lte,
+  max,
+  min,
+  notExists,
+  or,
+} from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import { DateTime, Effect, Option } from "effect";
 
@@ -9,6 +19,7 @@ import { earlierOf } from "../schedule/outcome-alarm-queries.ts";
 import { wakeReasonRows } from "../wake-reason/wake-reason-schema.ts";
 import type { TraceRetentionDays } from "./trace-retention-days.ts";
 import {
+  modelCallTraces,
   traceRequestParts,
   traceRequestPartUses,
   traceRetentionRuns,
@@ -67,6 +78,22 @@ const noTraceUsesTheVersion = (database: Database) =>
       )
   );
 
+const noModelCallUsesTheVersion = (database: Database) =>
+  notExists(
+    database
+      .select({ sequence: modelCallTraces.sequence })
+      .from(modelCallTraces)
+      .where(
+        and(
+          eq(modelCallTraces.task, traceRequestParts.task),
+          or(
+            eq(modelCallTraces.systemHash, traceRequestParts.hash),
+            eq(modelCallTraces.toolDefinitionsHash, traceRequestParts.hash)
+          )
+        )
+      )
+  );
+
 const deleteExpired = Effect.fnUntraced(function* deleteExpired(
   database: Database,
   now: DateTime.Utc,
@@ -76,6 +103,9 @@ const deleteExpired = Effect.fnUntraced(function* deleteExpired(
     DateTime.subtract(now, { days: retentionDays })
   );
   yield* database.delete(turnTraces).where(lte(turnTraces.recordedAt, cutoff));
+  yield* database
+    .delete(modelCallTraces)
+    .where(lte(modelCallTraces.recordedAt, cutoff));
   yield* database
     .delete(wakeReasonRows)
     .where(lte(wakeReasonRows.wokeAt, cutoff));
@@ -90,7 +120,11 @@ const deleteExpired = Effect.fnUntraced(function* deleteExpired(
   yield* database
     .delete(traceRequestParts)
     .where(
-      and(isNotTheCurrentVersion(database), noTraceUsesTheVersion(database))
+      and(
+        isNotTheCurrentVersion(database),
+        noTraceUsesTheVersion(database),
+        noModelCallUsesTheVersion(database)
+      )
     );
   yield* database
     .insert(traceRetentionRuns)
@@ -159,9 +193,12 @@ const oldestExpiringAt = Effect.fnUntraced(function* oldestExpiringAt(
   const [wake] = yield* database
     .select({ wokeAt: min(wakeReasonRows.wokeAt) })
     .from(wakeReasonRows);
+  const [call] = yield* database
+    .select({ recordedAt: min(modelCallTraces.recordedAt) })
+    .from(modelCallTraces);
   return earlierOf(
     earlierOf(instantOf(trace?.recordedAt), instantOf(row?.compactedAt)),
-    instantOf(wake?.wokeAt)
+    earlierOf(instantOf(wake?.wokeAt), instantOf(call?.recordedAt))
   );
 });
 

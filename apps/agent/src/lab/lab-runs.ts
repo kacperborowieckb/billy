@@ -1,10 +1,26 @@
 import { Effect } from "effect";
 
 import { Journal } from "../journal/journal.ts";
+import {
+  modelCallOfSequence,
+  newestModelCalls,
+} from "../tracing/model-call-traces.ts";
 import { TurnTraces } from "../tracing/turn-trace.ts";
-import { jobsOfEvent } from "./lab-jobs.ts";
+import { jobsOfEvent, runsOfEvent } from "./lab-jobs.ts";
+import {
+  labRunOfModelCall,
+  modelCallLinksOfEvent,
+  modelCallRunIdPrefix,
+  requestOfModelCall,
+  stepsOfModelCall,
+} from "./lab-model-call.ts";
 import { runRequestOf, stepResponsesOf } from "./lab-moment.ts";
-import { openedRunOfTrace, openedRunOfWake } from "./lab-opened-run.ts";
+import {
+  openedRunOfModelCall,
+  openedRunOfTrace,
+  openedRunOfWake,
+} from "./lab-opened-run.ts";
+import type { RunRecords } from "./lab-opened-run.ts";
 import { LabRunListSchema, OpenedLabRunSchema } from "./lab-run-schema.ts";
 import type { LabRun } from "./lab-run-schema.ts";
 import { cleanedJsonOf, storedTextCleaner } from "./lab-text-cleaner.ts";
@@ -33,7 +49,12 @@ export const newestLabRuns = Effect.fnUntraced(function* newestLabRuns(
       .pipe(Effect.map((entries) => labRunOfTrace(trace, entries)))
   );
   const wakes = yield* newestWakesWithoutTrace(until, limit);
-  const runs = [...tracedRuns, ...wakes].toSorted(newestFirst);
+  const modelCalls = yield* newestModelCalls(until, limit);
+  const runs = [
+    ...tracedRuns,
+    ...wakes,
+    ...modelCalls.map(labRunOfModelCall),
+  ].toSorted(newestFirst);
   return cleanedJsonOf(
     LabRunListSchema,
     { runs: runs.slice(0, labRunsLimit), hasOlder: runs.length > labRunsLimit },
@@ -48,6 +69,8 @@ const recordsOfEvent = Effect.fnUntraced(function* recordsOfEvent(
     entries: yield* (yield* Journal).readForEvent(eventId),
     wakes: yield* wakesOfEvent(eventId),
     jobs: yield* jobsOfEvent(eventId),
+    traces: yield* runsOfEvent(eventId),
+    modelCalls: yield* modelCallLinksOfEvent(eventId),
   };
 });
 
@@ -59,13 +82,14 @@ const openTraceRun = Effect.fnUntraced(function* openTraceRun(
     return;
   }
   const cleanText = yield* storedTextCleaner;
+  const records = yield* recordsOfEvent(stored.trace.eventId);
   return openedRunOfTrace(
     stored,
     {
-      request: yield* runRequestOf(stored, cleanText),
+      request: yield* runRequestOf(stored, records.modelCalls, cleanText),
       responses: yield* stepResponsesOf(stored, cleanText),
     },
-    yield* recordsOfEvent(stored.trace.eventId)
+    records
   );
 });
 
@@ -75,13 +99,50 @@ const openWakeRun = Effect.fnUntraced(function* openWakeRun(eventId: string) {
   return run === undefined ? undefined : openedRunOfWake(run, records);
 });
 
+const noRecords: RunRecords = {
+  entries: [],
+  wakes: [],
+  jobs: [],
+  traces: [],
+  modelCalls: [],
+};
+
+const openModelCallRun = Effect.fnUntraced(function* openModelCallRun(
+  sequence: number
+) {
+  const call = yield* modelCallOfSequence(sequence);
+  if (call === undefined) {
+    return;
+  }
+  const cleanText = yield* storedTextCleaner;
+  return openedRunOfModelCall(
+    call,
+    {
+      request: yield* requestOfModelCall(call, cleanText),
+      steps: yield* stepsOfModelCall(call, cleanText),
+    },
+    call.eventId === null ? noRecords : yield* recordsOfEvent(call.eventId)
+  );
+});
+
+const openRunOfSequence = <Opened, E, R>(
+  runId: string,
+  prefix: string,
+  open: (sequence: number) => Effect.Effect<Opened | undefined, E, R>
+) => {
+  const sequence = Number(runId.slice(prefix.length));
+  return Number.isSafeInteger(sequence) ? open(sequence) : Effect.undefined;
+};
+
 const openRun = (runId: string) => {
   if (runId.startsWith(wakeRunIdPrefix)) {
     return openWakeRun(runId.slice(wakeRunIdPrefix.length));
   }
-  const sequence = Number(runId.slice(traceRunIdPrefix.length));
-  return runId.startsWith(traceRunIdPrefix) && Number.isSafeInteger(sequence)
-    ? openTraceRun(sequence)
+  if (runId.startsWith(modelCallRunIdPrefix)) {
+    return openRunOfSequence(runId, modelCallRunIdPrefix, openModelCallRun);
+  }
+  return runId.startsWith(traceRunIdPrefix)
+    ? openRunOfSequence(runId, traceRunIdPrefix, openTraceRun)
     : Effect.undefined;
 };
 

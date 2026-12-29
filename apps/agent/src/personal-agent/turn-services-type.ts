@@ -14,6 +14,7 @@ import type { PageReader } from "../page-read/page-reader.ts";
 import type { OperatorMetrics } from "../tracing/operator-metrics.ts";
 import type { Redactor } from "../tracing/redactor.ts";
 import type { WebSearch } from "../web-search/web-search.ts";
+import type { AgentStorage } from "./agent-storage.ts";
 
 export type TurnServices = Layer.Layer<
   | BrowserEngine
@@ -28,5 +29,5 @@ export type TurnServices = Layer.Layer<
   | WebSearch
   | PageReader,
   unknown,
-  UsageLedger | DisplayTranscript | DeviceSockets
+  AgentStorage | UsageLedger | DisplayTranscript | DeviceSockets
 >;

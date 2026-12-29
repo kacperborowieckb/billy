@@ -81,7 +81,7 @@ export const usageOfOutcome = (outcome: ModelOutcome): Usage | undefined => {
     : sumUsage(outcome.error.steps.map((step) => step.usage));
 };
 
-const traceUsageOf = (usage: Usage): ReplyTurnTrace["usage"] => ({
+export const traceUsageOf = (usage: Usage): ReplyTurnTrace["usage"] => ({
   inputTokens: usage.inputTokens ?? null,
   outputTokens: usage.outputTokens ?? null,
   cachedInputTokens: usage.cachedInputTokens ?? null,

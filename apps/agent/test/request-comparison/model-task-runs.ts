@@ -25,6 +25,7 @@ import {
   scriptPart,
 } from "../fake-job-model.ts";
 import { resetLookModel } from "../fake-look-model.ts";
+import { fakeOwnerBrowser } from "../fake-owner-browser.ts";
 import {
   fakeBurstWait,
   fakeTelegram,
@@ -43,6 +44,13 @@ import {
   rowsOf,
   waitForReplies,
 } from "../forget-test-agent.ts";
+import {
+  cardNumber,
+  keepWorking as keepWorkingOnForm,
+  offerForm,
+  prepareBooking,
+  startFormJob,
+} from "../form-card-flow.ts";
 import {
   brings,
   look,
@@ -98,7 +106,7 @@ const inboxIsEmpty = (ownerId: string) =>
     ).toEqual([])
   );
 
-const compactedChat = async (userId: number) => {
+export const compactedChat = async (userId: number) => {
   const ownerId = await ownerInWarsaw(userId);
   scriptModel([
     { say: "First answer" },
@@ -285,6 +293,16 @@ const jobWithTextBetweenSteps = async (userId: number) => {
   return ownerId;
 };
 
+export const jobThatPreparesAForm = async (userId: number) => {
+  const ownerId = await startFormJob(userId, [
+    ...prepareBooking(),
+    offerForm(1),
+    keepWorkingOnForm,
+  ]);
+  await cardNumber(1);
+  return ownerId;
+};
+
 const learnedStyle = async (userId: number) => {
   const ownerId = await addOwner(userId);
   scriptModel([
@@ -309,7 +327,7 @@ const madePage = async (userId: number) => {
   return ownerId;
 };
 
-const reviewedCall = async (userId: number) => {
+export const reviewedCall = async (userId: number) => {
   const ownerId = await ownerInWarsaw(userId);
   fakeTool.namesItsChange = true;
   fakeBurstWait.quietMillis = 400;
@@ -338,7 +356,7 @@ const reviewedCall = async (userId: number) => {
   return ownerId;
 };
 
-const sentPhoto = async (userId: number) => {
+export const sentPhoto = async (userId: number) => {
   const ownerId = await addOwner(userId);
   const network = vi
     .spyOn(globalThis, "fetch")
@@ -376,7 +394,7 @@ const proactiveBrief = async (userId: number) => {
   return ownerId;
 };
 
-const nightReview = async (userId: number) => {
+export const nightReview = async (userId: number) => {
   const ownerId = await ownerWithBrief(userId);
   await says(userId, "I decided to learn Spanish this year");
   await runInDurableObject(await agentOf(ownerId), (instance) =>
@@ -442,6 +460,7 @@ const checkedReminder = async (userId: number) => {
 export const startsClean = () => {
   resetFakes();
   resetJobModel();
+  fakeOwnerBrowser.reset();
 };
 
 export const startsMorningClean = () => {
@@ -469,6 +488,10 @@ export const runsAtRealTime: readonly ModelTaskRun[] = [
   {
     name: "a Background Job with text between its steps",
     runForOwner: jobWithTextBetweenSteps,
+  },
+  {
+    name: "a Background Job that prepares a form",
+    runForOwner: jobThatPreparesAForm,
   },
   { name: "a style signal", runForOwner: learnedStyle },
   { name: "a Billy Page", runForOwner: madePage },

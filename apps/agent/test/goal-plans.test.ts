@@ -8,6 +8,7 @@ import { goalNotInOwnersWordsMessage } from "../src/goal-plan/goal-plan-target.t
 import { goalPlanToolName } from "../src/goal-plan/goal-plan-tool-name.ts";
 import { planNeedsOwnerWordsMessage } from "../src/goal-plan/goal-plan-tool.ts";
 import { GoalPlans } from "../src/goal-plan/goal-plans.ts";
+import { goalReviewInstructions } from "../src/goal-plan/goal-review-instructions.ts";
 import type { UsageLedger } from "../src/model-gateway/usage-ledger.ts";
 import { selfStartedBudgetToday } from "../src/personal-agent/self-started-budget.ts";
 import type { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
@@ -57,6 +58,9 @@ import {
 import { forgetPlanCard } from "./trigger-forget-flow.ts";
 
 const marathon = "run a marathon";
+const storedGoalReviewInstructions = JSON.stringify(
+  goalReviewInstructions
+).slice(1, -1);
 const marathonFact = "I want to run a marathon in spring";
 const spanish = "learn Spanish";
 const spanishMessage = "I decided to learn Spanish this year";
@@ -1019,7 +1023,7 @@ describe("a Forget of a goal", { timeout: 60_000 }, () => {
         (row) =>
           row.includes(plan.goalPlanId) ||
           row.includes(entryId) ||
-          row.includes(marathon)
+          row.replace(storedGoalReviewInstructions, "").includes(marathon)
       )
     ).toEqual([]);
     expect(await plansOf(ownerId)).toEqual([]);

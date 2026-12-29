@@ -47,6 +47,10 @@ export const tracedToolCallWith =
         };
   };
 
+export const tracedInputWith =
+  (traces: readonly ReadToolTrace[]) => (toolName: string, input: unknown) =>
+    traceNamed(traces, toolName)?.inputOf(input) ?? input;
+
 const tracedResultOutputOf = (
   trace: ReadToolTrace,
   output: ToolResultPart["output"]

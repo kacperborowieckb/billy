@@ -132,6 +132,7 @@ export const readFilePagesTool = (
           );
           const extraction = yield* extractor
             .extract({
+              eventId,
               kind: "pdf",
               bytes: pages,
               mediaType: file.mediaType,
