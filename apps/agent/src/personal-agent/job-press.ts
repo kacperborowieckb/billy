@@ -42,7 +42,7 @@ export const stopJobWithNote = Effect.fnUntraced(function* stopJobWithNote(
   jobId: string
 ) {
   const stop = yield* stopJobForOwner(behavior, jobId, eventId);
-  if (stop === "Stopped") {
+  if (stop !== "NotRunning") {
     yield* (yield* Conversation).append({
       eventId,
       recordedAs: `${eventId}:stop`,
@@ -55,7 +55,7 @@ export const stopJobWithNote = Effect.fnUntraced(function* stopJobWithNote(
 export const pressStopJob = (...press: Parameters<typeof stopJobWithNote>) =>
   stopJobWithNote(...press).pipe(
     Effect.map((stop) =>
-      stop === "Stopped" ? stoppedJobPressNotice : endedJobPressNotice
+      stop === "NotRunning" ? endedJobPressNotice : stoppedJobPressNotice
     )
   );
 

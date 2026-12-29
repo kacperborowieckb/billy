@@ -173,9 +173,9 @@ export const stopBackgroundJobTool = ({
         }
         const { jobId, goal } = target.job;
         const stop = yield* stopJob(jobId, eventId);
-        return stop === "Stopped"
-          ? { stopped: true, jobId, goal }
-          : nothingStopped;
+        return stop === "NotRunning"
+          ? nothingStopped
+          : { stopped: true, jobId, goal };
       }),
     }
   ),

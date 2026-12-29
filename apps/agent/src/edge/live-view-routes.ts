@@ -95,7 +95,9 @@ const answeredForWatcher = <Body extends { readonly jobId: string }>(
     ) {
       return refuse("too_many_attempts");
     }
-    const body = yield* bodyOf(request, schema);
+    const body = yield* bodyOf(request, schema, {
+      onExcessProperty: "error",
+    });
     if (Option.isNone(body)) {
       return refuse("invalid_request");
     }
@@ -116,6 +118,9 @@ const answeredForWatcher = <Body extends { readonly jobId: string }>(
     });
     if (answer === undefined) {
       return refuse("no_such_job");
+    }
+    if (Option.isNone(yield* activeOwnerInTelegram(telegramUserId))) {
+      return refuse("not_allowed");
     }
     const watchPass = yield* newWatchPass(
       { telegramUserId, jobId },

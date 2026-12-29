@@ -8,7 +8,7 @@ import { longestWatchWaitMillis } from "@repo/contracts/live-view";
 import { Effect, Option } from "effect";
 
 import { BackgroundJobs } from "../background-job/background-jobs.ts";
-import type { JobForm } from "../background-job/job-forms.ts";
+import { isSendOnItsWay } from "../background-job/job-forms.ts";
 import { jobWithoutScreenText } from "../background-job/job-without-screen.ts";
 import { base64OfBytes } from "../base64.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
@@ -16,23 +16,16 @@ import { BrowserTaskQueue } from "../browser-task/browser-task-queue.ts";
 import type { OpenBrowserOfJob } from "../browser-task/browser-task-queue.ts";
 import type { WatchedPicture } from "../browser/browser-engine.ts";
 import { stopJobWithNote } from "../personal-agent/job-press.ts";
-import { endedWorkTextOf, liveLineOf, stopTextOf } from "./live-view-texts.ts";
+import { endedWorkTextOf, liveLineOf, stopTexts } from "./live-view-texts.ts";
 
 const jobOfOwner = Effect.fnUntraced(function* jobOfOwner(jobId: string) {
   const job = yield* (yield* BackgroundJobs).byId(jobId);
   return Option.filter(job, ({ status }) => status !== "forgotten");
 });
 
-const isOnItsWay = ({
-  sendStartedAt,
-  sendOutcome,
-}: Pick<JobForm, "sendOutcome" | "sendStartedAt">) =>
-  sendStartedAt !== null &&
-  (sendOutcome === null || sendOutcome === "asks_code");
-
 const isFormOnItsWay = (jobId: string) =>
   BackgroundJobs.use(({ forms }) => forms.ofJob(jobId)).pipe(
-    Effect.map((forms) => forms.some(isOnItsWay))
+    Effect.map((forms) => forms.some(isSendOnItsWay))
   );
 
 const shownPictureOf = ({
@@ -100,7 +93,6 @@ export const stopWatchedJob = Effect.fnUntraced(function* stopWatchedJob(
   if (Option.isNone(yield* jobOfOwner(jobId))) {
     return Option.none<StopLiveViewAnswer>();
   }
-  const isSending = yield* isFormOnItsWay(jobId);
   const stop = yield* stopJobWithNote(behavior, crypto.randomUUID(), jobId);
-  return Option.some<StopLiveViewAnswer>({ text: stopTextOf(stop, isSending) });
+  return Option.some<StopLiveViewAnswer>({ text: stopTexts[stop] });
 });

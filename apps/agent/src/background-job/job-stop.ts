@@ -9,10 +9,11 @@ import {
   showWithdrawnCards,
   withdrawOpenCardsOf,
 } from "./job-cards-withdraw.ts";
+import { isSendOnItsWay } from "./job-forms.ts";
 import { giveFreePlaces } from "./job-place-wait.ts";
 import { jobTurnEventIdOf } from "./job-turn-event-id.ts";
 
-export type JobStop = "Stopped" | "NotRunning";
+export type JobStop = "Stopped" | "StoppedDuringSend" | "NotRunning";
 
 export type StopJobForOwner = (
   behavior: BehaviorConfig,
@@ -26,6 +27,7 @@ const stopInStore = (jobId: string, eventId: string) =>
     const jobs = yield* BackgroundJobs;
     return yield* database.transaction(() =>
       Effect.gen(function* stopInTransaction() {
+        const isSending = (yield* jobs.forms.ofJob(jobId)).some(isSendOnItsWay);
         const stopped = yield* jobs.markStopped(jobId);
         if (Option.isNone(stopped)) {
           return Option.none();
@@ -38,6 +40,7 @@ const stopInStore = (jobId: string, eventId: string) =>
         return Option.some({
           runnerId: stopped.value.runnerId,
           withdrawn,
+          isSending,
         });
       })
     );
@@ -75,13 +78,13 @@ export const stopBackgroundJob = Effect.fnUntraced(function* stopBackgroundJob(
   if (Option.isNone(stopped)) {
     return "NotRunning" satisfies JobStop;
   }
-  const { runnerId, withdrawn } = stopped.value;
+  const { runnerId, withdrawn, isSending } = stopped.value;
   yield* afterStop(jobId, showWithdrawnCards(withdrawn));
   if (runnerId !== undefined) {
     yield* wakeToEnd(runnerId);
   }
   yield* (yield* Schedules).rearmWithoutFailing;
-  return "Stopped" satisfies JobStop;
+  return (isSending ? "StoppedDuringSend" : "Stopped") satisfies JobStop;
 });
 
 export const stopJobForOwner = Effect.fnUntraced(function* stopJobForOwner(
@@ -90,7 +93,7 @@ export const stopJobForOwner = Effect.fnUntraced(function* stopJobForOwner(
   eventId: string
 ) {
   const stop = yield* stopBackgroundJob(jobId, eventId);
-  if (stop === "Stopped") {
+  if (stop !== "NotRunning") {
     yield* afterStop(jobId, giveFreePlaces(behavior));
   }
   return stop;

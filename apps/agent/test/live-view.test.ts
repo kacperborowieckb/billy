@@ -148,6 +148,27 @@ const suspend = (ownerId: string) =>
 const notAllowed = { status: 401, body: { refusal: "not_allowed" } };
 const noSuchJob = { status: 404, body: { refusal: "no_such_job" } };
 
+const heldMillisOf = async (telegramUserId: number, isWatched: boolean) => {
+  resetFakes();
+  resetJobModel();
+  fakeOwnerBrowser.reset();
+  fakeOwnerBrowser.pageHoldMillis = 3000;
+  await startHeldForm(telegramUserId);
+  const heldAt = Date.now();
+  const viewer = await viewerOf(telegramUserId);
+  const closed = waitFor(() => expect(fakeOwnerBrowser.running).toBe(0)).then(
+    () => Date.now() - heldAt
+  );
+  if (isWatched) {
+    expect(await viewer.next()).toMatchObject({ _tag: "Live" });
+    await viewWhere(viewer, "NoBrowser");
+  }
+  const heldMillis = await closed;
+  expect(await viewer.next()).toMatchObject({ _tag: "NoBrowser" });
+  expect(fakeOwnerBrowser).toMatchObject({ starts: 1, running: 0 });
+  return heldMillis;
+};
+
 describe("The live view in Telegram", { timeout: 60_000 }, () => {
   it("opens with Show me, follows the running task with a line about the step, and ends with the work", async () => {
     const click = fakeOwnerBrowser.holdNext("Click");
@@ -251,16 +272,11 @@ describe("The live view in Telegram", { timeout: 60_000 }, () => {
     expect(receivedForms()).toHaveLength(1);
   });
 
-  it("lets the page that waits for the tap close at its time", async () => {
-    fakeOwnerBrowser.pageHoldMillis = 3000;
-    await startHeldForm(9975);
-    const viewer = await viewerOf(9975);
-    expect(await viewer.next()).toMatchObject({ _tag: "Live" });
-
-    await viewWhere(viewer, "NoBrowser");
-    expect(fakeOwnerBrowser).toMatchObject({ starts: 1, running: 0 });
-    expect(await viewer.next()).toMatchObject({ _tag: "NoBrowser" });
-    expect(fakeOwnerBrowser).toMatchObject({ starts: 1, running: 0 });
+  it("lets the page that waits for the tap close at the same time as with no view", async () => {
+    const alone = await heldMillisOf(9975, false);
+    expect(Math.abs((await heldMillisOf(9969, true)) - alone)).toBeLessThan(
+      1000
+    );
   });
 
   it("says that Stop cannot take back a form on its way", async () => {
@@ -400,12 +416,30 @@ describe("who can open the live view", { timeout: 60_000 }, () => {
     await waitForJobEnd(ownerId);
   });
 
+  it("gives no picture to an Owner who is suspended while the view waits for one", async () => {
+    const click = fakeOwnerBrowser.holdNext("Click");
+    const ownerId = await startFlatsJob(9970);
+    await isHeldAt(click);
+    const viewer = await viewerOf(9970);
+    const seen = await viewer.next();
+    const waiting = answerTo(watchLiveViewPath, viewer.proof, {
+      jobId: viewer.jobId,
+      seenPictureId: seen._tag === "Live" ? seen.picture?.pictureId : "",
+    });
+    await scheduler.wait(300);
+    await suspend(ownerId);
+
+    expect(await waiting).toEqual(notAllowed);
+    click.release();
+    await waitForJobEnd(ownerId);
+  });
+
   it("takes nothing from the phone but the wait for a picture and Stop", async () => {
     const click = fakeOwnerBrowser.holdNext("Click");
     const ownerId = await startFlatsJob(9987);
     await isHeldAt(click);
     const viewer = await viewerOf(9987);
-    const before = await viewer.next();
+    await viewer.next();
     const { proof, jobId } = viewer;
 
     const extras = [
@@ -414,28 +448,12 @@ describe("who can open the live view", { timeout: 60_000 }, () => {
       { text: "typed by the phone" },
       { url: "https://other.test/" },
     ];
-    for (const extra of extras) {
-      // oxlint-disable-next-line no-await-in-loop
-      const answer = await answerTo(watchLiveViewPath, proof, {
-        jobId,
-        ...extra,
-      });
-      expect(answer.status).toBe(200);
-      expect(answer.body).toMatchObject({
-        view: {
-          line: before._tag === "Live" ? before.line : "",
-          picture: {
-            pictureId:
-              before._tag === "Live" ? before.picture?.pictureId : undefined,
-          },
-        },
-      });
-    }
     for (const body of [
       {},
       { jobId: "nope" },
       { jobId, seenPictureId: 7 },
       [],
+      ...extras.map((extra) => ({ jobId, ...extra })),
     ]) {
       for (const path of [watchLiveViewPath, stopLiveViewPath]) {
         if (path === stopLiveViewPath && "seenPictureId" in body) {
@@ -589,6 +607,21 @@ const placesThatHold = async (ownerId: string, text: string) => {
   };
 };
 
+const nowhere = {
+  stores: 0,
+  logs: 0,
+  modelRequests: 0,
+  messages: 0,
+  files: 0,
+};
+
+const sentPicturesOf = ({ views }: Viewer) =>
+  views.flatMap((view) =>
+    view._tag === "Live" && view.picture?.jpegBase64 !== undefined
+      ? [view.picture.jpegBase64]
+      : []
+  );
+
 const formWithCode = async (telegramUserId: number, isWatched: boolean) => {
   resetFakes();
   resetJobModel();
@@ -621,6 +654,9 @@ const formWithCode = async (telegramUserId: number, isWatched: boolean) => {
   return {
     phone: await placesThatHold(ownerId, ownerDetails.phone ?? ""),
     code: await placesThatHold(ownerId, smsCode),
+    pictures: await Promise.all(
+      sentPicturesOf(viewer).map((picture) => placesThatHold(ownerId, picture))
+    ),
   };
 };
 
@@ -629,14 +665,13 @@ describe("What the live view shows", { timeout: 90_000 }, () => {
     const unwatched = await formWithCode(9994, false);
     const watched = await formWithCode(9995, true);
 
-    expect(watched).toEqual(unwatched);
-    expect(watched.code).toEqual({
-      stores: 0,
-      logs: 0,
-      modelRequests: 0,
-      messages: 0,
-      files: 0,
-    });
+    expect(watched.code).toEqual(unwatched.code);
+    expect(watched.phone).toEqual(unwatched.phone);
+    expect(watched.code).toEqual(nowhere);
+    expect(watched.pictures.length).toBeGreaterThan(1);
+    for (const places of watched.pictures) {
+      expect(places).toEqual(nowhere);
+    }
     expect(watched.phone).toMatchObject({
       logs: 0,
       modelRequests: 0,

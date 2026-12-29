@@ -12,13 +12,9 @@ export const endedWorkTextOf = ({ status }: Pick<BackgroundJob, "status">) =>
     ? "This work was stopped."
     : "This work ended. The result is in the chat.";
 
-const stopTexts = {
+export const stopTexts = {
   Stopped: "I stopped this work.",
+  StoppedDuringSend:
+    "I stopped this work. A form was already on its way, and Stop cannot take it back.",
   NotRunning: "This work already ended.",
 } as const satisfies Record<JobStop, string>;
-
-const sendGoesOnText =
-  "A form was already on its way, and Stop cannot take it back.";
-
-export const stopTextOf = (stop: JobStop, isSending: boolean) =>
-  isSending ? `${stopTexts[stop]} ${sendGoesOnText}` : stopTexts[stop];

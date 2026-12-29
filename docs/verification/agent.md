@@ -3698,8 +3698,8 @@ Issue [#1299](https://github.com/kacperborowieckb/billy/issues/1299), [decision 
 **Tests.**
 
 - `test/live-view.test.ts` goes through the Edge, with the fake browser and the booking site:
-  - the button, the line of each step, the start before the browser, the end, a Stop, a Stop after the send started, and a page that waits for a tap and closes at its time;
-  - each missing, old, changed, and foreign proof, a pass after 10 minutes, a job of another Owner, a suspended Owner, and each other message from a phone;
+  - the button, the line of each step, the start before the browser, the end, a Stop, a Stop after the send started, and a page that waits for a tap and closes at the same time as with no view;
+  - each missing, old, changed, and foreign proof, a pass after 10 minutes, a job of another Owner, an Owner who is suspended before a request or during its wait, and the refusal of each other message from a phone;
   - a look-up and a form send with no view, with a view, and with a view that drops all the time: the same model requests, the same requests to the site, one form, and one machine;
   - a phone number and an SMS code that the view showed: they are in the same places as with no view, and in no model request, File, or log.
 - `test/unit/page-watch.test.ts` checks the pictures of a page: a new one, no change, one picture for all viewers, and a picture that hangs.
