@@ -5,6 +5,7 @@ import { defineConfig } from "vitest/config";
 import { experimental_readRawConfig } from "wrangler";
 
 import { testAiGatewayToken } from "./test/ai-gateway-token.ts";
+import { testLimitMillis, waitLimitMillis } from "./test/wait-limit.ts";
 import { wranglerBindingNames } from "./test/wrangler-binding-names.ts";
 
 const testSecrets = {
@@ -67,6 +68,14 @@ const isExpectedLogRecord = (log: string) =>
   /\bfiberId:/u.test(log) &&
   expectedLogMessages.some((message) => log.includes(`'${message}'`));
 
+const waitLimitSetup = "./test/wait-limit-setup.ts";
+
+const timeLimits = {
+  testTimeout: testLimitMillis,
+  hookTimeout: testLimitMillis,
+  expect: { poll: { timeout: waitLimitMillis } },
+};
+
 export default defineConfig({
   test: {
     onConsoleLog: (log) => (isExpectedLogRecord(log) ? false : undefined),
@@ -88,7 +97,8 @@ export default defineConfig({
           isolate: false,
           include: ["test/**/*.test.ts"],
           exclude: ["test/unit/**"],
-          setupFiles: ["./test/fresh-storage-per-file.ts"],
+          setupFiles: [waitLimitSetup, "./test/fresh-storage-per-file.ts"],
+          ...timeLimits,
           provide: {
             directoryMigrations,
             bindingNames,
@@ -131,6 +141,8 @@ export default defineConfig({
         plugins: [sqlAsText],
         test: {
           name: "unit",
+          setupFiles: [waitLimitSetup],
+          ...timeLimits,
           include: ["test/unit/**/*.test.ts"],
           environment: "node",
         },
@@ -139,6 +151,8 @@ export default defineConfig({
         plugins: [sqlAsText],
         test: {
           name: "control",
+          setupFiles: [waitLimitSetup],
+          ...timeLimits,
           include: ["control/**/*.test.ts"],
           environment: "node",
         },
