@@ -1,9 +1,12 @@
 import { DateTime } from "effect";
 
+import { localClockOf } from "../../src/time/local-time.ts";
+
 export const flowBehaviorAt = (now: DateTime.Utc) => {
-  const clockTimeAwayFromTheRun = DateTime.formatIso(
-    DateTime.add(now, { hours: 12 })
-  ).slice(11, 16);
+  const clockTimeAwayFromTheRun = localClockOf(
+    DateTime.add(now, { hours: 12 }),
+    DateTime.zoneMakeOffset(0)
+  );
   return {
     burstQuietMillis: 0,
     outboxDelayMillis: 5000,
