@@ -45,7 +45,7 @@ export const ownerWithOpenRuns = Effect.fnUntraced(function* ownerWithOpenRuns(
   if (only === undefined) {
     return yield* new LabOwnerNotFound({
       message:
-        "The Instance has no Owner whose runs Billy Lab can open. For a deployed Instance, open the claim link first (pnpm control claim link). For a local one, run pnpm control owner add.",
+        "The Instance has no Owner whose runs Billy Lab can open. For a deployed Instance, open its claim link first (pnpm control claim link --url <Worker URL> makes a new one). For a local one, run pnpm control owner add. Then start the Lab again.",
     });
   }
   if (others.length > 0) {
