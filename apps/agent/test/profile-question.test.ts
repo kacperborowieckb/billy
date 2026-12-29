@@ -20,9 +20,9 @@ import {
   agentOf,
   everyStoreText,
   rowsOf,
-  tapApprove,
   waitForReplies,
 } from "./forget-test-agent.ts";
+import { pressApprove } from "./mcp-approval-flow.ts";
 import {
   brief,
   briefEnds,
@@ -35,6 +35,7 @@ import {
 } from "./nights-and-briefs.ts";
 import { longWait } from "./nights.ts";
 import { telegramWebhook, textUpdate } from "./telegram-requests.ts";
+import { forgetPlanCard } from "./trigger-forget-flow.ts";
 
 const oldJob = "I work at Initech";
 const oldHome = "I live in Gdansk";
@@ -282,17 +283,8 @@ describe("an open question about the Profile", { timeout: 60_000 }, () => {
         textUpdate({ fromUserId: userId, text: "Forget my job" })
       );
       await waitForReplies(sent + 2);
-      const [approval] = await rowsOf<{
-        pending_approval_id: string;
-        channel_message_id: string;
-      }>(
-        ownerId,
-        "SELECT pending_approval_id, channel_message_id FROM pending_approvals WHERE kind = 'forget_plan' AND channel_message_id IS NOT NULL"
-      );
-      await tapApprove(userId, {
-        pendingApprovalId: approval?.pending_approval_id ?? "",
-        messageId: Number(approval?.channel_message_id),
-      });
+      const approval = await forgetPlanCard(ownerId);
+      await pressApprove(userId, approval);
       await vi.waitFor(
         async () => expect(await factsOf(ownerId)).toEqual([]),
         longWait

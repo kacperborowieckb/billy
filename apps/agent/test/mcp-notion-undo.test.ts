@@ -21,8 +21,8 @@ import {
   ownerWithConnection,
   press,
 } from "./mcp-approval-flow.ts";
-import type { ApprovalRow } from "./mcp-approval-flow.ts";
 import { pressOldButton } from "./old-undo-button.ts";
+import { openCard } from "./open-card.ts";
 import { withTold } from "./receipt-lines.ts";
 import { telegramWebhook, textUpdate } from "./telegram-requests.ts";
 import { seedUntrustedHistory } from "./untrusted-history.ts";
@@ -214,11 +214,6 @@ const flatIn = (sourceId: string, title: string) =>
     pages: [{ properties: { title } }],
   });
 
-const pendingOf = async (ownerId: string) => {
-  const approvals = await approvalsOf(ownerId);
-  return approvals.filter(({ state }) => state === "pending");
-};
-
 const grantBoundsOf = (ownerId: string) =>
   rowsOf<{ target: string; bounds: string }>(
     ownerId,
@@ -253,12 +248,12 @@ const alwaysFromCard = async (
 ) => {
   scriptModel([call, { say: "It waits." }]);
   await say(userId, "change my Notion", "waits for your Approval");
-  const [card] = await pendingOf(ownerId);
+  const card = await openCard(ownerId);
   scriptModel([{ say: done }]);
   await press(
     userId,
-    `always:${(card as ApprovalRow).pending_approval_id}`,
-    Number((card as ApprovalRow).channel_message_id)
+    `always:${card.pending_approval_id}`,
+    Number(card.channel_message_id)
   );
   await vi.waitFor(() =>
     expect(fakeTelegram.sent.at(-1)?.body.text).toContain(done)
@@ -294,7 +289,7 @@ describe("a Grant for Notion page creates", { timeout: 60_000 }, () => {
       { say: "It waits." },
     ]);
     await say(100_915, "add Flat A to Flats", "waits for your Approval");
-    const [card] = await pendingOf(ownerId);
+    const card = await openCard(ownerId);
     const cardButtons = JSON.stringify(
       fakeTelegram.sent.findLast(({ body }) => body.reply_markup !== undefined)
         ?.body.reply_markup
@@ -305,8 +300,8 @@ describe("a Grant for Notion page creates", { timeout: 60_000 }, () => {
     scriptModel([{ say: "Added Flat A." }]);
     await press(
       100_915,
-      `always:${(card as ApprovalRow).pending_approval_id}`,
-      Number((card as ApprovalRow).channel_message_id)
+      `always:${card.pending_approval_id}`,
+      Number(card.channel_message_id)
     );
     await vi.waitFor(() =>
       expect(fakeTelegram.sent.at(-1)?.body.text).toContain("Added Flat A.")

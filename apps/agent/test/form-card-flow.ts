@@ -24,6 +24,7 @@ import { scriptJobModel } from "./fake-job-model.ts";
 import type { ScriptedJobStep } from "./fake-job-model.ts";
 import { fakeOwnerBrowser } from "./fake-owner-browser.ts";
 import { fakeTelegram, fakeTelegramMessageIdAt, scriptModel } from "./fakes.ts";
+import { recordedCardOfPress } from "./open-card.ts";
 import {
   addOwner,
   pressUpdate,
@@ -192,11 +193,25 @@ export const shownCards = () =>
       : [
           {
             text: body.text,
+            telegramUserId: body.chat_id,
             messageId: fakeTelegramMessageIdAt(index),
             buttons,
           },
         ];
   });
+
+export const openShownCard = async (
+  card: ReturnType<typeof shownCards>[number] | undefined
+) => {
+  if (card === undefined) {
+    throw new Error("No Form Card was sent");
+  }
+  await recordedCardOfPress(
+    card.telegramUserId,
+    card.buttons[0]?.callback_data
+  );
+  return card;
+};
 
 export const cardNumber = async (count: number) => {
   const cards = await waitFor(() => {
@@ -204,11 +219,7 @@ export const cardNumber = async (count: number) => {
     expect(shown).toHaveLength(count);
     return shown;
   });
-  const card = cards.at(-1);
-  if (card === undefined) {
-    throw new Error("No Form Card was sent");
-  }
-  return card;
+  return openShownCard(cards.at(-1));
 };
 
 export const tap = async (

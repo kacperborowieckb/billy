@@ -26,6 +26,7 @@ import {
 } from "./mcp-approval-flow.ts";
 import type { ApprovalRow } from "./mcp-approval-flow.ts";
 import { pressOldUndoOfLastChange } from "./old-undo-button.ts";
+import { openCard } from "./open-card.ts";
 import { lastToolResult, sqlIn } from "./routine-flow.ts";
 
 const multiTurnTimeout = { timeout: 60_000 };
@@ -151,12 +152,12 @@ const ownerWithGrant = async (userId: number) => {
     sendTo(anna, "hi"),
     { say: "Answered." },
   ]);
-  const [approval] = await approvalsOf(ownerId);
+  const approval = await openCard(ownerId);
   scriptModel([{ say: "Sent." }]);
   await press(
     userId,
-    `always:${approval?.pending_approval_id}`,
-    Number(approval?.channel_message_id)
+    `always:${approval.pending_approval_id}`,
+    Number(approval.channel_message_id)
   );
   await waitFor(() => expect(sentMessages()).toHaveLength(1));
   await waitFor(() =>

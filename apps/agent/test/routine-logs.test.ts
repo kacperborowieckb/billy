@@ -13,7 +13,8 @@ import {
   resetFakes,
   scriptModel,
 } from "./fakes.ts";
-import { press, say } from "./mcp-approval-flow.ts";
+import { press, say, pressApprove } from "./mcp-approval-flow.ts";
+import { openCard } from "./open-card.ts";
 import {
   callRoutineTool,
   checkInStateOf,
@@ -109,25 +110,11 @@ const forwarded = async (userId: number, text: string) => {
   );
 };
 
-const pendingRoutineApproval = async (ownerId: string) => {
-  const [row] = await sqlIn<{
-    pending_approval_id: string;
-    channel_message_id: string;
-  }>(
-    ownerId,
-    "SELECT pending_approval_id, channel_message_id FROM pending_approvals WHERE tool_name = ? AND state = 'pending'",
-    changeRoutineToolName
-  );
-  return row;
-};
+const pendingRoutineApproval = (ownerId: string) =>
+  openCard(ownerId, { toolName: changeRoutineToolName });
 
 const approve = async (userId: number, ownerId: string) => {
-  const approval = await pendingRoutineApproval(ownerId);
-  await press(
-    userId,
-    `approve:${approval?.pending_approval_id ?? ""}`,
-    Number(approval?.channel_message_id)
-  );
+  await pressApprove(userId, await pendingRoutineApproval(ownerId));
 };
 
 const routineRowOf = async (ownerId: string, routineId: string) => {
@@ -357,17 +344,11 @@ describe("a log from text outside", multiTurnTimeout, () => {
       },
     });
 
-    const [proposal] = await sqlIn<{
-      pending_approval_id: string;
-      channel_message_id: string;
-    }>(
-      ownerId,
-      "SELECT pending_approval_id, channel_message_id FROM pending_approvals WHERE kind = 'choice_proposal' AND state = 'pending'"
-    );
+    const proposal = await openCard(ownerId, { kind: "choice_proposal" });
     await press(
       userId,
-      `choose0:${proposal?.pending_approval_id ?? ""}`,
-      Number(proposal?.channel_message_id)
+      `choose0:${proposal.pending_approval_id}`,
+      Number(proposal.channel_message_id)
     );
 
     await vi.waitFor(
@@ -634,7 +615,7 @@ describe("a Routine change from text outside", multiTurnTimeout, () => {
           await sqlIn(
             ownerId,
             "SELECT state, result FROM pending_approvals WHERE pending_approval_id = ?",
-            approval?.pending_approval_id ?? ""
+            approval.pending_approval_id
           )
         ).toEqual([
           {

@@ -18,8 +18,8 @@ import {
 } from "./fakes.ts";
 import type { ScriptedModelStep } from "./fakes.ts";
 import { execute } from "./forget-test-agent.ts";
-import { approvalsOf, pressApprove } from "./mcp-approval-flow.ts";
-import type { ApprovalRow } from "./mcp-approval-flow.ts";
+import { pressApprove } from "./mcp-approval-flow.ts";
+import { openCard } from "./open-card.ts";
 import { ownerInWarsaw } from "./owner-with-data.ts";
 import { telegramWebhook, textUpdate } from "./telegram-requests.ts";
 
@@ -199,9 +199,9 @@ describe("the list of changes", { timeout: 60_000 }, () => {
       disconnect,
       { say: "It waits for your tap." },
     ]);
-    const [approval] = await approvalsOf(ownerId);
+    const approval = await openCard(ownerId);
     scriptModel([{ say: "It is disconnected now." }]);
-    await pressApprove(userId, approval as ApprovalRow);
+    await pressApprove(userId, approval);
     await vi.waitFor(
       () =>
         expect(fakeTelegram.sent.at(-1)?.body.text).toContain(

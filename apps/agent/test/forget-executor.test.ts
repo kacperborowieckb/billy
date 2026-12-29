@@ -31,6 +31,7 @@ import {
 } from "./forget-test-agent.ts";
 import { messageOfTokens } from "./message-of-tokens.ts";
 import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
+import { forgetPlanCard } from "./trigger-forget-flow.ts";
 
 const traceRow = (eventId: string, record: string) =>
   `INSERT INTO turn_traces (owner_id, recorded_at, event_id, result, record) VALUES ('owner', '2026-12-04T10:00:00.000Z', '${eventId}', 'model_replied', '${record}')`;
@@ -79,16 +80,10 @@ const previewWithLaterSteps =
       textUpdate({ fromUserId: userId, text: ownerMessage })
     );
     await waitForReplies(sentBefore + 2);
-    const [approval] = await rowsOf<{
-      pending_approval_id: string;
-      channel_message_id: string;
-    }>(
-      ownerId,
-      "SELECT pending_approval_id, channel_message_id FROM pending_approvals WHERE kind = 'forget_plan' AND channel_message_id IS NOT NULL"
-    );
+    const approval = await forgetPlanCard(ownerId);
     return {
-      pendingApprovalId: approval?.pending_approval_id ?? "",
-      messageId: Number(approval?.channel_message_id),
+      pendingApprovalId: approval.pending_approval_id,
+      messageId: Number(approval.channel_message_id),
     };
   };
 

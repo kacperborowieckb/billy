@@ -12,6 +12,7 @@ import {
   say,
   waitForSentAfter,
 } from "./mcp-approval-flow.ts";
+import { openCard } from "./open-card.ts";
 import { countOf, lastToolResult } from "./routine-flow.ts";
 import { telegramWebhook, textUpdate } from "./telegram-requests.ts";
 import { sentTexts } from "./trigger-flow.ts";
@@ -173,12 +174,9 @@ describe(
 
       await forwardsInstruction(userId);
 
-      const [approval] = await approvalsOf(ownerId);
+      const approval = await openCard(ownerId);
       expect(await shownIdsOf(ownerId)).toHaveLength(pageCount);
       expect(sentTexts().join("\n")).toContain("Delete 11 pages");
-      if (approval === undefined) {
-        throw new Error("No Approval waits");
-      }
       scriptModel([{ say: "I deleted 11 pages." }]);
       await pressApprove(userId, approval);
       await vi.waitFor(

@@ -4,25 +4,11 @@ import { forgetPreviewToolName } from "../src/forget/forget-preview-tool.ts";
 import { fakeTelegram, scriptModel } from "./fakes.ts";
 import { tapApprove } from "./forget-test-agent.ts";
 import { say } from "./mcp-approval-flow.ts";
-import { sqlIn } from "./routine-flow.ts";
+import { openCard } from "./open-card.ts";
 import { sentTexts } from "./trigger-flow.ts";
 
 export const forgetPlanCard = (ownerId: string) =>
-  vi.waitFor(
-    async () => {
-      const rows = await sqlIn<{
-        pending_approval_id: string;
-        channel_message_id: string;
-        owner_summary: string;
-      }>(
-        ownerId,
-        "SELECT pending_approval_id, channel_message_id, owner_summary FROM pending_approvals WHERE kind = 'forget_plan' AND state = 'pending' AND channel_message_id IS NOT NULL"
-      );
-      expect(rows).toHaveLength(1);
-      return rows[0] as NonNullable<(typeof rows)[number]>;
-    },
-    { timeout: 10_000 }
-  );
+  openCard(ownerId, { kind: "forget_plan" });
 
 export const askToForget = async (
   userId: number,

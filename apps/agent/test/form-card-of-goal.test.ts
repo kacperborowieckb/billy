@@ -23,6 +23,7 @@ import {
   prepareBooking,
   receivedForms,
   sentTexts,
+  openShownCard,
   shownCards,
   step,
   tap,
@@ -60,11 +61,7 @@ const offered = () => [...prepareOnFirstDay(), offerForm(1), keepWorking];
 
 const nextCard = async (count: number) => {
   await advanceUntil(() => expect(shownCards()).toHaveLength(count));
-  const card = shownCards().at(-1);
-  if (card === undefined) {
-    throw new Error("No Form Card was sent");
-  }
-  return card;
+  return openShownCard(shownCards().at(-1));
 };
 
 const textComes = (part: string) =>

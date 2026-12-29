@@ -27,10 +27,11 @@ import {
   agentOf,
   everyStoreText,
   rowsOf,
-  tapApprove,
   waitForReplies,
 } from "./forget-test-agent.ts";
+import { pressApprove } from "./mcp-approval-flow.ts";
 import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
+import { forgetPlanCard } from "./trigger-forget-flow.ts";
 
 const phone = "+48 555 010 203";
 
@@ -347,21 +348,11 @@ describe("a value of the Contact Details", () => {
       textUpdate({ fromUserId: 9407, text: "Forget my phone number for good" })
     );
     await waitForReplies(sentBefore + 2);
-    const [approval] = await rowsOf<{
-      pending_approval_id: string;
-      channel_message_id: string;
-      owner_summary: string;
-    }>(
-      ownerId,
-      "SELECT pending_approval_id, channel_message_id, owner_summary FROM pending_approvals WHERE kind = 'forget_plan' AND channel_message_id IS NOT NULL"
-    );
-    expect(approval?.owner_summary).toContain(
+    const approval = await forgetPlanCard(ownerId);
+    expect(approval["owner_summary"]).toContain(
       "- 1 Contact Detail: your phone number, with every earlier value."
     );
-    await tapApprove(9407, {
-      pendingApprovalId: approval?.pending_approval_id ?? "",
-      messageId: Number(approval?.channel_message_id),
-    });
+    await pressApprove(9407, approval);
     await waitForReplies(sentBefore + 3);
 
     expect(await storesThatHold(ownerId, marked)).toEqual([]);

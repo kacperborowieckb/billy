@@ -30,10 +30,11 @@ import {
   execute,
   keepNote,
   rowsOf,
-  tapApprove,
 } from "./forget-test-agent.ts";
+import { pressApprove } from "./mcp-approval-flow.ts";
 import { ownerInWarsaw } from "./owner-with-data.ts";
 import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
+import { forgetPlanCard } from "./trigger-forget-flow.ts";
 
 const oldText = "Parcel code is 1111 for Ana";
 const oldNoteEventId = "old-note-event";
@@ -268,18 +269,8 @@ const forget = async (
   await expect
     .poll(() => fakeTelegram.sent.length, { timeout: 10_000 })
     .toBe(sentBefore + 2);
-  const [approval] = await rowsOf<{
-    pending_approval_id: string;
-    channel_message_id: string;
-    owner_summary: string;
-  }>(
-    ownerId,
-    "SELECT * FROM pending_approvals WHERE kind = 'forget_plan' AND channel_message_id IS NOT NULL"
-  );
-  await tapApprove(userId, {
-    pendingApprovalId: approval?.pending_approval_id ?? "",
-    messageId: Number(approval?.channel_message_id),
-  });
+  const approval = await forgetPlanCard(ownerId);
+  await pressApprove(userId, approval);
   await expect
     .poll(
       () =>
@@ -290,7 +281,7 @@ const forget = async (
       { timeout: 10_000 }
     )
     .toHaveLength(1);
-  return approval?.owner_summary ?? "";
+  return String(approval["owner_summary"]);
 };
 
 const storedNoteIds = async (ownerId: string) => {

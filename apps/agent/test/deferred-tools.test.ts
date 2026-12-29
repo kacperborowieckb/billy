@@ -40,6 +40,7 @@ import {
 } from "./fakes.ts";
 import type { ScriptedModelStep } from "./fakes.ts";
 import { messageOfTokens } from "./message-of-tokens.ts";
+import { openCard } from "./open-card.ts";
 import { ownerInWarsaw } from "./owner-with-data.ts";
 import {
   pressUpdate,
@@ -555,20 +556,14 @@ describe("A Turn that loads a Deferred tool", { timeout: 30_000 }, () => {
       ],
     });
     const beforeTap = lastCall();
-    const [approval] = await rowsOf<{
-      pending_approval_id: string;
-      channel_message_id: string;
-    }>(
-      ownerId,
-      "SELECT pending_approval_id, channel_message_id FROM pending_approvals"
-    );
+    const approval = await openCard(ownerId);
     scriptModel([{ say: "Kept." }]);
 
     await telegramWebhook(
       pressUpdate({
         fromUserId: 98_230,
-        data: `approve:${approval?.pending_approval_id}`,
-        messageId: Number(approval?.channel_message_id),
+        data: `approve:${approval.pending_approval_id}`,
+        messageId: Number(approval.channel_message_id),
       })
     );
     await vi.waitFor(() => expect(lastCall()).not.toBe(beforeTap), {

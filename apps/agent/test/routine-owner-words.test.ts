@@ -15,7 +15,8 @@ import {
   scriptModel,
   scriptReviewer,
 } from "./fakes.ts";
-import { press, proposalsOf, say } from "./mcp-approval-flow.ts";
+import { press, say, pressApprove } from "./mcp-approval-flow.ts";
+import { openCard } from "./open-card.ts";
 import {
   callRoutineTool,
   countOf,
@@ -253,19 +254,9 @@ describe(
         },
         { say: "It waits for your tap." },
       ]);
-      const [approval] = await sqlIn<{
-        pending_approval_id: string;
-        channel_message_id: string;
-      }>(
-        ownerId,
-        "SELECT pending_approval_id, channel_message_id FROM pending_approvals WHERE state = 'pending'"
-      );
+      const approval = await openCard(ownerId);
       scriptModel([{ say: "Gym is set." }]);
-      await press(
-        userId,
-        `approve:${approval?.pending_approval_id ?? ""}`,
-        Number(approval?.channel_message_id)
-      );
+      await pressApprove(userId, approval);
       await vi.waitFor(
         async () => expect(await countOf(ownerId, "routines")).toBe(1),
         longWait
@@ -305,13 +296,7 @@ describe(
         },
         { say: "It waits for your tap." },
       ]);
-      const [approval] = await sqlIn<{
-        pending_approval_id: string;
-        channel_message_id: string;
-      }>(
-        ownerId,
-        "SELECT pending_approval_id, channel_message_id FROM pending_approvals WHERE state = 'pending'"
-      );
+      const approval = await openCard(ownerId);
       scriptModel([
         {
           callTool: changeRoutineToolName,
@@ -319,11 +304,7 @@ describe(
         },
         { say: "Gym is set, and Run waits for your tap." },
       ]);
-      await press(
-        userId,
-        `approve:${approval?.pending_approval_id ?? ""}`,
-        Number(approval?.channel_message_id)
-      );
+      await pressApprove(userId, approval);
 
       await vi.waitFor(
         async () =>
@@ -443,14 +424,7 @@ describe(
         values: { entryId: entry?.entry_id ?? "" },
       });
 
-      const [approval] = await sqlIn<{
-        pending_approval_id: string;
-        channel_message_id: string;
-      }>(
-        ownerId,
-        "SELECT pending_approval_id, channel_message_id FROM pending_approvals WHERE state = 'pending'"
-      );
-      expect(approval).toBeDefined();
+      const approval = await openCard(ownerId);
       expect(await countOf(ownerId, "tracker_entries")).toBe(1);
       const card = sentTextsFrom(0).find((text) =>
         text.includes("Delete the entry")
@@ -467,11 +441,7 @@ describe(
       expect(lines?.short_line).toMatch(/^Delete the entry Run, /u);
 
       scriptModel([{ say: "Deleted." }]);
-      await press(
-        userId,
-        `approve:${approval?.pending_approval_id ?? ""}`,
-        Number(approval?.channel_message_id)
-      );
+      await pressApprove(userId, approval);
       await vi.waitFor(
         async () => expect(await countOf(ownerId, "tracker_entries")).toBe(0),
         longWait
@@ -716,21 +686,10 @@ describe(
         op: "correct",
         values: { entryId: entry?.entry_id ?? "", values: { distance: 7.3 } },
       });
-      const [approval] = await sqlIn<{
-        pending_approval_id: string;
-        channel_message_id: string;
-      }>(
-        ownerId,
-        "SELECT pending_approval_id, channel_message_id FROM pending_approvals WHERE state = 'pending'"
-      );
-      expect(approval).toBeDefined();
+      const approval = await openCard(ownerId);
 
       scriptModel([{ say: "Fixed." }]);
-      await press(
-        userId,
-        `approve:${approval?.pending_approval_id ?? ""}`,
-        Number(approval?.channel_message_id)
-      );
+      await pressApprove(userId, approval);
 
       await vi.waitFor(
         async () =>
@@ -775,7 +734,7 @@ describe(
         { say: "Log it?" },
       ]);
       await say(userId, "ran 6 km, should I log it?", fakeTelegram.sent.length);
-      const [proposal] = await proposalsOf(ownerId);
+      const proposal = await openCard(ownerId, { kind: "choice_proposal" });
       scriptModel([
         { callTool: changeRoutineToolName, input: logSix },
         { say: "Logged." },
@@ -783,8 +742,8 @@ describe(
 
       await press(
         userId,
-        `choose0:${proposal?.pending_approval_id}`,
-        Number(proposal?.channel_message_id)
+        `choose0:${proposal.pending_approval_id}`,
+        Number(proposal.channel_message_id)
       );
 
       await vi.waitFor(
@@ -837,13 +796,13 @@ describe(
         { say: "Log it?" },
       ]);
       await say(userId, "ran 6 km, should I log it?", fakeTelegram.sent.length);
-      const [proposal] = await proposalsOf(ownerId);
+      const proposal = await openCard(ownerId, { kind: "choice_proposal" });
       scriptModel([{ say: "Logged." }]);
 
       await press(
         userId,
-        `choose0:${proposal?.pending_approval_id}`,
-        Number(proposal?.channel_message_id)
+        `choose0:${proposal.pending_approval_id}`,
+        Number(proposal.channel_message_id)
       );
 
       await vi.waitFor(

@@ -46,6 +46,7 @@ import {
   stateChangesOf,
   storedTokensOf,
 } from "./mcp-oauth-flow.ts";
+import { recordedCardOfPress } from "./open-card.ts";
 import { withTold } from "./receipt-lines.ts";
 import {
   pressUpdate,
@@ -239,6 +240,7 @@ describe("disconnect in an owner Turn", () => {
       );
 
       const approve = await approveButtonOf();
+      await recordedCardOfPress(telegramUserId, approve.callback_data);
       expect(approve.text).toBe("Approve");
       expect(oauth.revocationRequests).toEqual([]);
       expect(await storedTokensOf(ownerId)).toBeDefined();
@@ -611,6 +613,7 @@ describe("an approved call that a disconnect cuts", () => {
       ]);
       await say(telegramUserId, "create a page", fakeTelegram.sent.length);
       const approve = await approveButtonOf();
+      await recordedCardOfPress(telegramUserId, approve.callback_data);
       const releaseCall = fakeMcpServer.holdToolCalls();
 
       await telegramWebhook(

@@ -8,12 +8,8 @@ import { goalPlanToolName } from "../src/goal-plan/goal-plan-tool-name.ts";
 import { scriptLook } from "./fake-look-model.ts";
 import type { ScriptedLookStep } from "./fake-look-model.ts";
 import { fakeTelegram, fakeTelegramMessageIdAt, scriptModel } from "./fakes.ts";
-import {
-  execute,
-  rowsOf,
-  tapApprove,
-  waitForReplies,
-} from "./forget-test-agent.ts";
+import { execute, rowsOf, waitForReplies } from "./forget-test-agent.ts";
+import { pressApprove } from "./mcp-approval-flow.ts";
 import {
   briefEnds,
   fireDue,
@@ -26,6 +22,7 @@ import {
   telegramWebhook,
   textUpdate,
 } from "./telegram-requests.ts";
+import { forgetPlanCard } from "./trigger-forget-flow.ts";
 
 export const goal = "run a marathon";
 
@@ -171,18 +168,9 @@ export const forgetsGoal = async (userId: number, ownerId: string) => {
   ]);
   await telegramWebhook(textUpdate({ fromUserId: userId, text: "Forget it" }));
   await waitForReplies(sent + 2);
-  const [approval] = await rowsOf<{
-    pending_approval_id: string;
-    channel_message_id: string;
-  }>(
-    ownerId,
-    "SELECT pending_approval_id, channel_message_id FROM pending_approvals WHERE kind = 'forget_plan' AND state = 'pending' AND channel_message_id IS NOT NULL"
-  );
+  const approval = await forgetPlanCard(ownerId);
   const preview = fakeTelegram.sent.at(-1)?.body.text ?? "";
-  await tapApprove(userId, {
-    pendingApprovalId: approval?.pending_approval_id ?? "",
-    messageId: Number(approval?.channel_message_id),
-  });
+  await pressApprove(userId, approval);
   await briefEnds(ownerId);
   return { goalPlanId, preview };
 };

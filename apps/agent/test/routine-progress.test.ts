@@ -15,7 +15,7 @@ import {
   resetFakes,
   scriptModel,
 } from "./fakes.ts";
-import { press, say } from "./mcp-approval-flow.ts";
+import { say, pressApprove } from "./mcp-approval-flow.ts";
 import {
   callRoutineTool,
   dayBefore,
@@ -28,6 +28,7 @@ import {
   sqlIn,
   zone,
 } from "./routine-flow.ts";
+import { forgetPlanCard } from "./trigger-forget-flow.ts";
 
 const multiTurnTimeout = { timeout: 30_000 };
 
@@ -342,18 +343,8 @@ describe("the progress screen of the app", multiTurnTimeout, () => {
       { say: "Tap Approve to delete it." },
     ]);
     await say(userId, "forget my reading habit", fakeTelegram.sent.length);
-    const [preview] = await sqlIn<{
-      pending_approval_id: string;
-      channel_message_id: string;
-    }>(
-      ownerId,
-      "SELECT pending_approval_id, channel_message_id FROM pending_approvals WHERE kind = 'forget_plan' AND channel_message_id IS NOT NULL"
-    );
-    await press(
-      userId,
-      `approve:${preview?.pending_approval_id ?? ""}`,
-      Number(preview?.channel_message_id)
-    );
+    const preview = await forgetPlanCard(ownerId);
+    await pressApprove(userId, preview);
     await vi.waitFor(
       () =>
         expect(lastSentText()).toContain(

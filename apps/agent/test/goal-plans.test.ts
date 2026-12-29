@@ -38,6 +38,7 @@ import {
   waitForReplies,
 } from "./forget-test-agent.ts";
 import { ownNotes } from "./goal-looks.ts";
+import { pressApprove } from "./mcp-approval-flow.ts";
 import {
   brief,
   briefEnds,
@@ -53,6 +54,7 @@ import {
   telegramWebhook,
   textUpdate,
 } from "./telegram-requests.ts";
+import { forgetPlanCard } from "./trigger-forget-flow.ts";
 
 const marathon = "run a marathon";
 const marathonFact = "I want to run a marathon in spring";
@@ -203,18 +205,9 @@ const forgets = async (
   ]);
   await telegramWebhook(textUpdate({ fromUserId: userId, text: "Forget it" }));
   await waitForReplies(sent + 2);
-  const [approval] = await rowsOf<{
-    pending_approval_id: string;
-    channel_message_id: string;
-  }>(
-    ownerId,
-    "SELECT pending_approval_id, channel_message_id FROM pending_approvals WHERE kind = 'forget_plan' AND state = 'pending' AND channel_message_id IS NOT NULL"
-  );
+  const approval = await forgetPlanCard(ownerId);
   const preview = lastSent().text;
-  await tapApprove(userId, {
-    pendingApprovalId: approval?.pending_approval_id ?? "",
-    messageId: Number(approval?.channel_message_id),
-  });
+  await pressApprove(userId, approval);
   await briefEnds(ownerId);
   await vi.waitFor(
     async () =>
