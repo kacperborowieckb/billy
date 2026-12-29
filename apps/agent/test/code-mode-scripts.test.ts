@@ -6,10 +6,9 @@ import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { runScriptToolName } from "../src/code-mode/script-api.ts";
 import { QueryMissCountsResponseSchema } from "../src/edge/operator-contract.ts";
 import { Files } from "../src/file/files.ts";
-import { forgetPreviewToolName } from "../src/forget/forget-preview-tool.ts";
 import { addDays, localPeriodOf } from "../src/routine/routine-period.ts";
 import { fakeModel, fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
-import { agentOf, tapApprove } from "./forget-test-agent.ts";
+import { agentOf } from "./forget-test-agent.ts";
 import { keptPhoto } from "./kept-files.ts";
 import { say } from "./mcp-approval-flow.ts";
 import {
@@ -21,6 +20,7 @@ import {
   zone,
 } from "./routine-flow.ts";
 import { sendToEdge } from "./telegram-requests.ts";
+import { approveForget, askToForget } from "./trigger-forget-flow.ts";
 
 const multiTurnTimeout = { timeout: 30_000 };
 
@@ -395,32 +395,6 @@ describe("a Script over Tracker snapshots", multiTurnTimeout, () => {
   });
 });
 
-const approveForget = async (
-  userId: number,
-  ownerId: string,
-  forgetPreviewInput: Record<string, readonly string[]>
-) => {
-  await ask(userId, "forget it", [
-    { callTool: forgetPreviewToolName, input: forgetPreviewInput },
-    { say: "Tap Approve to delete it." },
-  ]);
-  const [preview] = await sqlIn<{
-    pending_approval_id: string;
-    channel_message_id: string;
-  }>(
-    ownerId,
-    "SELECT pending_approval_id, channel_message_id FROM pending_approvals WHERE kind = 'forget_plan' AND channel_message_id IS NOT NULL"
-  );
-  const sentBefore = fakeTelegram.sent.length;
-  await tapApprove(userId, {
-    pendingApprovalId: preview?.pending_approval_id ?? "",
-    messageId: Number(preview?.channel_message_id),
-  });
-  await expect
-    .poll(() => fakeTelegram.sent.length, { timeout: 10_000 })
-    .toBeGreaterThan(sentBefore);
-};
-
 const storedConversationAndTraces = async (ownerId: string) => {
   const conversation = await sqlIn<{ message: string }>(
     ownerId,
@@ -501,11 +475,8 @@ describe(
         String(hoursFromPhoto)
       );
 
-      await approveForget(userId, ownerId, {
-        noteIds: [],
-        profileEntryIds: [],
-        fileIds: [fileId],
-      });
+      const card = await askToForget(userId, ownerId, { fileIds: [fileId] });
+      await approveForget(userId, card);
 
       const stored = await storedConversationAndTraces(ownerId);
       expect(stored).not.toContain(String(hoursFromPhoto));
@@ -530,28 +501,10 @@ describe("a Forget of a Tracker that a Script read", multiTurnTimeout, () => {
     ]);
     const sleepRoutine = await routineIdNamed(ownerId, "Sleep");
 
-    await ask(userId, "forget my sleep habit", [
-      {
-        callTool: forgetPreviewToolName,
-        input: { noteIds: [], profileEntryIds: [], routineIds: [sleepRoutine] },
-      },
-      { say: "Tap Approve to delete it." },
-    ]);
-    const [preview] = await sqlIn<{
-      pending_approval_id: string;
-      channel_message_id: string;
-    }>(
-      ownerId,
-      "SELECT pending_approval_id, channel_message_id FROM pending_approvals WHERE kind = 'forget_plan' AND channel_message_id IS NOT NULL"
-    );
-    const sentBefore = fakeTelegram.sent.length;
-    await tapApprove(userId, {
-      pendingApprovalId: preview?.pending_approval_id ?? "",
-      messageId: Number(preview?.channel_message_id),
+    const card = await askToForget(userId, ownerId, {
+      routineIds: [sleepRoutine],
     });
-    await expect
-      .poll(() => fakeTelegram.sent.length, { timeout: 10_000 })
-      .toBeGreaterThan(sentBefore);
+    await approveForget(userId, card);
 
     const conversation = await sqlIn<{ message: string }>(
       ownerId,
