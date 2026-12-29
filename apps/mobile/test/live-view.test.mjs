@@ -100,6 +100,7 @@ beforeEach(() => {
   phoneState.pairing = { status: "paired", pairing };
   phoneState.jobId = jobId;
   phoneState.spoken = [];
+  phoneState.pictureLoads = "loaded";
   globalThis.fetch = answerApp;
 });
 
@@ -177,7 +178,6 @@ test("the Owner can zoom in to read, and a new picture keeps the zoom", async ()
     stage().props.onLayout({
       nativeEvent: { layout: { width: 390, height: 600 } },
     });
-    picture().onLoad({ source: { width: 1366, height: 768 } });
   });
   const zoomArea = stage();
   const { minimumZoomScale, maximumZoomScale } = zoomArea.props;
@@ -314,6 +314,39 @@ test("a picture from before the background does not show as live after it", asyn
 
   await showsPicture(3);
   await shows("Live");
+});
+
+test("the old picture does not look live while the new one loads, or when the load fails", async () => {
+  await openView(live(1));
+  await shows("Live");
+  await changeAppState("background");
+  phoneState.pictureLoads = "never";
+  billy.view = live(2);
+  await changeAppState("active");
+  await showsPicture(2);
+  await act(() => wait(100));
+  await shows(lostText, 0);
+  assert.equal(isPictureOld(), true);
+
+  await act(() => picture().onError({ error: "The picture is broken" }));
+  assert.equal(picture(), undefined);
+  await shows(lostText, 0);
+
+  phoneState.pictureLoads = "loaded";
+  await showsPicture(2);
+  await shows("Live");
+  assert.equal(isPictureOld(), false);
+});
+
+test("the same picture is live again after the background", async () => {
+  await openView(live(1));
+  await shows("Live");
+  await changeAppState("background");
+  await shows(lostText, 0);
+  await changeAppState("active");
+  await shows("Live");
+  assert.ok(picture().source.uri.endsWith(pictureOf(1)));
+  assert.equal(isPictureOld(), false);
 });
 
 test("VoiceOver reads the state, the line, and the picture, and Stop has its name", async () => {

@@ -1,4 +1,4 @@
-import { createElement } from "react";
+import { createElement, useEffect } from "react";
 
 const same = (value) => value;
 
@@ -7,6 +7,7 @@ const listeners = new Set();
 export const phoneState = {
   pairing: { status: "loading" },
   spoken: [],
+  pictureLoads: "loaded",
   changeAppState: (state) => {
     for (const listener of listeners) {
       listener(state);
@@ -18,7 +19,21 @@ export const View = "View";
 export const Text = "Text";
 export const ScrollView = "ScrollView";
 export const Pressable = "Pressable";
-export const Image = "Image";
+const loadedPicture = { source: { width: 1366, height: 768 } };
+
+export const Image = (props) => {
+  const { source, onLoad, onError } = props;
+  useEffect(() => {
+    if (phoneState.pictureLoads === "loaded") {
+      onLoad?.(loadedPicture);
+    }
+    if (phoneState.pictureLoads === "failed") {
+      onError?.({ error: "The picture is broken" });
+    }
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [source.uri]);
+  return createElement("Image", props);
+};
 export const Button = "Button";
 export const Host = "Host";
 

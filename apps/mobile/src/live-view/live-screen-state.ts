@@ -25,21 +25,63 @@ export const openingScreen: LiveScreenState = {
   pictureUri: undefined,
 };
 
-export const liveScreenOf = (
+const pictureLoadMillis = 5000;
+
+export type PictureLoad = "failed" | "loaded";
+
+export interface AppLiveScreen {
+  readonly screen: LiveScreen;
+  readonly endPictureLoad: (load: PictureLoad) => void;
+}
+
+export const appLiveScreenOf = (
   change: (part: Partial<LiveScreenState>) => void
-): LiveScreen => ({
-  showState: (state, stateText) => change({ state, stateText }),
-  showLine: (line) => change({ line }),
-  showNote: (note) => change({ note }),
-  showStop: (stop) => change({ stop }),
-  showWords: (words) => change({ words, line: "", pictureUri: undefined }),
-  showPicture: ({ jpegBase64 }) => {
-    if (jpegBase64 !== undefined) {
-      change({
-        words: "",
-        pictureUri: `data:image/jpeg;base64,${jpegBase64}`,
-      });
-    }
-    return Promise.resolve();
-  },
-});
+): AppLiveScreen => {
+  let loadedUri: string | undefined;
+  let endLoad: ((load: PictureLoad) => void) | undefined;
+
+  const endPictureLoad = (load: PictureLoad) => endLoad?.(load);
+
+  const removePicture = () => {
+    loadedUri = undefined;
+    change({ pictureUri: undefined });
+  };
+
+  const loadOf = async (pictureUri: string) => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    // oxlint-disable-next-line promise/avoid-new
+    const load = await new Promise<PictureLoad>((resolve) => {
+      endLoad = resolve;
+      timer = setTimeout(() => resolve("failed"), pictureLoadMillis);
+      change({ words: "", pictureUri });
+    });
+    clearTimeout(timer);
+    endLoad = undefined;
+    return load;
+  };
+
+  return {
+    endPictureLoad,
+    screen: {
+      showState: (state, stateText) => change({ state, stateText }),
+      showLine: (line) => change({ line }),
+      showNote: (note) => change({ note }),
+      showStop: (stop) => change({ stop }),
+      showWords: (words) => {
+        removePicture();
+        change({ words, line: "" });
+      },
+      showPicture: async ({ jpegBase64 }) => {
+        const pictureUri = `data:image/jpeg;base64,${jpegBase64}`;
+        if (jpegBase64 === undefined || pictureUri === loadedUri) {
+          return;
+        }
+        if ((await loadOf(pictureUri)) === "failed") {
+          removePicture();
+          throw new Error("The picture did not load");
+        }
+        loadedUri = pictureUri;
+      },
+    },
+  };
+};
