@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import type { Bench, BenchOptions } from "../bench/open-bench.ts";
+import type { Bench, BenchOptions, BenchSurface } from "../bench/open-bench.ts";
 import { benchSurfaces, openBench } from "../bench/open-bench.ts";
 import { readPageFolder } from "../bench/page-folder.ts";
 import type { PageDrawing, SourceData } from "../src/page-drawing.ts";
@@ -404,6 +404,59 @@ describe("a heading that stands two times", () => {
       }
     );
     assert.deepEqual(await areSeen(page, "li, a"), [false, true, true, true]);
+  });
+});
+
+const heightsOfPicture = async (surface: BenchSurface) => {
+  const drawn = await bench.draw(everyPart, { surface, theme: "dark" });
+  const picture = await drawn.picture();
+  const page = await drawn.body.evaluate(
+    () => document.documentElement.scrollHeight
+  );
+  await drawn.close();
+  return { page, picture: picture.readUInt32BE(20) };
+};
+
+const pageAsHighAsTheScreen = (percent: number): PageDrawing => ({
+  ...everyPart,
+  layout: `<div style="height: ${percent}vh"></div><div style="height: 900px"></div><footer>End</footer>`,
+});
+
+describe("the picture of the bench", () => {
+  for (const surface of ["live", "app", "telegram"] as const) {
+    it(`shows the whole page on the ${surface} surface`, async () => {
+      const heights = await heightsOfPicture(surface);
+      assert.ok(heights.page > 844);
+      assert.ok(heights.picture >= heights.page);
+    });
+  }
+
+  it("shows all of a page with a part as high as half the screen", async () => {
+    const drawn = await bench.draw(pageAsHighAsTheScreen(50));
+    const picture = await drawn.picture();
+    const end = await drawn.body.locator("footer").boundingBox();
+    await drawn.close();
+    assert.ok(end !== null && picture.readUInt32BE(20) > end.y);
+  });
+
+  it("says that it cannot show a page that grows with the screen", async () => {
+    const drawn = await bench.draw(pageAsHighAsTheScreen(100));
+    await assert.rejects(
+      drawn.picture(),
+      /grows with the height of the screen/u
+    );
+    await drawn.close();
+  });
+
+  it("refuses an option that the surface cannot use", async () => {
+    await assert.rejects(
+      bench.draw(everyPart, { surface: "copy", theme: "dark" }),
+      /copy surface cannot use theme/u
+    );
+    await assert.rejects(
+      bench.draw(everyPart, { surface: "telegram", textScale: 2 }),
+      /telegram surface cannot use textScale/u
+    );
   });
 });
 

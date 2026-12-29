@@ -87,7 +87,7 @@ When the nearest heading above a part has the same words as the label of the par
 pnpm --filter @repo/billy-page bench packages/billy-page/bench/pages/every-part --out .scratch/page --theme dark
 ```
 
-This writes `picture.png` at phone width and `report.json`. The report lists the requests that left the page (`reached`), the attempts that the browser stopped (`stopped`), the navigations, the links that the page asked to open, and the problems of the layout. `hostile` in place of the folder draws the hostile page. `--surface live` uses the live document, and `--text-scale 1.6` a larger text.
+This writes `picture.png` at phone width and `report.json`. The report lists the requests that left the page (`reached`), the attempts that the browser stopped (`stopped`), the navigations, the links that the page asked to open, and the problems of the layout. `hostile` in place of the folder draws the hostile page. The default is the live page, and `picture.png` shows all of it. `--theme dark` draws it in dark. `--text-scale 1.6` draws it with larger text. A page with a part as high as the screen (`100vh`) and more below it does not fit in one picture, and the bench says so. `--surface copy` draws the dated copy, which is always light, so it refuses both options.
 
 The command draws the page two times: one time for the picture and one time for the taps. After a picture, Chrome sends no tap to the sandboxed frame of a live page.
 
@@ -95,7 +95,7 @@ A page folder holds `layout.html` and `drawing.json`. Code calls the same bench 
 
 `--surface app` draws the page with the code of the app around it. `--engine webkit` uses WebKit in place of Chrome ([verification guide](../../docs/verification/billy-page.md#look-at-it)).
 
-`--surface telegram` draws the page in the document that a Telegram Mini App opens. An address of a running local Worker in place of the folder opens that page, with its launch fields after `#`.
+`--surface telegram` draws the page in the document that a Telegram Mini App opens. It takes `--theme`, but no `--text-scale`. An address of a running local Worker in place of the folder opens that page, with its launch fields after `#`.
 
 `@repo/billy-page/bench/telegram-login` makes signed login data of a Telegram Mini App: valid, old, changed, and of another account.
 

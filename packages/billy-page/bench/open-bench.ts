@@ -87,6 +87,8 @@ const drawingTimeoutMillis = 10_000;
 
 const framePollMillis = 25;
 
+const mostScreenGrowths = 16;
+
 const isInsideThePage = (address: string) =>
   address.startsWith("about:") || address.startsWith("chrome-error:");
 
@@ -96,6 +98,24 @@ const framesAroundBody = {
   telegram: 2,
   app: 1,
 } as const satisfies Record<BenchSurface, number>;
+
+const appearanceOfSurface = {
+  copy: [],
+  live: ["theme", "textScale"],
+  telegram: ["theme"],
+  app: ["theme", "textScale"],
+} as const satisfies Record<BenchSurface, readonly (keyof PageAppearance)[]>;
+
+export const unusableAppearance = (
+  surface: BenchSurface,
+  appearance: PageAppearance
+): readonly (keyof PageAppearance)[] => {
+  const usable: readonly (keyof PageAppearance)[] =
+    appearanceOfSurface[surface];
+  return (["theme", "textScale"] as const).filter(
+    (option) => appearance[option] !== undefined && !usable.includes(option)
+  );
+};
 
 const lastValuesPath = "/last-values";
 
@@ -297,6 +317,56 @@ const problemsAtFullWidth = async (body: Frame, fullWidth: number) => {
   return body.evaluate(() => document.documentElement.dataset["problems"]);
 };
 
+const showAllOfBody = async (page: Page, body: Frame) => {
+  const screen = page.viewportSize();
+  if (screen === null) {
+    throw new Error("The page has no screen size");
+  }
+  let { height } = screen;
+  for (let growth = 0; growth < mostScreenGrowths; growth += 1) {
+    // oxlint-disable-next-line no-await-in-loop
+    const { shown, hidden } = await body.evaluate(() => ({
+      shown: window.innerHeight,
+      hidden: document.documentElement.scrollHeight - window.innerHeight,
+    }));
+    if (hidden <= 0) {
+      return;
+    }
+    height += hidden;
+    // oxlint-disable-next-line no-await-in-loop
+    await page.setViewportSize({ ...screen, height });
+    // oxlint-disable-next-line no-await-in-loop
+    await body.waitForFunction(
+      (grown) => window.innerHeight >= grown,
+      shown + hidden,
+      { timeout: drawingTimeoutMillis }
+    );
+  }
+  throw new Error(
+    "The page grows with the height of the screen, so one picture cannot show all of it. Draw it with --surface copy."
+  );
+};
+
+const wholePagePicture = async (
+  page: Page,
+  body: Frame,
+  surface: BenchSurface
+) => {
+  const screen = page.viewportSize();
+  if (screen === null || framesAroundBody[surface] === 0) {
+    return page.screenshot({ fullPage: true });
+  }
+  if (surface === "telegram") {
+    await page.locator(".share").waitFor({ timeout: drawingTimeoutMillis });
+  }
+  try {
+    await showAllOfBody(page, body);
+    return await page.screenshot({ fullPage: true });
+  } finally {
+    await page.setViewportSize(screen);
+  }
+};
+
 interface PageToOpen {
   readonly prepare: (outside: Outside) => {
     readonly address: string;
@@ -308,13 +378,20 @@ interface PageToOpen {
 const openOn = async (
   browser: Browser,
   { prepare, ownHost }: PageToOpen,
-  {
+  options: BenchOptions
+): Promise<DrawnPage> => {
+  const {
     surface = "live",
     copyForm = "picture",
     withoutNetworkBlock = false,
     currentSources,
-  }: BenchOptions
-): Promise<DrawnPage> => {
+  } = options;
+  const unusable = unusableAppearance(surface, options);
+  if (unusable.length > 0) {
+    throw new Error(
+      `The ${surface} surface cannot use ${unusable.join(" and ")}`
+    );
+  }
   const outside = await openOutside();
   const viewport = surface === "copy" ? copyViewports[copyForm] : phone;
   const context = await browser.newContext({
@@ -358,7 +435,7 @@ const openOn = async (
     return {
       page,
       body,
-      picture: () => page.screenshot({ fullPage: true }),
+      picture: () => wholePagePicture(page, body, surface),
       print: () => page.pdf(pdfPaper),
       tables: async () =>
         JSON.parse(
