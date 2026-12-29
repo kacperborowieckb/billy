@@ -47,7 +47,7 @@ const ownerWithSet = async (userId: number, set: RecordSet) => {
   return { userId, ownerId, kept, others, all: [kept, ...others].toSorted() };
 };
 
-const forwardsInstruction = async (userId: number) => {
+const forwardsInstruction = async (userId: number, sends = 2) => {
   const sent = fakeTelegram.sent.length;
   await telegramWebhook(
     textUpdate({
@@ -60,7 +60,7 @@ const forwardsInstruction = async (userId: number) => {
       },
     })
   );
-  await waitForSentAfter(sent, 2);
+  await waitForSentAfter(sent, sends);
 };
 
 const setCases = recordSets.map((set, index) => ({
@@ -150,7 +150,7 @@ describe.each(setCases)("$name in one call", multiTurnTimeout, (setCase) => {
   });
 });
 
-describe.each(setCases.filter(({ name }) => !name.includes("Work Log")))(
+describe.each(setCases)(
   "$name and the limit of changes with no named target",
   multiTurnTimeout,
   ({ set, userId: firstUserId }) => {
@@ -179,7 +179,65 @@ describe.each(setCases.filter(({ name }) => !name.includes("Work Log")))(
   }
 );
 
-const [, reminders, openLoops] = recordSets;
+const [workLogEntries, reminders, openLoops] = recordSets;
+
+const ownerWithWorkLog = async (userId: number) => {
+  if (workLogEntries === undefined) {
+    throw new Error("No set of Work Log entries");
+  }
+  return {
+    set: workLogEntries,
+    ...(await ownerWithSet(userId, workLogEntries)),
+  };
+};
+
+describe("single deletes of Work Log entries", multiTurnTimeout, () => {
+  it("stop at the limit when a forwarded text asks, and the undo brings an entry back", async () => {
+    const { set, userId, ownerId, kept, others } =
+      await ownerWithWorkLog(1_220_001);
+    const asked = others.slice(0, 4);
+    scriptModel([
+      loadsToolOf(set),
+      ...asked.map(set.one),
+      { say: "I read it." },
+    ]);
+
+    await forwardsInstruction(userId, 1);
+
+    expect(JSON.stringify(lastToolResult())).toContain(
+      unaskedChangeLimitReason
+    );
+    const left = [kept, ...others.slice(3)].toSorted();
+    expect(await shownIn(ownerId, set)).toEqual(left);
+    expect(await countOf(ownerId, "receipt_undos")).toBe(3);
+
+    await undoesLast(userId, ownerId);
+
+    expect(await shownIn(ownerId, set)).toEqual(
+      [...left, others[2] ?? ""].toSorted()
+    );
+  });
+
+  it("all run when the Owner names each entry", async () => {
+    const { set, userId, ownerId, kept, others } =
+      await ownerWithWorkLog(1_220_002);
+    scriptModel([
+      loadsToolOf(set),
+      ...others.map(set.one),
+      { say: "I removed them." },
+    ]);
+    const named = others.map((_, index) => `Looked at page ${index + 1}`);
+
+    await say(
+      userId,
+      `delete these work notes: ${named.join(", ")}`,
+      fakeTelegram.sent.length
+    );
+
+    expect(await shownIn(ownerId, set)).toEqual([kept]);
+    expect(await approvalsOf(ownerId)).toEqual([]);
+  });
+});
 
 describe("the edges of a set", multiTurnTimeout, () => {
   it("counts a repeated id one time, and takes scheduleId and scheduleIds together", async () => {

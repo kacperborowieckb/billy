@@ -330,6 +330,13 @@ export const workLogEntriesOf = (database: Database) => {
       .orderBy(desc(workLogEntries.sequence))
       .pipe(Effect.map((rows) => rows.map(workLogEntryOf)));
 
+  const texts = database
+    .select({
+      entryId: workLogEntries.entryId,
+      text: workLogEntries.text,
+    })
+    .from(workLogEntries);
+
   const rowsOf = (entryIds: readonly string[]) =>
     database
       .select()
@@ -402,6 +409,7 @@ export const workLogEntriesOf = (database: Database) => {
     newestEndsOf,
     newestOfKinds,
     byIds,
+    texts,
     correct,
     remove,
     isUnchangedSince,

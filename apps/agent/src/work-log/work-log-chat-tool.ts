@@ -2,7 +2,10 @@ import type { JSONValue } from "ai";
 import { Effect, Option, Schema } from "effect";
 import type { DateTime } from "effect";
 
-import { noDecidingValues } from "../approval/deciding-values.ts";
+import {
+  noDecidingValues,
+  targetArguments,
+} from "../approval/deciding-values.ts";
 import { namesSeveral } from "../approval/distinct-ids.ts";
 import { ownWordsOf } from "../background-job/job-start.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
@@ -20,6 +23,7 @@ import type { TargetLabel } from "../receipt/target-label.ts";
 import { changing, changingNothing } from "../receipt/tool-change.ts";
 import { textFoundInWords } from "../routine/owner-words.ts";
 import { OlderThan, outputOfPage } from "./work-log-output.ts";
+import { workLogRecordsOf } from "./work-log-records.ts";
 import type { WorkLogChange } from "./work-log-row-state.ts";
 import { maxEntryTextCharacters, workLogToolName } from "./work-log-values.ts";
 import type { WorkLog } from "./work-log.ts";
@@ -233,7 +237,14 @@ export const workLogChatTool = (
       shownInputSchema: ShownWorkLogChatInput,
       callClass: "Read",
       callClassOfInput: ({ op }) => (op === "list" ? "Read" : "Undoable"),
-      decidingValues: noDecidingValues,
+      decidingValues: (call) =>
+        call.op === "delete"
+          ? workLogRecordsOf(workLog).pipe(
+              Effect.map((records) =>
+                targetArguments("entryIds", call.entryIds, records)
+              )
+            )
+          : noDecidingValues(),
       change: ({ op }) =>
         op === "list" ? changingNothing() : changing("change to a Work Log"),
       undoable: ({ op }) => op !== "list",

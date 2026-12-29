@@ -243,6 +243,7 @@ Code says where one deciding value of a call came from: `OwnerWords` or `Outside
 - A call is `OwnerWords` when each of its deciding values is `OwnerWords`, also a call with none. Each other call is `Outside`, also one whose values code could not read. With no Owner words, each value is `Outside`.
 - The Owner words of the value source are the text of the Owner's own messages of a Burst with no forward. What the Turn Context Block or a tool of the Turn holds does not remove them, so a request runs the same way after a web search. A Side Session, the reply after a tap, and a Burst with a forward have none.
 - For a new Note, a kind of an Open Loop that the tool names (`task`, `waiting`, `project`) is a Bounded value. For an edit of a Note, the kind is a text.
+- For `work_log` with `delete`, the targets are the entries in `entryIds`, and the label of an entry is its first line. `correct` has no deciding value, because code keeps a correction only in the Owner words ([Work Log](work-log.md#in-the-chat)).
 - A call of a service has no stored record to name, so its id arguments and its target argument are `Outside`. So is each argument that holds an address, a link, or a phone number and is not a Bounded value.
 
 - A value is `OwnerWords` only when one of these is true, and else `Outside`. With no Owner words, each value is `Outside`.
