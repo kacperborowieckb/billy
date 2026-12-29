@@ -100,9 +100,25 @@ const tasksWithNoComparison = ({
     )
     .map((task) => `${task}: no request was compared`);
 
+const removedByDesign = "earlier_step redacted";
+
+const differsOnlyByDesign = (
+  request: ComparedRequest,
+  compared: readonly ComparedRequest[]
+) =>
+  request.differences.every((difference) => difference === removedByDesign) &&
+  compared.filter(isAbout(request)).some(({ isEqual }) => isEqual);
+
 const unnamedDifferences = ({ compared, knownGaps }: RequestCoverage) =>
   compared
-    .filter((request) => !(request.isEqual || knownGaps.some(isAbout(request))))
+    .filter(
+      (request) =>
+        !(
+          request.isEqual ||
+          knownGaps.some(isAbout(request)) ||
+          differsOnlyByDesign(request, compared)
+        )
+    )
     .map(
       (request) =>
         `${nameOf(request)}: the Trace does not give the sent request (${request.differences.join(", ")})`

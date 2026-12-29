@@ -1,4 +1,6 @@
 import type {
+  LabJob,
+  LabRunLink,
   LabStep,
   LabToolCall,
   OpenedLabRun,
@@ -7,12 +9,12 @@ import type {
 import type {
   LabGateDecision,
   OwnerResult,
-  StepMark,
 } from "../../../src/lab/lab-values.ts";
 import {
   costText,
   element,
   folded,
+  foldedUntilOpened,
   localTime,
   markLine,
   paragraph,
@@ -21,14 +23,9 @@ import {
   wordsOf,
 } from "./dom.ts";
 import { readFromLab } from "./lab-api.ts";
-import { momentElement } from "./moment-part.ts";
-
-const stepMarkTexts: Readonly<Record<StepMark, string>> = {
-  request_not_exact:
-    "The request of this step is not kept in full. It was the request of step 1 and then the steps above, with the text that the model wrote between them.",
-  step_text_not_kept:
-    "Not kept: the text and the thinking that the model wrote in this step.",
-};
+import { momentOfStep } from "./moment-of-step.ts";
+import { marksOf, messageElement, momentElement } from "./moment-part.ts";
+import type { SentMessage } from "./moment-part.ts";
 
 const gateTexts: Readonly<Record<LabGateDecision, string>> = {
   ran: "Ran",
@@ -93,17 +90,94 @@ const requestElement = (request: RunRequest) => {
   }
 };
 
-const stepElement = (step: LabStep, request: RunRequest) =>
+const requestOfStepElement = (
+  { step }: LabStep,
+  { request, steps }: OpenedLabRun
+) =>
+  step === 1 || request.state !== "kept"
+    ? requestElement(request)
+    : foldedUntilOpened(
+        `Request of this step: the request of step 1 and the ${step === 2 ? "step" : `${step - 1} steps`} above`,
+        () => momentElement(momentOfStep(request.moment, steps, step))
+      );
+
+const writtenPartTypes: ReadonlySet<string> = new Set(["text", "reasoning"]);
+
+const writtenMessagesOf = ({ response }: LabStep) =>
+  (response.content ?? []).flatMap((message): SentMessage[] => {
+    if (message.role !== "assistant") {
+      return message.role === "user" ? [message] : [];
+    }
+    if (typeof message.content === "string") {
+      return [message];
+    }
+    const content = message.content.filter(({ type }) =>
+      writtenPartTypes.has(type)
+    );
+    return content.length === 0 ? [] : [{ ...message, content }];
+  });
+
+const writtenElements = (step: LabStep) => {
+  const written = writtenMessagesOf(step);
+  return [
+    element("h3", {}, "Text of this step"),
+    ...marksOf(step.response.marks),
+    ...(written.length === 0 && step.response.content !== null
+      ? [paragraph("No text.", "quiet")]
+      : written.map(messageElement)),
+  ];
+};
+
+const stepElement = (step: LabStep, opened: OpenedLabRun) =>
   element(
     "section",
     { className: "step" },
     element("h2", {}, `Model step ${step.step}`),
-    ...(step.step === 1 ? [requestElement(request)] : []),
-    ...step.marks.map((mark) => markLine(stepMarkTexts[mark])),
+    requestOfStepElement(step, opened),
+    ...writtenElements(step),
     paragraph(usageText(step.usage), "quiet"),
     ...(step.toolCalls.length === 0
       ? [paragraph("No tool call.", "quiet")]
       : step.toolCalls.map(toolCallElement))
+  );
+
+const runLinkElement = (
+  { id, name, recordedAt }: LabRunLink,
+  openedId: string
+) =>
+  element(
+    "li",
+    {},
+    id === openedId
+      ? element("strong", {}, `${name} (this run)`)
+      : element("a", { href: `#/runs/${encodeURIComponent(id)}` }, name),
+    ` ${localTime(recordedAt)}`
+  );
+
+const jobElement = (
+  { jobId, origin, status, startedBy, runs }: LabJob,
+  openedId: string
+) =>
+  element(
+    "section",
+    { className: "step" },
+    element("h2", {}, `Background Job: ${wordsOf(status)}`),
+    paragraph(`${jobId}, from ${wordsOf(origin)}`, "quiet"),
+    element("h3", {}, "Started by"),
+    startedBy.length === 0
+      ? paragraph("The start left no run.", "quiet")
+      : element(
+          "ul",
+          {},
+          ...startedBy.map((link) => runLinkElement(link, openedId))
+        ),
+    element("h3", {}, "Job Turns and Parts"),
+    runs.length === 0
+      ? paragraph(
+          "None yet, or a Forget or the retention period removed them.",
+          "quiet"
+        )
+      : element("ul", {}, ...runs.map((link) => runLinkElement(link, openedId)))
   );
 
 const ownerGotElements = ({
@@ -137,8 +211,9 @@ const runElement = (opened: OpenedLabRun) => {
     ...opened.wakes.map(({ subjectKind, subjectId, reason }) =>
       paragraph(`${wordsOf(subjectKind)} ${subjectId}: ${reason}`)
     ),
+    ...opened.jobs.map((job) => jobElement(job, run.id)),
     ...(steps.length === 0 ? [requestElement(request)] : []),
-    ...steps.map((step) => stepElement(step, request)),
+    ...steps.map((step) => stepElement(step, opened)),
     ...(opened.error === null
       ? []
       : [element("h2", {}, "Error"), textBlock(opened.error)]),

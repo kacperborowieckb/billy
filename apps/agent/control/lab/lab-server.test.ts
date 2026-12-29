@@ -126,6 +126,29 @@ describe("the server of Billy Lab", () => {
     expect(text).not.toContain("import type");
   });
 
+  it("serves each module that a module of the page imports", async () => {
+    const missing = await withLab(async (port) => {
+      const isServed = new Map<string, boolean>();
+      const visit = async (path: string): Promise<void> => {
+        if (isServed.has(path)) {
+          return;
+        }
+        isServed.set(path, false);
+        const { status, text } = await ask(port, { path });
+        isServed.set(path, status === 200);
+        const imported = [...text.matchAll(/from "(?<name>[^"]+)"/gu)].map(
+          ({ groups }) =>
+            new URL(groups?.["name"] ?? "", `http://lab${path}`).pathname
+        );
+        await Promise.all(imported.map(visit));
+      };
+      await visit("/page/main.ts");
+      return [...isServed].filter(([, served]) => !served);
+    });
+
+    expect(missing.value).toEqual([]);
+  });
+
   it("says that the Worker did not answer, with no token", async () => {
     const answer = await Effect.runPromise(
       Effect.gen(function* noWorkerEffect() {

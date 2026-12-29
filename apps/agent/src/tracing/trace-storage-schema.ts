@@ -11,7 +11,7 @@ import {
 import { valueIn } from "../check-values.ts";
 import { turnTraces } from "../personal-agent/storage-schema.ts";
 import {
-  modelTurnTasks,
+  modelTasks,
   requestPartKinds,
 } from "../personal-agent/storage-values.ts";
 
@@ -19,7 +19,7 @@ export const traceRequestParts = sqliteTable(
   "trace_request_parts",
   {
     kind: text("kind", { enum: requestPartKinds }).notNull(),
-    task: text("task", { enum: modelTurnTasks }).notNull(),
+    task: text("task", { enum: modelTasks }).notNull(),
     hash: text("hash").notNull(),
     content: text("content").notNull(),
     lastUsedAt: text("last_used_at").notNull(),
@@ -33,10 +33,7 @@ export const traceRequestParts = sqliteTable(
       "trace_request_parts_kind_check",
       valueIn(table.kind, requestPartKinds)
     ),
-    check(
-      "trace_request_parts_task_check",
-      valueIn(table.task, modelTurnTasks)
-    ),
+    check("trace_request_parts_task_check", valueIn(table.task, modelTasks)),
   ]
 );
 
@@ -47,7 +44,7 @@ export const traceRequestPartUses = sqliteTable(
       .notNull()
       .references(() => turnTraces.sequence, { onDelete: "cascade" }),
     kind: text("kind", { enum: requestPartKinds }).notNull(),
-    task: text("task", { enum: modelTurnTasks }).notNull(),
+    task: text("task", { enum: modelTasks }).notNull(),
     hash: text("hash").notNull(),
   },
   (table) => [
@@ -63,8 +60,28 @@ export const traceRequestPartUses = sqliteTable(
     ),
     check(
       "trace_request_part_uses_task_check",
-      valueIn(table.task, modelTurnTasks)
+      valueIn(table.task, modelTasks)
     ),
+  ]
+);
+
+export const traceStepResponses = sqliteTable(
+  "trace_step_responses",
+  {
+    traceSequence: integer("trace_sequence")
+      .notNull()
+      .references(() => turnTraces.sequence, { onDelete: "cascade" }),
+    step: integer("step").notNull(),
+    eventId: text("event_id").notNull(),
+    hash: text("hash").notNull(),
+    messages: text("messages").notNull(),
+    removedByForget: integer("removed_by_forget", { mode: "boolean" })
+      .notNull()
+      .default(false),
+  },
+  (table) => [
+    primaryKey({ columns: [table.traceSequence, table.step] }),
+    index("trace_step_responses_event").on(table.eventId),
   ]
 );
 

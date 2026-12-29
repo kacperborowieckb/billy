@@ -32,6 +32,12 @@ export const unfolded = (title: string, ...children: readonly Child[]) => {
   return made;
 };
 
+export const foldedUntilOpened = (title: string, build: () => Child) => {
+  const made = folded(title);
+  made.addEventListener("toggle", () => made.append(build()), { once: true });
+  return made;
+};
+
 export const wordsOf = (code: string) => code.replaceAll("_", " ");
 
 export const readableJson = (text: string) => {

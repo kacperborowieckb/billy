@@ -17,7 +17,7 @@ const notDoneStatePattern = /start_part.*: (?:rejected|expired)/u;
 
 const callOf = (id: string, name: string, input: object) => ({
   role: "assistant",
-  content: null,
+  content: `Next I use ${name.replaceAll("_", " ")}.`,
   tool_calls: [
     {
       id,

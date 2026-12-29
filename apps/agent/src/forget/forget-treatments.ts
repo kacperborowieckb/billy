@@ -49,6 +49,9 @@ const removeRequestPartContent = Effect.fnUntraced(
     yield* database.run(
       sql`UPDATE trace_request_parts SET content = ${forgottenText}, removed_by_forget = 1 WHERE ${inRows(rowIds)}`
     );
+    yield* database.run(
+      sql`UPDATE trace_step_responses SET messages = ${forgottenText}, removed_by_forget = 1 WHERE trace_sequence IN (SELECT u.trace_sequence FROM trace_request_part_uses u JOIN trace_request_parts p ON p.kind = u.kind AND p.task = u.task AND p.hash = u.hash WHERE p.rowid IN (SELECT value FROM json_each(${JSON.stringify(rowIds)})))`
+    );
   }
 );
 

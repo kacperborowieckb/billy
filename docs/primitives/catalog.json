@@ -1259,7 +1259,8 @@
         "A model-answered record has the request pointer, the model settings, tool calls, the reviews of Auto-review with their job, the refused Stub replies, the reply or the error, Usage, and latency.",
         "The pointer holds hashes of the system text, the serialized tool definitions, and the Owner Context Block, the range and hash of the Conversation rows that the request sent, and in full only the tail (the Turn Context Block or Run block with the new input) with its hash.",
         "Each version of those three parts is stored once under its hash in trace_request_parts.",
-        "A Job Turn Trace keeps a copy of its request with no pointer, so its record holds the names of the offered tools and of their input fields (offered-tools) for the Trace skeleton.",
+        "The tail of a Job Turn or a Part holds all its messages, and its record holds the names of the offered tools and of their input fields (offered-tools) for the Trace skeleton.",
+        "trace_step_responses holds what the model wrote in each step (step-response, trace-step-responses). A new kind of model call gives its responses to recordModelTurn, and the request of a later step is the first request and the responses before it.",
         "replayTurn builds the exact request from the versions and rows, checks each hash, and reports a part that is missing, changed, or removed by Forget.",
         "test/request-comparison compares each request that the fake provider got with the one that the Trace gives again, for every Model Task, and names the known gaps.",
         "Retention deletes, once a day on the fireDueSchedules alarm, the Traces, the compacted Conversation rows, and the wake reasons older than traceRetentionDays and the stored versions that are not current and have no Trace, and a storage trigger refuses every update and a delete of a Trace newer than 7 days.",
@@ -1293,6 +1294,7 @@
       "docs": [
         "docs/decisions/0004-owners-and-channels.md",
         "docs/decisions/0007-typed-queries-and-migrations.md",
+        "docs/decisions/0174-each-model-call-keeps-a-trace-that-can-give-its-request-again.md",
         "docs/areas/schedules-and-proactivity.md",
         "docs/areas/conversation-and-turns.md",
         "docs/areas/approvals-and-trust.md",
@@ -2191,7 +2193,8 @@
       "purpose": [
         "Billy Lab: a local page that shows the runs of one Owner with their content, as the model saw them, for the Operator.",
         "newestLabRuns lists each Trace and each wake with no Trace as one LabRun, and openedLabRun gives one run as a timeline. Both only read and mask secrets and Contact Details.",
-        "A Moment is one model request with a mark on each part that is not the exact sent one. runRequestOf builds it from a stored Trace.",
+        "A Moment is one model request with a mark on each part that is not the exact sent one. runRequestOf builds it from a stored Trace, and momentOfStep adds the responses of the earlier steps.",
+        "jobsOfEvent gives the Background Job of an Event with links to its starter, its Job Turns, and its Parts.",
         "The Operator routes refuse an Owner who joined with an Invite.",
         "The control command lab serves the page and holds the token. labListener answers only its own page.",
         "labMapOf gives the Map: the system text and the tools of each kind of model call, from the functions that build a real request, with the reason for each absent tool. mapCoverageProblemsOf names each Model Task and kind of run that it does not cover.",
@@ -2205,6 +2208,7 @@
       ],
       "docs": [
         "docs/decisions/0173-the-operator-reads-the-content-of-their-own-runs-in-billy-lab.md",
+        "docs/decisions/0174-each-model-call-keeps-a-trace-that-can-give-its-request-again.md",
         "docs/areas/conversation-and-turns.md"
       ]
     },

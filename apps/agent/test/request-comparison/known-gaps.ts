@@ -1,18 +1,6 @@
 import type { KnownGap, TaskOutsideBilly } from "./request-comparison.ts";
 
-const noTextBetweenSteps = "no Trace keeps the text between the steps";
-
 const noRequestKept = "its Trace keeps no request, or it has no Trace";
-
-const kindsWithLaterSteps = [
-  "reply",
-  "scheduled_task",
-  "proactive",
-  "trigger",
-  "job_turn",
-  "job_part",
-  "quiet_look",
-];
 
 const kindsWithNoRequest = [
   "browser_task",
@@ -28,11 +16,6 @@ const kindsWithNoRequest = [
 ];
 
 export const knownGaps: readonly KnownGap[] = [
-  ...["job_turn", "job_part"].map((kind) => ({
-    kind,
-    step: "first" as const,
-    reason: "its Trace keeps the names of the tools and not their definitions",
-  })),
   ...kindsWithNoRequest.map((kind) => ({
     kind,
     step: "first" as const,
@@ -44,11 +27,7 @@ export const knownGaps: readonly KnownGap[] = [
     reason:
       "the call that reads a document runs outside the Model Gateway and has no Trace",
   },
-  ...kindsWithLaterSteps.map((kind) => ({
-    kind,
-    step: "later" as const,
-    reason: noTextBetweenSteps,
-  })),
+  { kind: "quiet_look", step: "later", reason: noRequestKept },
 ];
 
 export const tasksOutsideBilly: readonly TaskOutsideBilly[] = [

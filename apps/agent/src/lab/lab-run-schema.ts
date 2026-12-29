@@ -2,6 +2,10 @@ import { Schema } from "effect";
 
 import { callClasses } from "../approval/call-class.ts";
 import { ReviewRecordSchema } from "../auto-review/review-record.ts";
+import {
+  jobOrigins,
+  jobStatuses,
+} from "../background-job/background-job-values.ts";
 import { ModelMessageSchema } from "../model-gateway/model-message-schema.ts";
 import { ToolDefinitionSchema } from "../model-gateway/tool-definition-schema.ts";
 import { TraceUsageSchema } from "../tracing/trace-usage.ts";
@@ -13,7 +17,6 @@ import {
   messageSections,
   ownerResults,
   partMarks,
-  stepMarks,
 } from "./lab-values.ts";
 
 export const LabRunSchema = Schema.Struct({
@@ -88,12 +91,30 @@ export type LabToolCall = typeof LabToolCallSchema.Type;
 
 const LabStepSchema = Schema.Struct({
   step: Schema.Int,
-  marks: Schema.Array(Schema.Literals(stepMarks)),
+  response: Schema.Struct(partFieldsOf(Schema.Array(ModelMessageSchema))),
   usage: TraceUsageSchema,
   toolCalls: Schema.Array(LabToolCallSchema),
 });
 
 export type LabStep = typeof LabStepSchema.Type;
+
+const LabRunLinkSchema = Schema.Struct({
+  id: Schema.String,
+  recordedAt: Schema.String,
+  name: Schema.String,
+});
+
+export type LabRunLink = typeof LabRunLinkSchema.Type;
+
+const LabJobSchema = Schema.Struct({
+  jobId: Schema.String,
+  origin: Schema.Literals(jobOrigins),
+  status: Schema.Literals(jobStatuses),
+  startedBy: Schema.Array(LabRunLinkSchema),
+  runs: Schema.Array(LabRunLinkSchema),
+});
+
+export type LabJob = typeof LabJobSchema.Type;
 
 const FactSchema = Schema.Struct({ name: Schema.String, value: Schema.String });
 
@@ -109,6 +130,7 @@ export const OpenedLabRunSchema = Schema.Struct({
       reason: Schema.String,
     })
   ),
+  jobs: Schema.Array(LabJobSchema),
   request: RunRequestSchema,
   steps: Schema.Array(LabStepSchema),
   usage: Schema.NullOr(TraceUsageSchema),

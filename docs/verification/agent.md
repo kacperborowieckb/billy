@@ -722,15 +722,18 @@ A Trace is a row of `turn_traces` in the Personal Agent SQLite.
 - A Turn that reaches the step limit has a `model_failed` Trace with its steps.
 - Operator metrics carry the number of steps and tool calls and no content.
 - The request pointer (decision 0034) holds no copy of the request prefix: it has a SHA-256 hash of the system text, of the serialized tool definitions (type, name, description, and input JSON Schema of each tool, in the order sent), and of the Owner Context Block, the range of the Conversation rows that the request sent (the Summary row sequence and the first and last sequence of the other rows; all null for a Side Session and for an empty history) with a hash of those rows as sent, and in full only the tail: the Turn Context Block or Run block with the new input, and the steps of an earlier attempt of the Turn, with a hash of the tail as sent.
-- Each version of the system text, the tool definitions, and the Owner Context Block is stored once under its kind, its Turn kind (`reply`, `scheduled_task`, `proactive`, or `trigger`), and its hash in `trace_request_parts`, with the time of its last use, in the same transaction as the Trace.
+- Each version of the system text, the tool definitions, and the Owner Context Block is stored once under its kind, its Model Task (`background_job` for a Job Turn and a Part), and its hash in `trace_request_parts`, with the time of its last use, in the same transaction as the Trace.
 - `trace_request_part_uses` links each Trace to the three versions that it uses, and a delete of the Trace deletes its links (a foreign key with `ON DELETE CASCADE`).
+- A Job Turn and a Part have no Owner Context Block version and no Conversation range: their full messages are the tail.
+- `trace_step_responses` holds what the model wrote in each step, with a hash. The request of a later step is the first request and the responses before it. `test/lab-jobs.test.ts` checks it with a Forget, a Contact Detail, and a secret.
 - `replayTurn` (`src/tracing/trace-replay.ts`) builds the exact request from the stored versions and the Conversation rows of the range, also compacted ones, and checks each part against its hash.
-- Replay gives the rows the form that the request had: the opening of a card status, the Stub of a removed input, and no thinking of earlier Turns.
+- Replay gives the rows the form that the request had: the opening of a card status, the Stub of a removed input, and no thinking of earlier Turns. The request of a job keeps the thinking of its earlier steps.
 - `test/request-comparison/request-comparison.test.ts` ([#1334](https://github.com/kacperborowieckb/billy/issues/1334)) compares each request that the fake provider got with the one that the stored Trace gives again:
   - `sent-requests.ts` records the system text, the tool definitions, and the messages of each model call, also of the call that reads a document outside the Model Gateway. `model-task-runs.ts` holds one run or more for each Model Task. `stored-requests.ts` reads the Moments of Billy Lab.
   - The list of Model Tasks is `modelTasks` of the code. A Model Task with no compared request fails the check, and so does a difference with no name in `known-gaps.ts`.
   - A known gap that is closed fails the check until its name is removed, so the list only becomes shorter. To close one, make `storedRequestsOf` give the request, and remove the name.
   - The test prints the equal requests and each known gap with its reason: `pnpm exec vitest run --reporter=default test/request-comparison`.
+  - A later step whose only difference is a removed web result passes only when an equal request of the same kind exists.
   - One changed byte in each kind of stored part gives a named problem.
 - A part that is missing or changed is reported (`PartsDiffer` with the part and `missing` or `changed`) and is never replaced by the current one.
 - A Conversation row that no longer decodes is a changed part, and a tail that the Redactor changed is a changed `tail`.
@@ -937,6 +940,7 @@ The Operator adds the Owner with `POST /operator/owners`. This route needs `Auth
 [Decision 0173](../decisions/0173-the-operator-reads-the-content-of-their-own-runs-in-billy-lab.md), [rules](../areas/conversation-and-turns.md#billy-lab).
 
 - `test/lab-runs.test.ts` goes through the Edge: the refusals (no token, a wrong token, an Owner with an Invite), the outcomes and reasons of the list, a wake with no Trace, one open run with its Moment and tool call, and the marks for a changed part, a part that a Forget removed, a secret, and thinking that is left out.
+- `test/lab-jobs.test.ts` checks the links between a wake, its job, the Job Turns, and the Parts, and the step text after a Forget.
 - `test/request-comparison` reads the stored request through the route of an open run, so the Moment that the Lab shows is the one that is compared with the sent request.
 - `test/request-comparison` also compares the system text and the tool definitions of each sent request with the Map. `test/lab-map.test.ts` adds a tool, a model call, and a Model Task only in the test, and checks that the Map shows or reports them.
 - `control/lab/map-routes.test.ts` reads the Map as the page does, with no Worker, and `control/lab/lab-server.test.ts` sends requests with a foreign origin, a foreign host name, and no page header, and looks for the token in the answers.

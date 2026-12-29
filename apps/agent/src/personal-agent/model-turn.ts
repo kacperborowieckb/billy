@@ -50,6 +50,7 @@ import { reacted, replied, silent, unanswered } from "./stored-turn.ts";
 import type { TurnEnding } from "./stored-turn.ts";
 import { withdrawApprovalsSupersededBy } from "./superseded-approvals.ts";
 import { targetLabelsOfSteps } from "./target-labels.ts";
+import { tracedPartsOf } from "./traced-parts.ts";
 import { turnCommitOf } from "./turn-commit.ts";
 import { approvalAskingOf, deliverTurnOutcome } from "./turn-delivery.ts";
 import {
@@ -240,10 +241,11 @@ export const runModelTurn = <Failure, Requirements>({
       reviews: callReview.records(),
       valueSourceLog,
     };
+    const tracedParts = yield* tracedPartsOf(tracedRequest, outcome, redactor);
     const recordTrace = (delivered: boolean) =>
       traces.recordModelTurn({
         trace: kind.traceOf({ ...traceInput, delivered }),
-        requestParts: tracedRequest.parts,
+        ...tracedParts,
       });
     const recordMetric = (
       result: TurnMetricResult,
@@ -276,7 +278,7 @@ export const runModelTurn = <Failure, Requirements>({
             delivered: false,
             restart: { coveredEventIds, newEventIds },
           }),
-          requestParts: tracedRequest.parts,
+          ...tracedParts,
         },
         eventId
       );

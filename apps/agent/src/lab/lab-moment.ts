@@ -3,17 +3,24 @@ import { DateTime, Effect, Option } from "effect";
 
 import { contactDetailMark } from "../contact-details/contact-detail-mask.ts";
 import type { TextMask } from "../contact-details/contact-detail-mask.ts";
-import { historyWithoutReasoning } from "../personal-agent/history-without-reasoning.ts";
+import type { ModelTask } from "../model-gateway/model-provider.ts";
 import { withChangedPlainText } from "../schema-text.ts";
 import { removedFromTrace } from "../tracing/read-tool-trace.ts";
 import { redactedMark } from "../tracing/redactor.ts";
-import { replayedPartsOf } from "../tracing/trace-replay.ts";
-import type { PartCheck } from "../tracing/trace-replay.ts";
+import {
+  replayedPartsOf,
+  replayedResponseOf,
+  sentFormOfHistory,
+} from "../tracing/trace-replay.ts";
+import type { PartCheck, ReplayedParts } from "../tracing/trace-replay.ts";
+import { storedStepResponsesOf } from "../tracing/trace-step-responses.ts";
 import type { StoredTurnTrace, TurnTrace } from "../tracing/turn-trace.ts";
 import type { Moment, RunRequest } from "./lab-run-schema.ts";
 import type { PartMark } from "./lab-values.ts";
 
 type ModelTrace = Extract<TurnTrace, { readonly request: unknown }>;
+
+type StepResponsePart = MarkedPart<readonly ModelMessage[]>;
 
 interface MarkedPart<Content> {
   readonly content: Content | null;
@@ -63,12 +70,13 @@ const historyHasNoThinkingSince = DateTime.makeUnsafe(
 
 const asSentPart = (
   { content, marks }: MarkedPart<readonly ModelMessage[]>,
+  task: ModelTask,
   recordedAt: string
 ): MarkedPart<readonly ModelMessage[]> => {
   if (content === null) {
     return { content, marks };
   }
-  const sent = historyWithoutReasoning(content);
+  const sent = sentFormOfHistory(task, content);
   const wasSentWithThinking =
     textsOf(sent) !== textsOf(content) &&
     DateTime.isLessThan(
@@ -91,6 +99,23 @@ const copyMarksOf = (
     : []),
 ];
 
+const ownerContextSectionsOf = (
+  { ownerContext }: ReplayedParts,
+  cleanText: TextMask
+) => {
+  if (ownerContext === undefined) {
+    return [];
+  }
+  const { content, marks } = markedPartOf(ownerContext, cleanText);
+  return [
+    {
+      section: "owner_context" as const,
+      content: content === null ? null : [content],
+      marks,
+    },
+  ];
+};
+
 const firstMomentOf = Effect.fnUntraced(function* firstMomentOf(
   trace: ModelTrace,
   recordedAt: string,
@@ -102,17 +127,11 @@ const firstMomentOf = Effect.fnUntraced(function* firstMomentOf(
     modelId,
     reasoningEffort: modelSettings.reasoningEffort ?? null,
   };
-  if (request.kind === "copy" || trace.task === "job_turn") {
-    const { system, messages } =
-      request.kind === "copy"
-        ? request
-        : { system: null, messages: request.tail };
+  if (request.kind === "copy") {
+    const { system, messages } = request;
     return {
       ...model,
-      system:
-        system === null
-          ? partWithNoContent("not_kept")
-          : { content: system, marks: copyMarksOf(system, cleanText) },
+      system: { content: system, marks: copyMarksOf(system, cleanText) },
       toolDefinitions: partWithNoContent("not_kept"),
       messages: [
         {
@@ -123,28 +142,29 @@ const firstMomentOf = Effect.fnUntraced(function* firstMomentOf(
       ],
     } satisfies Moment;
   }
-  const parts = yield* replayedPartsOf(trace.task, request);
-  const ownerContext = markedPartOf(parts.ownerContext, cleanText);
+  const task = trace.task === "job_turn" ? "background_job" : trace.task;
+  const parts: ReplayedParts = yield* replayedPartsOf(task, request);
   return {
     ...model,
     system: markedPartOf(parts.system, cleanText),
     toolDefinitions: markedPartOf(parts.toolDefinitions, cleanText),
     messages: [
-      {
-        section: "owner_context",
-        content: ownerContext.content === null ? null : [ownerContext.content],
-        marks: ownerContext.marks,
-      },
-      {
-        section: "conversation_rows",
-        ...asSentPart(
-          markedPartOf(parts.conversationRows, cleanText),
-          recordedAt
-        ),
-      },
+      ...ownerContextSectionsOf(parts, cleanText),
+      ...(parts.conversationRows === undefined
+        ? []
+        : [
+            {
+              section: "conversation_rows" as const,
+              ...asSentPart(
+                markedPartOf(parts.conversationRows, cleanText),
+                task,
+                recordedAt
+              ),
+            },
+          ]),
       {
         section: "tail",
-        ...asSentPart(markedPartOf(parts.tail, cleanText), recordedAt),
+        ...asSentPart(markedPartOf(parts.tail, cleanText), task, recordedAt),
       },
     ],
   } satisfies Moment;
@@ -169,3 +189,21 @@ export const runRequestOf = (
       : "no_model_call",
   });
 };
+
+export const stepResponsesOf = Effect.fnUntraced(function* stepResponsesOf(
+  { sequence, trace }: StoredTurnTrace,
+  cleanText: TextMask
+) {
+  if (!("steps" in trace)) {
+    return [];
+  }
+  const rows = yield* storedStepResponsesOf(sequence);
+  return yield* Effect.forEach(trace.steps, ({ toolCalls }, index) =>
+    rows.length === 0
+      ? Effect.succeed<StepResponsePart>(partWithNoContent("not_kept"))
+      : replayedResponseOf(
+          rows.find(({ step }) => step === index + 1),
+          toolCalls
+        ).pipe(Effect.map((check) => markedPartOf(check, cleanText)))
+  );
+});

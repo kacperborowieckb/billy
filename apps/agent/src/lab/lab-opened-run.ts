@@ -5,13 +5,13 @@ import { wakeReasonText } from "../wake-reason/wake-reason-text.ts";
 import { labGateOf } from "./lab-gate.ts";
 import type {
   Fact,
+  LabJob,
   LabRun,
   LabStep,
   OpenedLabRun,
   RunRequest,
 } from "./lab-run-schema.ts";
 import { labRunOfTrace, ownerGotOf, starterOfTask } from "./lab-trace-run.ts";
-import type { StepMark } from "./lab-values.ts";
 
 type ModelTrace = Extract<TurnTrace, { readonly steps: unknown }>;
 
@@ -20,6 +20,12 @@ type WakeRow = typeof wakeReasonRows.$inferSelect;
 export interface RunRecords {
   readonly entries: readonly JournalEntry[];
   readonly wakes: readonly WakeRow[];
+  readonly jobs: readonly LabJob[];
+}
+
+export interface RunRequests {
+  readonly request: RunRequest;
+  readonly responses: readonly LabStep["response"][];
 }
 
 const shownElsewhere: ReadonlySet<string> = new Set([
@@ -43,18 +49,13 @@ const detailsOf = (trace: TurnTrace): readonly Fact[] =>
     .filter(([name, value]) => !shownElsewhere.has(name) && value !== undefined)
     .map(([name, value]) => ({ name, value: factValueOf(value) }));
 
-const stepMarksOf = (trace: ModelTrace, step: number): readonly StepMark[] => {
-  const textIsTheReply = step === trace.steps.length && trace.reply !== null;
-  return [
-    ...(step === 1 ? [] : (["request_not_exact"] as const)),
-    ...(textIsTheReply ? [] : (["step_text_not_kept"] as const)),
-  ];
-};
-
-const stepsOf = (trace: ModelTrace): readonly LabStep[] =>
+const stepsOf = (
+  trace: ModelTrace,
+  responses: readonly LabStep["response"][]
+): readonly LabStep[] =>
   trace.steps.map(({ toolCalls, usage }, index) => ({
     step: index + 1,
-    marks: stepMarksOf(trace, index + 1),
+    response: responses[index] ?? { content: null, marks: ["not_kept"] },
     usage,
     toolCalls: toolCalls.map((call) => {
       const review = trace.reviews?.find(
@@ -74,10 +75,10 @@ const stepsOf = (trace: ModelTrace): readonly LabStep[] =>
     }),
   }));
 
-const modelFieldsOf = (trace: TurnTrace) =>
+const modelFieldsOf = (trace: TurnTrace, responses: RunRequests["responses"]) =>
   "steps" in trace
     ? {
-        steps: stepsOf(trace),
+        steps: stepsOf(trace, responses),
         usage: trace.usage,
         modelLatencyMillis: trace.modelLatencyMillis,
         modelText: trace.reply,
@@ -93,7 +94,8 @@ const withoutModelFields = {
   error: null,
 };
 
-const recordFieldsOf = ({ entries, wakes }: RunRecords) => ({
+const recordFieldsOf = ({ entries, jobs, wakes }: RunRecords) => ({
+  jobs,
   wakes: wakes.map(({ subjectKind, subjectId, reason }) => ({
     subjectKind,
     subjectId,
@@ -108,13 +110,13 @@ const recordFieldsOf = ({ entries, wakes }: RunRecords) => ({
 
 export const openedRunOfTrace = (
   stored: StoredTurnTrace,
-  request: RunRequest,
+  { request, responses }: RunRequests,
   records: RunRecords
 ): OpenedLabRun => ({
   run: labRunOfTrace(stored, records.entries),
   startedBy: starterOfTask[stored.trace.task],
   request,
-  ...modelFieldsOf(stored.trace),
+  ...modelFieldsOf(stored.trace, responses),
   ownerGot: ownerGotOf(stored.trace, records.entries),
   details: detailsOf(stored.trace),
   ...recordFieldsOf(records),

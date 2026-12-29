@@ -255,7 +255,7 @@ describe("A Background Job", () => {
         stepNumber: 1,
         jobStart: "owner_message",
         parent: { eventId: expect.any(String) },
-        request: { kind: "copy" },
+        request: { kind: "pointer" },
       },
       {
         eventId: `${jobId}:2`,

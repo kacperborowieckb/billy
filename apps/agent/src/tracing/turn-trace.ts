@@ -19,7 +19,9 @@ import {
 import { withChangedPlainText, withChangedText } from "../schema-text.ts";
 import { modelTraceFields } from "./model-trace-fields.ts";
 import { OfferedToolsSchema } from "./offered-tools.ts";
+import type { StepResponse } from "./step-response.ts";
 import { storeRequestParts } from "./trace-request-parts.ts";
+import { storeStepResponses } from "./trace-step-responses.ts";
 import type { RequestPart } from "./traced-request.ts";
 
 const ReplyTraceBodySchema = Schema.Struct({
@@ -266,7 +268,9 @@ export type ModelTurnTrace =
   | ProactiveTurnTrace
   | TriggerTurnTrace;
 
-export type EventTurnTrace = Exclude<TurnTrace, ModelTurnTrace>;
+export type ModelRunTrace = ModelTurnTrace | JobTurnTrace;
+
+export type EventTurnTrace = Exclude<TurnTrace, ModelRunTrace>;
 
 export interface StoredTurnTrace<Trace extends TurnTrace = TurnTrace> {
   readonly sequence: number;
@@ -311,8 +315,9 @@ const toStoredTrace = (
 });
 
 export interface ModelTurnRecord {
-  readonly trace: ModelTurnTrace;
+  readonly trace: ModelRunTrace;
   readonly requestParts: readonly RequestPart[];
+  readonly stepResponses: readonly (StepResponse | undefined)[];
 }
 
 const makeTurnTraces = (ownerId: OwnerId) =>
@@ -342,7 +347,11 @@ const makeTurnTraces = (ownerId: OwnerId) =>
     const record = (trace: EventTurnTrace) =>
       insertTrace(trace).pipe(Effect.asVoid);
 
-    const recordModelTurn = ({ trace, requestParts }: ModelTurnRecord) =>
+    const recordModelTurn = ({
+      trace,
+      requestParts,
+      stepResponses,
+    }: ModelTurnRecord) =>
       database.transaction(() =>
         insertTrace(trace).pipe(
           Effect.flatMap(({ sequence, recordedAt, mask }) =>
@@ -355,7 +364,17 @@ const makeTurnTraces = (ownerId: OwnerId) =>
                       : requestParts.map((part) => maskedPartOf(part, mask)),
                   traceSequence: sequence,
                   usedAt: recordedAt,
-                })
+                }).pipe(
+                  Effect.andThen(
+                    storeStepResponses(database, {
+                      traceSequence: sequence,
+                      eventId: trace.eventId,
+                      steps: trace.steps,
+                      responses: stepResponses,
+                      mask,
+                    })
+                  )
+                )
           )
         )
       );

@@ -42,13 +42,18 @@ const kindOf = (task: ModelTask, { prompt }: ProviderCall) => {
 const messagesOf = ({ prompt }: ProviderCall) =>
   prompt.filter(({ role }) => role !== "system");
 
-const isLaterStepOf = (call: ProviderCall, earlier: ProviderCall) => {
+const isLaterStepOf = (
+  { task, call }: RecordedCall,
+  { task: earlierTask, call: earlier }: RecordedCall
+) => {
   const messages = messagesOf(call);
   const earlierMessages = messagesOf(earlier);
   const added = messages.slice(earlierMessages.length);
   return (
+    task === earlierTask &&
     added.length > 0 &&
-    added.every(({ role }) => role !== "user") &&
+    added[0]?.role === "assistant" &&
+    (task === "background_job" || added.every(({ role }) => role !== "user")) &&
     JSON.stringify(messages.slice(0, earlierMessages.length)) ===
       JSON.stringify(earlierMessages)
   );
@@ -79,9 +84,7 @@ const sentRequestOf = (
   kind: kindOf(task, call),
   step: calls
     .slice(0, index)
-    .some(
-      (earlier) => earlier.task === task && isLaterStepOf(call, earlier.call)
-    )
+    .some((earlier) => isLaterStepOf({ task, call }, earlier))
     ? "later"
     : "first",
   bytes: requestBytesOf(call),

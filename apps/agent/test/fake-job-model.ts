@@ -5,6 +5,8 @@ import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 export interface ScriptedCall {
   readonly callTool: string;
   readonly input: unknown;
+  readonly thinking?: string;
+  readonly text?: string;
 }
 
 export type ScriptedJobStep =
@@ -126,12 +128,18 @@ export const fakeJobModel = new MockLanguageModelV4({
     const calls =
       "callTogether" in scripted ? scripted.callTogether : [scripted];
     return {
-      content: calls.map(({ callTool, input }, index) => ({
-        type: "tool-call",
-        toolCallId: `job-call-${callNumber}${index === 0 ? "" : `-${index}`}`,
-        toolName: callTool,
-        input: JSON.stringify(input),
-      })),
+      content: calls.flatMap(({ callTool, input, thinking, text }, index) => [
+        ...(thinking === undefined
+          ? []
+          : [{ type: "reasoning" as const, text: thinking }]),
+        ...(text === undefined ? [] : [{ type: "text" as const, text }]),
+        {
+          type: "tool-call" as const,
+          toolCallId: `job-call-${callNumber}${index === 0 ? "" : `-${index}`}`,
+          toolName: callTool,
+          input: JSON.stringify(input),
+        },
+      ]),
       finishReason: { unified: "tool-calls", raw: "tool_calls" },
       usage: jobStepUsage,
       warnings: [],
