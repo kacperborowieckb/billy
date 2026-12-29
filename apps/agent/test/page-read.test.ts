@@ -10,7 +10,10 @@ import {
   pageDestinationOf,
   readPageToolName,
 } from "../src/page-read/page-read-names.ts";
-import { pageReadFailedMessage } from "../src/page-read/read-page-tool.ts";
+import {
+  pageReadBlockedMessage,
+  pageReadFailedMessage,
+} from "../src/page-read/read-page-tool.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { removedFromTrace } from "../src/tracing/read-tool-trace.ts";
 import { TurnTraces } from "../src/tracing/turn-trace.ts";
@@ -317,13 +320,26 @@ describe("a page that cannot be read", multiTurnTimeout, () => {
       page: { status: 403 },
       status: "failed",
       reason: "blocked",
+      message: pageReadBlockedMessage,
       telegramUserId: 828_010,
+    },
+    {
+      name: "a check screen with HTTP 200",
+      page: {
+        title: "One moment, please...",
+        markdown: "Please wait while your request is being verified...",
+      },
+      status: "failed",
+      reason: "blocked",
+      message: pageReadBlockedMessage,
+      telegramUserId: 828_014,
     },
     {
       name: "HTTP 429",
       page: { status: 429 },
       status: "failed",
       reason: "rate_limited",
+      message: pageReadFailedMessage,
       telegramUserId: 828_011,
     },
     {
@@ -331,6 +347,7 @@ describe("a page that cannot be read", multiTurnTimeout, () => {
       page: { markdown: " \n " },
       status: "empty",
       reason: undefined,
+      message: pageReadFailedMessage,
       telegramUserId: 828_012,
     },
     {
@@ -338,11 +355,12 @@ describe("a page that cannot be read", multiTurnTimeout, () => {
       page: { throws: true },
       status: "failed",
       reason: "request_failed",
+      message: pageReadFailedMessage,
       telegramUserId: 828_013,
     },
   ] as const)(
     "gives the model the fixed text for $name, keeps no source, and journals $status",
-    async ({ page, status, reason, telegramUserId }) => {
+    async ({ page, status, reason, message, telegramUserId }) => {
       const ownerId = await addOwner(telegramUserId);
       const url = "https://blocked.example/page";
       fakeBrowser.answer(url, page);
@@ -353,7 +371,7 @@ describe("a page that cannot be read", multiTurnTimeout, () => {
       });
 
       expect(pageOutputsOfLastPrompt()).toEqual([
-        { type: "error-text", value: `Error: ${pageReadFailedMessage}` },
+        { type: "error-text", value: `Error: ${message}` },
       ]);
       expect(await pageReadsOf(ownerId)).toEqual([
         {

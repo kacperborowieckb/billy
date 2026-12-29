@@ -119,7 +119,8 @@ interface JournalFilter extends DayRange {
  * ok: text is the result text, and data is the structured result or the parsed JSON of text, else null.
  * needs_owner: the read waits for the Owner's tap, so it did not run.
  * refused: code did not run it; reason is a fixed code, "make_it_an_intent" for a tool or call that is not a read.
- * failed: the read failed; kind is a fixed code, for example "timed_out", "service_error", "blocked", or "empty". */
+ * failed: the read failed; kind is a fixed code, for example "timed_out", "service_error", "blocked", or "empty".
+ *   "blocked" from read_page: the site showed a check or a block page in place of the page. Another read now gives the same. A browser in a Background Job sometimes gets the page, with no promise. */
 type ReadResult =
   | { status: "ok"; text: string; data: Json | null }
   | { status: "needs_owner" }

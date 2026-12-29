@@ -27,7 +27,7 @@ This record answers the "Revisit if" item of [0051](archive/0051-web-search.md):
 - The Owner message Turn, the Side Session (Scheduled Task, Proactive, and Trigger Turns), and the Job Turn have the tool, as they have `search_web`.
 - One module, `PageReader`, calls the `browser` binding with the `/markdown` quick action. It has a timeout and no retry, because a repeated read costs again. There is no plain `fetch()` path.
 - The output is the Markdown cut at `pageReadMaxCharacters` (first value 20,000 characters) with a `truncated` flag, and the final URL. Every string is inside the Untrusted Content markers.
-- **Failure.** A failed read has a fixed reason: `blocked` (HTTP 403 or a bot challenge), `rate_limited` (HTTP 429), `page_error` (another HTTP status of 400 or more), `timed_out`, `request_failed`, `invalid_response`, or `binding_unavailable`. An empty page has the status `empty`. For each of them the model gets a fixed text: tell the Owner that the page could not be read, and never answer as if the page was read.
+- **Failure.** A failed read has a fixed reason: `blocked` (HTTP 403 or [a check screen](../areas/browser.md#the-check-screen-rule)), `rate_limited` (HTTP 429), `page_error` (another HTTP status of 400 or more), `timed_out`, `request_failed`, `invalid_response`, or `binding_unavailable`. An empty page has the status `empty`. For each of them the model gets a fixed text: tell the Owner that the page could not be read, and never answer as if the page was read. For `blocked`, the text also says that a browser can sometimes get the page, with no promise ([Page read](../areas/mcp-connections.md#page-read)).
 
 ### The destination
 

@@ -1,9 +1,11 @@
 import { Effect, Layer, Option, Schema } from "effect";
 
 import type { PageReadFailureReason } from "../personal-agent/storage-values.ts";
+import { checkScreenOf } from "./check-screen.ts";
 import { PageReadFailed } from "./page-read-failed.ts";
 import { PageReader } from "./page-reader.ts";
 import type { PageReadRequest, ReadPage } from "./page-reader.ts";
+import { visibleTextOf } from "./short-markdown.ts";
 
 export interface PageReadBinding {
   readonly quickAction?: (
@@ -34,12 +36,6 @@ const decodeBrowserMillis = Schema.decodeUnknownOption(
   Schema.FiniteFromString.check(Schema.isGreaterThanOrEqualTo(0))
 );
 
-const botChallengeTitles: ReadonlySet<string> = new Set([
-  "Just a moment...",
-  "Attention Required! | Cloudflare",
-  "Access denied",
-]);
-
 const failedBecause = (
   reason: PageReadFailureReason,
   browserMillis?: number | undefined
@@ -57,14 +53,16 @@ const browserMillisOf = (response: Response) =>
     decodeBrowserMillis(response.headers.get(browserMillisHeader))
   );
 
-const failureOfPage = ({
-  status,
-  title,
-}: PageMeta): PageReadFailureReason | undefined => {
-  if (
-    status === 403 ||
-    (title !== undefined && botChallengeTitles.has(title))
-  ) {
+const failureOfPage = (
+  page: ReadPage,
+  { status, title = "" }: PageMeta
+): PageReadFailureReason | undefined => {
+  const screen = checkScreenOf({
+    url: page.finalUrl,
+    title,
+    text: visibleTextOf(page.markdown),
+  });
+  if (status === 403 || screen !== undefined) {
     return "blocked";
   }
   if (status === 429) {
@@ -109,13 +107,14 @@ const readPageOf = (
     Effect.flatMap(decodeAnswer),
     Effect.mapError(() => failedBecause("invalid_response", browserMillis)),
     Effect.flatMap(({ result, meta }) => {
-      const failure = failureOfPage(meta);
+      const page: ReadPage = {
+        markdown: result,
+        finalUrl: meta.finalUrl ?? requestedUrl,
+        ...(browserMillis === undefined ? {} : { browserMillis }),
+      };
+      const failure = failureOfPage(page, meta);
       return failure === undefined
-        ? Effect.succeed({
-            markdown: result,
-            finalUrl: meta.finalUrl ?? requestedUrl,
-            ...(browserMillis === undefined ? {} : { browserMillis }),
-          })
+        ? Effect.succeed(page)
         : Effect.fail(failedBecause(failure, browserMillis));
     })
   );

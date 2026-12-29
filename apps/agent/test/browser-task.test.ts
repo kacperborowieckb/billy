@@ -413,6 +413,7 @@ describe("A Browser Task", { timeout: 60_000 }, () => {
   const blockedVisits = [
     { reason: "block_page", page: "blocked", steps: [] },
     { reason: "challenge", page: "challenge", steps: [] },
+    { reason: "challenge", page: "checking", steps: [] },
     { reason: "challenge", page: "question", steps: [click(1)] },
     { reason: "block_page", page: "contact", steps: [finish("blocked")] },
   ] as const;
@@ -794,6 +795,22 @@ describe("A Browser Task", { timeout: 60_000 }, () => {
       expect(captions()).toEqual([`Source: ${siteUrl}/late`])
     );
     expect(promptsOfBrowser()).toHaveLength(1);
+  });
+
+  it("goes on when the page comes after a check screen", async () => {
+    await addOwner(9473);
+    const flat = "Flat by the park: 2 rooms, 2800 zł";
+    await runJob(
+      9473,
+      [browse("late-flats"), finish("found", [flat])],
+      "The flat costs 2800 zł."
+    );
+
+    await waitFor(() =>
+      expect(captions()).toEqual([`Source: ${siteUrl}/late-flats`])
+    );
+    expect(promptsOfBrowser()).toHaveLength(1);
+    expect(JSON.stringify(promptsOfBrowser()[0]?.prompt)).toContain(flat);
   });
 
   it("ends no errand by the number of its moves while each move brings something new", async () => {

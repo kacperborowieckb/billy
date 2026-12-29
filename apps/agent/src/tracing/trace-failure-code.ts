@@ -21,7 +21,10 @@ import {
   untrustedContentClosing,
   untrustedContentOpening,
 } from "../notes/note.ts";
-import { pageReadFailedMessage } from "../page-read/read-page-tool.ts";
+import {
+  pageReadBlockedMessage,
+  pageReadFailedMessage,
+} from "../page-read/read-page-tool.ts";
 import { webSearchFailedMessage } from "../web-search/search-web-tool.ts";
 import {
   gateFailureCodes,
@@ -34,6 +37,7 @@ const failureCodes = [
   ["definition_changed", definitionChangedNotice],
   ["web_search_failed", webSearchFailedMessage],
   ["page_read_failed", pageReadFailedMessage],
+  ["page_read_failed", pageReadBlockedMessage],
   ["arguments_do_not_match_schema", "do not match the input schema"],
   [
     "argument_missing_for_command",

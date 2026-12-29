@@ -13,16 +13,19 @@ export const blockReasonOf = (look: SeenText): BlockReason | undefined => {
   return problem === "page_error" ? undefined : problem;
 };
 
+const showsNoPageYet = (look: SeenText) =>
+  blockReasonOf(look) !== undefined || look.text.trim() === "";
+
 export const lookPastBlock = Effect.fnUntraced(function* lookPastBlock<Failure>(
   look: Effect.Effect<BrowserLook, Failure>,
   waitMillis: number
 ) {
   const waitUntil = (yield* Clock.currentTimeMillis) + waitMillis;
   let seen = yield* look;
-  while (
-    blockReasonOf(seen) !== undefined &&
-    (yield* Clock.currentTimeMillis) < waitUntil
-  ) {
+  if (blockReasonOf(seen) === undefined) {
+    return seen;
+  }
+  while (showsNoPageYet(seen) && (yield* Clock.currentTimeMillis) < waitUntil) {
     yield* Effect.sleep(lookAgainAfterMillis);
     seen = yield* look;
   }

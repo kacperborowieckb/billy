@@ -366,15 +366,26 @@ describe("A watch over a web page", () => {
     }
   );
 
-  it(
-    "recovers after a failed read with no fire for a value that it already told",
+  it.each([
+    ["an empty page", 4803, { markdown: "" }],
+    [
+      "a check screen",
+      4829,
+      {
+        title: "One moment, please...",
+        markdown:
+          "Please wait while your request is being verified...\n\nPrice: 1 PLN",
+      },
+    ],
+  ] as const)(
+    "recovers after %s with no fire for a value that it already told",
     multiTurnTimeout,
-    async () => {
-      const ownerId = await ownerInWarsaw(4803);
+    async (_name, telegramUserId, unread) => {
+      const ownerId = await ownerInWarsaw(telegramUserId);
       pagePrice(750);
-      await startPageWatch(4803, ownerId);
+      await startPageWatch(telegramUserId, ownerId);
 
-      fakeBrowser.answer(lampUrl, { markdown: "" });
+      fakeBrowser.answer(lampUrl, unread);
       await checkedAfterAnHour(ownerId);
       await advanceUntil(async () =>
         expect(await lastFailureOf(ownerId)).toBe("page_unread")
