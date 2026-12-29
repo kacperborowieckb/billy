@@ -87,6 +87,7 @@ describe("the migration of the job pictures", () => {
           file_id: "running-1",
           url: flats,
           caption: `Source: ${flats}`,
+          holds_site_text: 1,
           is_sent: 0,
         },
         {
@@ -96,6 +97,7 @@ describe("the migration of the job pictures", () => {
           file_id: "running-2",
           url: `${flats}/2`,
           caption: `I stopped here. Continue yourself: ${flats}/2`,
+          holds_site_text: 1,
           is_sent: 0,
         },
       ]);

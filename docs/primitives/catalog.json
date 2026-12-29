@@ -2129,7 +2129,7 @@
         "start_part is the tool of a Job Turn: partBriefFactsOf gives checkPartBrief the facts of the job, the class of the call is Read for a text that may start and AlwaysAsk for a text that needs a tap, and the card shows exactly the text that leaves.",
         "jobPartsOf (BackgroundJobs.parts) is the store and the life of the Parts in background_job_parts: start writes one row for one tool call and holds the most open Parts, startDue starts the Workflow instance after the Job Turn or the tap, end keeps the result, and reportTo gives each result to one Job Turn. deletePartsOf removes them when the job ends.",
         "openPartTurn is the one run of a Part: the fixed system text, the Part Brief, and the time as input, the tools of runFacts.part, an untrusted run whose Owner words are the Part Brief, and the limits, the pause, and the Stop of its job. A new input of a Part must not hold text of the job.",
-        "partsForStep gives the next Job Turn the state and the results as Untrusted Content and raises the trust facts of the job."
+        "partsForStep gives the next Job Turn the state and the results as Untrusted Content and raises the trust facts of the job. It also gives the captions of the pictures of the job: a caption that can hold text of a site (holdsSiteText) is Untrusted Content and raises the trust facts too."
       ],
       "roots": ["apps/agent/src/job-part"],
       "docs": [

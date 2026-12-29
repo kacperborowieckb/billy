@@ -5,6 +5,7 @@ import { BackgroundJobs } from "../background-job/background-jobs.ts";
 import type { BackgroundJob } from "../background-job/background-jobs.ts";
 import { raisedTrust } from "../background-job/job-trust.ts";
 import type { JobTrust } from "../background-job/job-trust.ts";
+import { shownCaptionOf } from "../background-job/taken-pictures.ts";
 import type { TakenPicture } from "../background-job/taken-pictures.ts";
 import { runBrowserTaskToolName } from "../browser-task/browser-task-names.ts";
 import { markUntrustedContent } from "../notes/note.ts";
@@ -75,27 +76,13 @@ const partLinesOf = (
         ),
       ];
 
-const nameOfPicture = ({
-  pictureNumber,
-  isSent,
-}: Pick<TakenPicture, "pictureNumber" | "isSent">) =>
-  `Picture ${pictureNumber}${isSent ? ", which the Owner has" : ""}`;
-
-const pictureLinesWithoutCaptions = (pictures: readonly TakenPicture[]) =>
-  pictures.length === 0
-    ? []
-    : ["Pictures that this job took:", ...pictures.map(nameOfPicture)];
-
 const pictureLineOf = (picture: TakenPicture) =>
-  `${nameOfPicture(picture)}: ${picture.caption}`;
+  `Picture ${picture.pictureNumber}${picture.isSent ? ", which the Owner has" : ""}: ${shownCaptionOf(picture)}`;
 
 const pictureLinesOf = (pictures: readonly TakenPicture[]) =>
   pictures.length === 0
     ? []
-    : [
-        "Pictures that this job took:",
-        markUntrustedContent(pictures.map(pictureLineOf).join("\n")),
-      ];
+    : ["Pictures that this job took:", ...pictures.map(pictureLineOf)];
 
 const picturesOutsideRunningParts = (
   pictures: readonly TakenPicture[],
@@ -106,11 +93,6 @@ const picturesOutsideRunningParts = (
   );
   return pictures.filter(({ takenInEventId }) => !running.has(takenInEventId));
 };
-
-const isFromPart = (
-  { takenInEventId }: TakenPicture,
-  parts: readonly JobPart[]
-) => parts.some((part) => partEventIdOf(part) === takenInEventId);
 
 const trustOfResults = (results: readonly JobPart[]): JobTrust => ({
   trustLevel: "untrusted",
@@ -139,19 +121,13 @@ export const partsForStep = Effect.fnUntraced(function* partsForStep(
     yield* pictures.ofJob(job.jobId),
     partsOfJob
   );
-  const picturesNeedCaptions =
-    shown.length > 0 &&
-    (job.trust.trustLevel === "untrusted" ||
-      shown.some((picture) => isFromPart(picture, partsOfJob)));
-  if (results.length === 0 && !picturesNeedCaptions) {
-    return {
-      lines,
-      pictureLines: pictureLinesWithoutCaptions(shown),
-      links,
-      trust: job.trust,
-    };
-  }
   const pictureLines = pictureLinesOf(shown);
+  if (
+    results.length === 0 &&
+    !shown.some(({ holdsSiteText }) => holdsSiteText)
+  ) {
+    return { lines, pictureLines, links, trust: job.trust };
+  }
   const read = trustOfResults(results);
   yield* raiseTrust(job.jobId, read);
   return { lines, pictureLines, links, trust: raisedTrust(job.trust, read) };

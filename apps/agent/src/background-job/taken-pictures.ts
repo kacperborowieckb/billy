@@ -2,6 +2,7 @@ import { asc, eq, inArray, max } from "drizzle-orm";
 import { Effect, Option } from "effect";
 
 import type { Files, JobPicture, StoredFile } from "../file/files.ts";
+import { markUntrustedContent } from "../notes/note.ts";
 import type { AgentStorage } from "../personal-agent/agent-storage.ts";
 import {
   backgroundJobPictures,
@@ -12,9 +13,16 @@ type Database = AgentStorage["Service"]["database"];
 
 export type TakenPicture = typeof backgroundJobPictures.$inferSelect;
 
+export const shownCaptionOf = ({
+  caption,
+  holdsSiteText,
+}: Pick<TakenPicture, "caption" | "holdsSiteText">) =>
+  holdsSiteText ? markUntrustedContent(caption) : caption;
+
 export interface NewPicture extends JobPicture {
   readonly takenInEventId: string;
   readonly url: string;
+  readonly holdsSiteText: boolean;
 }
 
 export const deletePicturesOf = (
@@ -80,6 +88,7 @@ export const takenPicturesOf = (
   const keep = Effect.fnUntraced(function* keep({
     takenInEventId,
     url,
+    holdsSiteText,
     ...picture
   }: NewPicture) {
     const kept = yield* keepFile(picture);
@@ -93,6 +102,7 @@ export const takenPicturesOf = (
       fileId,
       url,
       caption: picture.caption,
+      holdsSiteText,
     });
     if (Option.isNone(taken)) {
       yield* files.deleteJobPicture(fileId);

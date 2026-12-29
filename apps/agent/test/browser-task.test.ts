@@ -31,6 +31,7 @@ import { readFileToolName } from "../src/file/file-tool-names.ts";
 import { Files } from "../src/file/files.ts";
 import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
 import { callMcpToolToolName } from "../src/mcp/mcp-tool-names.ts";
+import { markUntrustedContent } from "../src/notes/note.ts";
 import { searchNotesToolName } from "../src/notes/search-notes-tool.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { Inbox } from "../src/personal-agent/inbox.ts";
@@ -504,12 +505,39 @@ describe("A Browser Task", { timeout: 60_000 }, () => {
 
     expect(promptsOfBrowser()).toHaveLength(1);
     const context = JSON.stringify(jobTurnCalls().at(2)?.prompt);
-    expect(context).toContain("Picture 1");
-    expect(context).not.toContain("I could not look here.");
+    expect(context).toContain(
+      `Picture 1: I could not look here. ${blockReasonTexts.block_page} Continue yourself: ${siteUrl}/blocked-redirect`
+    );
     expect(JSON.stringify(jobTurnCalls())).not.toContain(instructionInAddress);
     expect(await trustAndCardsOf(ownerId)).toMatchObject({
       jobs: [{ source_connections: '["page:site.test"]' }],
       cards: [{ tool_name: searchWebToolName }],
+    });
+  });
+
+  it("counts a kept picture of a page as outside text when a reset lost the result of its task", async () => {
+    const ownerId = await addOwner(9520);
+    const siteText = "Text that the site chose";
+    const kept = Promise.withResolvers<undefined>();
+    scriptJobModel([
+      { waitsFor: kept.promise },
+      move(keepWorkingToolName, { notepad: "I go on." }),
+      finishJob("This is the page."),
+    ]);
+    await startJobInChat(9520, "Look at the site for me");
+    await waitFor(() => expect(jobTurnCalls()).toHaveLength(1));
+    await rowsOf(
+      ownerId,
+      `INSERT INTO background_job_pictures (job_id, picture_number, taken_in_event_id, file_id, url, caption) SELECT job_id, 1, job_id || ':1', 'lost-file', '${siteUrl}', '${siteText}' FROM background_jobs`
+    );
+    kept.resolve(undefined);
+    await waitFor(() => expect(sentTexts()).toContain("This is the page."));
+
+    expect(JSON.stringify(jobTurnCalls().at(1)?.prompt)).toContain(
+      JSON.stringify(markUntrustedContent(siteText)).slice(1, -1)
+    );
+    expect(await trustAndCardsOf(ownerId)).toMatchObject({
+      jobs: [{ trust_level: "untrusted" }],
     });
   });
 

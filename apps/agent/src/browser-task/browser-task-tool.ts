@@ -42,6 +42,7 @@ import {
 import type { BrowserTaskOutput } from "./browser-task-output.ts";
 import type { BrowserTaskGoal } from "./browser-task-prompt.ts";
 import type { BrowserTaskQueue } from "./browser-task-queue.ts";
+import { mayHoldSiteText } from "./browser-task-result.ts";
 import type { BrowserTaskResult } from "./browser-task-result.ts";
 import { withChangeOfOwner, withFormToChange } from "./form-to-change.ts";
 import { noHeldPage, showsFormOf } from "./held-page.ts";
@@ -203,6 +204,7 @@ const reachedMoneyLimitOf = Effect.fnUntraced(function* reachedMoneyLimitOf(
 
 interface PageToKeep extends PagePicture {
   readonly caption: string;
+  readonly holdsSiteText: boolean;
 }
 
 const keptPicturesOf = (
@@ -220,7 +222,7 @@ const keptPicturesOf = (
   });
 
   const keep = Effect.fnUntraced(
-    function* keep({ url, screenshot, caption }: PageToKeep) {
+    function* keep({ url, screenshot, caption, holdsSiteText }: PageToKeep) {
       const kept = yield* pictures.keep({
         jobId,
         takenInEventId: eventId,
@@ -228,6 +230,7 @@ const keptPicturesOf = (
         name: `Screenshot of ${pageHostOf(url)}`,
         url,
         caption,
+        holdsSiteText,
         bytes: screenshot,
       });
       if (Option.isNone(kept)) {
@@ -261,6 +264,7 @@ const keptPicturesOf = (
           url: result.page.url,
           screenshot: result.page.screenshot,
           caption: ownerCaptionOf(result),
+          holdsSiteText: mayHoldSiteText(result),
         });
 
   return { taken, keep, keepEnd };
@@ -379,7 +383,11 @@ export const browserTaskTool = (
               }),
           },
           showPage: (page) =>
-            kept.keep({ ...page, caption: `${page.comment}\n${page.url}` }),
+            kept.keep({
+              ...page,
+              caption: `${page.comment}\n${page.url}`,
+              holdsSiteText: true,
+            }),
           nextMove: nextMoveFromModel({
             modelGateway,
             eventId: scope.eventId,

@@ -156,6 +156,9 @@ export const backgroundJobPictures = sqliteTable(
     fileId: text("file_id").notNull(),
     url: text("url").notNull(),
     caption: text("caption").notNull(),
+    holdsSiteText: integer("holds_site_text", { mode: "boolean" })
+      .notNull()
+      .default(true),
     isSent: integer("is_sent", { mode: "boolean" }).notNull().default(false),
   },
   (table) => [primaryKey({ columns: [table.jobId, table.pictureNumber] })]
