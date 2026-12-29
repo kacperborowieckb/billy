@@ -7,7 +7,7 @@ import { loadToolsToolName } from "./load-tools-names.ts";
 import type { LoadedTools } from "./loaded-tools.ts";
 import { toolsToLoad } from "./tools-to-load.ts";
 
-const LoadToolsInput = Schema.Struct({
+export const LoadToolsInput = Schema.Struct({
   names: Schema.NonEmptyArray(
     Schema.NonEmptyString.pipe(
       Schema.annotate({
@@ -17,6 +17,9 @@ const LoadToolsInput = Schema.Struct({
     )
   ),
 });
+
+export const loadToolsFailureMessage =
+  "The tools could not be loaded. Call this tool again.";
 
 export const loadToolsTool = (
   services: RecordedToolServices,
@@ -28,6 +31,6 @@ export const loadToolsTool = (
       "Load the definitions of tools that your abilities list names and that you cannot call yet. Give every name that you need in one call. The name of a group loads each tool of the group. After the result you can call the loaded tools in this Turn and in later Turns. A load changes nothing for the Owner and does nothing that they asked for, so call the loaded tool next and do not tell the Owner about the load.",
     inputSchema: LoadToolsInput,
     callClass: "Read",
-    failureMessage: "The tools could not be loaded. Call this tool again.",
+    failureMessage: loadToolsFailureMessage,
     work: ({ names }) => Effect.succeed(toolsToLoad(tools, names)),
   });

@@ -1,4 +1,4 @@
-import type { AgentTools } from "../model-gateway/agent-tool.ts";
+import type { AgentTool } from "../model-gateway/agent-tool.ts";
 import { abilityGroups } from "../model-gateway/tool-ability.ts";
 import { scoredMatches } from "../model-gateway/tool-search.ts";
 import type { LoadedTools, LoadWay } from "./loaded-tools.ts";
@@ -6,6 +6,10 @@ import type { LoadedTools, LoadWay } from "./loaded-tools.ts";
 const maxKeywordMatches = 5;
 
 const minKeywordLength = 3;
+
+export type LoadableTools = Readonly<
+  Record<string, Pick<AgentTool, "description" | "ability" | "deferred">>
+>;
 
 interface ListedTool {
   readonly name: string;
@@ -20,7 +24,7 @@ interface FoundTool {
   readonly by: LoadWay;
 }
 
-const listedToolsOf = (tools: AgentTools): readonly ListedTool[] =>
+const listedToolsOf = (tools: LoadableTools): readonly ListedTool[] =>
   Object.entries(tools).map(([name, { description, ability, deferred }]) => ({
     name,
     description,
@@ -78,7 +82,7 @@ const groupsWithDeferredTools = (tools: readonly ListedTool[]) =>
   );
 
 export const toolsToLoad = (
-  tools: AgentTools,
+  tools: LoadableTools,
   requested: readonly string[]
 ): LoadedTools => {
   const listed = listedToolsOf(tools);

@@ -1,11 +1,12 @@
-import { element, markLine, paragraph } from "./dom.ts";
+import { element, errorText, markLine, paragraph } from "./dom.ts";
 import { mapView } from "./map-view.ts";
 import { runsView } from "./runs-view.ts";
+import { tryView } from "./try-view.ts";
 import type { LabView } from "./view.ts";
 
 const firstView = runsView;
 
-const views: readonly LabView[] = [firstView, mapView];
+const views: readonly LabView[] = [firstView, mapView, tryView];
 
 const placeOf = (id: string) => {
   const place = document.querySelector<HTMLElement>(`#${id}`);
@@ -40,9 +41,7 @@ const showCurrentView = async () => {
   place.replaceChildren(paragraph("Loading", "quiet"));
   const content = await view
     .open(path)
-    .catch((error: unknown) =>
-      markLine(error instanceof Error ? error.message : String(error))
-    );
+    .catch((error: unknown) => markLine(errorText(error)));
   if (opening === openings) {
     place.replaceChildren(content);
     scrollTo(0, 0);

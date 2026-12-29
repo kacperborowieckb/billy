@@ -29,6 +29,7 @@
     "control/fake-ai-worker.ts",
     "control/fake-metrics-worker.ts",
     "control/lab/print-map.ts",
+    "control/lab/try/run-try.ts",
     "control/local-browser-worker.ts",
     "control/short-approval-expiry-worker.ts",
     "control/soon-reminder-check-worker.ts",

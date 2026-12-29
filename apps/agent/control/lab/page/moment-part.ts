@@ -15,7 +15,7 @@ export type SentMessage = NonNullable<
 
 type SentTool = NonNullable<Moment["toolDefinitions"]["content"]>[number];
 
-const partMarkTexts: Readonly<Record<PartMark, string>> = {
+export const partMarkTexts: Readonly<Record<PartMark, string>> = {
   missing: "Missing: the Instance no longer has this part.",
   changed:
     "Changed since the run: the stored part is not the one that the model got, so the Lab does not show it.",

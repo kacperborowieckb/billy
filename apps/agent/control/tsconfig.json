@@ -25,6 +25,7 @@
     "fake-metrics-worker.ts",
     "lab/page",
     "lab/print-map.ts",
+    "lab/try/run-try.ts",
     "local-browser-worker.ts",
     "short-approval-expiry-worker.ts",
     "soon-reminder-check-worker.ts",

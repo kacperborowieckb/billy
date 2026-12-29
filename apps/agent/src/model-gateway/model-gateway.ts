@@ -12,9 +12,9 @@ import type { RunHostEffect } from "./ai-sdk-calls.ts";
 import { messagesReadOnce } from "./messages-read-once.ts";
 import { ModelCallFailed } from "./model-call-failed.ts";
 import {
+  ModelAttempts,
   ModelAttemptTimeout,
   ModelRetryDelay,
-  modelAttempts,
 } from "./model-call-policy.ts";
 import {
   attemptTimedOut,
@@ -70,6 +70,7 @@ export interface ModelReply {
 }
 
 interface ModelCallObserver {
+  readonly attempts: number;
   readonly attemptTimeoutMillis: number;
   readonly firstRetryDelayMillis: number;
   readonly millisLeftInTurn: () => number | undefined;
@@ -133,6 +134,7 @@ const turnLimited = <Value>(
 const retryingModelCalls = (
   model: ResolvedRoute["model"],
   {
+    attempts,
     attemptTimeoutMillis,
     firstRetryDelayMillis,
     millisLeftInTurn,
@@ -157,7 +159,7 @@ const retryingModelCalls = (
               Effect.fail(new ModelCallFailed({ cause: attemptTimedOut })),
           }),
           Effect.retry({
-            times: modelAttempts - 1,
+            times: attempts - 1,
             schedule: Schedule.exponential(`${firstRetryDelayMillis} millis`),
           })
         );
@@ -210,6 +212,7 @@ const replyOf = (
 const makeModelGateway = Effect.gen(function* makeModelGatewayEffect() {
   const provider = yield* ModelProvider;
   const ledger = yield* UsageLedger;
+  const attempts = yield* ModelAttempts;
   const attemptTimeoutMillis = yield* ModelAttemptTimeout;
   const firstRetryDelayMillis = yield* ModelRetryDelay;
 
@@ -245,6 +248,7 @@ const makeModelGateway = Effect.gen(function* makeModelGatewayEffect() {
           return stopsTurn;
         },
         modelCalls: {
+          attempts,
           attemptTimeoutMillis,
           firstRetryDelayMillis,
           millisLeftInTurn: () =>

@@ -11,7 +11,10 @@ export interface LabAnswer {
 
 export type LabRoute = (
   instance: LabInstance,
-  query: URLSearchParams
+  query: URLSearchParams,
+  body: string
 ) => Promise<LabAnswer>;
 
-export type LabRoutes = Readonly<Record<`GET /api/${string}`, LabRoute>>;
+export type LabRoutes = Readonly<
+  Record<`${"GET" | "POST"} /api/${string}`, LabRoute>
+>;

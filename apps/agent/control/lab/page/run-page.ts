@@ -101,6 +101,21 @@ const requestOfStepElement = (
         () => momentElement(momentOfStep(request.moment, steps, step))
       );
 
+const tryLinkOf = ({ step }: LabStep, { request, run }: OpenedLabRun) =>
+  request.state === "kept"
+    ? [
+        element(
+          "p",
+          {},
+          element(
+            "a",
+            { href: `#/try/run/${encodeURIComponent(run.id)}/${step}` },
+            "Try this Moment with other words, tools, or another model"
+          )
+        ),
+      ]
+    : [];
+
 const writtenPartTypes: ReadonlySet<string> = new Set(["text", "reasoning"]);
 
 const writtenMessagesOf = ({ response }: LabStep) =>
@@ -134,6 +149,7 @@ const stepElement = (step: LabStep, opened: OpenedLabRun) =>
     { className: "step" },
     element("h2", {}, `Model step ${step.step}`),
     requestOfStepElement(step, opened),
+    ...tryLinkOf(step, opened),
     ...writtenElements(step),
     paragraph(usageText(step.usage), "quiet"),
     ...(step.toolCalls.length === 0

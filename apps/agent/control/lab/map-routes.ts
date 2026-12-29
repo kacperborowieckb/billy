@@ -12,7 +12,8 @@ import {
 import { modelTasks } from "../../src/personal-agent/storage-values.ts";
 import { webSearchOff } from "../../src/web-search/web-search.ts";
 import { configuredModelRoutes } from "../model-routes-config.ts";
-import { agentRoot, wranglerConfigPath } from "../workspace.ts";
+import { wranglerConfigPath } from "../workspace.ts";
+import { checkoutProgramFlags } from "./checkout-program.ts";
 import type { LabRoutes } from "./lab-route.ts";
 import { MapSettingsJson } from "./map-settings.ts";
 
@@ -21,10 +22,7 @@ const runProgram = promisify(execFile);
 const maxMapBytes = 64 * 1024 * 1024;
 
 const programArguments = [
-  "--import",
-  nodePath.join(agentRoot, "control", "load-sql-as-text.ts"),
-  "--import",
-  nodePath.join(import.meta.dirname, "load-without-worker-runtime.ts"),
+  ...checkoutProgramFlags,
   nodePath.join(import.meta.dirname, "print-map.ts"),
 ];
 

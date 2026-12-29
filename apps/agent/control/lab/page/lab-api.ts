@@ -6,11 +6,12 @@ const errorOf = (body: unknown) =>
     ? body.error
     : "The Lab got no readable answer.";
 
-export const readFromLab = async <Answer>(
+const answerOf = async <Answer>(
   path: string,
-  query: Readonly<Record<string, string>> = {}
+  request: RequestInit
 ): Promise<Answer> => {
-  const response = await fetch(`${path}?${new URLSearchParams(query)}`, {
+  const response = await fetch(path, {
+    ...request,
     headers: { "x-billy-lab": "1" },
   });
   const body: unknown = await response.json();
@@ -19,3 +20,11 @@ export const readFromLab = async <Answer>(
   }
   return body as Answer;
 };
+
+export const readFromLab = <Answer>(
+  path: string,
+  query: Readonly<Record<string, string>> = {}
+) => answerOf<Answer>(`${path}?${new URLSearchParams(query)}`, {});
+
+export const sendToLab = <Answer>(path: string, body: unknown) =>
+  answerOf<Answer>(path, { method: "POST", body: JSON.stringify(body) });
