@@ -278,16 +278,18 @@ export const liveViewScript = [
   "  var isPictureOld = false;",
   "  var pictureTimer;",
   "  var connectionTimer;",
-  "  var rest = async () => {",
-  "    const { promise: rested, resolve } = Promise.withResolvers();",
-  "    setTimeout(resolve, restMillis);",
-  "    await rested;",
-  "  };",
-  "  var untilVisible = async () => {",
-  "    const { promise: shown, resolve } = Promise.withResolvers();",
-  "    document.addEventListener(\"visibilitychange\", resolve, { once: true });",
-  "    await shown;",
-  "  };",
+  "  var untilCalled = (start) => (",
+  "    // oxlint-disable-next-line promise/avoid-new",
+  "    new Promise((resolve) => {",
+  "      start(resolve);",
+  "    })",
+  "  );",
+  "  var rest = () => untilCalled((done) => {",
+  "    setTimeout(done, restMillis);",
+  "  });",
+  "  var untilVisible = () => untilCalled((done) => {",
+  "    document.addEventListener(\"visibilitychange\", done, { once: true });",
+  "  });",
   "  var stopPictureTimer = () => {",
   "    clearTimeout(pictureTimer);",
   "    pictureTimer = void 0;",
@@ -421,7 +423,7 @@ export const liveViewScript = [
 ].join("\n");
 
 export const liveViewScriptHash = [
-  "sha256-zJRT9NKpwKRU+TwMgQWvcP5srgKq2C0ZS0AITFGNIM8=",
+  "sha256-0xb1vRHHRCvRVPFAGiz+rtsDO0hPxVs/BbzeC0+LERg=",
 ].join("\n");
 
 export const liveViewStyle = [

@@ -17,7 +17,7 @@ const PassFieldsSchema = Schema.Struct({
 
 const decodePassFields = Schema.decodeUnknownOption(PassFieldsSchema);
 
-interface Watcher {
+export interface Watcher {
   readonly telegramUserId: number;
   readonly jobId: string;
 }

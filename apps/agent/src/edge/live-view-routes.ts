@@ -26,6 +26,7 @@ import type { TelegramOwner } from "./mini-app-owner.ts";
 import { recordRefusal } from "./refusal-metric.ts";
 import { privateHeaders, telegramShellOf } from "./telegram-shell.ts";
 import { newWatchPass, watcherOfPass } from "./watch-pass.ts";
+import type { Watcher } from "./watch-pass.ts";
 
 const openLimitKeyPrefix = "live-open-";
 
@@ -53,16 +54,16 @@ const refuse = (refusal: LiveViewRefusal) =>
     { status: refusalStatuses[refusal], headers: privateHeaders }
   );
 
-const ownerOfPass = Effect.fnUntraced(function* ownerOfPass(
-  pass: string,
-  jobId: string,
-  env: Env
-) {
-  const watcher = yield* watcherOfPass(pass, env.TELEGRAM_BOT_TOKEN);
-  return Option.isSome(watcher) && watcher.value.jobId === jobId
-    ? yield* activeOwnerInTelegram(watcher.value.telegramUserId)
-    : Option.none<TelegramOwner>();
-});
+const watcherOf = (request: Request, env: Env) =>
+  Option.match(presentedProofOf(request, watchPassScheme), {
+    onNone: () => Effect.succeedNone,
+    onSome: (pass) => watcherOfPass(pass, env.TELEGRAM_BOT_TOKEN),
+  });
+
+const ownerOfWatcher = (watcher: Watcher, jobId: string) =>
+  watcher.jobId === jobId
+    ? activeOwnerInTelegram(watcher.telegramUserId)
+    : Effect.succeed(Option.none<TelegramOwner>());
 
 const answeredForWatcher = <Body extends { readonly jobId: string }>(
   schema: Schema.Codec<Body, unknown>,
@@ -84,9 +85,9 @@ const answeredForWatcher = <Body extends { readonly jobId: string }>(
     env: Env
   ) {
     const startedAt = yield* Clock.currentTimeMillis;
-    const pass = presentedProofOf(request, watchPassScheme);
+    const watcher = yield* watcherOf(request, env);
     if (
-      (isLimitedWithPass || Option.isNone(pass)) &&
+      (isLimitedWithPass || Option.isNone(watcher)) &&
       (yield* isOverLimit(
         env.DEVICE_SOCKET_RATE_LIMIT,
         `${limitKeyPrefix}${clientAddressOf(request)}`,
@@ -102,9 +103,9 @@ const answeredForWatcher = <Body extends { readonly jobId: string }>(
       return refuse("invalid_request");
     }
     const { jobId } = body.value;
-    const owner = yield* Option.match(pass, {
+    const owner = yield* Option.match(watcher, {
       onNone: () => ownerOfMiniApp(request, env),
-      onSome: (presented) => ownerOfPass(presented, jobId, env),
+      onSome: (known) => ownerOfWatcher(known, jobId),
     });
     if (Option.isNone(owner)) {
       yield* recordRefusal("owner_proof_refused", undefined, startedAt);

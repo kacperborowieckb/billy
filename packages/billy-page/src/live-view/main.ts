@@ -43,17 +43,21 @@ let isPictureOld = false;
 let pictureTimer: ReturnType<typeof setTimeout> | undefined;
 let connectionTimer: ReturnType<typeof setTimeout> | undefined;
 
-const rest = async () => {
-  const { promise: rested, resolve } = Promise.withResolvers<undefined>();
-  setTimeout(resolve, restMillis);
-  await rested;
-};
+const untilCalled = (start: (done: () => void) => void) =>
+  // oxlint-disable-next-line promise/avoid-new
+  new Promise<void>((resolve) => {
+    start(resolve);
+  });
 
-const untilVisible = async () => {
-  const { promise: shown, resolve } = Promise.withResolvers<Event>();
-  document.addEventListener("visibilitychange", resolve, { once: true });
-  await shown;
-};
+const rest = () =>
+  untilCalled((done) => {
+    setTimeout(done, restMillis);
+  });
+
+const untilVisible = () =>
+  untilCalled((done) => {
+    document.addEventListener("visibilitychange", done, { once: true });
+  });
 
 const stopPictureTimer = () => {
   clearTimeout(pictureTimer);

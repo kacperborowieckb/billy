@@ -80,6 +80,9 @@ const openView = async (first: Answer) => {
     hasTouch: true,
     isMobile: true,
   });
+  await context.addInitScript(() => {
+    Reflect.deleteProperty(Promise, "withResolvers");
+  });
   const page = await context.newPage();
   const asked: Asked[] = [];
   const hanging: Route[] = [];

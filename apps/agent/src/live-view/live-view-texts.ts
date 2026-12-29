@@ -13,7 +13,7 @@ export const endedWorkTextOf = ({ status }: Pick<BackgroundJob, "status">) => {
   }
   return status === "failed"
     ? "This work ended without a result."
-    : "This work ended. The result is in the chat.";
+    : "This work ended. If it has a result, the result is in the chat.";
 };
 
 export const stopTexts = {

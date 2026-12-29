@@ -62,7 +62,8 @@ import {
 
 const flatsUrl = `https://site.test${testSitePath}/flats`;
 const flat = "Flat by the park: 2 rooms, 2800 zł";
-const endedText = "This work ended. The result is in the chat.";
+const endedText =
+  "This work ended. If it has a result, the result is in the chat.";
 const stoppedText = "This work was stopped.";
 
 const logged: string[] = [];

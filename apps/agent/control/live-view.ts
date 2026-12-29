@@ -63,10 +63,13 @@ const viewOnPhone = async (
     }
   );
   over.addEventListener("abort", () => page.stdin.end());
-  const [lines] = await Promise.all([
+  const [lines, [exitCode]] = await Promise.all([
     page.stdout.setEncoding("utf-8").toArray(),
     once(page, "close"),
   ]);
+  if (exitCode !== 0) {
+    throw new Error(`The recording of the view ended with ${exitCode}`);
+  }
   return `The view at phone width, in ${folder}:\n${lines.join("").trim()}`;
 };
 
