@@ -7,10 +7,14 @@ export const liveLineOf = (url: string | undefined, doing: string) =>
     ? `I am on ${pageHostOf(url)} and I am ${doing}.`
     : `I am ${doing}.`;
 
-export const endedWorkTextOf = ({ status }: Pick<BackgroundJob, "status">) =>
-  status === "stopped"
-    ? "This work was stopped."
+export const endedWorkTextOf = ({ status }: Pick<BackgroundJob, "status">) => {
+  if (status === "stopped") {
+    return "This work was stopped.";
+  }
+  return status === "failed"
+    ? "This work ended without a result."
     : "This work ended. The result is in the chat.";
+};
 
 export const stopTexts = {
   Stopped: "I stopped this work.",

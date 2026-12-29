@@ -194,8 +194,8 @@ Decided in [decision 0139](../decisions/0139-billy-picks-the-form-of-a-job-resul
 Decided in [decision 0171](../decisions/0171-the-live-view-of-a-browser-task.md). The view itself is in [Background Jobs](background-jobs.md#the-live-view).
 
 - **Which page.** `BrowserTaskQueue` holds the page that the live view shows and what the job does on it (`showLive`, `liveBrowser`): during a Browser Task, on the [open page of an errand](#the-open-page-of-an-errand) that waits for a tap or a code, and during the send of a form. The page goes out of the view before it closes. A viewer starts no machine and does not change the time of the hold.
-- **A new picture.** `BrowserSession.nextPicture` gets the id of the last picture and waits for a different one, for at most 2 seconds. It takes no look, so the task sees the same page and the same element numbers. `page-watch.ts` takes the pictures on its own connection to the page, one at a time for all viewers, and at least 250 ms apart. Two pictures with the same bytes are the same picture, and the answer then has none.
-- **A picture that hangs** is given up after 3 seconds, and the next one uses a new connection. Chrome can leave a request with no answer while a page starts.
+- **A new picture.** `BrowserSession.nextPicture` gets the id of the last picture and waits for a different one, for at most 2 seconds. It takes no look, so the task sees the same page and the same element numbers. `page-watch.ts` takes the pictures in a DevTools session of its own, one at a time for all viewers, and at least 250 ms apart. Two pictures with the same bytes are the same picture, and the answer then has none.
+- **A picture that hangs** is given up after 3 seconds, and the next one uses a new session. Chrome can leave a request with no answer while a page starts.
 - **The guard stays.** On an Excluded Site there is no picture.
 - **No copy.** A picture of the live view is in no File, model request, Trace, Journal Entry, or log. It can show the Contact Details and the code that code types in the form.
 

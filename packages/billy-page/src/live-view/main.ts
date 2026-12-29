@@ -39,8 +39,9 @@ let stopControl: "hidden" | "ready" | "waiting" = "ready";
 let stopNote = "";
 let hasSendStarted = false;
 let isClosed = false;
-let oldTimer: ReturnType<typeof setTimeout> | undefined;
-let textWhenOld = lostText;
+let isPictureOld = false;
+let pictureTimer: ReturnType<typeof setTimeout> | undefined;
+let connectionTimer: ReturnType<typeof setTimeout> | undefined;
 
 const rest = async () => {
   const { promise: rested, resolve } = Promise.withResolvers<undefined>();
@@ -54,21 +55,33 @@ const untilVisible = async () => {
   await shown;
 };
 
-const showOld = () => {
-  clearTimeout(oldTimer);
-  oldTimer = undefined;
-  showState("old", textWhenOld);
+const stopPictureTimer = () => {
+  clearTimeout(pictureTimer);
+  pictureTimer = undefined;
 };
 
-const startOldTimer = () => {
-  clearTimeout(oldTimer);
-  textWhenOld = lostText;
-  oldTimer = setTimeout(showOld, oldAfterMillis);
+const showOld = (text: string) => {
+  stopPictureTimer();
+  isPictureOld = true;
+  showState("old", text);
 };
 
-const showLostConnection = () => {
-  textWhenOld = lostText;
-  showOld();
+const showSilentPage = () => showOld(silentPageText);
+
+const showLostConnection = () => showOld(lostText);
+
+const waitForPicture = () => {
+  pictureTimer ??= setTimeout(showSilentPage, oldAfterMillis);
+};
+
+const waitForAnswer = () => {
+  clearTimeout(connectionTimer);
+  connectionTimer = setTimeout(showLostConnection, oldAfterMillis);
+};
+
+const confirmFresh = () => {
+  stopPictureTimer();
+  isPictureOld = false;
 };
 
 const showFooter = () => {
@@ -89,7 +102,8 @@ const showWithoutPicture = (
 };
 
 const close = (stateText: string, words: string) => {
-  clearTimeout(oldTimer);
+  stopPictureTimer();
+  clearTimeout(connectionTimer);
   isClosed = true;
   hasSendStarted = false;
   showFooter();
@@ -97,13 +111,14 @@ const close = (stateText: string, words: string) => {
 };
 
 const showMissingPicture = (line: string) => {
-  textWhenOld = silentPageText;
   if (!hasPicture()) {
     showWithoutPicture("opening", openingText, "");
   }
   showLine(line);
-  if (oldTimer === undefined) {
-    showOld();
+  if (isPictureOld) {
+    showSilentPage();
+  } else {
+    waitForPicture();
   }
 };
 
@@ -112,10 +127,11 @@ const show = async (view: LiveView) => {
     close(endedText, view.text);
     return;
   }
+  waitForAnswer();
   ({ hasSendStarted } = view);
   showFooter();
   if (view._tag === "NoBrowser") {
-    startOldTimer();
+    confirmFresh();
     showWithoutPicture("no_browser", noBrowserText, view.text);
     await rest();
     return;
@@ -128,7 +144,8 @@ const show = async (view: LiveView) => {
   await showPicture(view.picture);
   seenPictureId = view.picture.pictureId;
   showLine(view.line);
-  startOldTimer();
+  confirmFresh();
+  waitForPicture();
   showState("live", liveText);
 };
 
@@ -187,7 +204,7 @@ const open = () => {
   tellTelegram("web_app_expand");
   tellTelegram("web_app_setup_swipe_behavior", { allow_vertical_swipe: false });
   onStop(stop);
-  startOldTimer();
+  waitForAnswer();
   void watch();
 };
 

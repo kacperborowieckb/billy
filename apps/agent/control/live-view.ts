@@ -51,13 +51,16 @@ const viewOnPhone = async (
     process.execPath,
     [
       pageScript,
-      address.href,
       "--out",
       folder,
       ...(job.zoom ? ["--zoom"] : []),
       ...(job.stopAt === undefined ? [] : ["--stop-at", job.stopAt]),
     ],
-    { cwd: repositoryRoot, stdio: ["pipe", "pipe", "inherit"] }
+    {
+      cwd: repositoryRoot,
+      env: { ...process.env, LIVE_VIEW_ADDRESS: address.href },
+      stdio: ["pipe", "pipe", "inherit"],
+    }
   );
   over.addEventListener("abort", () => page.stdin.end());
   const [lines] = await Promise.all([

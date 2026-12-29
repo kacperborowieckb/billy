@@ -1151,7 +1151,7 @@
         "The Browser Engine: the BrowserEngine service opens a browser session, gives a look (address, title, status, visible text, numbered elements with their states, optional screenshot), runs one step, and closes at the end of the scope. It states its price, its failure reasons, and whether it signs its requests.",
         "BrowserSession.picture takes a picture with its address and no look, so the numbers of the last look stay valid (steady-picture takes one more when the page changes).",
         "BrowserSession.nextPicture waits a short time for a picture that is different from the last one that the caller has, for the live view.",
-        "page-watch takes the pictures on its own connection to the page, one at a time for all viewers, and gives up one that hangs.",
+        "page-watch takes the pictures in a DevTools session of its own, one at a time for all viewers, and gives up one that hangs.",
         "live-browser-engine maps the setting BROWSER_ENGINE (computer or browser-run) to its layer. browser-engine-name holds the permitted values and the error for an unknown one.",
         "OwnerComputer is the Durable Object of one Owner that starts, uses, and destroys one container for each session, and holds the connection to its Chrome in its own running call. A session (session-end) ends when its caller stops or is gone, also while it waits or starts. destroyMachine ends each session of the Owner and destroys the machine, for each Forget (owner-computer-forget-step) and for the end of the account.",
         "open takes recordMachineTime: the engine calls it one time, at the end of a session that started a machine.",

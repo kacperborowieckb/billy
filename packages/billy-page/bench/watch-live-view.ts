@@ -8,8 +8,7 @@ import type { Page } from "playwright-core";
 const phone = { width: 390, height: 844 };
 const pollMillis = 100;
 
-const { values, positionals } = parseArgs({
-  allowPositionals: true,
+const { values } = parseArgs({
   options: {
     out: { type: "string" },
     zoom: { type: "boolean", default: false },
@@ -17,12 +16,12 @@ const { values, positionals } = parseArgs({
   },
 });
 
-const [address] = positionals;
+const address = process.env["LIVE_VIEW_ADDRESS"];
 const { out } = values;
 
 if (address === undefined || out === undefined) {
   throw new Error(
-    "Usage: node bench/watch-live-view.ts <address> --out <folder> [--zoom] [--stop-at <words in the line>]. It ends with the view, or when its input ends."
+    "Usage: LIVE_VIEW_ADDRESS=<address with the login> node bench/watch-live-view.ts --out <folder> [--zoom] [--stop-at <words in the line>]. It ends with the view, or when its input ends."
   );
 }
 

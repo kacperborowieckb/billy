@@ -312,6 +312,22 @@ describe("the live view", () => {
     await view.close();
   });
 
+  it("says that the connection is lost 5 seconds after an answer with no picture", async () => {
+    const view = await openView(liveWith(0));
+    await view.stateIs("live");
+    view.answerWith({
+      _tag: "Live",
+      line: "I click.",
+      hasSendStarted: false,
+    });
+    await view.page.getByText("I click.").waitFor();
+    view.answerWith("hang");
+    await view.page
+      .getByText("Connection lost. I connect again…")
+      .waitFor({ timeout: 6000 });
+    await view.close();
+  });
+
   it("shows the step and says so when no first picture comes", async () => {
     const view = await openView({
       _tag: "NoBrowser",
