@@ -27,7 +27,7 @@ import {
 import { DetailLevelSchema } from "../../src/preferences/detail-level.ts";
 import { IdentityPresetSchema } from "../../src/preferences/identity-preset.ts";
 import { EvalCheckSchema } from "./eval-checks.ts";
-import { OwnerLabelSchema } from "./owner-label.ts";
+import { OwnerLabelSchema, ownerLabelOf } from "./owner-label.ts";
 
 export const OwnerEventSchema = Schema.Struct({
   text: NonEmptyString,
@@ -102,6 +102,35 @@ export const CaseEventSchema = Schema.Union([
 
 export type CaseEvent = typeof CaseEventSchema.Type;
 
+const opensChat = (event: CaseEvent) =>
+  "text" in event || "start" in event || "pdf" in event;
+
+const everyConnectHasAChat = (events: readonly CaseEvent[]) =>
+  events.every(
+    (event, index) =>
+      !("connect" in event) ||
+      events
+        .slice(0, index)
+        .some(
+          (earlier) =>
+            opensChat(earlier) && ownerLabelOf(earlier) === ownerLabelOf(event)
+        )
+  );
+
+const newOwnerConnectsInAChat = Schema.makeFilter(
+  ({
+    newOwner,
+    events,
+  }: {
+    readonly newOwner?: boolean;
+    readonly events: readonly CaseEvent[];
+  }) => newOwner !== true || everyConnectHasAChat(events),
+  {
+    expected:
+      "a new Owner with a text, start, or pdf event before each connect event, because Telegram has no chat before the Owner writes and Billy can send nothing",
+  }
+);
+
 const setupSeeds = ["timeZone", "identityPreset"] as const;
 
 const newOwnerHasNoSetup = Schema.makeFilter(
@@ -160,7 +189,7 @@ export const EvalCaseSchema = Schema.Struct({
   checks: Schema.Array(EvalCheckSchema).pipe(
     Schema.check(Schema.isMinLength(1))
   ),
-}).pipe(Schema.check(newOwnerHasNoSetup));
+}).pipe(Schema.check(newOwnerHasNoSetup, newOwnerConnectsInAChat));
 
 export type EvalCaseFile = typeof EvalCaseSchema.Encoded;
 
