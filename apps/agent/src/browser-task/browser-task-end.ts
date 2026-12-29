@@ -30,15 +30,18 @@ export const blockedEnd = (reason: BrowserTaskBlockReason, page: SeenPage) =>
 export const withoutSiteTextWhenUnread = (
   end: BrowserTaskEnd,
   {
-    addressOfTask,
+    requestedAddress,
     modelMayKnowSiteText,
-  }: Pick<TaskState, "addressOfTask" | "modelMayKnowSiteText">
+  }: Pick<TaskState, "requestedAddress" | "modelMayKnowSiteText">
 ): BrowserTaskEnd =>
   end.outcome !== "blocked" ||
   modelMayKnowSiteText ||
-  addressOfTask === undefined
+  requestedAddress === undefined
     ? end
     : {
-        ...blockedEnd(end.reason, pageOf({ ...end.page, url: addressOfTask })),
+        ...blockedEnd(
+          end.reason,
+          pageOf({ ...end.page, url: requestedAddress })
+        ),
         holdsNoSiteText: true,
       };

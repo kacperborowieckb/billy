@@ -13,7 +13,10 @@ import {
   browseGoalNotOwnerWordsReason,
   browseUrlNotFoundReason,
 } from "../src/approval/browse-request.ts";
-import { finishJobToolName } from "../src/background-job/job-turn-tools.ts";
+import {
+  finishJobToolName,
+  keepWorkingToolName,
+} from "../src/background-job/job-turn-tools.ts";
 import { startBackgroundJobToolName } from "../src/background-job/start-background-job-tool-name.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { runBrowserTaskToolName } from "../src/browser-task/browser-task-names.ts";
@@ -483,6 +486,56 @@ describe("A Browser Task", { timeout: 60_000 }, () => {
 
     expect(promptsOfBrowser()).toHaveLength(1);
     expect(lastJobPrompt()).not.toContain(browseGoalNotOwnerWordsReason);
+  });
+
+  it("starts a new goal of its own words in the next step of the job after a block page", async () => {
+    const ownerId = await addOwner(9518);
+    await runJob(
+      9518,
+      [
+        browse("blocked-redirect"),
+        move(keepWorkingToolName, { notepad: "The first site is closed." }),
+        browse("flats", "Flats for at most 3000 zł"),
+        finish("not_found"),
+        searchAfterBlock,
+      ],
+      "I found no flat."
+    );
+
+    expect(promptsOfBrowser()).toHaveLength(1);
+    const context = JSON.stringify(jobTurnCalls().at(2)?.prompt);
+    expect(context).toContain("Picture 1");
+    expect(context).not.toContain("I could not look here.");
+    expect(JSON.stringify(jobTurnCalls())).not.toContain(instructionInAddress);
+    expect(await trustAndCardsOf(ownerId)).toMatchObject({
+      jobs: [{ source_connections: '["page:site.test"]' }],
+      cards: [{ tool_name: searchWebToolName }],
+    });
+  });
+
+  it("puts only the address of the task in the message about a form that a block page stopped", async () => {
+    await addOwner(9519);
+    const link = `${siteUrl}/blocked-redirect`;
+    scriptJobModel([
+      {
+        callTool: runBrowserTaskToolName,
+        input: {
+          goal: "Bring the form to its last step",
+          startUrl: link,
+          locale: "en-GB",
+          form: {},
+        },
+      },
+      move(finishJobToolName, { result: [{ form: 1 }] }),
+    ]);
+    await startJobInChat(9519, "Do it on the site");
+
+    await waitFor(() =>
+      expect(sentTexts()).toContain(
+        `I stopped at site.test, because the site does not let me in. You can go on here: ${link}`
+      )
+    );
+    expect(JSON.stringify(jobTurnCalls())).not.toContain(instructionInAddress);
   });
 
   it("gives no part of the address that a site chose to a model when the first page redirects to a block page", async () => {

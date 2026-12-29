@@ -218,6 +218,7 @@ A site can stop a task at its first page, before a model read any page. The resu
 - **When.** The task ended as `blocked`, and code found the block before the model of the browser got a page or a step on a page. A task whose model read a page counts as outside text, also when that page only looked like a block page to the model. A task that changes a form (`form.changes`) counts too, because its model knows the text of the earlier form.
 - **The address.** A site can write text in an address, for example in a redirect. So code replaces the final URL with the address that the task was sent to: the start URL, or the first address that the browser opened by itself. The job, the picture, its File, the message about a form, the history, the Trace, and the Journal get this address.
 - **The Owner** gets the reason, the picture, and the full link to that address. It leads to the same page in their own browser.
+- **The next steps of the job.** While a job is `owner`, a later Job Turn names its pictures only by number, with no caption and no marker. So the picture of the block does not make the job `untrusted` later. The captions of an `untrusted` job and of a Part keep the marker.
 - **How the gate knows.** The gate reads no outcome. Code leaves out the Untrusted Content marker only in such a result, and each quote, answer, comment, and fact of a page always has the marker.
 
 ## Limits
