@@ -105,6 +105,7 @@ const turnOf = (
       states.includes("untrusted Routine") ? outsideText : "No Routines."
     ),
     jobContext: userMessage(goal),
+    approvedReads: [],
   });
   return turnTrustGiven(
     {

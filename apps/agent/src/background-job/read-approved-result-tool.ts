@@ -12,6 +12,8 @@ export const approvedResultNotReadMessage = "The result could not be read.";
 export const unknownApprovedResultMessage =
   "There is no result with this id. Use an id of the results that the Owner approved, from the input of this step.";
 
+export const deletedApprovedResultMessage = "This result is deleted.";
+
 const ReadApprovedResultInput = Schema.Struct({
   resultId: Schema.String.pipe(
     Schema.annotate({
@@ -37,13 +39,18 @@ export const readApprovedResultTool = (
     failureMessage: approvedResultNotReadMessage,
     work: ({ resultId, part }) => {
       const read = reads.find(({ callId }) => callId === resultId);
-      const parts = read === undefined ? [] : partsOfRead(read);
-      const text = parts[part - 1];
-      if (parts.length === 0) {
+      if (read === undefined) {
         return Effect.fail(
           new ToolFailed({ message: unknownApprovedResultMessage })
         );
       }
+      const parts = partsOfRead(read);
+      if (parts.length === 0) {
+        return Effect.fail(
+          new ToolFailed({ message: deletedApprovedResultMessage })
+        );
+      }
+      const text = parts[part - 1];
       return text === undefined
         ? Effect.fail(
             new ToolFailed({

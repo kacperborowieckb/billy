@@ -7,7 +7,7 @@ import type { Outbox } from "../approval/outbox.ts";
 import { PendingApprovals } from "../approval/pending-approvals.ts";
 import type { DraftApproval } from "../approval/pending-approvals.ts";
 import type { ProposalActionRuns } from "../approval/proposal-action-runs.ts";
-import { turnStartGiven } from "../approval/turn-trust.ts";
+import { turnStartGiven, turnTrustGiven } from "../approval/turn-trust.ts";
 import { unaskedChangesOf } from "../approval/unasked-changes.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import type { BillyPages } from "../billy-page/billy-pages.ts";
@@ -55,7 +55,7 @@ import { jobMoneyCheckOf, pausedAtJobLimit } from "./job-limits.ts";
 import { waitsAfterStep } from "./job-owner-wait.ts";
 import { keepJobTurnReceipt } from "./job-receipt.ts";
 import { wordsAndFormsOf } from "./job-steering.ts";
-import { jobTurnTrustOf, jobTurnTrustSourceOf } from "./job-trust.ts";
+import { jobTurnTrustSourceOf } from "./job-trust.ts";
 import { committedEnd } from "./job-turn-commit.ts";
 import {
   ownerWordsOfJob,
@@ -218,9 +218,10 @@ export const openJobTurn = Effect.fnUntraced(function* openJobTurn({
   const trustSource = jobTurnTrustSourceOf(logOfTurn.trust, {
     ownerContext,
     jobContext,
+    approvedReads,
   });
   const earlierSteps = yield* (yield* TurnProgress).completedFor(eventId);
-  const trust = jobTurnTrustOf(trustSource, earlierSteps, approvedReads);
+  const trust = turnTrustGiven(trustSource, earlierSteps);
   const ledger = yield* UsageLedger;
   const isJobRunning = jobs.isRunning(jobId).pipe(Effect.orDie);
   const services = {

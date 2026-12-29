@@ -107,14 +107,9 @@ const trustFactsOf = async (ownerId: string) => {
   return facts;
 };
 
-const runsJob = async (
-  userId: number,
-  ownerId: string,
-  steps: readonly ScriptedJobStep[]
-) => {
+const runsJob = async (userId: number, steps: readonly ScriptedJobStep[]) => {
   scriptJobModel(steps);
   await startsAJob(userId, "Find a flat for me");
-  return ownerId;
 };
 
 beforeEach(() => {
@@ -128,7 +123,7 @@ describe("The result of a read that the Owner approved for a job", slow, () => {
     const ownerId = await ownerWithOutsideNote(userId);
     const [found] = fakeWebSearchResults;
     const url = found?.url ?? "";
-    await runsJob(userId, ownerId, [
+    await runsJob(userId, [
       readsNote,
       searchesWeb(query),
       keepWorking("The search waits."),
@@ -158,7 +153,7 @@ describe("The result of a read that the Owner approved for a job", slow, () => {
 
   it("leaves the job with the same trust facts as the same read with no tap", async () => {
     const tapped = await ownerWithOutsideNote(1_321_002);
-    await runsJob(1_321_002, tapped, [
+    await runsJob(1_321_002, [
       readsNote,
       searchesWeb(query),
       keepWorking("The search waits."),
@@ -173,7 +168,7 @@ describe("The result of a read that the Owner approved for a job", slow, () => {
     resetJobModel();
 
     const untapped = await ownerWithOutsideNote(1_321_003);
-    await runsJob(1_321_003, untapped, [
+    await runsJob(1_321_003, [
       searchesWeb(query),
       readsNote,
       keepWorking("I searched."),
@@ -193,7 +188,7 @@ describe("The result of a read that the Owner approved for a job", slow, () => {
   it("comes from each read of a Batch, and a service that was read counts as an own account", async () => {
     const userId = 1_321_004;
     const ownerId = await ownerWithOutsideNote(userId);
-    await runsJob(userId, ownerId, [
+    await runsJob(userId, [
       readsNote,
       searchesWeb(query),
       mcpCallOf(testMcpCatalogId, "search", { query: "flat" }),
@@ -225,12 +220,11 @@ describe("The result of a read that the Owner approved for a job", slow, () => {
         description: `${"A flat with two rooms. ".repeat(1200)}${lastFact}`,
       },
     ]);
-    scriptJobModel([
+    await runsJob(userId, [
       readsNote,
       searchesWeb(query),
       keepWorking("The search waits."),
     ]);
-    await startsAJob(userId, "Find a flat for me");
     const { pending_approval_id: resultId } = await pendingCard(ownerId);
     scriptJobModel([
       {
@@ -254,7 +248,7 @@ describe("The result of a read that the Owner approved for a job", slow, () => {
     const userId = 1_321_006;
     const ownerId = await ownerWithOutsideNote(userId);
     fakeWebSearch.failWith("timed_out");
-    await runsJob(userId, ownerId, [
+    await runsJob(userId, [
       readsNote,
       searchesWeb(query),
       keepWorking("The search waits."),
