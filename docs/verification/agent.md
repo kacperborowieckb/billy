@@ -1117,7 +1117,8 @@ Local fixtures:
 - Personal Agent migrations. Each Personal Agent applies `src/personal-agent/migrations` when it builds its storage layer. Drizzle Kit generates both sets from the table schemas (decision 0007).
 - No network. The test runtime answers every outbound `fetch` with status 503 and the text `Network is off in tests: <url>`. Remote bindings are off. A test proves this.
 - Test secrets. `vitest.config.mts` sets fixed fake values for the required secrets. Tests never read `.dev.vars`.
-- No real waits, except the wait for a new limit window in `test/limit-window.ts`.
+- No real waits, except the wait for a new limit window in `test/limit-window.ts` and the 1.2 seconds of `test/unit/wait-limit.test.ts`.
+- Time limits of a wait and a test. A `vi.waitFor`, `vi.waitUntil`, or `expect.poll` with no limit stops after 10 seconds, not after the 1 second of Vitest, so a slow CI runner does not fail a test (#1316). A test and a hook with no limit stop after 30 seconds, so a wait that fails shows its assertion. The values are in `test/wait-limit.ts`, and `test/wait-limit-setup.ts` sets them in all three projects. `test/unit/wait-limit.test.ts` proves that a result after 1.2 seconds passes.
 - A `worker` test that depends on time (a Quiet Gap, a retry delay, a timeout, a deadline) calls `useFakeClock()` from `test/fake-clock.ts`.
 - The fake date stands still and moves only when the test asks, so a wait that needs time and does not ask for it fails and never waits in real time: `passTime(millis)` passes a fixed time, `advanceUntil(assertion)` passes time until the assertion holds, and `advanceWhile(work)` passes time until a call that waits on a timer ends.
 - Use `vi.waitFor` for work that needs no time to pass.
