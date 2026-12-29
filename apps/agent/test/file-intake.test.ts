@@ -15,6 +15,7 @@ import {
   scriptModel,
   fakeTranscription,
 } from "./fakes.ts";
+import { openCard } from "./open-card.ts";
 import {
   addOwner,
   pressUpdate,
@@ -320,17 +321,14 @@ describe("a run that got untrusted File text", { timeout: 30_000 }, () => {
       recordingUpdate({ fromUserId: 8911, forwardOrigin: fromAna })
     );
     await answered();
-    const [approval] = await rowsOf(
-      ownerId,
-      "SELECT pending_approval_id, channel_message_id FROM pending_approvals"
-    );
+    const approval = await openCard(ownerId);
     scriptModel([{ say: "Kept" }]);
 
     await telegramWebhook(
       pressUpdate({
         fromUserId: 8911,
-        data: `approve:${String(approval?.["pending_approval_id"])}`,
-        messageId: Number(approval?.["channel_message_id"]),
+        data: `approve:${approval.pending_approval_id}`,
+        messageId: Number(approval.channel_message_id),
       })
     );
 

@@ -15,7 +15,7 @@ import {
   scriptModel,
   scriptReviewer,
 } from "./fakes.ts";
-import { press, proposalsOf, say, pressApprove } from "./mcp-approval-flow.ts";
+import { press, say, pressApprove } from "./mcp-approval-flow.ts";
 import { openCard } from "./open-card.ts";
 import {
   callRoutineTool,
@@ -734,7 +734,7 @@ describe(
         { say: "Log it?" },
       ]);
       await say(userId, "ran 6 km, should I log it?", fakeTelegram.sent.length);
-      const [proposal] = await proposalsOf(ownerId);
+      const proposal = await openCard(ownerId, { kind: "choice_proposal" });
       scriptModel([
         { callTool: changeRoutineToolName, input: logSix },
         { say: "Logged." },
@@ -742,8 +742,8 @@ describe(
 
       await press(
         userId,
-        `choose0:${proposal?.pending_approval_id}`,
-        Number(proposal?.channel_message_id)
+        `choose0:${proposal.pending_approval_id}`,
+        Number(proposal.channel_message_id)
       );
 
       await vi.waitFor(
@@ -796,13 +796,13 @@ describe(
         { say: "Log it?" },
       ]);
       await say(userId, "ran 6 km, should I log it?", fakeTelegram.sent.length);
-      const [proposal] = await proposalsOf(ownerId);
+      const proposal = await openCard(ownerId, { kind: "choice_proposal" });
       scriptModel([{ say: "Logged." }]);
 
       await press(
         userId,
-        `choose0:${proposal?.pending_approval_id}`,
-        Number(proposal?.channel_message_id)
+        `choose0:${proposal.pending_approval_id}`,
+        Number(proposal.channel_message_id)
       );
 
       await vi.waitFor(

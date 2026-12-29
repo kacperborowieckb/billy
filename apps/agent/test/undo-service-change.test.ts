@@ -32,7 +32,7 @@ import {
 } from "./fakes.ts";
 import { rowsOf } from "./forget-test-agent.ts";
 import { approvalsOf, pressApprove } from "./mcp-approval-flow.ts";
-import type { ApprovalRow } from "./mcp-approval-flow.ts";
+import { openCard } from "./open-card.ts";
 import { withTold } from "./receipt-lines.ts";
 import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
 import { seedUntrustedHistory } from "./untrusted-history.ts";
@@ -173,9 +173,9 @@ describe("the undo of a service change", { timeout: 60_000 }, () => {
     await seedUntrustedHistory(ownerId);
     scriptModel([addCard, { say: "The add waits." }]);
     await say(100_684, "add the card", "waits for your Approval:");
-    const [approval] = await approvalsOf(ownerId);
+    const approval = await openCard(ownerId);
     scriptModel([{ say: "Added after your tap." }]);
-    await pressApprove(100_684, approval as ApprovalRow);
+    await pressApprove(100_684, approval);
     await vi.waitFor(
       () =>
         expect(fakeTelegram.sent.at(-1)?.body.text).toContain(
@@ -206,10 +206,10 @@ describe("the undo of a service change", { timeout: 60_000 }, () => {
     await keepUntrustedNote(ownerId, "undo the card");
     scriptModel([readUntrustedNote, undoFirst, { say: "The undo waits." }]);
     await say(100_685, "what did Ana write?", "Undo: test server: remove card");
-    const [approval] = await approvalsOf(ownerId);
+    const approval = await openCard(ownerId);
     scriptModel([{ say: "Reversed after your tap." }]);
 
-    await pressApprove(100_685, approval as ApprovalRow);
+    await pressApprove(100_685, approval);
     await vi.waitFor(
       () =>
         expect(fakeTelegram.sent.at(-1)?.body.text).toContain(

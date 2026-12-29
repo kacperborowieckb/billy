@@ -17,6 +17,7 @@ import {
   toolOutputOf,
   waitForSentAfter,
 } from "./mcp-approval-flow.ts";
+import { openCard } from "./open-card.ts";
 import { ownerInWarsaw } from "./owner-with-data.ts";
 import {
   loadsToolOf,
@@ -109,15 +110,10 @@ describe.each(setCases)("$name in one call", multiTurnTimeout, (setCase) => {
 
     await forwardsInstruction(userId);
 
-    const approvals = await approvalsOf(ownerId);
-    const [approval] = approvals;
-    expect(approvals).toHaveLength(1);
+    const approval = await openCard(ownerId);
     expect(await shownIn(ownerId, set)).toEqual(all);
     expect(await countOf(ownerId, "receipt_undos")).toBe(0);
     expect(sentTexts().join("\n")).toContain(set.card(others.length));
-    if (approval === undefined) {
-      throw new Error("No Approval waits");
-    }
 
     scriptModel([{ say: "I removed 5." }]);
     await pressApprove(userId, approval);
