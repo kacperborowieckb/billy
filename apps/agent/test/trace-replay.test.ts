@@ -1,4 +1,3 @@
-import { generateText, jsonSchema, tool } from "ai";
 import {
   env,
   runDurableObjectAlarm,
@@ -34,6 +33,10 @@ import {
 } from "./fakes.ts";
 import { messageOfTokens } from "./message-of-tokens.ts";
 import { ownerInWarsaw } from "./owner-with-data.ts";
+import {
+  bytesWhenSentAgain,
+  requestBytesOf,
+} from "./request-comparison/request-bytes.ts";
 import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
 import { onlyTheRetentionAlarm } from "./trace-retention-alarm.ts";
 
@@ -111,30 +114,6 @@ const call = (index: number): ModelCall => {
   }
   return found;
 };
-
-const sendAgain = async (request: ReplayedRequest) => {
-  await generateText({
-    model: fakeModel,
-    system: request.system,
-    messages: [...request.messages],
-    tools: Object.fromEntries(
-      request.toolDefinitions.map((definition) => [
-        definition.name,
-        tool({
-          description: definition.description,
-          inputSchema: jsonSchema(definition.inputSchema),
-          ...(definition.deferred === true
-            ? { providerOptions: { anthropic: { deferLoading: true } } }
-            : {}),
-        }),
-      ])
-    ),
-  });
-  return call(fakeModel.doGenerateCalls.length - 1);
-};
-
-const sentBytesOf = (modelCall: ModelCall) =>
-  JSON.stringify({ prompt: modelCall.prompt, tools: modelCall.tools });
 
 const ownerSays = async (userId: number, text: string, replies: number) => {
   await telegramWebhook(textUpdate({ fromUserId: userId, text }));
@@ -267,12 +246,11 @@ describe("Trace pointers", () => {
     if (sideSession === undefined) {
       throw new Error("No Side Session Trace");
     }
-    const replayed = await sendAgain(
-      replayedRequestOf(await replayOf(ownerId, sideSession))
-    );
-    expect(sentBytesOf(replayed)).toBe(
-      sentBytesOf(call(fakeModel.doGenerateCalls.length - 2))
-    );
+    expect(
+      await bytesWhenSentAgain(
+        replayedRequestOf(await replayOf(ownerId, sideSession))
+      )
+    ).toEqual(requestBytesOf(call(fakeModel.doGenerateCalls.length - 1)));
   });
 });
 
@@ -319,19 +297,15 @@ describe("Replay", () => {
     const fourthCall = call(3);
     const fifthCall = call(5);
     expect(
-      sentBytesOf(
-        await sendAgain(
-          replayedRequestOf(await replayOf(ownerId, beforeCompaction))
-        )
+      await bytesWhenSentAgain(
+        replayedRequestOf(await replayOf(ownerId, beforeCompaction))
       )
-    ).toBe(sentBytesOf(fourthCall));
+    ).toEqual(requestBytesOf(fourthCall));
     expect(
-      sentBytesOf(
-        await sendAgain(
-          replayedRequestOf(await replayOf(ownerId, afterCompaction))
-        )
+      await bytesWhenSentAgain(
+        replayedRequestOf(await replayOf(ownerId, afterCompaction))
       )
-    ).toBe(sentBytesOf(fifthCall));
+    ).toEqual(requestBytesOf(fifthCall));
   });
 
   it("uses the stored tool definitions after a tool definition changed", async () => {
@@ -356,8 +330,8 @@ describe("Replay", () => {
         (definition) => definition.name === fakeTool.name
       )?.description
     ).toBe("Keep a word");
-    expect(sentBytesOf(await sendAgain(replayedBefore))).toBe(
-      sentBytesOf(call(0))
+    expect(await bytesWhenSentAgain(replayedBefore)).toEqual(
+      requestBytesOf(call(0))
     );
   });
 
@@ -499,10 +473,10 @@ describe("Retention", () => {
       )
     ).toHaveLength(2);
     expect(
-      sentBytesOf(
-        await sendAgain(replayedRequestOf(await replayOf(ownerId, second)))
+      await bytesWhenSentAgain(
+        replayedRequestOf(await replayOf(ownerId, second))
       )
-    ).toBe(sentBytesOf(call(1)));
+    ).toEqual(requestBytesOf(call(1)));
   });
 
   it("deletes a stored version that no Trace points to, and keeps the current one", async () => {

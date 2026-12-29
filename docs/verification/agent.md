@@ -725,6 +725,13 @@ A Trace is a row of `turn_traces` in the Personal Agent SQLite.
 - Each version of the system text, the tool definitions, and the Owner Context Block is stored once under its kind, its Turn kind (`reply`, `scheduled_task`, `proactive`, or `trigger`), and its hash in `trace_request_parts`, with the time of its last use, in the same transaction as the Trace.
 - `trace_request_part_uses` links each Trace to the three versions that it uses, and a delete of the Trace deletes its links (a foreign key with `ON DELETE CASCADE`).
 - `replayTurn` (`src/tracing/trace-replay.ts`) builds the exact request from the stored versions and the Conversation rows of the range, also compacted ones, and checks each part against its hash.
+- Replay gives the rows the form that the request had: the opening of a card status, the Stub of a removed input, and no thinking of earlier Turns.
+- `test/request-comparison/request-comparison.test.ts` ([#1334](https://github.com/kacperborowieckb/billy/issues/1334)) compares each request that the fake provider got with the one that the stored Trace gives again:
+  - `sent-requests.ts` records the system text, the tool definitions, and the messages of each model call, also of the call that reads a document outside the Model Gateway. `model-task-runs.ts` holds one run or more for each Model Task. `stored-requests.ts` reads the Traces.
+  - The list of Model Tasks is `modelTasks` of the code. A Model Task with no compared request fails the check, and so does a difference with no name in `known-gaps.ts`.
+  - A known gap that is closed fails the check until its name is removed, so the list only becomes shorter. To close one, make `storedRequestsOf` give the request, and remove the name.
+  - The test prints the equal requests and each known gap with its reason: `pnpm exec vitest run --reporter=default test/request-comparison`.
+  - One changed byte in each kind of stored part gives a named problem.
 - A part that is missing or changed is reported (`PartsDiffer` with the part and `missing` or `changed`) and is never replaced by the current one.
 - A Conversation row that no longer decodes is a changed part, and a tail that the Redactor changed is a changed `tail`.
 - A Trace recorded before decision 0034 has its copied prompt under `request` with the kind `copy`, and replay returns it as `RecordedInFull`.

@@ -6,9 +6,12 @@ import { ModelMessageJsonSchema } from "../model-gateway/model-message-schema.ts
 import { ToolDefinitionsJsonSchema } from "../model-gateway/tool-definitions.ts";
 import type { ToolDefinition } from "../model-gateway/tool-definitions.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
+import { codeStatusMessageOf } from "../personal-agent/approval-status-row.ts";
 import { Conversation } from "../personal-agent/conversation.ts";
+import { historyWithoutReasoning } from "../personal-agent/history-without-reasoning.ts";
 import { makeRemovedInputStubber } from "../personal-agent/removed-input-stubs.ts";
 import type {
+  ConversationRowKind,
   ModelTurnTask,
   RequestPartKind,
 } from "../personal-agent/storage-values.ts";
@@ -98,20 +101,44 @@ const checkedPart = Effect.fnUntraced(function* checkedPart<Value>(
   return found(decoded.value);
 });
 
+interface StoredRow {
+  readonly kind: ConversationRowKind;
+  readonly stored: ModelMessage;
+}
+
+const sentFormsOf = (
+  rows: readonly StoredRow[]
+): readonly (readonly ModelMessage[])[] => {
+  const stored = rows.map((row) => row.stored);
+  const current = stored.map(withCurrentCalls);
+  const withStatuses = current.map((message, index) =>
+    rows[index]?.kind === "approval_status"
+      ? codeStatusMessageOf(message)
+      : message
+  );
+  return [
+    stored,
+    current,
+    withStatuses,
+    withStatuses.map(makeRemovedInputStubber()),
+  ];
+};
+
 const checkedRows = Effect.fnUntraced(function* checkedRows(
   sent: SentConversationRows
 ) {
   const conversation = yield* Conversation;
   const rows = yield* conversation.sentRows(sent);
-  const messages = Option.all(rows.map((row) => decodeMessage(row.message)));
+  const storedRows = Option.all(
+    rows.map(({ kind, message }) =>
+      decodeMessage(message).pipe(Option.map((stored) => ({ kind, stored })))
+    )
+  );
   if (rows.length === 0 && sent.hash !== (yield* messagesHashOf([]))) {
     return problemWith<readonly ModelMessage[]>("conversation_rows", "missing");
   }
-  const sentForms = messages.pipe(
-    Option.map((stored) => {
-      const current = stored.map(withCurrentCalls);
-      return [stored, current, current.map(makeRemovedInputStubber())];
-    }),
+  const sentForms = storedRows.pipe(
+    Option.map(sentFormsOf),
     Option.getOrElse(() => [])
   );
   for (const form of sentForms) {
@@ -158,7 +185,10 @@ const replayPointedRequest = Effect.fnUntraced(function* replayPointedRequest(
       request: {
         system: system.value,
         toolDefinitions: toolDefinitions.value,
-        messages: [ownerContext.value, ...rows.value, ...tail.value],
+        messages: [
+          ownerContext.value,
+          ...historyWithoutReasoning([...rows.value, ...tail.value]),
+        ],
       },
     } satisfies TurnReplay;
   }
