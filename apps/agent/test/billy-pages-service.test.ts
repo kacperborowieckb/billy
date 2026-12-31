@@ -42,6 +42,7 @@ import {
 import { agentOf } from "./forget-test-agent.ts";
 import { approvalsOf, mcpCallOf, say } from "./mcp-approval-flow.ts";
 import { countOf, lastToolResult, sqlIn } from "./routine-flow.ts";
+import { turnsEnd } from "./turns-end.ts";
 import { seedUntrustedHistory } from "./untrusted-history.ts";
 
 const multiTurnTimeout = { timeout: 60_000 };
@@ -292,6 +293,7 @@ describe("the content of a service on a page", multiTurnTimeout, () => {
       { say: "I looked at the page." },
     ]);
     await say(userId, "what is on my page?", fakeTelegram.sent.length);
+    await turnsEnd(ownerId);
 
     const prompt = JSON.stringify(fakeModel.doGenerateCalls.at(-1)?.prompt);
     expect(prompt).toContain("Dentist");

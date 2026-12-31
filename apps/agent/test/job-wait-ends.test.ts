@@ -43,6 +43,7 @@ import {
 import { press } from "./mcp-approval-flow.ts";
 import { startMorning } from "./nights-and-briefs.ts";
 import { approveForget, askToForget } from "./trigger-forget-flow.ts";
+import { turnsEndOnFakeClock } from "./turns-end.ts";
 
 const slow = { timeout: 60_000 };
 
@@ -215,6 +216,7 @@ describe("A Forget during the Wait", slow, () => {
       finishJob("Too late."),
     ]);
     const { workflow_instance_id } = await jobWaits(ownerId);
+    await turnsEndOnFakeClock(ownerId);
 
     await runInDurableObject(await agentOf(ownerId), (instance) =>
       instance.ownerAccess().deleteOwnerData()

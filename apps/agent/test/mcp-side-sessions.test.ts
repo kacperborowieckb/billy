@@ -35,6 +35,7 @@ import {
 import { quietHoursAndBriefLaterToday } from "./quiet-hours-setup.ts";
 import { withTold } from "./receipt-lines.ts";
 import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
+import { turnsEnd } from "./turns-end.ts";
 
 const agentOf = (ownerId: string) =>
   personalAgentFor(env.PERSONAL_AGENT, OwnerIdSchema.make(ownerId));
@@ -414,6 +415,7 @@ describe(
       expect(fakeTelegram.sent[1]?.body.text).toBe("Without Notion");
       expect(fakeTelegram.sent[2]?.body.text).toBe("Reconnect Test server");
 
+      await turnsEnd(ownerId);
       const writeBacks = await writeBacksOf(ownerId);
       expect(writeBacks.map((row) => row.trust_level)).toEqual(["owner"]);
     });

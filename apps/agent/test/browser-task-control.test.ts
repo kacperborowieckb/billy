@@ -35,6 +35,7 @@ import {
   telegramWebhook,
   textUpdate,
 } from "./telegram-requests.ts";
+import { turnsEnd } from "./turns-end.ts";
 
 const siteUrl = `https://site.test${testSitePath}`;
 const startReply = "I am on it. The result comes as a message.";
@@ -91,6 +92,7 @@ const startJob = async (telegramUserId: number, ownerId: string) => {
     })
   );
   await waitFor(() => expect(sentTexts()[replies]).toBe(startReply));
+  await turnsEnd(ownerId);
   const jobs = await rowsOf<{ job_id: string }>(
     ownerId,
     "SELECT job_id FROM background_jobs ORDER BY started_at DESC LIMIT 1"

@@ -25,6 +25,7 @@ import {
   fakeTool,
 } from "./fakes.ts";
 import type { ScriptedModelStep } from "./fakes.ts";
+import { openCard, openCards } from "./open-card.ts";
 import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
 
 const agentOf = (ownerId: string) =>
@@ -443,6 +444,7 @@ describe(
         })
       );
       await waitForSends(3);
+      await openCard(ownerId);
       const draftedApprovals = await pendingApprovalsOf(ownerId);
       expect(draftedApprovals.map((row) => row.trust_level)).toEqual([
         "untrusted",
@@ -459,6 +461,7 @@ describe(
       ]);
       await ownerWrites(100_558, "yes, and remind me Friday to call Bob");
       await waitForSends(5);
+      await openCards(ownerId, 2);
       const laterRows = await storedRowsOfNewestTurn(ownerId);
 
       expect(instructionsAndContextOfLastCall()).toContain(

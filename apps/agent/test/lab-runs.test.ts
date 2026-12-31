@@ -20,6 +20,7 @@ import {
   telegramWebhook,
   textUpdate,
 } from "./telegram-requests.ts";
+import { turnsEnd } from "./turns-end.ts";
 
 const htmlText = '<img src="https://made-up.example/x.png"><script>1</script>';
 
@@ -37,6 +38,7 @@ const ownerWithReply = async (userId: number, text = "Water the plants?") => {
   const ownerId = await addOwner(userId);
   await telegramWebhook(textUpdate({ fromUserId: userId, text }));
   await runCountIs(ownerId, 1);
+  await turnsEnd(ownerId);
   return ownerId;
 };
 

@@ -326,6 +326,7 @@ describe("the Forget executor", () => {
 
     await tapApprove(300_002, approval);
     await waitForReplies(4);
+    await forgetPlanCard(ownerId);
 
     expect(await rowsOf(ownerId, "SELECT * FROM notes")).toHaveLength(3);
     expect(

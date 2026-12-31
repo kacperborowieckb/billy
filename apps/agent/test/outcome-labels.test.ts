@@ -32,17 +32,11 @@ import {
   waitForReplies,
 } from "./forget-test-agent.ts";
 import { pressApprove } from "./mcp-approval-flow.ts";
-import {
-  longWait,
-  night,
-  nightComes,
-  says,
-  tracesOf,
-  turnsEnd,
-} from "./nights.ts";
+import { longWait, night, nightComes, says, tracesOf } from "./nights.ts";
 import { ownerInWarsaw } from "./owner-with-data.ts";
 import { telegramWebhook, textUpdate } from "./telegram-requests.ts";
 import { forgetPlanCard } from "./trigger-forget-flow.ts";
+import { turnsEnd } from "./turns-end.ts";
 
 const { ownerDailyCostLimitUsd, sideSessionRecentChatMessages } =
   defaultBehaviorConfig;

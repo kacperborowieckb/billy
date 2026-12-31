@@ -26,6 +26,7 @@ import {
   toolOutputOf,
 } from "./mcp-approval-flow.ts";
 import type { ApprovalRow } from "./mcp-approval-flow.ts";
+import { openCard } from "./open-card.ts";
 import { keepUntrustedNote, readUntrustedNote } from "./untrusted-note.ts";
 
 const calendar = calendarCatalogEntry.catalogId;
@@ -193,6 +194,7 @@ describe("a wider Grant from the Owner's words", { timeout: 60_000 }, () => {
     ]);
     await answered(userId, yogaWords, "Tap to allow it.");
 
+    await openCard(ownerId);
     const pending = await pendingOf(ownerId);
     expect(pending.map(({ summary }) => summary)).toEqual([yogaLine]);
     expect(pending.map((card) => card["trust_level"])).toEqual(["untrusted"]);

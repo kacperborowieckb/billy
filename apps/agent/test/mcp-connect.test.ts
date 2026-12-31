@@ -37,6 +37,7 @@ import {
   telegramWebhook,
   textUpdate,
 } from "./telegram-requests.ts";
+import { turnsEnd } from "./turns-end.ts";
 import { keepUntrustedNote, readUntrustedNote } from "./untrusted-note.ts";
 
 const statesOf = async (ownerId: string) =>
@@ -117,6 +118,7 @@ describe("the Connect button", () => {
         `Connect Test server\n${firstLookPromise}`,
       ])
     );
+    await turnsEnd(ownerId);
     expect(
       await rowsOf(
         ownerId,
