@@ -113,3 +113,4 @@ A record gives the reason for a choice. The current rules of an area are in [doc
 - [0175: A try runs no tool](0175-a-try-runs-no-tool.md)
 - [0176: Helper model calls keep their own Traces](0176-helper-model-calls-keep-their-own-traces.md)
 - [0177: One tool for each object, with Operations](0177-one-tool-for-each-object-with-operations.md)
+- [0178: One search returns Notes and Files, and Billy can send an original back](0178-one-search-returns-notes-and-files-and-billy-can-send-an-original-back.md)

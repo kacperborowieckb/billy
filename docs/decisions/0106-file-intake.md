@@ -6,6 +6,8 @@ Partly superseded: [0125](0125-own-accounts-together-and-the-web-after-private-t
 
 Partly superseded: [0148](0148-a-file-is-a-dated-copy-of-a-billy-page.md): a File can also come from Billy, as a dated copy of a Billy Page.
 
+Partly superseded: [0178](0178-one-search-returns-notes-and-files-and-billy-can-send-an-original-back.md): the search of Notes also returns Files, as pointers with no text.
+
 Date: 2026-12-08
 
 Issue [#654](https://github.com/kacperborowieckb/billy/issues/654), spec [#653](https://github.com/kacperborowieckb/billy/issues/653), part of [#565](https://github.com/kacperborowieckb/billy/issues/565). The repository owner accepted the decisions of the spec on 2026-12-07. Terms follow [CONTEXT.md](../../CONTEXT.md).

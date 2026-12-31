@@ -14,7 +14,7 @@ import { Context, DateTime, Effect, Layer, Option } from "effect";
 import { billyPageFiles } from "../billy-page/billy-page-schema.ts";
 import type { ChannelName } from "../channels/channel-name.ts";
 import type { TrustLevel } from "../notes/note.ts";
-import { allWordsThenAnyWord, ftsMatchesOf } from "../notes/notes-fts.ts";
+import { bestMatchesUpTo, wordFormMatchesOf } from "../notes/notes-fts.ts";
 import type { OwnerId } from "../owner-id.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { FileObjects } from "./file-objects.ts";
@@ -377,8 +377,8 @@ const makeFiles = (ownerId: OwnerId) =>
         .limit(request.limit);
 
     const find = Effect.fnUntraced(function* find(request: FindFilesRequest) {
-      const matches = ftsMatchesOf(request.query ?? "");
-      if (matches === undefined) {
+      const matches = wordFormMatchesOf(request.query ?? "");
+      if (matches.length === 0) {
         return yield* database
           .select()
           .from(files)
@@ -386,7 +386,7 @@ const makeFiles = (ownerId: OwnerId) =>
           .orderBy(desc(files.createdAt))
           .limit(request.limit);
       }
-      return yield* allWordsThenAnyWord(
+      return yield* bestMatchesUpTo(
         matches,
         request.limit,
         (match, limit, alreadyFound: readonly StoredFile[]) =>

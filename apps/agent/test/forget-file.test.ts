@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ownerComputerStepName } from "../src/browser/owner-computer-forget-step.ts";
 import { Files } from "../src/file/files.ts";
 import { forgetPreviewToolName } from "../src/forget/forget-preview-tool.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import {
   fakeFileDeletes,
   fakeTelegram,
@@ -169,6 +170,31 @@ describe("a Forget of a File", () => {
     expect(kept.filter((row) => row.includes("90 days"))).toEqual([]);
     expect(await storedObjectsOf(ownerId)).toHaveLength(0);
     expect(fakeTelegram.sent.at(-1)?.body.text).not.toContain("not finished");
+  }, 20_000);
+
+  it("keeps a Note of a Turn whose search only found the File", async () => {
+    const ownerId = await addOwner(310_006);
+    const fileId = await keepLease(ownerId);
+    scriptModel([
+      { callTool: notesToolName, input: { op: "search", query: "notice" } },
+      { callTool: notesToolName, input: { op: "add", text: "Call Ana" } },
+      { say: "Kept" },
+    ]);
+    await telegramWebhook(
+      textUpdate({ fromUserId: 310_006, text: "Note to call Ana" })
+    );
+    await waitForReplies(1);
+    const found = await everyStoreText(ownerId);
+    expect(found.some((row) => row.includes("matchingParts"))).toBe(true);
+    resetFakes();
+
+    await previewAndApprove(310_006, ownerId, fileId);
+
+    expect(await rowsOf(ownerId, "SELECT text FROM notes")).toEqual([
+      { text: "Call Ana" },
+    ]);
+    const kept = await everyStoreText(ownerId);
+    expect(kept.filter((row) => row.includes("matchingParts"))).toEqual([]);
   }, 20_000);
 
   it("follows a fired Scheduled Task, and leaves a Reminder that a File Turn only moved", async () => {

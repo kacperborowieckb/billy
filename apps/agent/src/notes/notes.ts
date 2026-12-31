@@ -28,12 +28,15 @@ import { makeNoteUpdates } from "./note-updates.ts";
 import { normalizeNoteText } from "./note.ts";
 import type { NoteSource, NoteSourceLocation, TrustLevel } from "./note.ts";
 import {
-  allWordsThenAnyWord,
+  anyWordMatchOf,
+  bestMatchesUpTo,
   bestMatchFirst,
-  ftsMatchesOf,
+  exactMatchesOf,
   matchesQuery,
   notesFts,
+  wordFormMatchesOf,
 } from "./notes-fts.ts";
+import type { MatchesBestFirst } from "./notes-fts.ts";
 import { openLoopChangeOf, openOpenLoopOf } from "./open-loop-change.ts";
 import type { OpenLoopRequest } from "./open-loop-change.ts";
 import { makeOpenLoopStore } from "./open-loop-store.ts";
@@ -280,12 +283,12 @@ const makeNotes = (ownerId: OwnerId) =>
       { noteId, text, trustLevel }: Note,
       limit: number
     ) {
-      const matches = ftsMatchesOf(text);
-      return matches === undefined
+      const match = anyWordMatchOf(text);
+      return match === undefined
         ? []
         : yield* byIds(
             yield* rankedNoteIds(
-              matches.anyWord,
+              match,
               limit,
               and(ne(notes.noteId, noteId), eq(notes.trustLevel, trustLevel))
             )
@@ -309,15 +312,11 @@ const makeNotes = (ownerId: OwnerId) =>
         .limit(limit)
         .pipe(Effect.map((rows) => rows.map(toNote)));
 
-    const search = Effect.fnUntraced(function* search({
-      query,
-      limit,
-    }: SearchRequest) {
-      const matches = ftsMatchesOf(query);
-      if (matches === undefined) {
-        return [];
-      }
-      const recalled = yield* allWordsThenAnyWord(
+    const recalledFor = Effect.fnUntraced(function* recalledFor(
+      matches: MatchesBestFirst,
+      limit: number
+    ) {
+      const recalled = yield* bestMatchesUpTo(
         matches,
         limit,
         (match, count, found: readonly Note[]) =>
@@ -333,6 +332,12 @@ const makeNotes = (ownerId: OwnerId) =>
         )
       );
     });
+
+    const search = ({ query, limit }: SearchRequest) =>
+      recalledFor(exactMatchesOf(query), limit);
+
+    const searchWordForms = ({ query, limit }: SearchRequest) =>
+      recalledFor(wordFormMatchesOf(query), limit);
 
     const list = recalledRows()
       .orderBy(asc(notes.capturedAt), asc(notes.noteId))
@@ -386,6 +391,7 @@ const makeNotes = (ownerId: OwnerId) =>
       everyOpenLoop,
       openLoopsAmong,
       search,
+      searchWordForms,
       similarTo,
       changedAfter,
       listLinked,
