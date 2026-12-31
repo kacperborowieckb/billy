@@ -30,7 +30,7 @@ const storedThrowawaySecrets = (
 export const throwawaySecret = (configPath: string, name: string) =>
   Option.fromNullishOr(storedThrowawaySecrets(configPath)[name]);
 
-const hasDevVarsFile = (configPath: string) =>
+export const hasDevVarsFile = (configPath: string) =>
   existsSync(nodePath.join(nodePath.dirname(configPath), ".dev.vars"));
 
 const unsetRequiredSecrets = (configPath: string) => {

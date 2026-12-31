@@ -25,7 +25,7 @@ description: How to observe a change in the running Billy agent. Use when you pr
 
   To find if a command is protected, read its row in the [command table](../../../docs/verification/agent.md#control-cli). The Network column names the services that it contacts. Look for changes and costs in both columns. Reason: a list of commands goes out of date when a command is added, but the rule does not. These are examples, not a full list:
   - `setup`, `setup-proof`, and `delete` change the Cloudflare account.
-  - `eval`, `review-set`, `lab --real-model`, and `browser look-up` call the real model.
+  - `eval`, `review-set`, `lab --real-model`, `dev --real-model`, and `browser look-up` call the real model.
   - `request --remote-browser` spends Browser Run time.
   - `owner add`, `claim link`, `invite add`, and `cost-limit --window --limit` change a deployed Instance when `--url` is set to it.
 

@@ -2,6 +2,7 @@ import nodePath from "node:path";
 
 import { Console, Effect } from "effect";
 
+import { fakeDevModel, realDevModel } from "./dev-model.ts";
 import { throwawaySecretsForDev, throwawaySecretsPath } from "./dev-secrets.ts";
 import { startLocalBrowser } from "./local-browser-server.ts";
 import { startLocalFakes } from "./local-fakes.ts";
@@ -10,8 +11,6 @@ import { agentRoot, wranglerConfigPath } from "./workspace.ts";
 import { runWranglerAttached, runWranglerQuietly } from "./wrangler.ts";
 
 const devWorkerMain = "control/dev-worker.ts";
-
-const fakeGatewayToken = "local-fake-gateway";
 
 const localState = [".wrangler/state"];
 
@@ -25,10 +24,14 @@ const allInterfaces = "0.0.0.0";
 
 export const runLocalWorker = Effect.fnUntraced(function* runLocalWorker({
   lan,
+  realModel,
 }: {
   readonly lan: boolean;
+  readonly realModel: boolean;
 }) {
+  const chosenModel = realModel ? yield* realDevModel : undefined;
   const fakes = yield* startLocalFakes();
+  const model = chosenModel ?? fakeDevModel(fakes.aiGatewayUrl);
   const localBrowserUrl = yield* startLocalBrowser();
   yield* runWranglerQuietly([
     "d1",
@@ -40,7 +43,7 @@ export const runLocalWorker = Effect.fnUntraced(function* runLocalWorker({
     ...localState,
   ]);
   yield* Console.log(
-    `Fake Telegram API: ${fakes.telegramApiUrl}\nFake AI Gateway: ${fakes.aiGatewayUrl}`
+    `Fake Telegram API: ${fakes.telegramApiUrl}\n${model.notice}`
   );
   const secrets = yield* Effect.sync(() =>
     throwawaySecretsForDev(wranglerConfigPath)
@@ -64,15 +67,12 @@ export const runLocalWorker = Effect.fnUntraced(function* runLocalWorker({
       "--var",
       `TELEGRAM_API_URL:${fakes.telegramApiUrl}`,
       "--var",
-      `AI_GATEWAY_URL:${fakes.aiGatewayUrl}`,
-      "--var",
       `ANTHROPIC_API_URL:${fakes.anthropicApiUrl}`,
       "--var",
-      `AI_GATEWAY_TOKEN:${fakeGatewayToken}`,
-      "--var",
       `LOCAL_BROWSER_URL:${localBrowserUrl}`,
+      ...model.args,
       ...(lan ? ["--ip", allInterfaces] : []),
     ],
-    secrets
+    { ...secrets, ...model.env }
   );
 }, Effect.scoped);
