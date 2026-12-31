@@ -33,6 +33,7 @@ export interface KeepFileRequest {
   readonly kind: ReceivedFileKind;
   readonly mediaType: string;
   readonly name: string;
+  readonly ownerCaption?: string | undefined;
   readonly bytes: Uint8Array;
   readonly pageCount?: number | undefined;
   readonly durationSeconds?: number | undefined;
@@ -134,6 +135,7 @@ const makeFiles = (ownerId: OwnerId) =>
 
     const keptRow = Effect.fnUntraced(function* keptRow({
       bytes,
+      ownerCaption,
       pageCount,
       durationSeconds,
       receivedAt,
@@ -146,6 +148,7 @@ const makeFiles = (ownerId: OwnerId) =>
           fileId: crypto.randomUUID(),
           ownerId,
           byteSize: bytes.byteLength,
+          caption: ownerCaption ?? null,
           pageCount: pageCount ?? null,
           durationSeconds: durationSeconds ?? null,
           version: firstFileVersion,

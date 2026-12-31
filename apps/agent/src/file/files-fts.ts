@@ -5,6 +5,7 @@ export const filesFts = sqliteTable("files_fts", {
   fileId: text("file_id").notNull(),
   name: text("name").notNull(),
   extract: text("extract").notNull(),
+  caption: text("caption").notNull(),
 });
 
 export const fileMatchesQuery = (match: string) =>

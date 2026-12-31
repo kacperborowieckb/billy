@@ -86,7 +86,7 @@ export const sendOriginalTool = (
     {
       name: filesToolName,
       description:
-        "{fileId}: sends the original of one File to the Owner in this chat, as a document. Call it when the Owner asks to get a File back. When several Files fit, send none of them, and ask which one with the kind and the day of each. Say that you sent it only after this call gave sent.",
+        "{fileId}: sends the original of one File to the Owner in this chat, as a document. Call it when the Owner asks to get a File back. When several Files fit, send none of them, and ask which one with the kind, day, and caption of each. Say that you sent it only after this call gave sent.",
       inputSchema: SendOriginalInput,
       callClass: "Read",
       hasExternalEffect: true as const,

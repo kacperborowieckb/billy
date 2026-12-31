@@ -21,7 +21,7 @@ const FindFilesInput = Schema.Struct({
     Schema.String.pipe(
       Schema.annotate({
         description:
-          "Keywords from the name or the text of the File. Leave it out to list the newest Files.",
+          "Keywords from the name, the caption, or the text of the File. Leave it out to list the newest Files.",
       })
     )
   ),

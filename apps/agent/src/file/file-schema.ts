@@ -25,6 +25,7 @@ export const files = sqliteTable(
     pageCount: integer("page_count"),
     durationSeconds: integer("duration_seconds"),
     name: text("name").notNull(),
+    caption: text("caption"),
     sourceEventId: text("source_event_id").notNull().unique(),
     channel: text("channel").$type<ChannelName>(),
     origin: text("origin", { enum: fileOrigins }).notNull(),

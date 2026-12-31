@@ -13,13 +13,13 @@ import type { StorageEntry } from "./storage-entry.ts";
 export const fileTables: readonly StorageEntry[] = [
   tableEntry("personal-agent", "files", {
     scope: ownerColumn("owner_id"),
-    content: ownerContent("name", "extract"),
+    content: ownerContent("name", "caption", "extract"),
     forget: deleteRows("file_id", "job_id"),
     export: exportRows,
   }),
   tableEntry("personal-agent", "files_fts", {
     scope: perOwnerObject,
-    content: ownerContent("name", "extract"),
+    content: ownerContent("name", "caption", "extract"),
     forget: deleteRows("file_id"),
     export: exportNone("A search index that holds a copy of the files table"),
   }),

@@ -33,6 +33,8 @@ const keepFile = Effect.fnUntraced(function* keepFile(
     pageCount: kind === "pdf" ? yield* pdfPageCountOf(bytes) : undefined,
     mediaType,
     name,
+    ownerCaption:
+      forwarded || message.text.trim() === "" ? undefined : message.text,
     bytes,
     durationSeconds,
     sourceEventId: eventId,

@@ -3,6 +3,7 @@ import { maxTakenFileBytes } from "@repo/contracts/upload";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { forgetPreviewToolName } from "../src/forget/forget-preview-tool.ts";
+import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import {
   deviceClient,
   newClientMessageId,
@@ -13,12 +14,14 @@ import {
 import { pairedOwner, uploadRequest } from "./device-requests.ts";
 import { fakeApp } from "./fake-app-channel.ts";
 import {
+  fakeExtraction,
   fakeModel,
   fakeTranscription,
   resetFakes,
   scriptModel,
 } from "./fakes.ts";
-import { tapApprove } from "./forget-test-agent.ts";
+import { everyStoreText, tapApprove } from "./forget-test-agent.ts";
+import { toolOutputOf } from "./mcp-approval-flow.ts";
 import { telegramWebhook, textUpdate } from "./telegram-requests.ts";
 
 const audio = new Uint8Array([1, 2, 3]);
@@ -45,6 +48,20 @@ const waitForBillyText = async (ownerId: string, part: string) => {
     expect(JSON.stringify(await billyTexts(ownerId))).toContain(part);
   });
   await waitForInboxDone(ownerId);
+};
+
+const filesFoundInApp = async (
+  ownerId: string,
+  client: Awaited<ReturnType<typeof deviceClient>>,
+  query: string
+) => {
+  scriptModel([
+    { callTool: notesToolName, input: { op: "search", query } },
+    { say: "Looked" },
+  ]);
+  await client.sendText(newClientMessageId(), "where is it?");
+  await waitForInboxDone(ownerId);
+  return JSON.parse(toolOutputOf(notesToolName)).value.files;
 };
 
 beforeEach(() => {
@@ -165,9 +182,21 @@ describe(
 );
 
 describe("a Forget of a File of the app", { timeout: 30_000 }, () => {
-  it("removes the reference from the Display transcript", async () => {
-    const { ownerId, device } = await pairedOwner(87_006);
-    await uploadRequest(device, voiceMemo(), audio);
+  it("removes the File that its caption found, and the caption from each table", async () => {
+    const { ownerId } = await pairedOwner(87_006);
+    const client = await deviceClient(ownerId);
+    fakeExtraction.text = "Model X200";
+    await uploadRequest(
+      client.device,
+      {
+        clientMessageId: newClientMessageId(),
+        mediaType: "image/jpeg",
+        byteSize: audio.byteLength,
+        recordedByOwner: false,
+        caption: "Boiler manual",
+      },
+      audio
+    );
     await waitFor(async () => {
       expect(await billyTexts(ownerId)).not.toEqual([]);
     });
@@ -176,6 +205,12 @@ describe("a Forget of a File of the app", { timeout: 30_000 }, () => {
       ownerId,
       "SELECT file_id FROM files"
     );
+    expect(await filesFoundInApp(ownerId, client, "boiler")).toEqual([
+      expect.objectContaining({
+        fileId: file?.file_id,
+        ownerCaption: "Boiler manual",
+      }),
+    ]);
     scriptModel([
       {
         callTool: forgetPreviewToolName,
@@ -188,7 +223,7 @@ describe("a Forget of a File of the app", { timeout: 30_000 }, () => {
       { say: "Tap Approve to delete it." },
     ]);
     await telegramWebhook(
-      textUpdate({ fromUserId: 87_006, text: "Forget my memo" })
+      textUpdate({ fromUserId: 87_006, text: "Forget my photo" })
     );
     const waitingPlan = () =>
       rowsOf<{ pending_approval_id: string; channel_message_id: string }>(
@@ -214,5 +249,8 @@ describe("a Forget of a File of the app", { timeout: 30_000 }, () => {
         "SELECT * FROM display_transcript_items WHERE file_id IS NOT NULL"
       )
     ).toEqual([]);
+    const kept = await everyStoreText(ownerId);
+    expect(kept.filter((row) => /boiler|x200/iu.test(row))).toEqual([]);
+    expect(await filesFoundInApp(ownerId, client, "boiler X200")).toEqual([]);
   });
 });
