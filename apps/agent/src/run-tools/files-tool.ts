@@ -21,7 +21,7 @@ export const filesTool: JoinedToolDeclaration<FileOp> = {
   operations: [
     {
       op: "find",
-      hint: "Find a photo, PDF, or voice message that the Owner sent, also days later: by words in its name or text, by kind, or by day.",
+      hint: "Find a photo, PDF, or voice message that the Owner sent, also days later: by name, caption, or text, by kind, or by day.",
       facts: { reads: ["files"], changes: [] },
       offerable: true,
       make: (run) => findFilesTool(fileServicesOf(run), run.eventId),

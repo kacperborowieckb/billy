@@ -32,12 +32,12 @@ const extractText = "The notice period is 90 days";
 const progressRow = (eventId: string, message: string) =>
   `INSERT INTO turn_progress (event_id, message, recorded_at) VALUES ('${eventId}', '${message}', '2026-12-08T10:00:00.000Z')`;
 
-const keepLease = async (ownerId: string) =>
+const keepLease = async (ownerId: string, ownerCaption?: string) =>
   runInDurableObject(await agentOf(ownerId), (instance) =>
     instance.runtime.runPromise(
       Effect.gen(function* keepLeaseEffect() {
         const files = yield* Files;
-        const { fileId } = yield* files.keep(keptPhoto);
+        const { fileId } = yield* files.keep({ ...keptPhoto, ownerCaption });
         yield* files.keep(keptPhoto);
         yield* files.recordExtract(fileId, {
           state: "done",
@@ -59,15 +59,15 @@ const storedObjectsOf = async (ownerId: string) => {
   return objects;
 };
 
-const previewAndApprove = async (
+const previewAndApprovePicked = async (
   userId: number,
   ownerId: string,
-  fileId: string
+  picked: { readonly noteIds?: string[]; readonly fileIds?: string[] }
 ) => {
   scriptModel([
     {
       callTool: forgetPreviewToolName,
-      input: { noteIds: [], profileEntryIds: [], fileIds: [fileId] },
+      input: { noteIds: [], profileEntryIds: [], ...picked },
     },
     { say: "Tap Approve to delete it." },
   ]);
@@ -81,6 +81,9 @@ const previewAndApprove = async (
   await waitForReplies(3);
   return preview;
 };
+
+const previewAndApprove = (userId: number, ownerId: string, fileId: string) =>
+  previewAndApprovePicked(userId, ownerId, { fileIds: [fileId] });
 
 beforeEach(() => {
   resetFakes();
@@ -195,6 +198,22 @@ describe("a Forget of a File", () => {
     ]);
     const kept = await everyStoreText(ownerId);
     expect(kept.filter((row) => row.includes("matchingParts"))).toEqual([]);
+  }, 20_000);
+
+  it("removes the caption, and keeps the File, when only a Note of its Turn is forgotten", async () => {
+    const ownerId = await addOwner(310_007);
+    const fileId = await keepLease(ownerId, "Boiler manual");
+    await keepNote(ownerId, "The boiler is old", "turn-file");
+
+    await previewAndApprovePicked(310_007, ownerId, {
+      noteIds: [await noteIdOf(ownerId, "The boiler is old")],
+    });
+
+    expect(await rowsOf(ownerId, "SELECT file_id FROM files")).toEqual([
+      { file_id: fileId },
+    ]);
+    const kept = await everyStoreText(ownerId);
+    expect(kept.filter((row) => /boiler/iu.test(row))).toEqual([]);
   }, 20_000);
 
   it("follows a fired Scheduled Task, and leaves a Reminder that a File Turn only moved", async () => {

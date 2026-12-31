@@ -9,6 +9,7 @@ import {
   transcriptChanged,
   transcriptSinks,
 } from "../display-transcript/transcript-sinks.ts";
+import { removeCaptionsOfForgottenTurns } from "../file/file-forget.ts";
 import { unlinkRoutinesFromGoalPlans } from "../goal-plan/goal-plan-forget.ts";
 import { Journal } from "../journal/journal.ts";
 import { ToolFailed } from "../model-gateway/tool-failed.ts";
@@ -29,6 +30,7 @@ import {
   releaseCancelledFires,
   settleWatchesAfterForget,
 } from "../trigger/trigger-forget.ts";
+import { answeredEventIdsOf } from "./answered-events.ts";
 import { closeForgetGuard, openForgetGuard } from "./forget-guard.ts";
 import { sameForgetScopeExceptOutcomes } from "./forget-outcome-entries.ts";
 import { keepOnlyPickedRows } from "./forget-picked-rows.ts";
@@ -110,15 +112,6 @@ const makeForgetExecutor = Effect.gen(function* makeForgetExecutorEffect() {
       previewEventIds: [],
     });
     return rowsByStore(rows);
-  });
-
-  const answeredEventIdsOf = Effect.fnUntraced(function* answeredEventIdsOf(
-    turnEventIds: readonly string[]
-  ) {
-    const rows = yield* database.all<{ id: string }>(
-      sql`SELECT json_extract(record, '$.eventId') AS id FROM journal_entries WHERE kind = 'AnsweredByTurn' AND json_extract(record, '$.turnEventId') IN (SELECT value FROM json_each(${JSON.stringify(turnEventIds)}))`
-    );
-    return rows.map(({ id }) => id);
   });
 
   const cancelOpenWork = Effect.fnUntraced(function* cancelOpenWork(
@@ -297,6 +290,10 @@ const makeForgetExecutor = Effect.gen(function* makeForgetExecutorEffect() {
         jobRows,
         extraInboxRowIds: extraInbox,
       });
+      yield* removeCaptionsOfForgottenTurns([
+        ...turnEventIds,
+        ...(yield* answeredEventIdsOf(turnEventIds)),
+      ]);
       yield* raiseTranscriptRevision(database, request.forgetId);
       const checkTraces = yield* settleWatchesAfterForget(scope);
       yield* settleStoredScriptsAfterForget();

@@ -44,4 +44,4 @@ It supersedes [0106](0106-file-intake.md) in part, for the search in section 3: 
 
 ## Rollback
 
-Deploy the earlier code. It ignores the stored captions, and the other stored data does not change its form.
+Deploy the earlier code. It works on the new storage: it still finds a File by a stored caption, but it does not show the caption or store a new one.

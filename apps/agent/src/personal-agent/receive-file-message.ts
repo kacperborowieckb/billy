@@ -14,9 +14,6 @@ const eventIdOfFileMessage = (
   { channel, channelUpdateId }: OwnerMessage
 ) => sha256Hex(`file-event:${ownerId}:${channel}:${channelUpdateId}`);
 
-const ownerCaptionOf = ({ text, forwardOrigin }: OwnerMessage) =>
-  forwardOrigin === undefined && text.trim() !== "" ? text : undefined;
-
 const keepFile = Effect.fnUntraced(function* keepFile(
   message: OwnerMessage,
   eventId: string,
@@ -36,7 +33,8 @@ const keepFile = Effect.fnUntraced(function* keepFile(
     pageCount: kind === "pdf" ? yield* pdfPageCountOf(bytes) : undefined,
     mediaType,
     name,
-    ownerCaption: ownerCaptionOf(message),
+    ownerCaption:
+      forwarded || message.text.trim() === "" ? undefined : message.text,
     bytes,
     durationSeconds,
     sourceEventId: eventId,
