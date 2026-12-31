@@ -29,7 +29,7 @@ import {
 import { everyCall, pauses, resumes } from "./own-work-flow.ts";
 import { countOf, ownerInWarsaw, sqlIn } from "./routine-flow.ts";
 import { triggerRowOf } from "./trigger-flow.ts";
-import { pendingEvents } from "./turns-end.ts";
+import { turnsEndOnFakeClock } from "./turns-end.ts";
 import { seedUntrustedHistory } from "./untrusted-history.ts";
 
 const multiTurnTimeout = { timeout: 90_000 };
@@ -224,9 +224,7 @@ describe("A watch over a connected service", () => {
       await advanceUntil(() =>
         expect(sentTexts().join("\n")).toContain("Dinner with Ana is new.")
       );
-      await advanceUntil(async () =>
-        expect(await pendingEvents(ownerId)).toEqual([])
-      );
+      await turnsEndOnFakeClock(ownerId);
       expect(searchCalls().map((call) => call.arguments)).toEqual(
         searchCalls().map(() => frozenArguments)
       );
