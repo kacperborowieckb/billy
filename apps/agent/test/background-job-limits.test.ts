@@ -40,6 +40,7 @@ import {
   telegramWebhook,
   textUpdate,
 } from "./telegram-requests.ts";
+import { jobMessagesSent, turnsEnd } from "./turns-end.ts";
 
 interface JobRow extends Record<string, SqlStorageValue> {
   job_id: string;
@@ -140,13 +141,16 @@ const press = (telegramUserId: number, data: string, sentIndex: number) =>
     })
   );
 
-const pausedJob = (ownerId: string) =>
-  waitFor(async () => {
+const pausedJob = async (ownerId: string) => {
+  const paused = await waitFor(async () => {
     const job = await theOnlyJob(ownerId);
     expect(job).toMatchObject({ status: "running", asks_to_keep_going: 1 });
     expect(sentTexts()).toEqual([startReply, keepGoingQuestionText]);
     return job;
   });
+  await jobMessagesSent(ownerId);
+  return paused;
+};
 
 let jobModelCallsBefore = 0;
 
@@ -245,6 +249,7 @@ describe("Job limits and Keep going", { timeout: 60_000 }, () => {
     scriptJobModel([keepWorking("Read the first half."), finishJob("Done.")]);
     await startJobInChat(9403, "Summarize my Notes of this year");
     await waitFor(() => expect(sentTexts()).toEqual([startReply]));
+    await turnsEnd(ownerId);
 
     const agent = await agentOf(ownerId);
     await agent.setCostLimit("daily", 0.0000001);

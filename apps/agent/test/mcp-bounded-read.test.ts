@@ -35,6 +35,7 @@ import {
 } from "./mcp-approval-flow.ts";
 import { quietHoursAndBriefLaterToday } from "./quiet-hours-setup.ts";
 import { telegramWebhook, textUpdate } from "./telegram-requests.ts";
+import { turnsEnd } from "./turns-end.ts";
 
 const { catalogId: calendarId } = calendarCatalogEntry;
 
@@ -271,6 +272,7 @@ describe("a read with only Bounded values", multiTurnTimeout, () => {
     await vi.waitFor(async () =>
       expect(await approvalsOf(ownerId)).toHaveLength(1)
     );
+    await turnsEnd(ownerId);
 
     const rows = await rowsOf<{ message: string }>(
       ownerId,

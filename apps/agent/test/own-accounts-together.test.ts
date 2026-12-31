@@ -47,6 +47,7 @@ import {
 } from "./mcp-approval-flow.ts";
 import { quietHoursAndBriefLaterToday } from "./quiet-hours-setup.ts";
 import { sqlIn } from "./routine-flow.ts";
+import { turnsEnd } from "./turns-end.ts";
 
 const calendarId = calendarCatalogEntry.catalogId;
 const notionId = notionCatalogEntry.catalogId;
@@ -124,8 +125,9 @@ const ownerWithBothAccounts = async (telegramUserId: number) => {
   return ownerId;
 };
 
-const askInTheChat = async (telegramUserId: number) => {
+const askInTheChat = async (telegramUserId: number, ownerId: string) => {
   await say(telegramUserId, "what is my day like?", fakeTelegram.sent.length);
+  await turnsEnd(ownerId);
 };
 
 const runTheBrief = async (_: number, ownerId: string) => {
@@ -141,6 +143,7 @@ const runTheBrief = async (_: number, ownerId: string) => {
     return instance.fireDueSchedules();
   });
   await waitForTheBriefAfter(sentBefore);
+  await turnsEnd(ownerId);
 };
 
 const outputTypesOf = (toolName: string) =>
@@ -330,7 +333,7 @@ describe("the web after a private read of a Script", multiTurnTimeout, () => {
       { say: "Dentist at 9." },
     ]);
 
-    await askInTheChat(106_201);
+    await askInTheChat(106_201, ownerId);
 
     expect(JSON.stringify(fakeModel.doGenerateCalls.at(-1)?.prompt)).toContain(
       String.raw`[\"ok\",\"needs_owner\"]`

@@ -13,6 +13,7 @@ import {
 } from "./fakes.ts";
 import { approvalsOf, ownerWithConnection } from "./mcp-approval-flow.ts";
 import { telegramWebhook, textUpdate } from "./telegram-requests.ts";
+import { turnsEnd } from "./turns-end.ts";
 
 const trashPage = {
   callTool: callMcpToolToolName,
@@ -51,6 +52,7 @@ const askFor = async (
 };
 
 const waitingToolsOf = async (ownerId: string) => {
+  await turnsEnd(ownerId);
   const approvals = await approvalsOf(ownerId);
   return approvals.map(({ tool_name, state }) => ({ tool_name, state }));
 };

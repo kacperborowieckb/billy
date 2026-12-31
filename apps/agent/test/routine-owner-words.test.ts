@@ -233,6 +233,7 @@ describe(
         entryId,
         values: { distance: 12 },
       });
+      await openCard(ownerId);
 
       expect(await entryStatesOf(ownerId)).toEqual([
         {

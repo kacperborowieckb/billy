@@ -26,6 +26,7 @@ import {
   textInView,
   Viewer,
 } from "./live-view-flow.ts";
+import { turnsEnd } from "./turns-end.ts";
 
 const paths = [watchLiveViewPath, stopLiveViewPath];
 
@@ -69,6 +70,7 @@ describe("The live view in the app", { timeout: 60_000 }, () => {
   it("names the job on the button Show me of the app", async () => {
     fakeApp.useMobileChannel();
     const { click, ownerId } = await watchedFlatsJob(1_300_001);
+    await turnsEnd(ownerId);
     const app = await deviceClient(ownerId);
     const { items } = await app.read({ _tag: "ReadNewest" });
     expect(

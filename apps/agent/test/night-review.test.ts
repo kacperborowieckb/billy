@@ -37,11 +37,11 @@ import {
   says,
   sends,
   tracesOf,
-  turnsEnd,
 } from "./nights.ts";
 import { ownerInWarsaw } from "./owner-with-data.ts";
 import { telegramWebhook, textUpdate } from "./telegram-requests.ts";
 import { forgetPlanCard } from "./trigger-forget-flow.ts";
+import { turnsEnd } from "./turns-end.ts";
 
 const { maxUnaskedChangesPerRun, ownerDailyCostLimitUsd } =
   defaultBehaviorConfig;

@@ -44,6 +44,7 @@ import {
   telegramWebhook,
   textUpdate,
 } from "./telegram-requests.ts";
+import { turnsEnd } from "./turns-end.ts";
 
 const flatsUrl = `https://site.test${testSitePath}/flats`;
 const filteredUrl = `${flatsUrl}?max-price=3000&rooms=Any+number`;
@@ -370,7 +371,9 @@ describe("The pictures of a job", { timeout: 60_000 }, () => {
     fakeApp.useMobileChannel();
     const ownerId = await addOwner(9809);
     const app = await deviceClient(ownerId);
+    const { waits, opens } = pause();
     await startJob(9809, [
+      waits,
       ...threePictures,
       finishJob([
         { picture: 3 },
@@ -378,6 +381,8 @@ describe("The pictures of a job", { timeout: 60_000 }, () => {
         { album: [{ picture: 1 }, { picture: 2 }] },
       ]),
     ]);
+    await turnsEnd(ownerId);
+    opens();
     await waitFor(() => expect(fakeTelegram.albums).toHaveLength(1));
 
     const { items } = await app.read({ _tag: "ReadNewest" });
@@ -387,8 +392,7 @@ describe("The pictures of a job", { timeout: 60_000 }, () => {
       }
       return item._tag === "BillyText" ? [item.text] : [];
     });
-    const inOrder = shown.at(-1) === startReply ? shown.toReversed() : shown;
-    expect(inOrder).toEqual([
+    expect(shown).toEqual([
       startReply,
       `The flats under 3000 zł\n${filteredUrl}`,
       "This is how I got there:",
@@ -503,6 +507,7 @@ describe("The current screen", { timeout: 60_000 }, () => {
     const click = fakeOwnerBrowser.holdNext("Click");
     await startJob(9815, heldFilterJob);
     await isHeldAt(click);
+    await turnsEnd(ownerId);
     const page = await app.read({ _tag: "ReadNewest" });
     const start = page.items.find(
       (item) => item._tag === "BillyText" && item.text === startReply

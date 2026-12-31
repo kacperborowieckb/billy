@@ -22,6 +22,7 @@ import { Notes } from "../src/notes/notes.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { fakeModel, fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
+import { openCard } from "./open-card.ts";
 import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
 
 const agentOf = (ownerId: string) =>
@@ -429,6 +430,7 @@ describe("the Forget Plan", () => {
       expect(
         JSON.stringify(previewMessage?.body.reply_markup?.inline_keyboard)
       ).toContain("approve");
+      await openCard(ownerId);
       const [approval] = await approvalsOf(ownerId);
       expect(approval?.kind).toBe("forget_plan");
       expect(approval?.state).toBe("pending");

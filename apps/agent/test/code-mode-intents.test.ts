@@ -22,7 +22,7 @@ import {
 } from "./mcp-approval-flow.ts";
 import type { ApprovalRow } from "./mcp-approval-flow.ts";
 import { pressOldUndoOfLastChange } from "./old-undo-button.ts";
-import { openCard } from "./open-card.ts";
+import { openCard, openCards } from "./open-card.ts";
 import { lastToolResult, sqlIn } from "./routine-flow.ts";
 
 const multiTurnTimeout = { timeout: 60_000 };
@@ -248,6 +248,7 @@ describe("Script Intents through the Call Runner", multiTurnTimeout, () => {
     await askAsIntent(userId, "tell bob see you at eight", notCovered);
 
     expect(await outboxOf(ownerId)).toHaveLength(2);
+    await openCards(ownerId, 2);
     const approvals = await approvalsOf(ownerId);
     const cards = approvals.slice(-2);
     expect(cards.map(({ state }) => state)).toStrictEqual([

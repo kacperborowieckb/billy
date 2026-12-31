@@ -5,6 +5,7 @@ import { fakeTelegram, scriptModel } from "./fakes.ts";
 import type { ScriptedModelStep } from "./fakes.ts";
 import { agentOf, execute, rowsOf } from "./forget-test-agent.ts";
 import { telegramWebhook, textUpdate } from "./telegram-requests.ts";
+import { pendingEvents, turnsEnd } from "./turns-end.ts";
 
 export const longWait = { timeout: 10_000 };
 
@@ -28,15 +29,6 @@ export const sends = async (
     longWait
   );
 };
-
-export const pendingEvents = (ownerId: string) =>
-  rowsOf(ownerId, "SELECT event_id FROM inbox_events WHERE state = 'pending'");
-
-export const turnsEnd = (ownerId: string) =>
-  vi.waitFor(
-    async () => expect(await pendingEvents(ownerId)).toEqual([]),
-    longWait
-  );
 
 export const nightComes = async (ownerId: string) => {
   await turnsEnd(ownerId);

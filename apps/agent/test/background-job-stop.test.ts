@@ -44,6 +44,7 @@ import {
   telegramWebhook,
   textUpdate,
 } from "./telegram-requests.ts";
+import { turnsEnd } from "./turns-end.ts";
 import { keepUntrustedNote, readUntrustedNote } from "./untrusted-note.ts";
 
 interface JobRow extends Record<string, SqlStorageValue> {
@@ -279,6 +280,7 @@ describe(
       scriptJobModel([finishJob("Too late.")]);
       await startJobInChat(9301, "Research flights for May");
       await waitFor(() => expect(sentTexts()).toEqual([startReply]));
+      await turnsEnd(ownerId);
       const [job] = await jobsOf(ownerId);
       if (job === undefined) {
         throw new Error("No job was started");

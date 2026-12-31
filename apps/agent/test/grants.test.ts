@@ -29,6 +29,7 @@ import {
   say,
 } from "./mcp-approval-flow.ts";
 import type { ApprovalRow } from "./mcp-approval-flow.ts";
+import { openCards } from "./open-card.ts";
 import { telegramWebhook, textUpdate } from "./telegram-requests.ts";
 
 const anna = "anna@example.com";
@@ -162,7 +163,7 @@ describe("list and revoke of Grants in chat", { timeout: 60_000 }, () => {
       "tell anna see you at eight",
       sendTo(anna, "see you at eight")
     );
-    expect(await pendingCount(ownerId)).toBe(1);
+    await openCards(ownerId, 1);
     expect(sentMessages()).toHaveLength(1);
   });
 
@@ -289,7 +290,7 @@ describe("a Grant from an Always press", { timeout: 60_000 }, () => {
       sendTo(anna, "I will be there at nine.")
     );
 
-    expect(await pendingCount(ownerId)).toBe(1);
+    await openCards(ownerId, 1);
     expect(sentMessages()).toHaveLength(1);
     expect(await grantsOf(ownerId)).toEqual([
       { target: `address ${anna}`, uses: 0 },
@@ -339,7 +340,7 @@ describe("a Grant from an Always press", { timeout: 60_000 }, () => {
       sendTo("bob@example.com", "hi there")
     );
 
-    expect(await pendingCount(ownerId)).toBe(1);
+    await openCards(ownerId, 1);
     expect(sentMessages()).toHaveLength(1);
   });
 
@@ -382,7 +383,7 @@ describe(
         "tell anna see you at eight",
         sendTo(anna, "see you at eight")
       );
-      expect(await pendingCount(ownerId)).toBe(1);
+      await openCards(ownerId, 1);
       expect(sentMessages()).toHaveLength(1);
     });
   }

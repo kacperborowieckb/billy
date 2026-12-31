@@ -42,6 +42,7 @@ import { fakeModel, resetFakes } from "./fakes.ts";
 import { keepNote, noteIdOf } from "./forget-test-agent.ts";
 import { sendToEdge } from "./telegram-requests.ts";
 import { approveForget, askToForget } from "./trigger-forget-flow.ts";
+import { turnsEnd } from "./turns-end.ts";
 
 const multiTurnTimeout = { timeout: 30_000 };
 
@@ -115,6 +116,7 @@ const ownerWithPageAndApp = async (userId: number) => {
     userId,
     pageInput([distanceSource(owner.runId)])
   );
+  await turnsEnd(owner.ownerId);
   return { ...owner, pageId, app: await pairedApp(owner.ownerId) };
 };
 

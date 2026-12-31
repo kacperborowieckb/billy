@@ -30,6 +30,7 @@ import { finishJob, jobsOf, keepWorking, waitFor } from "./job-start-flow.ts";
 import { say } from "./mcp-approval-flow.ts";
 import { countOf, ownerInWarsaw, sqlIn } from "./routine-flow.ts";
 import { approveForget, askToForget } from "./trigger-forget-flow.ts";
+import { jobMessagesSent, turnsEnd } from "./turns-end.ts";
 
 const multiTurnTimeout = { timeout: 60_000 };
 
@@ -75,6 +76,8 @@ const forgets = async (
   ownerId: string,
   picked: Record<string, unknown>
 ) => {
+  await turnsEnd(ownerId);
+  await jobMessagesSent(ownerId);
   const card = await askToForget(userId, ownerId, picked);
   await approveForget(userId, card);
 };

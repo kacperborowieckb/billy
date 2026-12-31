@@ -19,8 +19,9 @@ import {
   scriptOutcomeReview,
 } from "./fakes.ts";
 import { agentOf, execute, rowsOf } from "./forget-test-agent.ts";
-import { night, says, turnsEnd } from "./nights.ts";
+import { night, says } from "./nights.ts";
 import { ownerInWarsaw } from "./owner-with-data.ts";
+import { turnsEnd } from "./turns-end.ts";
 
 const eveningPattern = "t2";
 

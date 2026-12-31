@@ -22,6 +22,7 @@ import {
   press,
   say,
 } from "./mcp-approval-flow.ts";
+import { turnsEnd } from "./turns-end.ts";
 
 const anna = "anna@example.com";
 
@@ -95,6 +96,7 @@ const queuedSend = async (userId: number) => {
       "It goes out in 20 s."
     )
   );
+  await turnsEnd(ownerId);
   const [send] = await outboxOf(ownerId);
   return {
     ownerId,

@@ -28,15 +28,9 @@ import {
   rowsOf,
   tapApprove,
 } from "./forget-test-agent.ts";
-import {
-  longWait,
-  night,
-  nightComes,
-  says,
-  tracesOf,
-  turnsEnd,
-} from "./nights.ts";
+import { longWait, night, nightComes, says, tracesOf } from "./nights.ts";
 import { ownerInWarsaw } from "./owner-with-data.ts";
+import { turnsEnd } from "./turns-end.ts";
 
 const { maxUnaskedChangesPerRun } = defaultBehaviorConfig;
 

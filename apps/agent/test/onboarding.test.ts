@@ -426,6 +426,12 @@ describe("the voice card", manyTurns, () => {
     await makeTheLookDue(owner.ownerId);
     await lookEnded(owner.ownerId);
     await settled(owner.ownerId);
+    await advanceUntil(async () => {
+      expect(cardCount()).toBe(1);
+      expect(
+        await rowsOf(owner.ownerId, "SELECT state FROM pending_approvals")
+      ).toEqual([]);
+    });
     fakeTelegram.answerWith("confirm");
     expect(await endedLooksOf(owner.ownerId)).toMatchObject([
       { outcome: "not_delivered" },

@@ -216,8 +216,10 @@ describe(
 
         expect(offeredCalls).toEqual([]);
         expect(calledTools()).toEqual(["create_page", tool]);
-        expect(await questionButtonsOf(ownerId)).toEqual(
-          state === "asked" ? ["YES", "NO", "Decline"] : []
+        await vi.waitFor(async () =>
+          expect(await questionButtonsOf(ownerId)).toEqual(
+            state === "asked" ? ["YES", "NO", "Decline"] : []
+          )
         );
       }
     );

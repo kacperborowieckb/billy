@@ -33,6 +33,7 @@ import {
 import { pdfWithPages } from "./file-pdf.ts";
 import { mcpCallOf, ownerWithConnection } from "./mcp-approval-flow.ts";
 import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
+import { turnsEnd } from "./turns-end.ts";
 
 const fileTextMarker = "[Text of a File that other people may have written]";
 
@@ -255,6 +256,7 @@ describe("A Background Job with Files", { timeout: 60_000 }, () => {
     await waitFor(() =>
       expect(fakeJobModel.doGenerateCalls.length).toBeGreaterThan(0)
     );
+    await turnsEnd(ownerId);
 
     const agent = await agentOf(ownerId);
     await agent.setCostLimit("daily", 0);
@@ -390,8 +392,10 @@ describe("A Background Job with Files", { timeout: 60_000 }, () => {
       "add_card",
     ]);
     expect(await jobOf(ownerId)).toMatchObject({ status: "done" });
-    expect(
-      await rowsOf(ownerId, "SELECT state FROM pending_approvals")
-    ).toEqual([{ state: "pending" }]);
+    await waitFor(async () =>
+      expect(
+        await rowsOf(ownerId, "SELECT state FROM pending_approvals")
+      ).toEqual([{ state: "pending" }])
+    );
   });
 });

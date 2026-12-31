@@ -567,6 +567,7 @@ describe(
       await pressApprove(9731, approval);
       await waitForSentAfter(sentBefore, 2);
 
+      await openCard(ownerId, { kind: "server_question" });
       const [question] = await questionsOf(ownerId);
       expect(question?.state).toBe("pending");
       expect(question?.trust_level).toBe("owner");
