@@ -21,7 +21,7 @@ let nextUpdateId = 96_000;
 
 let downloaded: Uint8Array = new Uint8Array();
 
-const pdfUpdate = (fromUserId: number) => {
+const pdfUpdate = (fromUserId: number, fields: object) => {
   nextUpdateId += 1;
   return {
     update_id: nextUpdateId,
@@ -35,6 +35,7 @@ const pdfUpdate = (fromUserId: number) => {
         mime_type: "application/pdf",
         file_size: 500,
       },
+      ...fields,
     },
   };
 };
@@ -45,11 +46,15 @@ const rowsOf = async (ownerId: string, query: string) =>
     (_, state) => state.storage.sql.exec(query).toArray()
   );
 
-const sendPdf = async (userId: number, extract: string) => {
+const sendPdf = async (
+  userId: number,
+  extract: string,
+  fields: object = {}
+) => {
   fakeExtraction.text = extract;
   scriptModel([{ say: "Got it" }]);
   const sentBefore = fakeTelegram.sent.length;
-  await telegramWebhook(pdfUpdate(userId));
+  await telegramWebhook(pdfUpdate(userId, fields));
   await vi.waitFor(
     () => expect(fakeTelegram.sent.length).toBeGreaterThan(sentBefore),
     { timeout: 10_000 }
@@ -323,6 +328,58 @@ describe("one search of Notes and Files", { timeout: 60_000 }, () => {
       expect(found.files[0]).toMatchObject({ matchingParts: [1] });
     }
   );
+
+  it.each([
+    { name: "a PDF", pages: 2, extractState: "done", userId: 9641 },
+    {
+      name: "a PDF over 30 pages",
+      pages: 31,
+      extractState: "too_large",
+      userId: 9642,
+    },
+  ])(
+    "finds $name by a word that is only in the caption of the Owner",
+    async ({ pages, extractState, userId }) => {
+      await addOwner(userId);
+      downloaded = await pdfWithPages(pages);
+      await sendPdf(userId, "Model X200", { caption: "Boiler manual" });
+
+      const found = await searchedFor(userId, "boilers");
+
+      expect(found.files).toEqual([
+        expect.objectContaining({
+          ownerCaption: "Boiler manual",
+          extractState,
+          matchingParts: [],
+        }),
+      ]);
+    }
+  );
+
+  it("neither finds nor shows the caption of a forwarded File", async () => {
+    const userId = 9643;
+    const ownerId = await addOwner(userId);
+    await sendPdf(userId, "Model X200", {
+      caption: "Boiler manual",
+      forward_origin: {
+        type: "hidden_user",
+        sender_user_name: "Installer",
+        date: 1_793_000_000,
+      },
+    });
+
+    const byCaption = await searchedFor(userId, "boiler");
+    const byExtract = await searchedFor(userId, "X200");
+
+    expect(byCaption.files).toEqual([]);
+    expect(byExtract.files).toEqual([
+      expect.objectContaining({ forwarded: true, matchingParts: [1] }),
+    ]);
+    expect(byExtract.files[0]).not.toHaveProperty("ownerCaption");
+    expect(await rowsOf(ownerId, "SELECT caption FROM files")).toEqual([
+      { caption: null },
+    ]);
+  });
 
   it.each([
     { does: "only searched", reads: false, notes: 1, cards: 0 },

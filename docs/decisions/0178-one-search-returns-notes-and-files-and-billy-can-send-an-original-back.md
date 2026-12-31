@@ -11,7 +11,7 @@ It supersedes [0106](0106-file-intake.md) in part, for the search in section 3: 
 ## Decision
 
 1. **One search.** `notes` op `search` returns the matching Notes and the matching Files. The Files have their own limit, so a File never takes the place of a Note. A run that may not read Files gets only Notes. `files` op `find` stays, for a question about a file by kind or day, and for a Forget.
-2. **A File in the result is a pointer.** It has the File id, the name, the kind, the time, the state of the Extract, and the numbers of the parts that match. It has no text of the Extract. So a search makes no run `untrusted` because of a File. Only `files` op `read` does, as in 0106.
+2. **A File in the result is a pointer.** It has the File id, the name, the kind, the time, the state of the Extract, the caption when it is Owner words, and the numbers of the parts that match. It has no text of the Extract. So a search makes no run `untrusted` because of a File. Only `files` op `read` does, as in 0106.
 3. **Better words, not search by meaning.** The model gives several words: synonyms, and the language that the text is likely in. Code also matches other forms of a word, in English and in Polish. It makes the forms from lists of word endings when it searches, so the full text index and its stored data do not change.
 4. **Only the search that a model calls changes.** Code that searches Notes for its own work, such as the Night Review, the check before a Reminder, and the facts of a Billy Page, matches exact words as before.
 5. **Billy can send an original back.** `files` op `send_original` takes only a File id. Code sends the original as a document to the chat of the Owner where the request came from. It needs no tap, also after a read of a File, because it changes nothing and reaches only the Owner. It exists only in a Turn that answers a message of the Owner, and not in a Side Session, a Background Job, or a Turn after a tap. Billy says that he sent the file only after the Channel accepted it. When the answer of the Channel is lost, the file may be in the chat, so the model learns that the send is not confirmed.
@@ -44,4 +44,4 @@ It supersedes [0106](0106-file-intake.md) in part, for the search in section 3: 
 
 ## Rollback
 
-Deploy the earlier code. No stored data changes its form.
+Deploy the earlier code. It ignores the stored captions, and the other stored data does not change its form.

@@ -3,12 +3,16 @@ import { sql } from "drizzle-orm";
 import { Effect, Exit, Layer } from "effect";
 import { describe, expect, it } from "vitest";
 
+import { FileObjects } from "../src/file/file-objects.ts";
+import { Files } from "../src/file/files.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { AgentStorage } from "../src/personal-agent/agent-storage.ts";
 import type { AgentMigrations } from "../src/personal-agent/agent-storage.ts";
 import { Conversation } from "../src/personal-agent/conversation.ts";
 import personalAgentMigrations from "../src/personal-agent/migrations/migrations.js";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
+
+const firstCaptionMigration = "20261231135121";
 
 const withNextMigration = (nextSql: string): AgentMigrations => ({
   migrations: {
@@ -234,6 +238,49 @@ describe("Personal Agent migrations", () => {
         ])
       );
       expect(Exit.isSuccess(afterSecondStart)).toBe(true);
+    });
+  });
+
+  it("finds a File from before the captions by its name and its extract", async () => {
+    const ownerId = OwnerIdSchema.make("owner-earlier-file");
+    const agent = await freshAgent(ownerId);
+
+    await runInDurableObject(agent, async (_instance, state) => {
+      await state.storage.deleteAll();
+      const beforeCaptions: AgentMigrations = {
+        migrations: Object.fromEntries(
+          Object.entries(personalAgentMigrations.migrations).filter(
+            ([name]) => name < firstCaptionMigration
+          )
+        ),
+      };
+      await runWithMigrations(state.storage, beforeCaptions, Effect.void);
+      state.storage.sql.exec(
+        `INSERT INTO files (file_id, owner_id, kind, media_type, byte_size, name, source_event_id, channel, origin, trust_level, version, extract_state, extract, created_at)
+         VALUES ('lease', 'owner-earlier-file', 'pdf', 'application/pdf', 3, 'PDF 2026-11-02', 'turn-file', 'telegram', 'owner_sent', 'untrusted', 1, 'done', 'Notice period: 3 months', '2026-11-02T09:00:00.000Z')`
+      );
+
+      const found = await runWithMigrations(
+        state.storage,
+        undefined,
+        Effect.gen(function* findEarlierFile() {
+          const files = yield* Files;
+          return yield* Effect.forEach(["notice", "2026-11-02"], (query) =>
+            files.find({ query, limit: 5 })
+          );
+        }).pipe(
+          Effect.provide(
+            Files.layer(ownerId).pipe(
+              Layer.provide(FileObjects.layer(ownerId, () => env.FILES))
+            )
+          )
+        )
+      );
+
+      const earlierFile = [
+        expect.objectContaining({ fileId: "lease", caption: null }),
+      ];
+      expect(found).toEqual(Exit.succeed([earlierFile, earlierFile]));
     });
   });
 

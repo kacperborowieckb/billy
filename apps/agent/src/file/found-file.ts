@@ -19,6 +19,7 @@ export const foundFile = (
 ) => ({
   fileId: file.fileId,
   name: file.name,
+  ...(file.caption === null ? {} : { ownerCaption: file.caption }),
   kind: file.kind,
   forwarded: file.origin === "forwarded",
   ...(file.origin === "background_job" ? { madeByJob: true } : {}),
