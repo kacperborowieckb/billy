@@ -61,6 +61,39 @@ const fileIdOf = async (ownerId: string) => {
   return String(file?.["file_id"]);
 };
 
+const sendLeaseOnAnEarlierDay = async (userId: number, extract: string) => {
+  const ownerId = await addOwner(userId);
+  await sendPdf(userId, extract);
+  await rowsOf(
+    ownerId,
+    "UPDATE files SET created_at = '2026-11-02T09:00:00.000Z'"
+  );
+  return { ownerId, fileId: await fileIdOf(ownerId) };
+};
+
+const keepNotes = async (userId: number, texts: readonly string[]) => {
+  scriptModel([
+    ...texts.map((text) => ({
+      callTool: notesToolName,
+      input: { op: "add", text },
+    })),
+    { say: "Kept" },
+  ]);
+  await say(userId, texts.join(". "), fakeTelegram.sent.length);
+};
+
+const searchedFor = async (userId: number, query: string) => {
+  scriptModel([
+    { callTool: notesToolName, input: { op: "search", query } },
+    { say: "Done" },
+  ]);
+  await say(userId, "a question", fakeTelegram.sent.length);
+  return resultOf(notesToolName);
+};
+
+const textsOf = (notes: readonly { readonly text: string }[]) =>
+  notes.map(({ text }) => text);
+
 const resultOf = (toolName: string) => JSON.parse(toolOutputOf(toolName)).value;
 
 const lastPrompt = () =>
@@ -187,3 +220,153 @@ describe(
     });
   }
 );
+
+describe("one search of Notes and Files", { timeout: 60_000 }, () => {
+  it("answers from a part of a lease that the question does not mention, and names the File", async () => {
+    const userId = 9621;
+    const { ownerId, fileId } = await sendLeaseOnAnEarlierDay(
+      userId,
+      `This lease is for the flat.\n${"clause ".repeat(1500)}\nNotice period of the lease: 3 months`
+    );
+    const [file] = await rowsOf(ownerId, "SELECT name FROM files");
+    const answer = `Three months, from ${String(file?.["name"])}.`;
+    scriptModel([
+      {
+        callTool: notesToolName,
+        input: { op: "search", query: "notice period termination lease" },
+      },
+      { callTool: filesToolName, input: { op: "read", fileId, part: 2 } },
+      { say: answer },
+    ]);
+
+    await say(userId, "what is my notice period?", fakeTelegram.sent.length);
+
+    const found = resultOf(notesToolName);
+    expect(found.notes).toEqual([]);
+    expect(found.files).toEqual([
+      {
+        fileId,
+        name: file?.["name"],
+        kind: "pdf",
+        forwarded: false,
+        sentAt: expect.stringContaining("2026-11-02"),
+        extractState: "done",
+        partCount: 2,
+        pageCount: 2,
+        matchingParts: [2, 1],
+      },
+    ]);
+    expect(lastPrompt()).toContain("Notice period of the lease: 3 months");
+    expect(fakeTelegram.sent.at(-1)?.body.text).toBe(answer);
+  });
+
+  it("gives as many Notes with a matching File as without one", async () => {
+    const userId = 9622;
+    await addOwner(userId);
+    await keepNotes(
+      userId,
+      ["one", "two", "three", "four", "five", "six"].map(
+        (day) => `Falcon meeting ${day}`
+      )
+    );
+    const before = await searchedFor(userId, "Falcon");
+    await sendPdf(userId, "Falcon Falcon Falcon budget");
+
+    const after = await searchedFor(userId, "Falcon");
+
+    expect(before.notes).toHaveLength(5);
+    expect(before.files).toEqual([]);
+    expect(textsOf(after.notes)).toEqual(textsOf(before.notes));
+    expect(after.files).toHaveLength(1);
+  });
+
+  it.each([
+    {
+      language: "English",
+      note: "Ask the landlord about pets",
+      extract: "No pets are allowed in the flat",
+      query: "pet",
+    },
+    {
+      language: "Polish",
+      note: "Zapytać o najem i kaucję",
+      extract: "Umowa najmu. Kaucja: 2000 zł",
+      query: "umowie najmem kaucji",
+    },
+    {
+      language: "one of several words",
+      note: "The dog needs a vet",
+      extract: "Dogs must be on a leash",
+      query: "animal zwierzę dog puppy",
+    },
+  ])(
+    "finds a Note and a File by another form of a word: $language",
+    async ({ language, note, extract, query }) => {
+      const userId = 9630 + language.length;
+      await addOwner(userId);
+      await keepNotes(userId, [note, "Buy milk"]);
+      await sendPdf(userId, extract);
+
+      const found = await searchedFor(userId, query);
+
+      expect(textsOf(found.notes)).toEqual([note]);
+      expect(found.files).toHaveLength(1);
+      expect(found.files[0]).toMatchObject({ matchingParts: [1] });
+    }
+  );
+
+  it.each([
+    { does: "only searched", reads: false, notes: 1, cards: 0 },
+    { does: "read the File", reads: true, notes: 0, cards: 1 },
+  ])(
+    "lets a Turn that $does make $notes changes with no tap",
+    async ({ reads, notes, cards }) => {
+      const userId = reads ? 9623 : 9624;
+      const { ownerId, fileId } = await sendLeaseOnAnEarlierDay(
+        userId,
+        "Notice period: 3 months"
+      );
+      scriptModel([
+        {
+          callTool: notesToolName,
+          input: { op: "search", query: "notice period" },
+        },
+        ...(reads
+          ? [{ callTool: filesToolName, input: { op: "read", fileId } }]
+          : []),
+        { callTool: notesToolName, input: { op: "add", text: "Call Ana" } },
+        { say: "Kept" },
+      ]);
+
+      await say(
+        userId,
+        "look at the notice period and note to call Ana",
+        fakeTelegram.sent.length
+      );
+
+      expect(await rowsOf(ownerId, "SELECT * FROM notes")).toHaveLength(notes);
+      expect(
+        await rowsOf(ownerId, "SELECT * FROM pending_approvals")
+      ).toHaveLength(cards);
+      expect(lastPrompt().includes("3 months")).toBe(reads);
+    }
+  );
+
+  it("says that it does not know when no Note and no File matches", async () => {
+    const userId = 9625;
+    await sendLeaseOnAnEarlierDay(userId, "Notice period: 3 months");
+    await keepNotes(userId, ["Buy milk"]);
+    scriptModel([
+      {
+        callTool: notesToolName,
+        input: { op: "search", query: "passport number" },
+      },
+      { say: "I do not know." },
+    ]);
+
+    await say(userId, "what is my passport number?", fakeTelegram.sent.length);
+
+    expect(resultOf(notesToolName)).toEqual({ notes: [], files: [] });
+    expect(fakeTelegram.sent.at(-1)?.body.text).toBe("I do not know.");
+  });
+});

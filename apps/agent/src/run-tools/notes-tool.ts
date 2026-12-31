@@ -29,10 +29,19 @@ export const notesTool: JoinedToolDeclaration<NoteOp> = {
   operations: [
     {
       op: "search",
-      hint: "Find what the Owner kept or told you before.",
+      hint: "Find what the Owner kept, told you, or sent before.",
       facts: { reads: ["Notes"], changes: [] },
       offerable: true,
-      make: (run) => searchNotesTool(noteServicesOf(run), run.eventId),
+      make: (run) =>
+        searchNotesTool(
+          {
+            ...noteServicesOf(run),
+            files: run.facts.reads.includes("files")
+              ? run.services.files
+              : undefined,
+          },
+          run.eventId
+        ),
     },
     {
       op: "open_loops",

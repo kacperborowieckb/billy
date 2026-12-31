@@ -40,23 +40,33 @@ const callOf = (step: string, name: string, input: object) => ({
 
 const say = (content: string) => ({ role: "assistant", content });
 
+export const readFileMessage = (fileId: string, part?: number) =>
+  callOf("read", filesToolName, {
+    op: "read",
+    fileId,
+    ...(part === undefined ? {} : { part }),
+  });
+
+export const answerFromReadFile = (toolResult: string) =>
+  Option.map(
+    decodeReadFile(toolResult),
+    ({ fileId, name, extractState, partCount, text }) =>
+      text === undefined && partCount > 1
+        ? callOf("part", filesToolName, { op: "read", fileId, part: 1 })
+        : say(`From ${name}: ${text ?? extractState}`)
+  );
+
 const afterToolResult = (toolResult: string) => {
   const found = decodeFoundFiles(toolResult);
   if (Option.isSome(found)) {
     const [best] = found.value.files;
     return best === undefined
       ? say("I found no File.")
-      : callOf("read", filesToolName, { op: "read", fileId: best.fileId });
+      : readFileMessage(best.fileId);
   }
-  const read = decodeReadFile(toolResult);
-  if (Option.isNone(read)) {
-    return say("Sorry, I could not look in your files.");
-  }
-  const { fileId, name, extractState, partCount, text } = read.value;
-  if (text === undefined && partCount > 1) {
-    return callOf("part", filesToolName, { op: "read", fileId, part: 1 });
-  }
-  return say(`From ${name}: ${text ?? extractState}`);
+  return Option.getOrElse(answerFromReadFile(toolResult), () =>
+    say("Sorry, I could not look in your files.")
+  );
 };
 
 export const fakeFileQuestionMessage = (

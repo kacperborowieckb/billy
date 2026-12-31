@@ -166,6 +166,8 @@ type Read = (
 
 const storeReaders: Readonly<Record<StoreReader, Read>> = {
   search: (notes) => notes.search({ query: "Ana", limit: 20 }),
+  searchWordForms: (notes) =>
+    notes.searchWordForms({ query: "Ana", limit: 20 }),
   listLinked: (notes, { friend }) => notes.listLinked(friend, 0),
   listOpenLoops: (notes) => notes.listOpenLoops({ offset: 0, limit: 20 }),
   everyOpenLoop: (notes) => notes.everyOpenLoop,

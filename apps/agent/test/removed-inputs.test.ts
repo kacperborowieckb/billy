@@ -104,6 +104,7 @@ describe(
           type: "json",
           value: {
             notes: [],
+            files: [],
             inputStub: expect.stringContaining(
               'Values that code kept: {"op":"search","limit":3}.'
             ),

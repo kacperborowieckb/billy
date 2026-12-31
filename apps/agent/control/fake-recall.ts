@@ -1,6 +1,7 @@
 import { Option, Schema } from "effect";
 
 import { notesToolName } from "../src/notes/notes-tool-names.ts";
+import { answerFromReadFile, readFileMessage } from "./fake-file-model.ts";
 
 export const fakeRecallPrefix = "recall: ";
 
@@ -11,6 +12,12 @@ const RecalledNotesSchema = Schema.fromJsonString(
         text: Schema.String,
         capturedAt: Schema.String,
         source: Schema.Struct({ channelMessageId: Schema.String }),
+      })
+    ),
+    files: Schema.Array(
+      Schema.Struct({
+        fileId: Schema.String,
+        matchingParts: Schema.Array(Schema.Int),
       })
     ),
   })
@@ -43,12 +50,16 @@ export const fakeRecallMessage = (
   }
   const recalled = decodeRecalledNotes(toolResult);
   if (Option.isNone(recalled)) {
-    return {
+    return Option.getOrElse(answerFromReadFile(toolResult), () => ({
       role: "assistant",
       content: "Sorry, I could not look in my Notes.",
-    };
+    }));
   }
   const [best] = recalled.value.notes;
+  const [bestFile] = recalled.value.files;
+  if (best === undefined && bestFile !== undefined) {
+    return readFileMessage(bestFile.fileId, bestFile.matchingParts[0]);
+  }
   return {
     role: "assistant",
     content:

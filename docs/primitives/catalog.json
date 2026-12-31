@@ -386,7 +386,8 @@
         "docs/areas/mobile-channel.md",
         "docs/decisions/0108-background-job.md",
         "docs/areas/background-jobs.md",
-        "docs/decisions/0177-one-tool-for-each-object-with-operations.md"
+        "docs/decisions/0177-one-tool-for-each-object-with-operations.md",
+        "docs/decisions/0178-one-search-returns-notes-and-files-and-billy-can-send-an-original-back.md"
       ]
     },
     {
@@ -426,7 +427,8 @@
         "A unique constraint on the source Event id and the hash of the normalized text at capture (an edit keeps it) makes a repeated write return the existing Note.",
         "Each Note write appends a Journal Entry with the Note id.",
         "An FTS5 table over the Note text and URL (versioned migration, triggers keep it in step with the notes table in the same transaction) ranks matches by bm25.",
-        "allWordsThenAnyWord is the one match rule of notes op search and files op find: first the rows that have all words of the query, then the rows that have any word, up to the limit.",
+        "wordFormMatchesOf is the one match rule of notes op search and files op find: first the rows that have all words of the query, then all words in any English or Polish form (wordFormsOf), then any word in any form, up to the limit. Notes.search, for the own work of code, matches exact words.",
+        "notes op search also returns the matching Files as pointers with the numbers of the matching parts (matchingPartsOf) and no text, in a run that reads Files.",
         "After a full match with only owner Notes, notes op search adds only owner Notes.",
         "The linked Notes of a found owner Note can still be untrusted.",
         "A note_links table (from Note, to Note, created date; the pair is stored in id order, so a link is undirected) links related Notes.",
@@ -467,7 +469,8 @@
         "docs/decisions/0094-routines-trackers-and-coaching.md",
         "docs/decisions/0106-file-intake.md",
         "docs/decisions/0114-night-review.md",
-        "docs/decisions/0177-one-tool-for-each-object-with-operations.md"
+        "docs/decisions/0177-one-tool-for-each-object-with-operations.md",
+        "docs/decisions/0178-one-search-returns-notes-and-files-and-billy-can-send-an-original-back.md"
       ]
     },
     {

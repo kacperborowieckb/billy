@@ -4,6 +4,8 @@ Status: accepted
 
 Partly superseded: the match rule changed in [0034](archive/0034-architecture-review-changes.md) ([#185](https://github.com/kacperborowieckb/billy/issues/185)) and again in [#990](https://github.com/kacperborowieckb/billy/issues/990). The current rule is in [Conversation and Turns](../areas/conversation-and-turns.md#known-limits).
 
+[0178](0178-one-search-returns-notes-and-files-and-billy-can-send-an-original-back.md) adds the Files and the other forms of a word to the search that a model calls.
+
 [0114](0114-night-review.md) adds that the search leaves out Replaced Notes.
 
 The fourth rule of the Decision describes the first design, with `OR` only.
