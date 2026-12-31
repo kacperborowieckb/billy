@@ -119,6 +119,7 @@ const fakeTelegramState = {
   photosRefused: false,
   documents: [] as TelegramDocument[],
   documentsRefused: false,
+  documentAnswersLost: false,
   sent: [] as SentTelegramMessage[],
   reactions: [] as TelegramReaction[],
   answer: "confirm" as TelegramAnswer,
@@ -163,6 +164,9 @@ const answerDocument = async (request: Request) => {
       file instanceof File ? await file.arrayBuffer() : new ArrayBuffer()
     ),
   });
+  if (fakeTelegramState.documentAnswersLost) {
+    return new Response("<html>Bad gateway</html>", { status: 502 });
+  }
   if (fakeTelegramState.documentsRefused) {
     return Response.json(
       { ok: false, description: "Bad Request: file refused" },
@@ -295,6 +299,9 @@ const answerReaction = async (request: Request) => {
 export const fakeTelegram = {
   refuseDocuments: () => {
     fakeTelegramState.documentsRefused = true;
+  },
+  loseDocumentAnswers: () => {
+    fakeTelegramState.documentAnswersLost = true;
   },
   refusePhotos: () => {
     fakeTelegramState.photosRefused = true;
@@ -1365,6 +1372,7 @@ export const resetFakes = () => {
   fakeTelegramState.sent = [];
   fakeTelegramState.documents = [];
   fakeTelegramState.documentsRefused = false;
+  fakeTelegramState.documentAnswersLost = false;
   fakeTelegramState.photos = [];
   fakeTelegramState.albums = [];
   fakeTelegramState.photosRefused = false;

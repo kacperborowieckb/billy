@@ -67,7 +67,7 @@ const sendOriginalMessage = (fileId: string) =>
   callOf("send_original", filesToolName, { op: "send_original", fileId });
 
 const messageFor = {
-  read: (fileId: string) => readFileMessage(fileId),
+  read: readFileMessage,
   send_original: sendOriginalMessage,
 };
 

@@ -10,6 +10,7 @@ import {
   originalMissingMessage,
   originalNotSentMessage,
 } from "../src/file/send-original-tool.ts";
+import { unconfirmedToolMessage } from "../src/personal-agent/recorded-tool.ts";
 import { objectKeysOf } from "./billy-page-copies-flow.ts";
 import {
   deviceClient,
@@ -230,6 +231,17 @@ describe("The original of a File", { timeout: 30_000 }, () => {
     expect(output).toContain(originalNotSentMessage);
     expect(output).not.toContain('"sent"');
     expect(fakeTelegram.documents).toHaveLength(1);
+  });
+
+  it("is not confirmed when the answer of Telegram is lost, because it may be in the chat", async () => {
+    const userId = 1_374_010;
+    const { fileId } = await ownerWithPdf(userId);
+    fakeTelegram.loseDocumentAnswers();
+
+    const output = await askForOriginal(userId, fileId);
+
+    expect(output).toContain(unconfirmedToolMessage);
+    expect(output).not.toContain('"sent"');
   });
 
   it("does not exist for a text that a Background Job made", async () => {

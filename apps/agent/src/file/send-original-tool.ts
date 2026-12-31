@@ -2,7 +2,10 @@ import { Effect, Option, Schema } from "effect";
 
 import type { Delivery, OutgoingFile } from "../channels/channel.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
-import { recordedTool } from "../personal-agent/recorded-tool.ts";
+import {
+  recordedTool,
+  unconfirmedToolMessage,
+} from "../personal-agent/recorded-tool.ts";
 import type { RecordedToolServices } from "../personal-agent/recorded-tool.ts";
 import { originalFilenameOf } from "./file-name.ts";
 import { filesToolName } from "./file-tool-names.ts";
@@ -38,6 +41,11 @@ const SendOriginalInput = Schema.Struct({
 });
 
 const notSent = new ToolFailed({ message: originalNotSentMessage });
+
+const mayBeSent = new ToolFailed({
+  message: unconfirmedToolMessage,
+  unconfirmed: true,
+});
 
 const originalOf = Effect.fnUntraced(
   function* originalOf(files: SendOriginalServices["files"], fileId: string) {
@@ -91,7 +99,7 @@ export const sendOriginalTool = (
             yield* Effect.logWarning("The original of a File was not sent", {
               reason: delivery.reason,
             });
-            return yield* notSent;
+            return yield* delivery.mayBeInChat === true ? mayBeSent : notSent;
           }
           return { sent: true, name: original.filename };
         }),
