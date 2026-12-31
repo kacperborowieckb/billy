@@ -66,18 +66,21 @@ export const answerFromReadFile = (toolResult: string) =>
 const sendOriginalMessage = (fileId: string) =>
   callOf("send_original", filesToolName, { op: "send_original", fileId });
 
-const messageFor = {
+const callForFoundFile = {
   read: readFileMessage,
   send_original: sendOriginalMessage,
 };
 
-const afterToolResult = (toolResult: string, op: keyof typeof messageFor) => {
+const afterToolResult = (
+  toolResult: string,
+  op: keyof typeof callForFoundFile
+) => {
   const found = decodeFoundFiles(toolResult);
   if (Option.isSome(found)) {
     const [best] = found.value.files;
     return best === undefined
       ? say("I found no File.")
-      : messageFor[op](best.fileId);
+      : callForFoundFile[op](best.fileId);
   }
   if (op === "send_original") {
     return say(

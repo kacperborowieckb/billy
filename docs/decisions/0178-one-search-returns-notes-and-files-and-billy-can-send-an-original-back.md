@@ -6,7 +6,7 @@ Date: 2026-12-31
 
 Issue [#1372](https://github.com/kacperborowieckb/billy/issues/1372), of spec [#736](https://github.com/kacperborowieckb/billy/issues/736). The repository owner agreed on the spec on 2026-12-31. Terms follow [CONTEXT.md](../../CONTEXT.md).
 
-It supersedes [0106](0106-file-intake.md) in part, for the search in section 3: Files are also found by the search of Notes. All other rules of 0106 stay, the trust rules of section 4 included. The send of an original (part 5) is built in [#1374](https://github.com/kacperborowieckb/billy/issues/1374).
+It supersedes [0106](0106-file-intake.md) in part, for the search in section 3: Files are also found by the search of Notes. All other rules of 0106 stay, the trust rules of section 4 included. The send of an original (part 5) came with [#1374](https://github.com/kacperborowieckb/billy/issues/1374), and its current rules are in [Files](../areas/conversation-and-turns.md#files).
 
 ## Decision
 
