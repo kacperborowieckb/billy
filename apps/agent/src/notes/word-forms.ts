@@ -94,7 +94,7 @@ const inflectedWord = /^[a-zł]+$/u;
 export const wordFormsOf = (word: string): readonly string[] => {
   const folded = foldedAsInIndex(word);
   if (!inflectedWord.test(folded)) {
-    return [folded];
+    return [word];
   }
   const forms = inflections.flatMap(({ endings, shortestStem }) =>
     endings
@@ -108,5 +108,5 @@ export const wordFormsOf = (word: string): readonly string[] => {
         return endings.map((other) => `${stem}${other}`);
       })
   );
-  return [...new Set([folded, ...forms])];
+  return [...new Set([word, folded, ...forms])];
 };

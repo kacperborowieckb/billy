@@ -439,7 +439,7 @@
         "An update that changes nothing in storage (the same text, links that already exist or are already gone, the same Open Loop) writes no column, no last-checked date, and no Journal Entry, so a repeated call after a reset writes no second change.",
         "notes op search takes a query and a limit and returns Note id, text, URL, source, trust level, captured date, last-checked date, and, for each match, its five newest linked Notes (ordered by the date of the link, each with Note id, text, URL, source, trust level, and captured date) and the total count of its links.",
         "notes op linked takes a Note id and an offset and returns the next five linked Notes of that Note, newest link first, with the total count, so older context stays reachable; text of an untrusted Note is marked as Untrusted Content.",
-        "The system prompt asks for the source and the date in each answer and for an honest \"I do not know\" when no Note matches.",
+        "The system prompt asks for the source and the date in each answer and for an honest \"I do not know\" when the Profile, the Notes, and the Files do not hold the answer.",
         "The agent does not fetch links.",
         "A list read returns every Note of the Owner that is not a Replaced Note with its linked Note ids, for the Eval runner.",
         "An Open Loop is optional metadata on a Note (versioned migration adds the columns open_loop_kind, open_loop_state open or closed, open_loop_closed_reason done, dropped, or replaced, and open_loop_due_at as a UTC instant; check constraints refuse inconsistent columns, and code reads and writes them only through an Effect Schema, as a tagged union Open or Closed).",

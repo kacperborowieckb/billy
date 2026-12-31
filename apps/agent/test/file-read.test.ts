@@ -302,8 +302,15 @@ describe("one search of Notes and Files", { timeout: 60_000 }, () => {
       extract: "Dogs must be on a leash",
       query: "animal zwierzę dog puppy",
     },
+    {
+      language: "a word of another script",
+      userId: 9634,
+      note: "Купить чай",
+      extract: "Чай: 200 г",
+      query: "чай",
+    },
   ])(
-    "finds a Note and a File by another form of a word: $language",
+    "finds a Note and a File by the words of a query: $language",
     async ({ userId, note, extract, query }) => {
       await addOwner(userId);
       await keepNotes(userId, [note, "Buy milk"]);

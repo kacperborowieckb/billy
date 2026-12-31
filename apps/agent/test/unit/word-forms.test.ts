@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { wordFormsOf } from "../../src/notes/word-forms.ts";
+import { indexedWordsOf, wordFormsOf } from "../../src/notes/word-forms.ts";
 
 describe("the forms of a word", () => {
   it.each([
@@ -26,15 +26,16 @@ describe("the forms of a word", () => {
     ["wypowiedzieć", "wypowiedział"],
     ["hasło", "haseł"],
   ])("join %s and %s", (first, second) => {
-    const [foldedFirst] = wordFormsOf(first);
-    const [foldedSecond] = wordFormsOf(second);
-
-    expect(wordFormsOf(first)).toContain(foldedSecond);
-    expect(wordFormsOf(second)).toContain(foldedFirst);
+    expect(wordFormsOf(first)).toEqual(
+      expect.arrayContaining([...indexedWordsOf(second)])
+    );
+    expect(wordFormsOf(second)).toEqual(
+      expect.arrayContaining([...indexedWordsOf(first)])
+    );
   });
 
   it("keep a number and a word of another script as they are", () => {
     expect(wordFormsOf("2026")).toEqual(["2026"]);
-    expect(wordFormsOf("ключ")).toEqual(["ключ"]);
+    expect(wordFormsOf("чай")).toEqual(["чай"]);
   });
 });

@@ -12,6 +12,7 @@ import { notesToolName } from "./notes-tool-names.ts";
 import type { RecalledNote } from "./notes.ts";
 import { recalledNote } from "./recalled-note.ts";
 import type { OwnerTimeZone } from "./recalled-note.ts";
+import { wordsIn } from "./word-forms.ts";
 
 export const notesNotSearchedMessage =
   "What the Owner kept and sent could not be searched. Tell the Owner that you could not look there.";
@@ -89,10 +90,10 @@ export const searchNotesTool = (
           if (files === undefined) {
             return found;
           }
-          const foundFiles = yield* files.find({
-            query,
-            limit: defaultFileSearchLimit,
-          });
+          const foundFiles =
+            wordsIn(query).length === 0
+              ? []
+              : yield* files.find({ query, limit: defaultFileSearchLimit });
           return {
             ...found,
             files: foundFiles.map((file) => filePointer(file, query, timeZone)),

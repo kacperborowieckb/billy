@@ -2,7 +2,7 @@ import { sql } from "drizzle-orm";
 import { sqliteTable, text } from "drizzle-orm/sqlite-core";
 import { Effect } from "effect";
 
-import { indexedWordsOf, wordFormsOf, wordsIn } from "./word-forms.ts";
+import { wordFormsOf, wordsIn } from "./word-forms.ts";
 
 export const notesFts = sqliteTable("notes_fts", {
   noteId: text("note_id").notNull(),
@@ -33,7 +33,7 @@ export const exactMatchesOf = (query: string): MatchesBestFirst => {
 };
 
 export const wordFormMatchesOf = (query: string): MatchesBestFirst => {
-  const words = [...new Set(indexedWordsOf(query))];
+  const words = [...new Set(wordsIn(query))];
   if (words.length === 0) {
     return [];
   }
