@@ -123,6 +123,7 @@ const seedFileKinds = ["photo", "pdf"] as const;
 export const SeedExtractFileSchema = Schema.Struct({
   name: NonEmptyString,
   kind: Schema.Literals(seedFileKinds),
+  ownerCaption: Schema.optionalKey(NonEmptyString),
   extract: NonEmptyString,
   daysAgo: DaysAgoSchema,
 });
