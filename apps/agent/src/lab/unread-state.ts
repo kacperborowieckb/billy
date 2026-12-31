@@ -91,5 +91,6 @@ export const toolRunWithUnreadState = async (
     pageResearch: unread("PageResearch"),
     cards: unread("CardServices"),
     workLogRun: unread("WorkLogRun"),
+    sendFileToOwner: unread("SendFileToOwner"),
   });
 };

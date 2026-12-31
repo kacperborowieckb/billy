@@ -171,6 +171,11 @@ const documentRequest = (
   });
 };
 
+const perhapsInChat = (reason: string): Delivery => ({
+  ...failed(reason),
+  mayBeInChat: true,
+});
+
 const documentDeliveryFrom = (response: Response) =>
   Effect.tryPromise(() => response.json()).pipe(
     Effect.flatMap(Schema.decodeUnknownEffect(SendDocumentResponseSchema)),
@@ -185,7 +190,7 @@ const documentDeliveryFrom = (response: Response) =>
           )
     ),
     Effect.orElseSucceed(() =>
-      failed(`Telegram answered ${response.status} without a result`)
+      perhapsInChat(`Telegram answered ${response.status} without a result`)
     )
   );
 
@@ -196,7 +201,8 @@ const sentAsDocument = (config: TelegramConfig, file: SentFile) =>
     )
   ).pipe(
     Effect.matchEffect({
-      onFailure: () => Effect.succeed(failed("Telegram could not be reached")),
+      onFailure: () =>
+        Effect.succeed(perhapsInChat("Telegram could not be reached")),
       onSuccess: documentDeliveryFrom,
     })
   );

@@ -2,7 +2,13 @@ import { operationKeyOf, operationText } from "../run-tools/operation-names.ts";
 
 export const filesToolName = "files";
 
-export const fileOps = ["find", "read", "read_pages", "save"] as const;
+export const fileOps = [
+  "find",
+  "read",
+  "read_pages",
+  "save",
+  "send_original",
+] as const;
 
 export type FileOp = (typeof fileOps)[number];
 

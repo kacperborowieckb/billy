@@ -6,7 +6,7 @@ Date: 2026-12-31
 
 Issue [#1372](https://github.com/kacperborowieckb/billy/issues/1372), of spec [#736](https://github.com/kacperborowieckb/billy/issues/736). The repository owner agreed on the spec on 2026-12-31. Terms follow [CONTEXT.md](../../CONTEXT.md).
 
-It supersedes [0106](0106-file-intake.md) in part, for the search in section 3: Files are also found by the search of Notes. All other rules of 0106 stay, the trust rules of section 4 included. The send of an original (part 5) is not built yet. It has its own ticket, [#1374](https://github.com/kacperborowieckb/billy/issues/1374).
+It supersedes [0106](0106-file-intake.md) in part, for the search in section 3: Files are also found by the search of Notes. All other rules of 0106 stay, the trust rules of section 4 included. The send of an original (part 5) came with [#1374](https://github.com/kacperborowieckb/billy/issues/1374), and its current rules are in [Files](../areas/conversation-and-turns.md#files).
 
 ## Decision
 
@@ -14,7 +14,7 @@ It supersedes [0106](0106-file-intake.md) in part, for the search in section 3: 
 2. **A File in the result is a pointer.** It has the File id, the name, the kind, the time, the state of the Extract, and the numbers of the parts that match. It has no text of the Extract. So a search makes no run `untrusted` because of a File. Only `files` op `read` does, as in 0106.
 3. **Better words, not search by meaning.** The model gives several words: synonyms, and the language that the text is likely in. Code also matches other forms of a word, in English and in Polish. It makes the forms from lists of word endings when it searches, so the full text index and its stored data do not change.
 4. **Only the search that a model calls changes.** Code that searches Notes for its own work, such as the Night Review, the check before a Reminder, and the facts of a Billy Page, matches exact words as before.
-5. **Billy can send an original back.** An operation of the File tool takes only a File id. Code sends the original to the chat of the Owner where the request came from. It needs no tap, also after a read of a File, because it changes nothing and reaches only the Owner. It exists only in a Turn that answers a message of the Owner, and not in a Side Session or a Background Job. Billy says that he sent the file only after the Channel accepted it.
+5. **Billy can send an original back.** `files` op `send_original` takes only a File id. Code sends the original as a document to the chat of the Owner where the request came from. It needs no tap, also after a read of a File, because it changes nothing and reaches only the Owner. It exists only in a Turn that answers a message of the Owner, and not in a Side Session, a Background Job, or a Turn after a tap. Billy says that he sent the file only after the Channel accepted it. When the answer of the Channel is lost, the file may be in the chat, so the model learns that the send is not confirmed.
 
 ## Reasons
 

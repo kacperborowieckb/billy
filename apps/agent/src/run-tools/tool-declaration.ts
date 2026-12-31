@@ -7,6 +7,7 @@ import type {
   JobTurnServices,
 } from "../background-job/job-turn-scope.ts";
 import type { PageResearch } from "../billy-page/page-research.ts";
+import type { SendFileToOwner } from "../file/send-original-tool.ts";
 import type { GoalJobFinish } from "../goal-work/finish-goal-job-tool.ts";
 import type {
   AgentTool,
@@ -51,6 +52,7 @@ export interface ToolRun {
   readonly pageResearch?: PageResearch;
   readonly goalFinish?: GoalJobFinish | undefined;
   readonly workLogRun?: WorkLogRun | undefined;
+  readonly sendFileToOwner?: SendFileToOwner;
 }
 
 export interface ToolsBesideThis {
@@ -124,6 +126,9 @@ export const justWrittenBurstOf = ({ burst }: ToolRun) =>
 
 export const workLogRunOf = ({ workLogRun }: ToolRun) =>
   partOf(workLogRun, "a Work Log");
+
+export const sendFileToOwnerOf = ({ sendFileToOwner }: ToolRun) =>
+  partOf(sendFileToOwner, "a message of the Owner to answer with a File");
 
 export const cardServicesOf = ({ cards }: ToolRun) =>
   partOf(cards, "a tap on a card");

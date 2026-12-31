@@ -53,8 +53,8 @@ const toolsThatNeedAMessage: ReadonlySet<string> = new Set([
   startBackgroundJobToolName,
 ]);
 
-const isBackgroundJobs = ({ name }: { readonly name: string }) =>
-  name === backgroundJobsToolName;
+const hasOpsThatNeedAMessage = ({ name }: { readonly name: string }) =>
+  name === backgroundJobsToolName || name === filesToolName;
 
 const systemTextCharacterLimit = 38_450;
 
@@ -570,18 +570,28 @@ describe("A Turn that loads a Deferred tool", { timeout: 30_000 }, () => {
 
     expect(fakeTool.kept).toStrictEqual(["car"]);
     expect(
-      lastCall().tools?.filter((tool) => !isBackgroundJobs(tool))
+      lastCall().tools?.filter((tool) => !hasOpsThatNeedAMessage(tool))
     ).toStrictEqual(
       beforeTap.tools?.filter(
         (tool) =>
           !toolsThatNeedAMessage.has(tool.name) &&
           tool.name !== workLogToolName &&
-          !isBackgroundJobs(tool)
+          !hasOpsThatNeedAMessage(tool)
       )
     );
-    expect(lastCall().tools?.filter(isBackgroundJobs)).toMatchObject([
-      { inputSchema: { properties: { op: { enum: ["stop"] } } } },
-    ]);
+    const opsAfterTap = Object.fromEntries(
+      (lastCall().tools ?? [])
+        .filter(hasOpsThatNeedAMessage)
+        .map((tool) => [tool.name, tool])
+    );
+    expect(opsAfterTap).toMatchObject({
+      [backgroundJobsToolName]: {
+        inputSchema: { properties: { op: { enum: ["stop"] } } },
+      },
+      [filesToolName]: {
+        inputSchema: { properties: { op: { enum: ["find", "read"] } } },
+      },
+    });
     expect(toolResultsOf(lastCall(), loadToolsToolName)).toStrictEqual([
       {
         type: "json",

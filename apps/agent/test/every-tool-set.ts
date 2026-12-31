@@ -106,6 +106,8 @@ const burstOf = (forwardOrigin?: string): Burst => [
   },
 ];
 
+const sendsNoFile = () => Effect.die("A tool set sends no File");
+
 export const messageTools = (
   burst: Burst,
   services: OwnerMessageToolServices,
@@ -118,6 +120,7 @@ export const messageTools = (
       services,
       burst: Option.some(burst),
       answeredBurst: Option.some(burst),
+      sendFileToOwner: sendsNoFile,
     },
     declarations
   );
@@ -142,6 +145,7 @@ const longWork = {
   jobStep: {} as never,
   pageResearch: {} as never,
   cards: {} as never,
+  sendFileToOwner: sendsNoFile,
 };
 
 export const runOf = (
