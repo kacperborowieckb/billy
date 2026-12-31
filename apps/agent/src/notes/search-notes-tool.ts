@@ -14,7 +14,7 @@ import { recalledNote } from "./recalled-note.ts";
 import type { OwnerTimeZone } from "./recalled-note.ts";
 
 export const notesNotSearchedMessage =
-  "The Notes and Files could not be searched. Tell the Owner that you could not look in your Notes.";
+  "What the Owner kept and sent could not be searched. Tell the Owner that you could not look there.";
 
 export const defaultSearchLimit = 5;
 export const maxSearchLimit = 20;
@@ -57,10 +57,10 @@ const filePointer = (
 const notesText =
   "{query, limit?}: find what the Owner kept or told you before. Notes with every keyword come first. The ones after them can be about another topic.";
 
-const filesText = `It also gives the matching Files of the Owner, with no text of them. When a File can hold the answer, call ${filesWith("read")} with its fileId and the first of its matchingParts.`;
+const filesText = `It also gives the matching Files of the Owner, with no text of them. When a File can hold the answer, call ${filesWith("read")} with its fileId and the first of its matchingParts, or with no part when the list is empty.`;
 
 export interface SearchNotesServices extends NoteToolServices {
-  readonly files: Pick<Files["Service"], "find"> | undefined;
+  readonly files?: Pick<Files["Service"], "find">;
 }
 
 export const searchNotesTool = (

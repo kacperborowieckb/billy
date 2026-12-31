@@ -283,26 +283,28 @@ describe("one search of Notes and Files", { timeout: 60_000 }, () => {
   it.each([
     {
       language: "English",
+      userId: 9631,
       note: "Ask the landlord about pets",
       extract: "No pets are allowed in the flat",
       query: "pet",
     },
     {
       language: "Polish",
+      userId: 9632,
       note: "Zapytać o najem i kaucję",
       extract: "Umowa najmu. Kaucja: 2000 zł",
       query: "umowie najmem kaucji",
     },
     {
       language: "one of several words",
+      userId: 9633,
       note: "The dog needs a vet",
       extract: "Dogs must be on a leash",
       query: "animal zwierzę dog puppy",
     },
   ])(
     "finds a Note and a File by another form of a word: $language",
-    async ({ language, note, extract, query }) => {
-      const userId = 9630 + language.length;
+    async ({ userId, note, extract, query }) => {
       await addOwner(userId);
       await keepNotes(userId, [note, "Buy milk"]);
       await sendPdf(userId, extract);

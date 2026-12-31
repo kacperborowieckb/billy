@@ -36,6 +36,7 @@ import {
   notesFts,
   wordFormMatchesOf,
 } from "./notes-fts.ts";
+import type { MatchesBestFirst } from "./notes-fts.ts";
 import { openLoopChangeOf, openOpenLoopOf } from "./open-loop-change.ts";
 import type { OpenLoopRequest } from "./open-loop-change.ts";
 import { makeOpenLoopStore } from "./open-loop-store.ts";
@@ -312,7 +313,7 @@ const makeNotes = (ownerId: OwnerId) =>
         .pipe(Effect.map((rows) => rows.map(toNote)));
 
     const recalledFor = Effect.fnUntraced(function* recalledFor(
-      matches: readonly string[],
+      matches: MatchesBestFirst,
       limit: number
     ) {
       const recalled = yield* bestMatchesUpTo(

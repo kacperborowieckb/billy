@@ -23,6 +23,8 @@ describe("the forms of a word", () => {
     ["domowy", "domowego"],
     ["płacić", "płaciłem"],
     ["kupować", "kupuje"],
+    ["wypowiedzieć", "wypowiedział"],
+    ["hasło", "haseł"],
   ])("join %s and %s", (first, second) => {
     const [foldedFirst] = wordFormsOf(first);
     const [foldedSecond] = wordFormsOf(second);

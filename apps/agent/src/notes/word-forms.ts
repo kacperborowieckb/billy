@@ -55,7 +55,8 @@ const otherPolishEndings = [
   "y a e o ego emu ym ej ych ymi",
   "i a ia ie iego iemu im iej ich imi",
   "ac am asz amy acie aja ał ała ało ali ały ałem ałam any ana ane",
-  "ic i e a isz imy icie ił iła iło ili iły iłem iłam ony ona one",
+  "ic i e ie a isz imy icie ił iła iło ili iły iłem iłam ony ona one",
+  "iec iał iała iało ieli iały iałem iałam iany iana iane",
   "owac uje ujesz ujemy uja ował owała owali owały owany owana owane",
 ];
 
@@ -65,7 +66,7 @@ const irregularPolishEndingsAfter = {
   t: ["cie"],
   d: ["dzie"],
   r: ["rze"],
-  ł: ["le"],
+  ł: ["le", "eł"],
   m: ["em"],
 };
 
@@ -83,8 +84,10 @@ const inflections = [...englishInflections, ...polishInflections];
 const foldedAsInIndex = (text: string) =>
   text.normalize("NFD").replaceAll(/\p{M}/gu, "").toLowerCase();
 
-export const indexedWordsOf = (text: string): readonly string[] =>
-  foldedAsInIndex(text).match(/[\p{L}\p{N}]+/gu) ?? [];
+export const wordsIn = (text: string): readonly string[] =>
+  text.match(/[\p{L}\p{N}]+/gu) ?? [];
+
+export const indexedWordsOf = (text: string) => wordsIn(foldedAsInIndex(text));
 
 const inflectedWord = /^[a-zł]+$/u;
 
