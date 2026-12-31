@@ -102,6 +102,7 @@ export interface TelegramDocument {
   readonly chatId: number;
   readonly filename: string;
   readonly text: string;
+  readonly bytes: Uint8Array;
 }
 
 export interface TelegramPhoto {
@@ -158,6 +159,9 @@ const answerDocument = async (request: Request) => {
     chatId: Number(form.get("chat_id")),
     filename: file instanceof File ? file.name : "",
     text: file instanceof File ? await file.text() : "",
+    bytes: new Uint8Array(
+      file instanceof File ? await file.arrayBuffer() : new ArrayBuffer()
+    ),
   });
   if (fakeTelegramState.documentsRefused) {
     return Response.json(

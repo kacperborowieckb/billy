@@ -5,6 +5,7 @@ import { Data, DateTime, Effect, Option } from "effect";
 
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import type { WindowStatus } from "../cost-limit/cost-limit-status.ts";
+import { charactersThatNoFilenameHolds } from "../file/file-name.ts";
 import type { FileKind } from "../file/file.ts";
 import type { Files } from "../file/files.ts";
 import type { RecordToolCost } from "../model-gateway/usage-ledger.ts";
@@ -77,8 +78,6 @@ const copyFiles: Readonly<
 };
 
 const spreadsheetUtf8Mark = "\uFEFF";
-
-const charactersThatNoFilenameHolds = /[\\/:*?"<>|\p{C}]+/gu;
 
 const filenameOf = (name: string, day: string, form: PageCopyForm) =>
   `${name.replaceAll(charactersThatNoFilenameHolds, " ").trim()} ${day}.${copyFiles[form].extension}`;

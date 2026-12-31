@@ -171,6 +171,11 @@ const answer = (
         services: { ...toolServices, behavior },
         burst: Option.some(burst),
         answeredBurst: Option.some(burst),
+        sendFileToOwner: (file) =>
+          channel.sendFile({
+            ...file,
+            conversationId: replyTo.conversationId,
+          }),
       }),
       {
         showsOwnerProofLinks: channel.showsOwnerProofLinks,

@@ -42,6 +42,7 @@ import {
 import { addMcpConnection, addOwner, renderAddedOwner } from "./operator.ts";
 import { ownerReportLines } from "./owner-report-lines.ts";
 import { edgePublicUrlVarsWhen, pairPhoneLinesWhen } from "./pair-phone.ts";
+import { documentBytesLine } from "./press-answer.ts";
 import { requestInstanceOf } from "./real-model-instance.ts";
 import { ReplyMissing, replyPartsContain } from "./reply-missing.ts";
 import { startRequestChrome } from "./request-chrome.ts";
@@ -224,6 +225,7 @@ export const requestReply = ({
       ).length;
       const chatActionsBefore = fakes.chatActions().length;
       const editsBefore = fakes.edits().length;
+      const documentsBefore = fakes.documents().length;
       lines.push(
         ...(yield* sendMessages(
           {
@@ -280,6 +282,7 @@ export const requestReply = ({
         ),
         `Telegram sendMessage to chat ${sent.chatId}, reply to message ${sent.replyToMessageId ?? "none"}: "${replyParts.join("")}"`,
         ...fakes.edits().slice(editsBefore).map(editLine),
+        ...fakes.documents().slice(documentsBefore).map(documentBytesLine),
         ...readLines
       );
     }

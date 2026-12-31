@@ -9,7 +9,7 @@ const read = (input: OperationCall["input"]): OperationCall => ({
 });
 
 const reads = ["find", "read"];
-const everyOp = [...reads, "read_pages", "save"];
+const jobOps = [...reads, "read_pages", "save"];
 
 export const operationTable: OperationTable = {
   tool: filesToolName,
@@ -20,22 +20,23 @@ export const operationTable: OperationTable = {
     "save_job_file",
   ],
   opsOfRuns: {
-    ownerMessage: reads,
-    forwardedMessage: reads,
+    ownerMessage: [...reads, "send_original"],
+    forwardedMessage: [...reads, "send_original"],
     afterTap: reads,
     scheduledTask: reads,
     trigger: reads,
     followUp: reads,
-    job: everyOp,
-    ownJob: everyOp,
-    goalResearch: everyOp,
-    goalFormErrand: everyOp,
-    goalDraft: everyOp,
+    job: jobOps,
+    ownJob: jobOps,
+    goalResearch: jobOps,
+    goalFormErrand: jobOps,
+    goalDraft: jobOps,
   },
   calls: [
     read({ op: "find" }),
     read({ op: "read", fileId: "a" }),
     read({ op: "read_pages", fileId: "a", firstPage: 1, lastPage: 2 }),
     read({ op: "save", text: "a" }),
+    read({ op: "send_original", fileId: "a" }),
   ],
 };

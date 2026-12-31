@@ -4,8 +4,10 @@ import { filesToolName } from "../src/file/file-tool-names.ts";
 
 export const fakeFilePrefix = "file: ";
 
+export const fakeSendFilePrefix = "send file: ";
+
 export const isFakeFileQuestion = (request: string) =>
-  request.startsWith(fakeFilePrefix);
+  request.startsWith(fakeFilePrefix) || request.startsWith(fakeSendFilePrefix);
 
 const FoundFilesSchema = Schema.fromJsonString(
   Schema.Struct({
@@ -23,6 +25,11 @@ const ReadFileSchema = Schema.fromJsonString(
   })
 );
 
+const SentFileSchema = Schema.fromJsonString(
+  Schema.Struct({ sent: Schema.Literal(true), name: Schema.String })
+);
+
+const decodeSentFile = Schema.decodeUnknownOption(SentFileSchema);
 const decodeFoundFiles = Schema.decodeUnknownOption(FoundFilesSchema);
 const decodeReadFile = Schema.decodeUnknownOption(ReadFileSchema);
 
@@ -56,13 +63,29 @@ export const answerFromReadFile = (toolResult: string) =>
         : say(`From ${name}: ${text ?? extractState}`)
   );
 
-const afterToolResult = (toolResult: string) => {
+const sendOriginalMessage = (fileId: string) =>
+  callOf("send_original", filesToolName, { op: "send_original", fileId });
+
+const messageFor = {
+  read: (fileId: string) => readFileMessage(fileId),
+  send_original: sendOriginalMessage,
+};
+
+const afterToolResult = (toolResult: string, op: keyof typeof messageFor) => {
   const found = decodeFoundFiles(toolResult);
   if (Option.isSome(found)) {
     const [best] = found.value.files;
     return best === undefined
       ? say("I found no File.")
-      : readFileMessage(best.fileId);
+      : messageFor[op](best.fileId);
+  }
+  if (op === "send_original") {
+    return say(
+      Option.match(decodeSentFile(toolResult), {
+        onNone: () => "Sorry, I could not send your file.",
+        onSome: ({ name }) => `Here is ${name}.`,
+      })
+    );
   }
   return Option.getOrElse(answerFromReadFile(toolResult), () =>
     say("Sorry, I could not look in your files.")
@@ -73,10 +96,16 @@ export const fakeFileQuestionMessage = (
   request: string,
   toolResult: string | undefined
 ) => {
+  const wantsOriginal = request.startsWith(fakeSendFilePrefix);
   if (toolResult !== undefined) {
-    return afterToolResult(toolResult);
+    return afterToolResult(
+      toolResult,
+      wantsOriginal ? "send_original" : "read"
+    );
   }
-  const query = request.slice(fakeFilePrefix.length).trim();
+  const query = request
+    .slice((wantsOriginal ? fakeSendFilePrefix : fakeFilePrefix).length)
+    .trim();
   return callOf("find", filesToolName, {
     op: "find",
     ...(query === "" ? {} : { query }),

@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 import type {
   FakeTelegramDocument,
   FakeTelegramEdit,
@@ -21,6 +23,9 @@ export const pressAnswerReader = ({ edits, documents }: PressAnswerSources) => {
       : answer;
   };
 };
+
+export const documentBytesLine = ({ fileName, bytes }: FakeTelegramDocument) =>
+  `Telegram sendDocument: ${fileName}, ${bytes.byteLength} bytes, SHA-256 ${createHash("sha256").update(bytes).digest("hex")}`;
 
 export const documentText = ({ fileName, content }: FakeTelegramDocument) =>
   `${fileName} "${content}"`;
