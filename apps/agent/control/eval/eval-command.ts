@@ -16,7 +16,7 @@ export class ModelAccessMissing extends Data.TaggedError("ModelAccessMissing")<{
   readonly names: readonly string[];
 }> {
   override get message() {
-    return `Set ${this.names.join(" and ")} in the environment or in .dev.vars. The Eval calls the real model through AI Gateway.`;
+    return `Set ${this.names.join(" and ")} in the environment or in .dev.vars. This command calls the real model through AI Gateway.`;
   }
 }
 

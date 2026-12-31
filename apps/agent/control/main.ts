@@ -103,11 +103,17 @@ const dev = Command.make(
       ),
       Flag.withDefault(false)
     ),
+    realModel: Flag.Boolean("real-model").pipe(
+      Flag.withDescription(
+        "Send the model calls to the real model through AI Gateway. Telegram stays fake. It uses the network and costs money, so it needs the approval of the repository owner. Reads AI_GATEWAY_URL and AI_GATEWAY_TOKEN from the environment or .dev.vars."
+      ),
+      Flag.withDefault(false)
+    ),
   },
   runLocalWorker
 ).pipe(
   Command.withDescription(
-    "Apply the Directory migrations to local D1, then run the Worker locally with local Durable Objects, a fake Telegram API, and a fake model. No remote resources."
+    "Apply the Directory migrations to local D1, then run the Worker locally with local Durable Objects, a fake Telegram API, and a fake model. No remote resources, except the real model with --real-model."
   )
 );
 
