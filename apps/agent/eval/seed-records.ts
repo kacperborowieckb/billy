@@ -94,6 +94,7 @@ const seedExtractFile = Effect.fnUntraced(function* seedExtractFile(
     kind: file.kind,
     mediaType: mediaTypes[file.kind],
     name: file.name,
+    ownerCaption: file.ownerCaption,
     bytes: new TextEncoder().encode(file.extract),
     sourceEventId: `${seedRecordsEventId}-file-${position}`,
     channel: "telegram",

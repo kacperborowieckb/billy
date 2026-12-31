@@ -517,6 +517,7 @@ Telegram `voice`, `audio`, `photo`, and PDF `document` messages are Files ([deci
 
 `notes` op `search` also returns the Files that match, so the Owner does not have to say that the answer is in a file ([decision 0178](../decisions/0178-one-search-returns-notes-and-files-and-billy-can-send-an-original-back.md)).
 
+- **When Billy searches.** A question about the own life of the Owner, or about what they told Billy, gets a search before Billy asks back, unless the Profile holds the answer. So "can I have a dog?" finds the rule about pets in a lease. With a rule that named only what the Owner told Billy, the real model did not search for that question ([#1375](https://github.com/kacperborowieckb/billy/issues/1375)).
 - **The Files have their own limit** of 5, next to the Notes. A run that does not read Files, such as a look for a goal, gets only Notes.
 - **A File is a pointer**: the fields of `files` op `find`, with `ownerCaption` when the File has one, and `matchingParts`, the numbers of the parts that match, with the part that has the most words of the query first. The list is empty when only the name or the caption matches. The result holds no File text, so it does not make the run `untrusted`. The model then reads one part with `files` op `read`, and the File text rules start there.
 - **The caption** finds each File, also one with no extract, such as a PDF over 30 pages. Limits: a File from before the captions were kept has none, and in a Telegram album only the File that carries the caption is found by it.
