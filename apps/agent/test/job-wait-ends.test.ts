@@ -5,7 +5,7 @@ import { backgroundJobsToolName } from "../src/background-job/background-jobs-to
 import { waitEndedByOwnerText } from "../src/background-job/job-wait-context.ts";
 import { notesToolName } from "../src/notes/notes-tool-names.ts";
 import { schedulesToolName } from "../src/schedule/schedules-tool-names.ts";
-import { passTime, useFakeClock } from "./fake-clock.ts";
+import { advanceUntil, passTime, useFakeClock } from "./fake-clock.ts";
 import {
   fakeJobModel,
   holdJobModel,
@@ -43,6 +43,7 @@ import {
 import { press } from "./mcp-approval-flow.ts";
 import { startMorning } from "./nights-and-briefs.ts";
 import { approveForget, askToForget } from "./trigger-forget-flow.ts";
+import { pendingEvents } from "./turns-end.ts";
 
 const slow = { timeout: 60_000 };
 
@@ -215,6 +216,9 @@ describe("A Forget during the Wait", slow, () => {
       finishJob("Too late."),
     ]);
     const { workflow_instance_id } = await jobWaits(ownerId);
+    await advanceUntil(async () =>
+      expect(await pendingEvents(ownerId)).toEqual([])
+    );
 
     await runInDurableObject(await agentOf(ownerId), (instance) =>
       instance.ownerAccess().deleteOwnerData()
