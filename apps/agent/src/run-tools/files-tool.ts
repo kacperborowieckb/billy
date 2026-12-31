@@ -42,7 +42,7 @@ export const filesTool: JoinedToolDeclaration<FileOp> = {
     },
     {
       op: "send_original",
-      hint: "Send the original photo, PDF, or recording back to the Owner.",
+      hint: "Send a File back to the Owner.",
       facts: { reads: ["files"], changes: [], needsOwner: "wrote a message" },
       make: (run) =>
         sendOriginalTool(
