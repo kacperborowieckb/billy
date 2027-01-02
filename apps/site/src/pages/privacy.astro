@@ -91,8 +91,9 @@ import { sourceUrl } from "../source-url";
         model and the web search.
       </li>
       <li>
-        <strong>Anthropic</strong> runs the AI model. It gets the parts of your
-        chat that Billy needs for an answer, your photos and PDFs, and text from
+        <strong>Anthropic</strong> runs the AI model. Billy sends it your chat
+        history, with summaries of older messages, to answer you and to help with
+        your tasks. Billy also sends your photos and PDFs, and what it reads from
         your connected services, which includes your calendar and mail.
       </li>
       <li>
@@ -112,9 +113,10 @@ import { sourceUrl } from "../source-url";
       </li>
     </ul>
     <p>
-      Each person has separate storage. The person who runs Billy has no screen
-      that shows the chats, mail, or calendar of an invited person. They control
-      the server, so they could technically reach stored data.
+      The data of each person is stored separately. The person who runs Billy
+      controls the server, so they can technically reach your stored data. They
+      can also connect a device to your Billy and see your chat there, with the
+      replies about your calendar or mail.
     </p>
 
     <h2>Delete your data</h2>
@@ -126,8 +128,9 @@ import { sourceUrl } from "../source-url";
       <li>
         <strong>A connected service:</strong> tell Billy to disconnect it, and
         confirm. Billy deletes the sign-in and tries to end the access at the
-        service. What Billy already saved stays until you tell Billy to forget
-        it.
+        service. If that fails, remove Billy in the settings of the service. To
+        delete notes or reports that Billy saved from it, tell Billy to forget
+        them.
       </li>
       <li>
         <strong>Everything:</strong> ask the person who invited you to remove
