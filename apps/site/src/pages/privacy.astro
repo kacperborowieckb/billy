@@ -1,0 +1,158 @@
+---
+import Base from "../layouts/base.astro";
+import { sourceUrl } from "../source-url";
+---
+
+<Base
+  title="Privacy - Billy"
+  description="What Billy stores, who gets your data, how Billy uses your Google data, and how to delete it."
+>
+  <main class="privacy">
+    <p><a href="/">Billy</a></p>
+    <h1>Privacy</h1>
+    <p>
+      Billy is a personal agent that you text. This page is about the Billy that
+      runs at assistant-agent.kacperborowiec-kb.workers.dev. It is a private,
+      non-commercial project, and only people with an invite can use it. If you
+      host your own Billy, you are responsible for its data. Last changed on 2
+      January 2027.
+    </p>
+
+    <h2>What Billy stores</h2>
+    <ul>
+      <li>Your Telegram user id and your messages with Billy.</li>
+      <li>
+        The photos, PDFs, and voice messages that you send, and the text in
+        them.
+      </li>
+      <li>
+        What Billy makes for you, such as notes, goals, habits, reminders, and
+        pages.
+      </li>
+      <li>The sign-ins of the services that you connect, encrypted.</li>
+      <li>
+        Debug records of Billy’s work. They can hold text from your messages and
+        your connected services, and are deleted after 30 days.
+      </li>
+    </ul>
+
+    <h2>Your Google data</h2>
+    <p>
+      Billy gets Google data only after you connect Google Calendar or Gmail. You
+      can connect one, both, or none.
+    </p>
+    <ul>
+      <li>
+        <strong>Google Calendar:</strong> Billy reads your calendars, events, and
+        free times to answer you and plan your day. Billy adds, changes, or
+        deletes events for you.
+      </li>
+      <li>
+        <strong>Gmail:</strong> Billy reads and searches your mail to answer you,
+        to tell you what needs an answer, and to watch for mail that you wait
+        for. Billy also writes drafts, sorts mail with labels, and moves mail to
+        the trash. Billy sends or trashes a mail only after you tap a button.
+      </li>
+      <li>
+        <strong>Your Google address:</strong> Billy shows it, so that you know
+        which account is connected.
+      </li>
+    </ul>
+    <p>
+      After you connect, Billy takes a first look and can keep a short report of
+      it. Billy can also keep facts from your calendar and mail in your notes and
+      in its work for you.
+    </p>
+    <p>
+      Billy’s use of information received from Google APIs will adhere to the <a
+        href="https://developers.google.com/terms/api-services-user-data-policy"
+        >Google API Services User Data Policy</a
+      >, including the Limited Use requirements. Your Google data is not sold,
+      not used for ads, and not used to train AI models.
+    </p>
+
+    <h2>Who gets your data</h2>
+    <p>These companies process data so that Billy can work:</p>
+    <ul>
+      <li>
+        <strong>Cloudflare</strong> runs Billy, stores the data, and turns voice
+        messages into text.
+      </li>
+      <li>
+        <strong>Anthropic</strong> runs the AI model. It gets the text and
+        pictures that Billy needs for an answer, which can include your calendar
+        and mail.
+      </li>
+      <li><strong>Telegram</strong> carries your chat with Billy.</li>
+      <li><strong>Exa</strong> gets the words of a web search.</li>
+      <li>
+        <strong>Websites and services that you use through Billy</strong> get
+        what is needed for the task, such as a form that you tell Billy to send.
+      </li>
+    </ul>
+    <p>
+      Each person has separate storage. The person who runs Billy has no screen
+      that shows the chats, mail, or calendar of an invited person. They control
+      the server, so they could technically reach stored data.
+    </p>
+
+    <h2>Delete your data</h2>
+    <ul>
+      <li>
+        <strong>Something specific:</strong> tell Billy to forget it, and confirm
+        what Billy shows you.
+      </li>
+      <li>
+        <strong>A connected service:</strong> tell Billy to disconnect it. Billy
+        deletes the sign-in and asks the service to end the access. You can also
+        remove Billy in your <a href="https://myaccount.google.com/connections"
+          >Google Account</a
+        >. What Billy already saved stays until you tell Billy to forget it.
+      </li>
+      <li>
+        <strong>Everything:</strong> ask the person who invited you to remove
+        you. Billy stops at once, and your data is deleted after 30 days.
+      </li>
+    </ul>
+    <p>
+      Cloudflare can keep recovery copies of a deleted database for up to 30 more
+      days. Your Telegram chat, the data in your connected services, and the logs
+      of the companies above are not deleted by Billy.
+    </p>
+
+    <h2>Questions</h2>
+    <p>
+      Ask the person who invited you, or <a href={`${sourceUrl}/issues`}
+        >open an issue on GitHub</a
+      >. Issues are public, so do not put private details in them.
+    </p>
+  </main>
+</Base>
+
+<style>
+  .privacy {
+    display: grid;
+    gap: var(--space-3);
+    max-inline-size: 640px;
+    margin-inline: auto;
+    padding: var(--space-5) 20px;
+    overflow-wrap: anywhere;
+  }
+
+  h2 {
+    margin-block-start: var(--space-4);
+    font: var(--text-site-name);
+    letter-spacing: var(--text-site-name-tracking);
+  }
+
+  ul {
+    display: grid;
+    gap: var(--space-2);
+    padding-inline-start: 20px;
+  }
+
+  a {
+    color: var(--color-pen);
+    text-decoration-color: currentColor;
+  }
+</style>
