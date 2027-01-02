@@ -1,9 +1,14 @@
 import { RpcTarget } from "cloudflare:workers";
 import type { Effect } from "effect";
 
+import { closeFeedback } from "../feedback/feedback-store.ts";
+import { labFeedback, openedFeedbackRun } from "./lab-feedback.ts";
 import { newestLabRuns, openedLabRun } from "./lab-runs.ts";
 
 type LabEffect =
+  | ReturnType<typeof closeFeedback>
+  | ReturnType<typeof labFeedback>
+  | ReturnType<typeof openedFeedbackRun>
   | ReturnType<typeof newestLabRuns>
   | ReturnType<typeof openedLabRun>;
 
@@ -25,5 +30,17 @@ export class LabRunsPort extends RpcTarget {
 
   async openedRun(runId: string) {
     return await this.run(openedLabRun(runId));
+  }
+
+  async feedback() {
+    return await this.run(labFeedback());
+  }
+
+  async openedFeedbackRun(runId: string) {
+    return await this.run(openedFeedbackRun(runId));
+  }
+
+  async closeFeedback(feedbackId: string) {
+    return await this.run(closeFeedback(feedbackId));
   }
 }

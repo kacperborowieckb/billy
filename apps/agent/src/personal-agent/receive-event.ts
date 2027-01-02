@@ -4,6 +4,8 @@ import { DeviceSockets } from "../display-transcript/device-sockets.ts";
 import { DisplayTranscript } from "../display-transcript/display-transcript.ts";
 import { transcriptChanged } from "../display-transcript/transcript-sinks.ts";
 import type { Event } from "../event.ts";
+import { keepFeedback } from "../feedback/feedback-store.ts";
+import type { SentFeedback } from "../feedback/sent-feedback.ts";
 import {
   ownWorkModeAskedBy,
   ownWorkModeOfCommand,
@@ -18,6 +20,7 @@ import { OwnerChannelConversation } from "./owner-channel-conversation.ts";
 interface ReceivedMessage {
   readonly file?: FileEventIdentity | undefined;
   readonly isHandledByCode?: boolean;
+  readonly feedback?: SentFeedback | undefined;
 }
 
 interface FileEventIdentity {
@@ -29,7 +32,7 @@ const refusedFileLabel = "(file)";
 
 export const receiveEvent = Effect.fnUntraced(function* receiveEvent(
   event: Event,
-  { file, isHandledByCode = false }: ReceivedMessage = {}
+  { file, isHandledByCode = false, feedback }: ReceivedMessage = {}
 ) {
   const { database } = yield* AgentStorage;
   const inbox = yield* Inbox;
@@ -51,7 +54,9 @@ export const receiveEvent = Effect.fnUntraced(function* receiveEvent(
         return false;
       }
       yield* ownerConversation.remember(event);
-      yield* proactiveMessages.connect(eventId.value);
+      yield* feedback === undefined
+        ? proactiveMessages.connect(eventId.value)
+        : keepFeedback(eventId.value, event, feedback);
       yield* transcript.appendOwnerText(
         file === undefined && event.text === ""
           ? { ...event, text: refusedFileLabel }

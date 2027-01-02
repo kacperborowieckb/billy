@@ -40,6 +40,9 @@ const deleteTraceRows = Effect.fnUntraced(function* deleteTraceRowsEffect({
   rowIds,
 }: TreatedRows) {
   const { database } = yield* AgentStorage;
+  yield* database.run(
+    sql`DELETE FROM feedback WHERE EXISTS (SELECT 1 FROM json_each(feedback.event_ids) AS attached JOIN turn_traces ON turn_traces.event_id = attached.value WHERE turn_traces.${inRows(rowIds)})`
+  );
   yield* database.run(sql`DELETE FROM turn_traces WHERE ${inRows(rowIds)}`);
 });
 

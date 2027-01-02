@@ -36,6 +36,7 @@ export default defineConfig({
     "./src/quiet-look/quiet-look-schema.ts",
     "./src/wake-reason/wake-reason-schema.ts",
     "./src/work-log/work-log-schema.ts",
+    "./src/feedback/feedback-schema.ts",
     "./src/planned-job/planned-job-schema.ts",
     "./src/billy-page/billy-page-schema.ts",
   ],

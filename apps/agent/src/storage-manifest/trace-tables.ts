@@ -2,6 +2,7 @@ import {
   deleteRows,
   exportNone,
   exportOnlyFields,
+  exportRows,
   noOwnerContent,
   ownerColumn,
   ownerContent,
@@ -12,6 +13,12 @@ import {
 import type { StorageEntry } from "./storage-entry.ts";
 
 export const traceTables: readonly StorageEntry[] = [
+  tableEntry("personal-agent", "feedback", {
+    scope: perOwnerObject,
+    content: ownerContent("words"),
+    forget: deleteRows("event_ids", "words"),
+    export: exportRows,
+  }),
   tableEntry("personal-agent", "turn_traces", {
     scope: ownerColumn("owner_id"),
     content: ownerContent("record"),

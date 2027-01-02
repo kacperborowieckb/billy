@@ -1,6 +1,7 @@
 import { Effect } from "effect";
 
 import { operatorGet } from "../operator-request.ts";
+import { feedbackOfOwners } from "./feedback-of-owners.ts";
 import type { LabInstance, LabRoutes } from "./lab-route.ts";
 
 const readFromInstance = async (
@@ -35,13 +36,34 @@ export const runsRoutes: LabRoutes = {
     );
   },
   "GET /api/run": (instance, query) =>
-    readFromInstance(instance, "/operator/lab/run", {
-      run: query.get("run") ?? "",
-    }),
+    readFromInstance(
+      { ...instance, ownerId: query.get("owner") ?? instance.ownerId },
+      "/operator/lab/run",
+      { run: query.get("run") ?? "" }
+    ),
+  "GET /api/feedback": (instance) =>
+    Effect.runPromise(
+      feedbackOfOwners(instance).pipe(
+        Effect.match({
+          onFailure: ({ message }) => ({
+            status: 502,
+            json: JSON.stringify({ error: message }),
+          }),
+          onSuccess: (feedback) => ({
+            status: 200,
+            json: JSON.stringify({ feedback }),
+          }),
+        })
+      )
+    ),
 };
 
 export const closedRunsRoutes = (reason: string): LabRoutes => {
   const closed = () =>
     Promise.resolve({ status: 503, json: JSON.stringify({ error: reason }) });
-  return { "GET /api/runs": closed, "GET /api/run": closed };
+  return {
+    "GET /api/runs": closed,
+    "GET /api/run": closed,
+    "GET /api/feedback": closed,
+  };
 };

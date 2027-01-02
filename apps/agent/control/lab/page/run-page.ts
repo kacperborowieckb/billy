@@ -26,6 +26,8 @@ import { readFromLab } from "./lab-api.ts";
 import { momentOfStep } from "./moment-of-step.ts";
 import { marksOf, messageElement, momentElement } from "./moment-part.ts";
 import type { SentMessage } from "./moment-part.ts";
+import { runAddressOf, runQueryOf, tryAddressOf } from "./run-address.ts";
+import type { RunPlace } from "./run-address.ts";
 
 const gateTexts: Readonly<Record<LabGateDecision, string>> = {
   ran: "Ran",
@@ -106,7 +108,11 @@ const requestOfStepElement = (
         () => momentElement(momentOfStep(request.moment, steps, step))
       );
 
-const tryLinkOf = ({ step }: LabStep, { request, run }: OpenedLabRun) =>
+const tryLinkOf = (
+  { step }: LabStep,
+  { request }: OpenedLabRun,
+  place: RunPlace
+) =>
   request.state === "kept"
     ? [
         element(
@@ -114,7 +120,7 @@ const tryLinkOf = ({ step }: LabStep, { request, run }: OpenedLabRun) =>
           {},
           element(
             "a",
-            { href: `#/try/run/${encodeURIComponent(run.id)}/${step}` },
+            { href: tryAddressOf(place, step) },
             "Try this Moment with other words, tools, or another model"
           )
         ),
@@ -148,13 +154,13 @@ const writtenElements = (step: LabStep) => {
   ];
 };
 
-const stepElement = (step: LabStep, opened: OpenedLabRun) =>
+const stepElement = (step: LabStep, opened: OpenedLabRun, place: RunPlace) =>
   element(
     "section",
     { className: "step" },
     element("h2", {}, `Model step ${step.step}`),
     requestOfStepElement(step, opened),
-    ...tryLinkOf(step, opened),
+    ...tryLinkOf(step, opened, place),
     ...writtenElements(step),
     paragraph(usageText(step.usage), "quiet"),
     ...(step.toolCalls.length === 0
@@ -164,20 +170,20 @@ const stepElement = (step: LabStep, opened: OpenedLabRun) =>
 
 const runLinkElement = (
   { id, name, recordedAt }: LabRunLink,
-  openedId: string
+  place: RunPlace
 ) =>
   element(
     "li",
     {},
-    id === openedId
+    id === place.runId
       ? element("strong", {}, `${name} (this run)`)
-      : element("a", { href: `#/runs/${encodeURIComponent(id)}` }, name),
+      : element("a", { href: runAddressOf({ ...place, runId: id }) }, name),
     ` ${localTime(recordedAt)}`
   );
 
 const jobElement = (
   { jobId, origin, status, startedBy, runs }: LabJob,
-  openedId: string
+  place: RunPlace
 ) =>
   element(
     "section",
@@ -190,7 +196,7 @@ const jobElement = (
       : element(
           "ul",
           {},
-          ...startedBy.map((link) => runLinkElement(link, openedId))
+          ...startedBy.map((link) => runLinkElement(link, place))
         ),
     element("h3", {}, "Job Turns and Parts"),
     runs.length === 0
@@ -198,10 +204,10 @@ const jobElement = (
           "None yet, or a Forget or the retention period removed them.",
           "quiet"
         )
-      : element("ul", {}, ...runs.map((link) => runLinkElement(link, openedId)))
+      : element("ul", {}, ...runs.map((link) => runLinkElement(link, place)))
   );
 
-const sameEventElements = ({ run, sameEvent }: OpenedLabRun) =>
+const sameEventElements = ({ sameEvent }: OpenedLabRun, place: RunPlace) =>
   sameEvent.length === 0
     ? []
     : [
@@ -209,7 +215,7 @@ const sameEventElements = ({ run, sameEvent }: OpenedLabRun) =>
         element(
           "ul",
           {},
-          ...sameEvent.map((link) => runLinkElement(link, run.id))
+          ...sameEvent.map((link) => runLinkElement(link, place))
         ),
       ];
 
@@ -223,12 +229,17 @@ const ownerGotElements = ({
   ...(text === null || text === "" ? [] : [textBlock(text)]),
 ];
 
-const runElement = (opened: OpenedLabRun) => {
+const backLinkOf = ({ ownerId }: RunPlace) =>
+  ownerId === undefined
+    ? element("a", { href: "#/runs" }, "All runs")
+    : element("a", { href: "#/feedback" }, "All feedback");
+
+const runElement = (opened: OpenedLabRun, place: RunPlace) => {
   const { run, steps, request, usage, modelLatencyMillis } = opened;
   return element(
     "article",
     {},
-    element("p", {}, element("a", { href: "#/runs" }, "All runs")),
+    element("p", {}, backLinkOf(place)),
     element("h1", {}, `${wordsOf(run.kind)}: ${wordsOf(run.outcome)}`),
     paragraph(
       `${localTime(run.recordedAt)}, ${run.id}${run.eventId === null ? "" : `, Event ${run.eventId}`}`
@@ -246,10 +257,10 @@ const runElement = (opened: OpenedLabRun) => {
     ...opened.wakes.map(({ subjectKind, subjectId, reason }) =>
       paragraph(`${wordsOf(subjectKind)} ${subjectId}: ${reason}`)
     ),
-    ...opened.jobs.map((job) => jobElement(job, run.id)),
-    ...sameEventElements(opened),
+    ...opened.jobs.map((job) => jobElement(job, place)),
+    ...sameEventElements(opened, place),
     ...(steps.length === 0 ? [requestElement(request)] : []),
-    ...steps.map((step) => stepElement(step, opened)),
+    ...steps.map((step) => stepElement(step, opened, place)),
     ...(opened.error === null
       ? []
       : [element("h2", {}, "Error"), textBlock(opened.error)]),
@@ -281,5 +292,8 @@ const runElement = (opened: OpenedLabRun) => {
   );
 };
 
-export const openRunPage = async (runId: string) =>
-  runElement(await readFromLab<OpenedLabRun>("/api/run", { run: runId }));
+export const openRunPage = async (place: RunPlace) =>
+  runElement(
+    await readFromLab<OpenedLabRun>("/api/run", runQueryOf(place)),
+    place
+  );
