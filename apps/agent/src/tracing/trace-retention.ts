@@ -99,11 +99,17 @@ const noModelCallUsesTheVersion = (database: Database) =>
       )
   );
 
-const isFreeTrace = not(isAttachedToFeedback(turnTraces.eventId));
+const isFreeTrace = not(
+  isAttachedToFeedback(turnTraces.eventId, turnTraces.recordedAt)
+);
 
-const isFreeModelCall = not(isAttachedToFeedback(modelCallTraces.eventId));
+const isFreeModelCall = not(
+  isAttachedToFeedback(modelCallTraces.eventId, modelCallTraces.recordedAt)
+);
 
-const isFreeWake = not(isAttachedToFeedback(wakeReasonRows.eventId));
+const isFreeWake = not(
+  isAttachedToFeedback(wakeReasonRows.eventId, wakeReasonRows.wokeAt)
+);
 
 const isFreeRow = not(wasSentInAttachedRun(conversationMessages.sequence));
 

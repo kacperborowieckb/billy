@@ -6,8 +6,11 @@ import { feedbackRows } from "./feedback-schema.ts";
 
 const attachedEventIds = sql`(SELECT attached.value FROM ${feedbackRows}, json_each(${feedbackRows.eventIds}) AS attached)`;
 
-export const isAttachedToFeedback = (eventId: AnyColumn) =>
-  sql<number>`(${eventId} IS NOT NULL AND ${eventId} IN ${attachedEventIds})`;
+export const isAttachedToFeedback = (
+  eventId: AnyColumn,
+  recordedAt: AnyColumn
+) =>
+  sql<number>`EXISTS (SELECT 1 FROM ${feedbackRows}, json_each(${feedbackRows.eventIds}) AS attached WHERE attached.value = ${eventId} AND ${recordedAt} <= ${feedbackRows.sentAt})`;
 
 export const hasForgottenRun = sql`EXISTS (SELECT 1 FROM json_each(feedback.event_ids) AS attached WHERE NOT EXISTS (SELECT 1 FROM turn_traces WHERE turn_traces.event_id = attached.value))`;
 

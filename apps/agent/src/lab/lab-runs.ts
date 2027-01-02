@@ -63,26 +63,33 @@ export const newestLabRuns = Effect.fnUntraced(function* newestLabRuns(
 });
 
 const recordsOfEvent = Effect.fnUntraced(function* recordsOfEvent(
-  eventId: string
+  eventId: string,
+  until: string | undefined
 ) {
+  const isInTime = ({ recordedAt }: { readonly recordedAt: string }) =>
+    until === undefined || recordedAt <= until;
+  const entries = yield* (yield* Journal).readForEvent(eventId);
+  const traces = yield* runsOfEvent(eventId);
+  const modelCalls = yield* modelCallLinksOfEvent(eventId);
   return {
-    entries: yield* (yield* Journal).readForEvent(eventId),
+    entries: entries.filter(isInTime),
     wakes: yield* wakesOfEvent(eventId),
     jobs: yield* jobsOfEvent(eventId),
-    traces: yield* runsOfEvent(eventId),
-    modelCalls: yield* modelCallLinksOfEvent(eventId),
+    traces: traces.filter(isInTime),
+    modelCalls: modelCalls.filter(isInTime),
   };
 });
 
 const openTraceRun = Effect.fnUntraced(function* openTraceRun(
-  sequence: number
+  sequence: number,
+  until: string | undefined
 ) {
   const stored = yield* (yield* TurnTraces).readSequence(sequence);
   if (stored === undefined) {
     return;
   }
   const cleanText = yield* storedTextCleaner;
-  const records = yield* recordsOfEvent(stored.trace.eventId);
+  const records = yield* recordsOfEvent(stored.trace.eventId, until);
   return openedRunOfTrace(
     stored,
     {
@@ -93,8 +100,11 @@ const openTraceRun = Effect.fnUntraced(function* openTraceRun(
   );
 });
 
-const openWakeRun = Effect.fnUntraced(function* openWakeRun(eventId: string) {
-  const records = yield* recordsOfEvent(eventId);
+const openWakeRun = Effect.fnUntraced(function* openWakeRun(
+  eventId: string,
+  until: string | undefined
+) {
+  const records = yield* recordsOfEvent(eventId, until);
   const run = labRunOfWake(eventId, records.wakes);
   return run === undefined ? undefined : openedRunOfWake(run, records);
 });
@@ -108,7 +118,8 @@ const noRecords: RunRecords = {
 };
 
 const openModelCallRun = Effect.fnUntraced(function* openModelCallRun(
-  sequence: number
+  sequence: number,
+  until: string | undefined
 ) {
   const call = yield* modelCallOfSequence(sequence);
   if (call === undefined) {
@@ -121,7 +132,9 @@ const openModelCallRun = Effect.fnUntraced(function* openModelCallRun(
       request: yield* requestOfModelCall(call, cleanText),
       steps: yield* stepsOfModelCall(call, cleanText),
     },
-    call.eventId === null ? noRecords : yield* recordsOfEvent(call.eventId)
+    call.eventId === null
+      ? noRecords
+      : yield* recordsOfEvent(call.eventId, until)
   );
 });
 
@@ -134,22 +147,27 @@ const openRunOfSequence = <Opened, E, R>(
   return Number.isSafeInteger(sequence) ? open(sequence) : Effect.undefined;
 };
 
-const openRun = (runId: string) => {
+const openRun = (runId: string, until: string | undefined) => {
   if (runId.startsWith(wakeRunIdPrefix)) {
-    return openWakeRun(runId.slice(wakeRunIdPrefix.length));
+    return openWakeRun(runId.slice(wakeRunIdPrefix.length), until);
   }
   if (runId.startsWith(modelCallRunIdPrefix)) {
-    return openRunOfSequence(runId, modelCallRunIdPrefix, openModelCallRun);
+    return openRunOfSequence(runId, modelCallRunIdPrefix, (sequence) =>
+      openModelCallRun(sequence, until)
+    );
   }
   return runId.startsWith(traceRunIdPrefix)
-    ? openRunOfSequence(runId, traceRunIdPrefix, openTraceRun)
+    ? openRunOfSequence(runId, traceRunIdPrefix, (sequence) =>
+        openTraceRun(sequence, until)
+      )
     : Effect.undefined;
 };
 
 export const openedLabRun = Effect.fnUntraced(function* openedLabRun(
-  runId: string
+  runId: string,
+  until?: string
 ) {
-  const opened = yield* openRun(runId);
+  const opened = yield* openRun(runId, until);
   return opened === undefined
     ? undefined
     : cleanedJsonOf(OpenedLabRunSchema, opened, yield* storedTextCleaner);

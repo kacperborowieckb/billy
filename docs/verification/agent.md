@@ -930,7 +930,7 @@ See it with made-up data: run `pnpm control dev`, add an Owner with `pnpm contro
 
 [Decision 0179](../decisions/0179-feedback-shares-its-runs-with-the-operator.md), [rules](../areas/conversation-and-turns.md#feedback).
 
-- `test/feedback.test.ts` goes through the Edge: the attached runs of a reply, the question and its answer with no text in the next model request, two answers at the same time, a reply to a later message of a Burst, an old question, the closed runs of an Owner with an Invite, the refused token, and the Trace retention before and after the close.
+- `test/feedback.test.ts` goes through the Edge: the attached runs of a reply, the question and its answer with no text in the next model request, two answers at the same time, a reply to a later message of a Burst and to the result of a job, a question that did not arrive, an old question, the closed runs of an Owner with an Invite, the refused token, and the Trace retention before and after the close.
 - `test/forget-executor.test.ts` has a Feedback with the forgotten text on a forgotten Trace.
 - On a deployed Instance, set `OPERATOR_TOKEN` as in step 1 below, and run `pnpm control feedback list --url https://<Edge domain>`. The output is private chat.
 

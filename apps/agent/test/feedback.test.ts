@@ -2,6 +2,8 @@ import { env, runInDurableObject } from "cloudflare:test";
 import { DateTime, Option } from "effect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { finishJobToolName } from "../src/background-job/job-turn-tools.ts";
+import { startBackgroundJobToolName } from "../src/background-job/start-background-job-tool-name.ts";
 import {
   feedbackAnsweredText,
   feedbackQuestionText,
@@ -12,6 +14,7 @@ import type {
   OpenedLabRun,
 } from "../src/lab/lab-run-schema.ts";
 import { runTraceRetentionWhenDue } from "../src/tracing/trace-retention.ts";
+import { scriptJobModel } from "./fake-job-model.ts";
 import {
   fakeBurstWait,
   fakeModel,
@@ -26,7 +29,7 @@ import { labRequest, labRunsOf, openLabRun } from "./lab-routes.ts";
 import { operatorRequest, ownerWhoJoined } from "./owner-who-joined.ts";
 import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
 import { onlyTheRetentionAlarm } from "./trace-retention-alarm.ts";
-import { turnsEnd } from "./turns-end.ts";
+import { jobMessagesSent, turnsEnd } from "./turns-end.ts";
 
 const sentTexts = () => fakeTelegram.sent.map(({ body }) => body.text);
 
@@ -210,6 +213,30 @@ describe("/feedback", () => {
     expect(await answersOfRuns(ownerId)).toEqual(["Both noted"]);
   });
 
+  it("is about the job when it replies to the result of the job after other work", async () => {
+    const userId = 1_390_009;
+    const ownerId = await addOwner(userId);
+    scriptJobModel([
+      { callTool: finishJobToolName, input: { result: "Nine trains" } },
+    ]);
+    scriptModel([
+      { callTool: startBackgroundJobToolName, input: {} },
+      { say: "On it" },
+    ]);
+    await writes(userId, "list the trains");
+    await vi.waitFor(() => expect(sentTexts()).toContain("Nine trains"), {
+      timeout: 20_000,
+    });
+    await jobMessagesSent(ownerId);
+    const result = fakeTelegramMessageIdAt(sentTexts().indexOf("Nine trains"));
+    await chats({ ownerId, userId }, "thanks", "Sure");
+
+    await writes(userId, "/feedback one is missing", result);
+
+    const [feedback] = await feedbackOf(ownerId);
+    expect(feedback?.runs[0]?.kind).toContain("job");
+  });
+
   it("leaves the next message alone when the question did not reach the Owner", async () => {
     const userId = 1_390_008;
     const ownerId = await addOwner(userId);
@@ -223,14 +250,14 @@ describe("/feedback", () => {
     await chats({ ownerId, userId }, "buy milk", "Noted");
 
     expect(sentTexts().at(-1)).toBe("Noted");
-    expect(await feedbackOf(ownerId)).toEqual([]);
+    expect(await feedbackOf(ownerId)).toMatchObject([{ words: null }]);
   });
 
   it("leaves a message alone when the question is old", async () => {
     const userId = 1_390_003;
     const ownerId = await addOwner(userId);
     await writes(userId, "/feedback");
-    await execute(ownerId, [`UPDATE feedback SET sent_at = '${longAgo}'`]);
+    await execute(ownerId, [`UPDATE feedback SET answer_until = '${longAgo}'`]);
 
     await chats({ ownerId, userId }, "buy milk", "Noted");
 

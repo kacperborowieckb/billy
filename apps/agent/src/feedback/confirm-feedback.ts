@@ -4,7 +4,7 @@ import type { OwnerMessage } from "../event.ts";
 import { inChannel } from "../personal-agent/channel-of-event.ts";
 import { send } from "../personal-agent/delivery.ts";
 import { Inbox } from "../personal-agent/inbox.ts";
-import { closeFeedback } from "./feedback-store.ts";
+import { waitForAnswer } from "./feedback-store.ts";
 import {
   feedbackAnsweredText,
   feedbackQuestionText,
@@ -27,8 +27,8 @@ export const confirmFeedback = Effect.fnUntraced(
       const delivery = yield* send(stored.value, confirmation).pipe(
         inChannel(message.channel)
       );
-      if (delivery._tag === "Failed" && confirmation === feedbackQuestionText) {
-        yield* closeFeedback(stored.value.eventId);
+      if (delivery._tag !== "Failed" && confirmation === feedbackQuestionText) {
+        yield* waitForAnswer(stored.value.eventId);
       }
     }
   },

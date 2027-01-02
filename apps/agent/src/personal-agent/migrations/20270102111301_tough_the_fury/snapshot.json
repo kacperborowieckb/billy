@@ -1,7 +1,7 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "59b33855-565b-42e2-9d6a-9e6dab17f3a8",
+  "id": "955ed276-ebe4-4b89-8682-3dfdb049bb42",
   "prevIds": ["8dbbc3cb-b50a-4d44-b6d9-aee173041dd7"],
   "ddl": [
     {
@@ -7649,6 +7649,16 @@
     {
       "table": "feedback",
       "name": "words",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "feedback",
+      "name": "answer_until",
       "type": "text",
       "notNull": false,
       "autoincrement": false,

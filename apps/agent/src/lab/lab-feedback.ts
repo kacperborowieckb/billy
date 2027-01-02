@@ -84,6 +84,8 @@ export const openedFeedbackRun = Effect.fnUntraced(function* openedFeedbackRun(
     return;
   }
   const { run } = decodeOpenedRun(opened);
-  const feedback = yield* newestFeedback;
-  return feedback.some(isAttachedTo(run)) ? opened : undefined;
+  const sharing = (yield* newestFeedback).find(isAttachedTo(run));
+  return sharing === undefined
+    ? undefined
+    : yield* openedLabRun(runId, sharing.sentAt);
 });

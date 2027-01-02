@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
 import { DateTime, Effect, Option } from "effect";
 
 import type { OwnerMessage } from "../event.ts";
@@ -11,30 +11,45 @@ import type { SentFeedback } from "./sent-feedback.ts";
 
 const answerWindow = { minutes: 10 } as const;
 
+const isOpenQuestion = Effect.fnUntraced(function* isOpenQuestion(
+  channel: OwnerMessage["channel"]
+) {
+  const { database } = yield* AgentStorage;
+  return and(
+    isNull(feedbackRows.words),
+    gte(feedbackRows.answerUntil, DateTime.formatIso(yield* DateTime.now)),
+    inArray(
+      feedbackRows.feedbackId,
+      database
+        .select({ eventId: inboxEvents.eventId })
+        .from(inboxEvents)
+        .where(eq(inboxEvents.channel, channel))
+    )
+  );
+});
+
 export const openFeedbackQuestion = Effect.fnUntraced(
   function* openFeedbackQuestion(channel: OwnerMessage["channel"]) {
     const { database } = yield* AgentStorage;
-    const since = DateTime.subtract(yield* DateTime.now, answerWindow);
-    const [newest] = yield* database
-      .select({
-        feedbackId: feedbackRows.feedbackId,
-        words: feedbackRows.words,
-      })
+    const [question] = yield* database
+      .select({ feedbackId: feedbackRows.feedbackId })
       .from(feedbackRows)
-      .innerJoin(inboxEvents, eq(inboxEvents.eventId, feedbackRows.feedbackId))
-      .where(
-        and(
-          eq(inboxEvents.channel, channel),
-          gte(feedbackRows.sentAt, DateTime.formatIso(since))
-        )
-      )
-      .orderBy(desc(feedbackRows.sentAt))
+      .where(yield* isOpenQuestion(channel))
       .limit(1);
-    return newest?.words === null
-      ? Option.some(newest.feedbackId)
-      : Option.none<string>();
+    return Option.fromNullishOr(question?.feedbackId);
   }
 );
+
+export const waitForAnswer = Effect.fnUntraced(function* waitForAnswer(
+  feedbackId: string
+) {
+  const { database } = yield* AgentStorage;
+  const until = DateTime.add(yield* DateTime.now, answerWindow);
+  yield* database
+    .update(feedbackRows)
+    .set({ answerUntil: DateTime.formatIso(until) })
+    .where(eq(feedbackRows.feedbackId, feedbackId));
+});
 
 const withAddedWords = (words: string) =>
   sql`coalesce(${feedbackRows.words} || char(10), '') || ${words}`;
@@ -52,6 +67,10 @@ export const keepFeedback = Effect.fnUntraced(function* keepFeedback(
       .where(eq(feedbackRows.feedbackId, sent.feedbackId));
     return;
   }
+  yield* database
+    .update(feedbackRows)
+    .set({ answerUntil: null })
+    .where(yield* isOpenQuestion(message.channel));
   yield* database.insert(feedbackRows).values({
     feedbackId,
     sentAt: DateTime.formatIso(yield* DateTime.now),

@@ -1,7 +1,11 @@
-import { and, desc, eq, lte, notInArray, sql } from "drizzle-orm";
+import { and, desc, eq, like, lte, notInArray, sql } from "drizzle-orm";
 import { Effect } from "effect";
 
-import { jobIdOfTurnEventId } from "../background-job/job-turn-event-id.ts";
+import { jobIdOfMessageId } from "../background-job/job-message-queue.ts";
+import {
+  jobIdOfTurnEventId,
+  jobTurnEventIdPrefixOf,
+} from "../background-job/job-turn-event-id.ts";
 import { displayTranscriptItems } from "../display-transcript/display-transcript-schema.ts";
 import type { OwnerMessage } from "../event.ts";
 import { Journal, answeringTurnEventIdOf } from "../journal/journal.ts";
@@ -45,6 +49,30 @@ const newestSequenceOfEvent = Effect.fnUntraced(function* newestSequenceOfEvent(
   );
 });
 
+const newestSequenceOfJob = (
+  database: Database,
+  jobId: string,
+  sentAt: string
+) =>
+  newestSequenceWhere(
+    database,
+    and(
+      like(turnTraces.eventId, `${jobTurnEventIdPrefixOf(jobId)}%`),
+      lte(turnTraces.recordedAt, sentAt)
+    )
+  );
+
+const sequenceOfShownEvent = (
+  database: Database,
+  eventId: string,
+  recordedAt: string
+) => {
+  const jobId = jobIdOfMessageId(eventId);
+  return jobId === undefined
+    ? newestSequenceOfEvent(database, eventId)
+    : newestSequenceOfJob(database, jobId, recordedAt);
+};
+
 const sequenceOfMessage = Effect.fnUntraced(function* sequenceOfMessage(
   database: Database,
   { channel, repliedToChannelMessageId }: OwnerMessage
@@ -72,7 +100,7 @@ const sequenceOfMessage = Effect.fnUntraced(function* sequenceOfMessage(
   const ofItsEvent =
     shown.eventId === null
       ? undefined
-      : yield* newestSequenceOfEvent(database, shown.eventId);
+      : yield* sequenceOfShownEvent(database, shown.eventId, shown.recordedAt);
   return (
     ofItsEvent ??
     (yield* newestSequenceWhere(
