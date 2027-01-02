@@ -40,7 +40,9 @@ import { sourceUrl } from "../source-url";
       <li>The sign-ins of the services that you connect, encrypted.</li>
       <li>
         Debug records of Billy’s work, which are deleted after 30 days. They can
-        hold text from your messages and your connected services.
+        hold text from your messages and your connected services. Records that
+        you share with <code>/feedback</code> stay until the person who runs
+        Billy closes your feedback.
       </li>
     </ul>
     <p>Most other data stays until you delete it.</p>
@@ -116,7 +118,9 @@ import { sourceUrl } from "../source-url";
       The data of each person is stored separately. The person who runs Billy
       controls the server, so they can technically reach your stored data. They
       can also connect a device to your Billy and see your chat there, with the
-      replies about your calendar or mail.
+      replies about your calendar or mail. When you send <code>/feedback</code>,
+      you share your words and the debug records of the last few things that
+      Billy did, with the chat in them, so that they can see what went wrong.
     </p>
 
     <h2>Delete your data</h2>
