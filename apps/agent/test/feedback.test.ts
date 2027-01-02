@@ -237,6 +237,18 @@ describe("/feedback", () => {
     expect(feedback?.runs[0]?.kind).toContain("job");
   });
 
+  it("takes no answer after another command", async () => {
+    const userId = 1_390_010;
+    const ownerId = await addOwner(userId);
+    await writes(userId, "/feedback");
+    await writes(userId, "/pause");
+
+    await chats({ ownerId, userId }, "buy milk", "Noted");
+
+    expect(sentTexts().at(-1)).toBe("Noted");
+    expect(await feedbackOf(ownerId)).toMatchObject([{ words: null }]);
+  });
+
   it("leaves the next message alone when the question did not reach the Owner", async () => {
     const userId = 1_390_008;
     const ownerId = await addOwner(userId);

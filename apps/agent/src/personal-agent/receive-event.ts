@@ -4,7 +4,10 @@ import { DeviceSockets } from "../display-transcript/device-sockets.ts";
 import { DisplayTranscript } from "../display-transcript/display-transcript.ts";
 import { transcriptChanged } from "../display-transcript/transcript-sinks.ts";
 import type { Event } from "../event.ts";
-import { keepFeedback } from "../feedback/feedback-store.ts";
+import {
+  endFeedbackQuestion,
+  keepFeedback,
+} from "../feedback/feedback-store.ts";
 import type { SentFeedback } from "../feedback/sent-feedback.ts";
 import {
   ownWorkModeAskedBy,
@@ -54,6 +57,9 @@ export const receiveEvent = Effect.fnUntraced(function* receiveEvent(
         return false;
       }
       yield* ownerConversation.remember(event);
+      if (feedback?._tag !== "Answer") {
+        yield* endFeedbackQuestion(event.channel);
+      }
       yield* feedback === undefined
         ? proactiveMessages.connect(eventId.value)
         : keepFeedback(eventId.value, event, feedback);

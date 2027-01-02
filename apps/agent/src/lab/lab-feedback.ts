@@ -41,7 +41,9 @@ const attachedRuns = Effect.fnUntraced(function* attachedRuns({
         : [
             labRunOfTrace(
               stored,
-              yield* journal.readForEvent(stored.trace.eventId)
+              (yield* journal.readForEvent(stored.trace.eventId)).filter(
+                (entry) => entry.recordedAt <= sentAt
+              )
             ),
           ];
     })

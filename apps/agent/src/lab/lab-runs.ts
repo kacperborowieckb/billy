@@ -69,12 +69,13 @@ const recordsOfEvent = Effect.fnUntraced(function* recordsOfEvent(
   const isInTime = ({ recordedAt }: { readonly recordedAt: string }) =>
     until === undefined || recordedAt <= until;
   const entries = yield* (yield* Journal).readForEvent(eventId);
+  const jobs = yield* jobsOfEvent(eventId);
   const traces = yield* runsOfEvent(eventId);
   const modelCalls = yield* modelCallLinksOfEvent(eventId);
   return {
     entries: entries.filter(isInTime),
     wakes: yield* wakesOfEvent(eventId),
-    jobs: yield* jobsOfEvent(eventId),
+    jobs: jobs.map((job) => ({ ...job, runs: job.runs.filter(isInTime) })),
     traces: traces.filter(isInTime),
     modelCalls: modelCalls.filter(isInTime),
   };

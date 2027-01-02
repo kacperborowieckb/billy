@@ -51,6 +51,16 @@ export const waitForAnswer = Effect.fnUntraced(function* waitForAnswer(
     .where(eq(feedbackRows.feedbackId, feedbackId));
 });
 
+export const endFeedbackQuestion = Effect.fnUntraced(
+  function* endFeedbackQuestion(channel: OwnerMessage["channel"]) {
+    const { database } = yield* AgentStorage;
+    yield* database
+      .update(feedbackRows)
+      .set({ answerUntil: null })
+      .where(yield* isOpenQuestion(channel));
+  }
+);
+
 const withAddedWords = (words: string) =>
   sql`coalesce(${feedbackRows.words} || char(10), '') || ${words}`;
 
@@ -67,10 +77,6 @@ export const keepFeedback = Effect.fnUntraced(function* keepFeedback(
       .where(eq(feedbackRows.feedbackId, sent.feedbackId));
     return;
   }
-  yield* database
-    .update(feedbackRows)
-    .set({ answerUntil: null })
-    .where(yield* isOpenQuestion(message.channel));
   yield* database.insert(feedbackRows).values({
     feedbackId,
     sentAt: DateTime.formatIso(yield* DateTime.now),

@@ -1,4 +1,4 @@
-import { inArray, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import { Effect } from "effect";
 
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
@@ -10,7 +10,7 @@ const attachedRunCounts = Effect.gen(function* attachedRunCountsEffect() {
   const counted = yield* database
     .select({
       feedbackId: feedbackRows.feedbackId,
-      runs: sql<number>`(SELECT count(*) FROM ${turnTraces} WHERE ${turnTraces.eventId} IN (SELECT value FROM json_each(${feedbackRows.eventIds})))`,
+      runs: sql<number>`(SELECT count(*) FROM ${turnTraces} WHERE ${turnTraces.eventId} IN (SELECT value FROM json_each(${feedbackRows.eventIds})) AND ${turnTraces.recordedAt} <= ${feedbackRows.sentAt})`,
     })
     .from(feedbackRows);
   return new Map(counted.map(({ feedbackId, runs }) => [feedbackId, runs]));
@@ -26,7 +26,9 @@ export const feedbackForget = Effect.gen(function* feedbackForgetEffect() {
     );
     yield* database
       .delete(feedbackRows)
-      .where(inArray(feedbackRows.feedbackId, lostRuns));
+      .where(
+        sql`${feedbackRows.feedbackId} IN (SELECT value FROM json_each(${JSON.stringify(lostRuns)}))`
+      );
     return lostRuns.length === 0
       ? []
       : [{ store: "feedback", treatment: "delete", rows: lostRuns.length }];
