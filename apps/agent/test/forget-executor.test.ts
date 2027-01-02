@@ -50,6 +50,10 @@ const seedFalcon = async (userId: number) => {
     conversationRow("turn-milk", "Remembered milk"),
     conversationRow("turn-old", "An old summary of Falcon", "summary"),
     traceRow("turn-read", `{"note":"${falcon}","text":"${falconText}"}`),
+    traceRow("turn-two-runs", `{"note":"${falcon}"}`),
+    traceRow("turn-two-runs", '{"text":"no forgotten text"}'),
+    `INSERT INTO feedback (feedback_id, sent_at, words, event_ids) VALUES ('feedback-2', '2026-12-04T10:00:00.000Z', 'Too slow', '["turn-two-runs"]')`,
+    `INSERT INTO feedback (feedback_id, sent_at, words, event_ids) VALUES ('feedback-1', '2026-12-04T10:00:00.000Z', 'Wrong: ${falconText}', '["turn-read"]')`,
     "INSERT INTO trace_request_part_uses (trace_sequence, kind, task, hash) SELECT sequence, 'system', 'reply', 'h-use' FROM turn_traces WHERE event_id = 'turn-read'",
     "INSERT INTO profile_entries (entry_id, owner_id, kind, text, source, source_event_id, added_at) VALUES ('entry-1', 'owner', 'fact', 'Allergic to peanuts', 'owner', 'turn-profile', '2026-12-01T10:00:00.000Z')",
     `INSERT INTO schedules (schedule_id, owner_id, action, set_by, text, prompt_origin, note_id, next_due_at, state, source_event_id, request_key, created_at, changed_at) VALUES ('schedule-1', 'owner', 'send_text', 'owner', 'Falcon check', 'code', '${falcon}', '2099-12-10T09:00:00.000Z', 'active', 'turn-capture', 'k1', '2026-12-01T10:00:00.000Z', '2026-12-01T10:00:00.000Z')`,
@@ -294,6 +298,7 @@ describe("the Forget executor", () => {
     expect(counted("conversation_messages")).toBeGreaterThanOrEqual(2);
     expect(counted("mcp_read_ids")).toBe(2);
     expect(counted("forget_plans")).toBe(2);
+    expect(counted("feedback")).toBe(2);
     expect(counted("trace_request_part_uses")).toBe(
       (usesBefore[0]?.total ?? 0) - (usesAfter[0]?.total ?? 0)
     );

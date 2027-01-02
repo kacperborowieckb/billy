@@ -20,8 +20,15 @@ export interface QueuedJobMessage extends JobMessage {
   readonly answersTap?: boolean;
 }
 
+const jobMessageIdPrefix = "job-message:";
+
 const jobMessageIdOf = (jobId: string) =>
-  `job-message:${jobId}:${crypto.randomUUID()}`;
+  `${jobMessageIdPrefix}${jobId}:${crypto.randomUUID()}`;
+
+export const jobIdOfMessageId = (messageId: string) =>
+  messageId.startsWith(jobMessageIdPrefix)
+    ? messageId.slice(jobMessageIdPrefix.length, messageId.lastIndexOf(":"))
+    : undefined;
 
 export const jobMessageQueueOf = (
   database: AgentStorage["Service"]["database"]

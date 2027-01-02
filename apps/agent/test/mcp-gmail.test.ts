@@ -43,7 +43,7 @@ import {
 } from "./telegram-requests.ts";
 
 const dataNotice =
-  "Before you connect Gmail: when I read your mail, I send the text to the AI model that writes my answers. My debug records keep the text for 30 days. The person who runs this Billy has no view that shows it.";
+  "Before you connect Gmail: when I read your mail, I send the text to the AI model that writes my answers. My debug records keep the text for 30 days. If you joined with an invite, the person who runs this Billy can see it only in the runs that you share with /feedback, and those stay until they close your feedback.";
 
 const askToConnect = async (telegramUserId: number) => {
   scriptModel([

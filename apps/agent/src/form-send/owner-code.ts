@@ -11,6 +11,7 @@ import { BrowserTaskQueue } from "../browser-task/browser-task-queue.ts";
 import { showsCodeOf } from "../browser-task/held-page.ts";
 import type { HeldPage } from "../browser-task/held-page.ts";
 import type { Event } from "../event.ts";
+import { isFeedbackCommand } from "../feedback/sent-feedback.ts";
 import { Journal } from "../journal/journal.ts";
 import { Schedules } from "../schedule/schedules.ts";
 import { codeInMessage } from "./code-in-message.ts";
@@ -74,7 +75,7 @@ export const withoutOwnerCode = Effect.fnUntraced(function* withoutOwnerCode(
   if (expected === undefined) {
     return untouched;
   }
-  if (found._tag === "Unclear") {
+  if (found._tag === "Unclear" || isFeedbackCommand(event)) {
     const markOf =
       expected.state === "ended" ? lateNumberMark : unclearNumberMark;
     return {

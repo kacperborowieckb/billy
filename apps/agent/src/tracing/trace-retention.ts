@@ -6,12 +6,17 @@ import {
   lte,
   max,
   min,
+  not,
   notExists,
   or,
 } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import { DateTime, Effect, Option } from "effect";
 
+import {
+  isAttachedToFeedback,
+  wasSentInAttachedRun,
+} from "../feedback/attached-to-feedback.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { conversationMessages } from "../personal-agent/conversation-schema.ts";
 import { turnTraces } from "../personal-agent/storage-schema.ts";
@@ -94,6 +99,20 @@ const noModelCallUsesTheVersion = (database: Database) =>
       )
   );
 
+const isFreeTrace = not(
+  isAttachedToFeedback(turnTraces.eventId, turnTraces.recordedAt)
+);
+
+const isFreeModelCall = not(
+  isAttachedToFeedback(modelCallTraces.eventId, modelCallTraces.recordedAt)
+);
+
+const isFreeWake = not(
+  isAttachedToFeedback(wakeReasonRows.eventId, wakeReasonRows.wokeAt)
+);
+
+const isFreeRow = not(wasSentInAttachedRun(conversationMessages.sequence));
+
 const deleteExpired = Effect.fnUntraced(function* deleteExpired(
   database: Database,
   now: DateTime.Utc,
@@ -102,19 +121,22 @@ const deleteExpired = Effect.fnUntraced(function* deleteExpired(
   const cutoff = DateTime.formatIso(
     DateTime.subtract(now, { days: retentionDays })
   );
-  yield* database.delete(turnTraces).where(lte(turnTraces.recordedAt, cutoff));
+  yield* database
+    .delete(turnTraces)
+    .where(and(lte(turnTraces.recordedAt, cutoff), isFreeTrace));
   yield* database
     .delete(modelCallTraces)
-    .where(lte(modelCallTraces.recordedAt, cutoff));
+    .where(and(lte(modelCallTraces.recordedAt, cutoff), isFreeModelCall));
   yield* database
     .delete(wakeReasonRows)
-    .where(lte(wakeReasonRows.wokeAt, cutoff));
+    .where(and(lte(wakeReasonRows.wokeAt, cutoff), isFreeWake));
   yield* database
     .delete(conversationMessages)
     .where(
       and(
         isNotNull(conversationMessages.compactedAt),
-        lte(conversationMessages.compactedAt, cutoff)
+        lte(conversationMessages.compactedAt, cutoff),
+        isFreeRow
       )
     );
   yield* database
@@ -186,16 +208,20 @@ const oldestExpiringAt = Effect.fnUntraced(function* oldestExpiringAt(
 ) {
   const [trace] = yield* database
     .select({ recordedAt: min(turnTraces.recordedAt) })
-    .from(turnTraces);
+    .from(turnTraces)
+    .where(isFreeTrace);
   const [row] = yield* database
     .select({ compactedAt: min(conversationMessages.compactedAt) })
-    .from(conversationMessages);
+    .from(conversationMessages)
+    .where(and(isNotNull(conversationMessages.compactedAt), isFreeRow));
   const [wake] = yield* database
     .select({ wokeAt: min(wakeReasonRows.wokeAt) })
-    .from(wakeReasonRows);
+    .from(wakeReasonRows)
+    .where(isFreeWake);
   const [call] = yield* database
     .select({ recordedAt: min(modelCallTraces.recordedAt) })
-    .from(modelCallTraces);
+    .from(modelCallTraces)
+    .where(isFreeModelCall);
   return earlierOf(
     earlierOf(instantOf(trace?.recordedAt), instantOf(row?.compactedAt)),
     earlierOf(instantOf(wake?.wokeAt), instantOf(call?.recordedAt))

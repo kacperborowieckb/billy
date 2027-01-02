@@ -28,6 +28,8 @@ import {
 import { readFromLab, sendToLab } from "./lab-api.ts";
 import { momentOfStep } from "./moment-of-step.ts";
 import { momentElement, partMarkTexts } from "./moment-part.ts";
+import { runQueryOf } from "./run-address.ts";
+import type { RunPlace } from "./run-address.ts";
 import { resultsElement } from "./try-results.ts";
 import { variantForm } from "./variant-form.ts";
 import type { LabView } from "./view.ts";
@@ -306,12 +308,13 @@ const tryElement = (
 };
 
 const momentOfRun = async (
-  runId: string,
+  place: RunPlace,
   step: number
 ): Promise<TriedMoment> => {
-  const { run, request, steps } = await readFromLab<OpenedLabRun>("/api/run", {
-    run: runId,
-  });
+  const { run, request, steps } = await readFromLab<OpenedLabRun>(
+    "/api/run",
+    runQueryOf(place)
+  );
   if (request.state !== "kept") {
     throw new Error("This run has no kept request, so the Lab cannot try it.");
   }
@@ -333,14 +336,16 @@ const keptMomentOf = async (id: string): Promise<TriedMoment> => ({
 export const tryView: LabView = {
   id: "try",
   title: "Try",
-  open: async ([source, id = "", step = "1"]) => {
+  open: async ([source, id = "", step = "1", ownerId]) => {
     const kept = await readFromLab<KeptMoments>("/api/kept-moments");
     if (source === undefined || source === "") {
       return keptListElement(kept);
     }
     const [models, tried] = await Promise.all([
       readFromLab<TryModels>("/api/try-models"),
-      source === "kept" ? keptMomentOf(id) : momentOfRun(id, Number(step)),
+      source === "kept"
+        ? keptMomentOf(id)
+        : momentOfRun({ runId: id, ownerId }, Number(step)),
     ]);
     return tryElement(tried, models, kept);
   },

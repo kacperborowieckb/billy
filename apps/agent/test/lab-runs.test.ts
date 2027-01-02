@@ -2,24 +2,15 @@ import { env, runInDurableObject } from "cloudflare:test";
 import { Effect } from "effect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type {
-  AddInviteResponse,
-  InviteList,
-} from "../src/edge/operator-contract.ts";
 import { staySilentToolName } from "../src/personal-agent/stay-silent-tool.ts";
 import { redactedMark } from "../src/tracing/redactor.ts";
 import { TurnTraces } from "../src/tracing/turn-trace.ts";
 import type { ModelTurnTrace } from "../src/tracing/turn-trace.ts";
-import { fakeTelegram, fakeTool, resetFakes, scriptModel } from "./fakes.ts";
+import { fakeTool, resetFakes, scriptModel } from "./fakes.ts";
 import { agentOf, execute } from "./forget-test-agent.ts";
 import { labRequest, labRunsOf, openLabRun } from "./lab-routes.ts";
-import {
-  addOwner,
-  pressUpdate,
-  sendToEdge,
-  telegramWebhook,
-  textUpdate,
-} from "./telegram-requests.ts";
+import { ownerWhoJoined } from "./owner-who-joined.ts";
+import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
 import { turnsEnd } from "./turns-end.ts";
 
 const htmlText = '<img src="https://made-up.example/x.png"><script>1</script>';
@@ -74,52 +65,6 @@ const keepsLikeTheReply = async (
       })
     )
   );
-
-const operatorRequest = (
-  path: string,
-  init: { readonly method?: string; readonly body?: string } = {}
-) =>
-  sendToEdge(
-    new Request(`https://agent.test${path}`, {
-      ...init,
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${env.OPERATOR_TOKEN}`,
-      },
-    })
-  );
-
-const namesTheBot = () =>
-  vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
-    const request = new Request(input, init);
-    return request.url.endsWith("/getMe")
-      ? Promise.resolve(
-          Response.json({ ok: true, result: { username: "billy_test_bot" } })
-        )
-      : fakeTelegram.fetch(request);
-  });
-
-const ownerWhoJoined = async (userId: number) => {
-  namesTheBot();
-  const added = await operatorRequest("/operator/invites", {
-    method: "POST",
-    body: JSON.stringify({ friendLabel: "Robin", inviterName: "Alex" }),
-  });
-  const { link } = await added.json<AddInviteResponse>();
-  const code = new URL(link).searchParams.get("start") ?? "";
-  await telegramWebhook(
-    pressUpdate({ fromUserId: userId, data: `join:${code}`, messageId: 9001 })
-  );
-  return await vi.waitFor(async () => {
-    const listed = await operatorRequest("/operator/invites");
-    const { invites } = await listed.json<InviteList>();
-    const joined = invites.find(({ ownerId }) => ownerId !== null);
-    if (typeof joined?.ownerId !== "string") {
-      throw new TypeError("The friend did not join");
-    }
-    return joined.ownerId;
-  });
-};
 
 const statusOf = async (
   path: "runs" | "run",

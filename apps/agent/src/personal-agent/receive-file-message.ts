@@ -1,6 +1,7 @@
 import { Effect } from "effect";
 
 import type { Event, OwnerMessage } from "../event.ts";
+import type { SentFeedback } from "../feedback/sent-feedback.ts";
 import { Files } from "../file/files.ts";
 import { pdfPageCountOf } from "../file/pdf-page-count.ts";
 import type { ReceivedBytes, ReceivedFile } from "../file/received-file.ts";
@@ -69,12 +70,14 @@ export const receiveMessage = (
     event,
     file,
     isHandledByCode,
+    feedback,
   }: {
     readonly event: Event;
     readonly file: ReceivedFile | undefined;
     readonly isHandledByCode: boolean;
+    readonly feedback: SentFeedback | undefined;
   }
 ) =>
   file === undefined || event._tag !== "OwnerMessage"
-    ? receiveEvent(event, { isHandledByCode })
+    ? receiveEvent(event, { isHandledByCode, feedback })
     : receiveFileMessage(ownerId, event, file);

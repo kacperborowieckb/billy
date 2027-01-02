@@ -248,7 +248,7 @@ The cap on the model cost of one Owner for all Turns. The reasons are in [decisi
 - A run that started a Background Job, and each Job Turn and Part of the job, shows the job with links to the run that started it, its Job Turns, and its Parts.
 - A helper model call is its own run. It shows links to the other runs of the same Event, and those runs link to it. A Night Review and a wake show their requests in this way.
 - A part that is missing, changed, removed by a Forget, or not kept, or that had a file, has a mark. The Lab never puts the current text in its place.
-- The routes `GET /operator/lab/runs` and `GET /operator/lab/run` give the content. They only read, mask secrets and Contact Details, and refuse an Owner who joined with an Invite.
+- The routes `GET /operator/lab/runs` and `GET /operator/lab/run` give the content. They only read, and mask secrets and Contact Details. For an Owner who joined with an Invite, the first route refuses, and the second opens only the runs that are attached to a [Feedback](#feedback).
 - The page never gets a token. The command listens only on the local address and answers only its own page. It writes no content to disk, except a Moment that the Operator keeps.
 - The view Map lists each kind of model call that the code has, by [Model Task](../../CONTEXT.md). A kind shows what starts it, its system text, its tools with description, input fields, call class, and estimated tokens, which tools load on demand, and the reason for each tool that it does not have.
 - The Map comes from the code of the checkout, not from an Instance: `labMapOf` calls the functions that build a real request, with state that throws when a tool text reads a value that the Map does not know. It uses the default behavior, the web search and the model routes of `wrangler.jsonc`, and a chat in Telegram. It needs no Worker, no network, and no Owner. When no run can be opened, the command still opens the Map.
@@ -260,6 +260,19 @@ The cap on the model cost of one Owner for all Turns. The reasons are in [decisi
 - The fake model answers, with no network and no cost. `pnpm control lab --real-model` uses the real model through AI Gateway, with `AI_GATEWAY_URL` and `AI_GATEWAY_TOKEN` from the environment or the local dev variables.
 - A kept Moment is a file in `$XDG_DATA_HOME/billy-lab/moments` (default `~/.local/share`), outside the repository. It can hold a Variant. A Forget does not reach it: the Operator deletes it in the Lab.
 - A view of the Lab is one `LabView` in `control/lab/page` and one route list in `control/lab`.
+
+### Feedback
+
+An Owner tells the Operator what was wrong and what would be better ([decision 0179](../decisions/0179-feedback-shares-its-runs-with-the-operator.md)). The code is in `src/feedback`.
+
+- **The command.** `/feedback <words>` in each Channel. As a reply to a message, it is about the run of that message, else about the newest run. A forward, a File, and a voice message are no Feedback.
+- **With no words**, code asks what was wrong and what would be better. When the next message in the same Channel is a text within 10 minutes, it is the answer. Each other message, such as a command or a File, goes its normal way and ends the question. The Feedback stays with no words. Code takes an answer only after the question reached the Owner.
+- **No model.** Code reads the command when the message arrives, stores the Feedback in the same transaction, and answers with one fixed text. The question, and the confirmation of a command with its words, say who can read it. The message joins no Burst.
+- **The words are only in the table `feedback`.** The Inbox and the Display transcript keep `/feedback`, and the Conversation keeps nothing. So the model never sees them.
+- **The attached runs.** The run that it is about and the work before it, at most four pieces of work. All Job Turns of one Background Job are one piece. Work that the Owner does not see, such as a check of a watch or the Night Review, is not attached. As a reply to a message of a job, it is about that job. The list shows the Turns of the attached Events that ended before the Feedback, newest first. Their helper model calls open from them.
+- **How long.** The attached Traces, their helper model calls, wake reasons, and sent Conversation rows stay after the [retention](#traces-and-retention), until the Operator closes the Feedback. The close deletes the Feedback.
+- **Forget.** A Forget that deletes an attached Trace deletes the Feedback too.
+- **The Operator** reads the Feedback of all active Owners in the view Feedback of Billy Lab, and opens and tries the attached runs there. `pnpm control feedback list`, `open`, and `close` do the same as JSON for an agent. Only the command closes a Feedback, because the Lab changes nothing in an Instance.
 
 ## Request layout and the prefix cache
 
@@ -438,7 +451,7 @@ A Scheduled Task Turn and a Proactive Turn each run as a Side Session: an own re
 - **Helper model calls.** The Model Gateway keeps a Trace in `model_call_traces` for each call whose caller writes no Trace: the Night Review, the Quiet Looks, the goal planning, the Reminder check, the look at a page, the Browser Task, the Compaction, Auto-review, and the style writer. The call that reads a document does it too. The row has the messages, the steps, the end, and the Event id. A file or a picture is a text with its type, size, and hash. A Browser Task keeps no goal, address, page text, or typed value. When the write fails, the work goes on and code writes a warning with no content ([decision 0176](../decisions/0176-helper-model-calls-keep-their-own-traces.md)).
 - Code keeps each version of the system text, of the tool definitions of each Turn kind, and of the Owner Context Block under its hash. The retention step deletes a version that is not current when no Trace points to it.
 - **Replay** builds the exact request from the stored versions and rows, in the form that the request had (the opening of a card status, the Stub of a removed input, no thinking of earlier Turns, but the kept thinking of the earlier steps of a job), and checks each part against its hash. It reports a part that changed or is missing, and never replaces it with the current one without a notice.
-- **Retention.** Once a day, on the alarm that exists, with no model call, code deletes each Trace and each helper model call older than `traceRetentionDays` (30), each compacted row that was compacted longer ago than that value, and each [reason of a wake](own-work.md#one-reason-for-each-wake) that is older. The value cannot be below the floor of 7 days.
+- **Retention.** Once a day, on the alarm that exists, with no model call, code deletes each Trace and each helper model call older than `traceRetentionDays` (30), each compacted row that was compacted longer ago than that value, and each [reason of a wake](own-work.md#one-reason-for-each-wake) that is older. The value cannot be below the floor of 7 days. A run that is attached to a [Feedback](#feedback) stays until the Feedback is closed.
 - The clock of a compacted row starts at its Compaction. No Trace that is recorded after a Compaction points to its rows, so each Trace that exists can be replayed.
 - **Trigger.** On `turn_traces`, an UPDATE aborts, and a DELETE aborts for a row newer than the floor.
 - The Journal is never deleted.

@@ -10,6 +10,9 @@ import { bearerToken, matchesSecret } from "./secret.ts";
 const refusal = (status: number, error: string) =>
   Response.json({ error }, { status });
 
+const refusedToInvited =
+  "This Owner joined with an Invite, so the Operator can read only their feedback and its runs.";
+
 const contentAnswer = (json: string) =>
   new Response(json, {
     headers: {
@@ -26,16 +29,35 @@ const ListQuerySchema = Schema.Struct({
 
 const OpenQuerySchema = Schema.Struct({ run: Schema.NonEmptyString });
 
+const CloseQuerySchema = Schema.Struct({ feedback: Schema.NonEmptyString });
+
+type LabRuns = Pick<
+  LabRunsPort,
+  | "newestRuns"
+  | "openedRun"
+  | "feedback"
+  | "openedFeedbackRun"
+  | "closeFeedback"
+>;
+
 interface ContentRead<Query> {
   readonly query: Schema.ConstraintDecoder<Query>;
   readonly queryHelp: string;
-  readonly read: (
-    runs: Pick<LabRunsPort, "newestRuns" | "openedRun">,
+  readonly read: (runs: LabRuns, query: Query) => Promise<string | undefined>;
+  readonly readOfInvited?: (
+    runs: LabRuns,
     query: Query
   ) => Promise<string | undefined>;
+  readonly nothingFound?: string;
 }
 
-const contentRoute = <Query>({ query, queryHelp, read }: ContentRead<Query>) =>
+const contentRoute = <Query>({
+  query,
+  queryHelp,
+  read,
+  readOfInvited,
+  nothingFound = "The Owner has no such run.",
+}: ContentRead<Query>) =>
   Effect.fnUntraced(function* contentRouteEffect(request: Request, env: Env) {
     if (!matchesSecret(bearerToken(request), env.OPERATOR_TOKEN)) {
       return new Response(null, { status: 401 });
@@ -54,16 +76,15 @@ const contentRoute = <Query>({ query, queryHelp, read }: ContentRead<Query>) =>
     if (!(yield* directory.hasOwner(ownerId))) {
       return refusal(404, "The Directory has no such Owner.");
     }
-    if (yield* directory.joinedWithInvite(ownerId)) {
-      return refusal(
-        403,
-        "This Owner joined with an Invite, so the Operator cannot read their runs."
-      );
+    const isInvited = yield* directory.joinedWithInvite(ownerId);
+    const permittedRead = isInvited ? readOfInvited : read;
+    if (permittedRead === undefined) {
+      return refusal(403, refusedToInvited);
     }
     const answer = yield* Effect.tryPromise(async () => {
       const agent = await personalAgentFor(env.PERSONAL_AGENT, ownerId);
       using runs = await agent.labRuns();
-      return await read(runs, wanted);
+      return await permittedRead(runs, wanted);
     }).pipe(
       Effect.tapError(() => Effect.logError("The runs were not read")),
       Effect.option
@@ -71,9 +92,12 @@ const contentRoute = <Query>({ query, queryHelp, read }: ContentRead<Query>) =>
     if (Option.isNone(answer)) {
       return refusal(502, "The Personal Agent did not answer.");
     }
-    return answer.value === undefined
-      ? refusal(404, "The Owner has no such run.")
-      : contentAnswer(answer.value);
+    if (answer.value !== undefined) {
+      return contentAnswer(answer.value);
+    }
+    return permittedRead === read
+      ? refusal(404, nothingFound)
+      : refusal(403, refusedToInvited);
   });
 
 export const handleListLabRuns = contentRoute({
@@ -90,4 +114,30 @@ export const handleOpenLabRun = contentRoute({
   query: OpenQuerySchema,
   queryHelp: "Send the query ownerId and run (an id of the list).",
   read: (runs, { run }) => runs.openedRun(run),
+  readOfInvited: (runs, { run }) => runs.openedFeedbackRun(run),
+});
+
+const readFeedback = (runs: LabRuns) => runs.feedback();
+
+export const handleListFeedback = contentRoute({
+  query: Schema.Struct({}),
+  queryHelp: "Send the query ownerId.",
+  read: readFeedback,
+  readOfInvited: readFeedback,
+});
+
+const closeOne = async (
+  runs: LabRuns,
+  { feedback }: typeof CloseQuerySchema.Type
+) =>
+  (await runs.closeFeedback(feedback))
+    ? JSON.stringify({ closed: feedback })
+    : undefined;
+
+export const handleCloseFeedback = contentRoute({
+  query: CloseQuerySchema,
+  queryHelp: "Send the query ownerId and feedback (an id of the list).",
+  read: closeOne,
+  readOfInvited: closeOne,
+  nothingFound: "The Owner has no such feedback.",
 });

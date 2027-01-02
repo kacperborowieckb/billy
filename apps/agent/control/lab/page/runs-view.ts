@@ -1,6 +1,7 @@
 import type { LabRun, LabRunList } from "../../../src/lab/lab-run-schema.ts";
 import { costText, element, localTime, paragraph, wordsOf } from "./dom.ts";
 import { readFromLab } from "./lab-api.ts";
+import { runAddressOf } from "./run-address.ts";
 import { openRunPage } from "./run-page.ts";
 import type { LabView } from "./view.ts";
 
@@ -60,7 +61,7 @@ const rowOf = (run: LabRun) =>
       { className: "short" },
       element(
         "a",
-        { href: `#/runs/${encodeURIComponent(run.id)}` },
+        { href: runAddressOf({ runId: run.id }) },
         localTime(run.recordedAt)
       )
     ),
@@ -152,8 +153,8 @@ const listElement = (first: LabRunList) => {
 export const runsView: LabView = {
   id: "runs",
   title: "Runs",
-  open: async ([runId]) =>
+  open: async ([runId, ownerId]) =>
     runId === undefined
       ? listElement(await readFromLab<LabRunList>("/api/runs"))
-      : await openRunPage(runId),
+      : await openRunPage({ runId, ownerId }),
 };

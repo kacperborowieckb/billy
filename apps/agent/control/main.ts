@@ -32,6 +32,7 @@ import { runEvalCommand } from "./eval/eval-command.ts";
 import { exitWithFailureWhen } from "./exit-code.ts";
 import { readFailures, renderFailures } from "./failures.ts";
 import { map } from "./feature-map-command.ts";
+import { feedback } from "./feedback-command.ts";
 import { readFrictionCounts } from "./friction-counts.ts";
 import { goalsReport, goalsReportSeed } from "./goals-report-command.ts";
 import { readHitRate } from "./hit-rate.ts";
@@ -343,6 +344,7 @@ const control = Command.make("control").pipe(
     costLimit,
     trace,
     lab,
+    feedback,
     request,
     mcpFlow,
     mcpFingerprints,

@@ -40,6 +40,19 @@ export const LabRunListSchema = Schema.Struct({
 
 export type LabRunList = typeof LabRunListSchema.Type;
 
+export const LabFeedbackListSchema = Schema.Struct({
+  feedback: Schema.Array(
+    Schema.Struct({
+      feedbackId: Schema.String,
+      sentAt: Schema.String,
+      words: Schema.NullOr(Schema.String),
+      runs: Schema.Array(LabRunSchema),
+    })
+  ),
+});
+
+export type LabFeedbackList = typeof LabFeedbackListSchema.Type;
+
 const partFieldsOf = <Content extends Schema.Top>(content: Content) => ({
   content: Schema.NullOr(content),
   marks: Schema.Array(Schema.Literals(partMarks)),

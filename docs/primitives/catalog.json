@@ -2212,7 +2212,7 @@
         "newestLabRuns lists each Trace, each helper model call, and each wake with no Trace as one LabRun, and openedLabRun gives one run as a timeline. Both only read and mask secrets and Contact Details.",
         "A Moment is one model request with a mark on each part that is not the exact sent one. runRequestOf builds it from a stored Trace, and momentOfStep adds the responses of the earlier steps.",
         "jobsOfEvent gives the Background Job of an Event with links to its starter, its Job Turns, and its Parts.",
-        "The Operator routes refuse an Owner who joined with an Invite.",
+        "For an Owner who joined with an Invite, the Operator routes open only the runs that are attached to a Feedback.",
         "The control command lab serves the page and holds the token. labListener answers only its own page.",
         "labMapOf gives the Map: the system text and the tools of each kind of model call, from the functions that build a real request, with the reason for each absent tool. mapCoverageProblemsOf names each Model Task and kind of run that it does not cover.",
         "A try sends a Moment as sent and with a Variant and runs no tool (decision 0175): runSideOnce makes one run through the Model Gateway, highestRunCostOf gives the bound before the start, and control/lab/try holds the plan, the program, and the kept Moments.",
@@ -2466,6 +2466,24 @@
       "docs": [
         "docs/decisions/0169-the-first-look-is-a-read-only-run-that-answers-the-connect-tap.md",
         "docs/areas/mcp-connections.md"
+      ]
+    },
+    {
+      "id": "feedback",
+      "purpose": [
+        "What an Owner says with /feedback about a run, with the attached runs, for the Operator.",
+        "withoutFeedback takes the words out of an incoming message before code stores it, and keepFeedback stores them with the Events of the attached runs.",
+        "isAttachedToFeedback and wasSentInAttachedRun keep the attached runs from the Trace retention until closeFeedback.",
+        "labFeedback lists the Feedback of one Owner, and the control command feedback and the view Feedback of Billy Lab show it for all Owners."
+      ],
+      "roots": [
+        "apps/agent/src/feedback",
+        "apps/agent/src/lab/lab-feedback.ts",
+        "apps/agent/control/feedback-command.ts"
+      ],
+      "docs": [
+        "docs/decisions/0179-feedback-shares-its-runs-with-the-operator.md",
+        "docs/areas/conversation-and-turns.md"
       ]
     }
   ]

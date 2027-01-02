@@ -1,4 +1,5 @@
 import { element, errorText, markLine, paragraph } from "./dom.ts";
+import { feedbackView } from "./feedback-view.ts";
 import { mapView } from "./map-view.ts";
 import { runsView } from "./runs-view.ts";
 import { tryView } from "./try-view.ts";
@@ -6,7 +7,7 @@ import type { LabView } from "./view.ts";
 
 const firstView = runsView;
 
-const views: readonly LabView[] = [firstView, mapView, tryView];
+const views: readonly LabView[] = [firstView, feedbackView, mapView, tryView];
 
 const placeOf = (id: string) => {
   const place = document.querySelector<HTMLElement>(`#${id}`);

@@ -5,6 +5,8 @@ import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { appChannelName } from "../channels/app/mobile-channel.ts";
 import type { ChannelName } from "../channels/channel-name.ts";
 import type { ApprovalAnswered, Event, OwnerMessage } from "../event.ts";
+import { confirmFeedback } from "../feedback/confirm-feedback.ts";
+import { withoutFeedback } from "../feedback/sent-feedback.ts";
 import type { ReceivedFile } from "../file/received-file.ts";
 import { enterOwnerCode, withoutOwnerCode } from "../form-send/owner-code.ts";
 import type { TakenCode } from "../form-send/owner-code.ts";
@@ -87,15 +89,30 @@ export const receiveInAgent = async (
   received: Event,
   file: ReceivedFile | undefined
 ): Promise<StoreConfirmation> => {
-  const { event, isOnlyCode, taken } = await agent.runForValue(
-    withoutOwnerCode(agent.behavior, received)
-  );
-  const isHandledByCode = isOnlyCode && file === undefined;
+  const {
+    event: withoutCode,
+    isOnlyCode,
+    taken,
+  } = await agent.runForValue(withoutOwnerCode(agent.behavior, received));
+  const { event, feedback } =
+    file === undefined && taken === undefined
+      ? await agent.runForValue(withoutFeedback(withoutCode))
+      : { event: withoutCode, feedback: undefined };
+  const isHandledByCode =
+    (isOnlyCode || feedback !== undefined) && file === undefined;
   const isNew = await agent.runForValue(
-    receiveMessage(agent.ownerId, { event, file, isHandledByCode })
+    receiveMessage(agent.ownerId, {
+      event,
+      file,
+      isHandledByCode,
+      feedback,
+    })
   );
   if (isNew && taken !== undefined && event._tag === "OwnerMessage") {
     useCode(agent, event, taken);
+  }
+  if (isNew && feedback !== undefined && event._tag === "OwnerMessage") {
+    await agent.run(confirmFeedback(event, feedback));
   }
   if (isHandledByCode) {
     await agent.rearmSchedules();
