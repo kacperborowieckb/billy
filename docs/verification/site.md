@@ -2,15 +2,15 @@
 
 Run `pnpm --filter @repo/site verify`. It runs `astro check` (types and Astro diagnostics), builds the static site into `apps/site/dist`, and then runs the tests in `apps/site/test` against the build. The tests check:
 
-- The build has exactly the expected pages: `index.html` and `404.html`. Adding or removing a page fails until the test's list changes with it.
+- The build has exactly the expected pages: `index.html`, `404.html`, and `privacy/index.html`. Adding or removing a page fails until the test's list changes with it.
 - Each page has one `h1`, `lang="en"`, a title, and a description.
 - Every image has an `alt` attribute (empty for decoration) and its file exists in the build.
 - Every in-page link (`#id`), home-page link (`/#id`), and `aria-labelledby` points at an element that exists.
 - Every custom property the CSS reads (`var(--…)`) is defined, so a mistyped or removed token fails the build.
-- The home page has the name of each example before any script runs.
+- The home page has the name of each example before any script runs, and a link to the privacy page.
 - The pages load no style, font, script, or picture from another site.
 - No color is written by hand in `apps/site/src`: colors come from `@repo/tokens`.
-- Both pages use the light palette without a theme switch.
+- Every page uses the light palette without a theme switch.
 - Every looping animation sits inside a `prefers-reduced-motion: no-preference` block.
 
 The tests use only the checked-in files and need no credentials or network access.

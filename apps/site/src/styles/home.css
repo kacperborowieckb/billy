@@ -147,6 +147,14 @@ footer a {
     text-decoration-color var(--duration-quick) var(--easing-standard);
 }
 
+footer p a {
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  letter-spacing: normal;
+  text-decoration-color: currentColor;
+}
+
 @media (max-width: 700px) {
   main {
     --window: clamp(348px, calc(100svh - 258px), 540px);

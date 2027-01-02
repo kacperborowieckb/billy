@@ -24,12 +24,12 @@ One headline, a short list of things that Billy does, and one chat window, on a 
 
 ## Layout
 
-- `src/pages`: `index.astro` and `404.astro`.
+- `src/pages`: `index.astro`, `404.astro`, and `privacy.astro`. The privacy page describes the live Instance of the repository owner, and the Google sign-in links to it. Change it in the same PR as a change of what Billy stores, which company gets data, or how Billy uses Google data.
 - `src/components`: the list of `examples`, the `pager` that takes its place on a phone, and the `chat-window`.
 - `src/window`: `conversations.ts` holds the examples, and is the only file to change for new words. `player.ts` plays them, `thread.ts` puts messages in the chat, `card.ts` is the card that he answers with, `blocks.ts` holds its general blocks, `motion.ts` holds each movement that the chat uses, `performer.ts` moves Billy along the edge, `swipe.ts` turns a swipe into the next example, and `timing.ts` stops the waits of a conversation when another one starts.
 - `src/paper`: the page behind everything. `sheet.ts` lays the paper on the page and draws again only the part around Billy, `surface.ts` puts him on the relief of `@repo/pen-paper`, `scene.ts` is the part of the shader for this site, and `scale.ts` holds the size of the paper.
 - `src/billy`: `pen-billy.ts` puts the drawn beaver on the page, and `lost.ts` puts him on the 404 page. The drawing itself is `@repo/pen-billy`: `rig.ts` gives each part of him a spring, `acts.ts` holds his poses, `gait.ts` his walk, and `paper-ink.ts` the pen lines and the hatching.
-- `src/styles`: `site.css` for both pages, `home.css` for the layout, `chat.css` for the window, and `card.css` for the card.
+- `src/styles`: `site.css` for all pages, `home.css` for the layout, `chat.css` for the window, and `card.css` for the card.
 - `public/billy.png`: the icon, a picture of the same drawing.
 
 ## Where things come from

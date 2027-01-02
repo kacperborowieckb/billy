@@ -5,7 +5,7 @@ import { test } from "node:test";
 // These tests read the built site in dist/, so run `pnpm build` first.
 const dist = new URL("../dist/", import.meta.url);
 const read = (path) => readFileSync(new URL(path, dist), "utf-8");
-const pages = ["index.html", "404.html"];
+const pages = ["index.html", "404.html", "privacy/index.html"];
 
 const walk = (url) =>
   readdirSync(url, { withFileTypes: true }).flatMap((entry) =>
@@ -46,6 +46,10 @@ test("every image has an alt attribute and a file in the build", () => {
       );
     }
   }
+});
+
+test("the home page links to the privacy page", () => {
+  assert.match(read("index.html"), /<a[^>]+href="\/privacy\/"/u);
 });
 
 test("the home page names every example before any script runs", () => {
@@ -130,7 +134,7 @@ test("no color is written by hand: colors come from @repo/tokens", () => {
   }
 });
 
-test("both pages use the light palette without a theme switch", () => {
+test("every page uses the light palette without a theme switch", () => {
   for (const page of pages) {
     const html = read(page);
     assert.match(html, /<html[^>]+data-theme="light"/u);
