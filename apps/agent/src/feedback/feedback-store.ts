@@ -1,32 +1,43 @@
-import { and, desc, eq, gte, isNull } from "drizzle-orm";
+import { and, desc, eq, gte, sql } from "drizzle-orm";
 import { DateTime, Effect, Option } from "effect";
 
 import type { OwnerMessage } from "../event.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
+import { inboxEvents } from "../personal-agent/storage-schema.ts";
+import { Schedules } from "../schedule/schedules.ts";
 import { eventsOfFeedback } from "./events-of-feedback.ts";
 import { feedbackRows } from "./feedback-schema.ts";
 import type { SentFeedback } from "./sent-feedback.ts";
 
 const answerWindow = { minutes: 10 } as const;
 
-export const openFeedbackQuestion = Effect.gen(
-  function* openFeedbackQuestionEffect() {
+export const openFeedbackQuestion = Effect.fnUntraced(
+  function* openFeedbackQuestion(channel: OwnerMessage["channel"]) {
     const { database } = yield* AgentStorage;
     const since = DateTime.subtract(yield* DateTime.now, answerWindow);
-    const [question] = yield* database
-      .select({ feedbackId: feedbackRows.feedbackId })
+    const [newest] = yield* database
+      .select({
+        feedbackId: feedbackRows.feedbackId,
+        words: feedbackRows.words,
+      })
       .from(feedbackRows)
+      .innerJoin(inboxEvents, eq(inboxEvents.eventId, feedbackRows.feedbackId))
       .where(
         and(
-          isNull(feedbackRows.words),
+          eq(inboxEvents.channel, channel),
           gte(feedbackRows.sentAt, DateTime.formatIso(since))
         )
       )
       .orderBy(desc(feedbackRows.sentAt))
       .limit(1);
-    return Option.fromNullishOr(question?.feedbackId);
+    return newest?.words === null
+      ? Option.some(newest.feedbackId)
+      : Option.none<string>();
   }
 );
+
+const withAddedWords = (words: string) =>
+  sql`coalesce(${feedbackRows.words} || char(10), '') || ${words}`;
 
 export const keepFeedback = Effect.fnUntraced(function* keepFeedback(
   feedbackId: string,
@@ -37,7 +48,7 @@ export const keepFeedback = Effect.fnUntraced(function* keepFeedback(
   if (sent._tag === "Answer") {
     yield* database
       .update(feedbackRows)
-      .set({ words: sent.words })
+      .set({ words: withAddedWords(sent.words) })
       .where(eq(feedbackRows.feedbackId, sent.feedbackId));
     return;
   }
@@ -65,5 +76,6 @@ export const closeFeedback = Effect.fnUntraced(function* closeFeedback(
     .delete(feedbackRows)
     .where(eq(feedbackRows.feedbackId, feedbackId))
     .returning({ feedbackId: feedbackRows.feedbackId });
+  yield* (yield* Schedules).rearmWithoutFailing;
   return closed.length > 0;
 });

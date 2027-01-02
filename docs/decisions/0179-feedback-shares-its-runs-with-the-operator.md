@@ -12,8 +12,8 @@ It supersedes rule 2 of [0173](0173-the-operator-reads-the-content-of-their-own-
 
 1. **An Owner sends Feedback with `/feedback`** and says what was wrong and what would be better. Code handles it with no model call, so it also works when the model fails.
 2. **The run that the Feedback is about and the work before it are attached.** A reply to a message names the run. Without a reply, it is the newest run. At most four pieces of work are attached, and all Job Turns of one Background Job are one piece (chosen in this record).
-3. **The Operator reads the Feedback of each Owner with the full content of the attached runs**, also of an Owner who joined with an Invite. The repository owner decided this for the invited tester, with no extra tap.
-4. **Billy says who can read it** in the question, in the confirmation, and in the data notice before the connection of a service with private text (chosen in this record).
+3. **The Operator reads the Feedback of each Owner with the full content of the attached runs**, also of an Owner who joined with an Invite. A run that an attached Event starts after the Feedback stays closed. The repository owner decided this for the invited tester, with no extra tap.
+4. **Billy says who can read it** in the question or, when the command has its words, in the confirmation, and in the data notice before the connection of a service with private text (chosen in this record).
 5. **An attached run stays until the Operator closes the Feedback** (chosen in this record). It is the Trace itself and not a copy, so a Forget reaches it. A Forget that deletes an attached Trace deletes the Feedback too, because its words can repeat the forgotten text.
 6. **The words stay out of the Conversation, the Inbox, and the Display transcript** (chosen in this record). These keep only `/feedback`. So the words change no later reply and no Night Review, and they are in one place.
 
@@ -32,6 +32,7 @@ It supersedes rule 2 of [0173](0173-the-operator-reads-the-content-of-their-own-
 
 ## Known limits
 
+- Code looks at the newest 50 Traces, so a job with more Job Turns than that is attached without its oldest ones.
 - An attached request holds the chat that the model saw, which is more than the four pieces of work.
 - A voice message is not Feedback. It goes to Billy as a normal message.
 - A Moment that the Operator keeps in the view Try is a file on their machine. A Forget does not reach it ([0175](0175-a-try-runs-no-tool.md)).

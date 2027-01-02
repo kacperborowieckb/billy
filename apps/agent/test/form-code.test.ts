@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { smsCode } from "../browser-trial/booking-site/booking-site.ts";
 import { finishJobToolName } from "../src/background-job/job-turn-tools.ts";
+import { feedbackSavedText } from "../src/feedback/feedback-text.ts";
 import { fakeJobModel, resetJobModel } from "./fake-job-model.ts";
 import { fakeOwnerBrowser } from "./fake-owner-browser.ts";
 import {
@@ -249,6 +250,23 @@ describe("The code that a site sends for a form", { timeout: 60_000 }, () => {
     expect(codeRequests()).toEqual([]);
     await expectCodeNowhere(ownerId, smsCode, "737373");
     await write(9868, smsCode);
+    await waitForText("took the code");
+    await waitForJobEnd(ownerId);
+  });
+
+  it("does not use or keep a code in the words of a feedback", async () => {
+    const ownerId = await startCodeWait(9879);
+
+    await write(9879, `/feedback it asked for ${smsCode} twice`);
+
+    await waitForText(feedbackSavedText);
+    const feedback = await rowsOf(ownerId, "SELECT words FROM feedback");
+    expect(feedback).toEqual([
+      { words: expect.stringMatching(/^it asked for .*left out.* twice$/u) },
+    ]);
+    expect(codeRequests()).toEqual([]);
+    await expectCodeNowhere(ownerId, smsCode);
+    await write(9879, smsCode);
     await waitForText("took the code");
     await waitForJobEnd(ownerId);
   });

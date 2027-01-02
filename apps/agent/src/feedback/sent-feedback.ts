@@ -29,12 +29,20 @@ const commandIn = (text: string): SentFeedback | undefined => {
     : { _tag: "Command", words: found.groups?.["words"] };
 };
 
-const answerIn = Effect.fnUntraced(function* answerIn(text: string) {
+export const isFeedbackCommand = (event: Event) =>
+  event._tag === "OwnerMessage" &&
+  isOwnText(event) &&
+  commandIn(event.text) !== undefined;
+
+const answerIn = Effect.fnUntraced(function* answerIn({
+  channel,
+  text,
+}: OwnerMessage) {
   const words = text.trim();
   if (words === "" || words.startsWith("/")) {
     return;
   }
-  const question = yield* openFeedbackQuestion;
+  const question = yield* openFeedbackQuestion(channel);
   return Option.isNone(question)
     ? undefined
     : ({
@@ -51,7 +59,7 @@ export const withoutFeedback = Effect.fnUntraced(function* withoutFeedback(
   if (event._tag !== "OwnerMessage" || !isOwnText(event)) {
     return untouched;
   }
-  const feedback = commandIn(event.text) ?? (yield* answerIn(event.text));
+  const feedback = commandIn(event.text) ?? (yield* answerIn(event));
   return feedback === undefined
     ? untouched
     : ({

@@ -9,6 +9,8 @@ const attachedEventIds = sql`(SELECT attached.value FROM ${feedbackRows}, json_e
 export const isAttachedToFeedback = (eventId: AnyColumn) =>
   sql<number>`(${eventId} IS NOT NULL AND ${eventId} IN ${attachedEventIds})`;
 
+export const hasForgottenRun = sql`EXISTS (SELECT 1 FROM json_each(feedback.event_ids) AS attached WHERE NOT EXISTS (SELECT 1 FROM turn_traces WHERE turn_traces.event_id = attached.value))`;
+
 const sentRow = (name: string) =>
   sql`json_extract(sent.record, ${`$.request.conversationRows.${name}`})`;
 

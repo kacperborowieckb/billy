@@ -9,6 +9,7 @@ import {
   transcriptChanged,
   transcriptSinks,
 } from "../display-transcript/transcript-sinks.ts";
+import { hasForgottenRun } from "../feedback/attached-to-feedback.ts";
 import { removeCaptionsOfForgottenTurns } from "../file/file-forget.ts";
 import { unlinkRoutinesFromGoalPlans } from "../goal-plan/goal-plan-forget.ts";
 import { Journal } from "../journal/journal.ts";
@@ -216,6 +217,7 @@ const makeForgetExecutor = Effect.gen(function* makeForgetExecutorEffect() {
         sql`note_id IN (SELECT value FROM json_each(${noteIds}))`
       ),
       yield* countedDeletion("forget_plans", stalePlans),
+      yield* countedDeletion("feedback", hasForgottenRun),
     ];
     yield* database.run(
       sql`INSERT INTO notes_fts(notes_fts) VALUES('optimize')`

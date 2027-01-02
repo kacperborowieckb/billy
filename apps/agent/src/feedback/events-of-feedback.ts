@@ -4,6 +4,7 @@ import { Effect } from "effect";
 import { jobIdOfTurnEventId } from "../background-job/job-turn-event-id.ts";
 import { displayTranscriptItems } from "../display-transcript/display-transcript-schema.ts";
 import type { OwnerMessage } from "../event.ts";
+import { Journal, answeringTurnEventIdOf } from "../journal/journal.ts";
 import { labRunsLimit } from "../lab/lab-values.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { turnTraces } from "../personal-agent/storage-schema.ts";
@@ -16,7 +17,6 @@ const mostPiecesOfWork = 4;
 const workThatOwnersDoNotSee = [
   "proactive_hold",
   "proactive_fold",
-  "scheduled_task_skip",
   "trigger_check",
   "night_review",
 ] as const satisfies readonly TurnTrace["task"][];
@@ -32,6 +32,17 @@ const newestSequenceWhere = Effect.fnUntraced(function* newestSequenceWhere(
     .orderBy(desc(turnTraces.sequence))
     .limit(1);
   return trace?.sequence;
+});
+
+const newestSequenceOfEvent = Effect.fnUntraced(function* newestSequenceOfEvent(
+  database: Database,
+  eventId: string
+) {
+  const entries = yield* (yield* Journal).readForEvent(eventId);
+  return yield* newestSequenceWhere(
+    database,
+    eq(turnTraces.eventId, answeringTurnEventIdOf(entries) ?? eventId)
+  );
 });
 
 const sequenceOfMessage = Effect.fnUntraced(function* sequenceOfMessage(
@@ -61,10 +72,7 @@ const sequenceOfMessage = Effect.fnUntraced(function* sequenceOfMessage(
   const ofItsEvent =
     shown.eventId === null
       ? undefined
-      : yield* newestSequenceWhere(
-          database,
-          eq(turnTraces.eventId, shown.eventId)
-        );
+      : yield* newestSequenceOfEvent(database, shown.eventId);
   return (
     ofItsEvent ??
     (yield* newestSequenceWhere(

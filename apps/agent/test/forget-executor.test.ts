@@ -295,6 +295,7 @@ describe("the Forget executor", () => {
     expect(counted("conversation_messages")).toBeGreaterThanOrEqual(2);
     expect(counted("mcp_read_ids")).toBe(2);
     expect(counted("forget_plans")).toBe(2);
+    expect(counted("feedback")).toBe(1);
     expect(counted("trace_request_part_uses")).toBe(
       (usesBefore[0]?.total ?? 0) - (usesAfter[0]?.total ?? 0)
     );

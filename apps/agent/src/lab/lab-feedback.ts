@@ -1,26 +1,36 @@
-import { desc, inArray } from "drizzle-orm";
+import { and, desc, inArray, lte } from "drizzle-orm";
 import { Effect, Schema } from "effect";
 
+import type { feedbackRows } from "../feedback/feedback-schema.ts";
 import { newestFeedback } from "../feedback/feedback-store.ts";
 import { Journal } from "../journal/journal.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { turnTraces } from "../personal-agent/storage-schema.ts";
 import { TurnTraces } from "../tracing/turn-trace.ts";
 import { LabFeedbackListSchema, OpenedLabRunSchema } from "./lab-run-schema.ts";
+import type { LabRun } from "./lab-run-schema.ts";
 import { openedLabRun } from "./lab-runs.ts";
 import { cleanedJsonOf, storedTextCleaner } from "./lab-text-cleaner.ts";
 import { labRunOfTrace } from "./lab-trace-run.ts";
 
-const attachedRuns = Effect.fnUntraced(function* attachedRuns(
-  eventIds: readonly string[]
-) {
+type StoredFeedback = typeof feedbackRows.$inferSelect;
+
+const attachedRuns = Effect.fnUntraced(function* attachedRuns({
+  eventIds,
+  sentAt,
+}: StoredFeedback) {
   const { database } = yield* AgentStorage;
   const traces = yield* TurnTraces;
   const journal = yield* Journal;
   const attached = yield* database
     .select({ sequence: turnTraces.sequence })
     .from(turnTraces)
-    .where(inArray(turnTraces.eventId, [...eventIds]))
+    .where(
+      and(
+        inArray(turnTraces.eventId, [...eventIds]),
+        lte(turnTraces.recordedAt, sentAt)
+      )
+    )
     .orderBy(desc(turnTraces.sequence));
   const runs = yield* Effect.forEach(
     attached,
@@ -40,12 +50,15 @@ const attachedRuns = Effect.fnUntraced(function* attachedRuns(
 });
 
 export const labFeedback = Effect.fnUntraced(function* labFeedback() {
-  const feedback = yield* Effect.forEach(
-    yield* newestFeedback,
-    ({ feedbackId, sentAt, words, eventIds }) =>
-      attachedRuns(eventIds).pipe(
-        Effect.map((runs) => ({ feedbackId, sentAt, words, runs }))
-      )
+  const feedback = yield* Effect.forEach(yield* newestFeedback, (stored) =>
+    attachedRuns(stored).pipe(
+      Effect.map((runs) => ({
+        feedbackId: stored.feedbackId,
+        sentAt: stored.sentAt,
+        words: stored.words,
+        runs,
+      }))
+    )
   );
   return cleanedJsonOf(
     LabFeedbackListSchema,
@@ -53,6 +66,11 @@ export const labFeedback = Effect.fnUntraced(function* labFeedback() {
     yield* storedTextCleaner
   );
 });
+
+const isAttachedTo =
+  ({ eventId, recordedAt }: LabRun) =>
+  ({ eventIds, sentAt }: StoredFeedback) =>
+    eventId !== null && eventIds.includes(eventId) && recordedAt <= sentAt;
 
 const decodeOpenedRun = Schema.decodeUnknownSync(
   Schema.fromJsonString(OpenedLabRunSchema)
@@ -65,7 +83,7 @@ export const openedFeedbackRun = Effect.fnUntraced(function* openedFeedbackRun(
   if (opened === undefined) {
     return;
   }
-  const { eventId } = decodeOpenedRun(opened).run;
-  const attached = (yield* newestFeedback).flatMap(({ eventIds }) => eventIds);
-  return eventId !== null && attached.includes(eventId) ? opened : undefined;
+  const { run } = decodeOpenedRun(opened);
+  const feedback = yield* newestFeedback;
+  return feedback.some(isAttachedTo(run)) ? opened : undefined;
 });

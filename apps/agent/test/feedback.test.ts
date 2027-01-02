@@ -13,6 +13,7 @@ import type {
 } from "../src/lab/lab-run-schema.ts";
 import { runTraceRetentionWhenDue } from "../src/tracing/trace-retention.ts";
 import {
+  fakeBurstWait,
   fakeModel,
   fakeTelegram,
   fakeTelegramMessageIdAt,
@@ -148,6 +149,7 @@ describe("/feedback", () => {
     await chats({ ownerId, userId }, "hi", "Hello!");
 
     await writes(userId, "/feedback");
+    await writes(userId, "/feedback");
     expect(sentTexts().at(-1)).toBe(feedbackQuestionText);
     await writes(userId, "way too cheerful");
     expect(sentTexts().at(-1)).toBe(feedbackAnsweredText);
@@ -155,11 +157,73 @@ describe("/feedback", () => {
 
     expect(await feedbackOf(ownerId)).toMatchObject([
       { words: "way too cheerful", runs: [{ outcome: "replied" }] },
+      { words: null },
     ]);
     const lastPrompt = JSON.stringify(fakeModel.doGenerateCalls.at(-1)?.prompt);
     expect(lastPrompt).toContain("what's up?");
     expect(lastPrompt).not.toContain("cheerful");
     expect(lastPrompt).not.toContain("/feedback");
+  });
+
+  it("keeps both of two messages that answer the question at the same time", async () => {
+    const userId = 1_390_006;
+    const ownerId = await addOwner(userId);
+    await writes(userId, "/feedback");
+
+    await Promise.all([
+      telegramWebhook(textUpdate({ fromUserId: userId, text: "too long" })),
+      telegramWebhook(textUpdate({ fromUserId: userId, text: "too late" })),
+    ]);
+    await turnsEnd(ownerId);
+
+    const [feedback] = await feedbackOf(ownerId);
+    const unread = await rowsOf(
+      ownerId,
+      "SELECT text FROM inbox_events WHERE text LIKE 'too %'"
+    );
+    const kept = [
+      ...(feedback?.words?.split("\n") ?? []),
+      ...unread.map(({ text }) => text),
+    ];
+    expect(kept.toSorted()).toEqual(["too late", "too long"]);
+  });
+
+  it("is about the run that answered a Burst when it replies to a later message of the Burst", async () => {
+    const userId = 1_390_007;
+    const ownerId = await addOwner(userId);
+    scriptModel([{ say: "Both noted" }]);
+    fakeBurstWait.quietMillis = 400;
+    fakeBurstWait.maxWaitMillis = 5000;
+    await telegramWebhook(
+      textUpdate({ fromUserId: userId, text: "buy milk", messageId: 501 })
+    );
+    await telegramWebhook(
+      textUpdate({ fromUserId: userId, text: "and eggs", messageId: 502 })
+    );
+    await vi.waitFor(() => expect(sentTexts()).toContain("Both noted"), {
+      timeout: 10_000,
+    });
+    await turnsEnd(ownerId);
+
+    await writes(userId, "/feedback no need to say it", 502);
+
+    expect(await answersOfRuns(ownerId)).toEqual(["Both noted"]);
+  });
+
+  it("leaves the next message alone when the question did not reach the Owner", async () => {
+    const userId = 1_390_008;
+    const ownerId = await addOwner(userId);
+    fakeTelegram.answerWith("refuse");
+    await telegramWebhook(
+      textUpdate({ fromUserId: userId, text: "/feedback" })
+    );
+    await turnsEnd(ownerId);
+    fakeTelegram.answerWith("confirm");
+
+    await chats({ ownerId, userId }, "buy milk", "Noted");
+
+    expect(sentTexts().at(-1)).toBe("Noted");
+    expect(await feedbackOf(ownerId)).toEqual([]);
   });
 
   it("leaves a message alone when the question is old", async () => {
@@ -195,6 +259,10 @@ describe("/feedback", () => {
       ownerId,
       "SELECT max(sequence) AS sequence FROM turn_traces"
     );
+    expect(await statusOfRun(`trace-${later?.sequence}`)).toBe(403);
+    await execute(ownerId, [
+      `UPDATE feedback SET event_ids = json_insert(event_ids, '$[#]', (SELECT event_id FROM turn_traces WHERE sequence = ${later?.sequence}))`,
+    ]);
     expect(await statusOfRun(`trace-${later?.sequence}`)).toBe(403);
     const list = await labRequest("runs", { ownerId });
     expect(list.status).toBe(403);
@@ -253,6 +321,11 @@ describe("/feedback", () => {
     expect(await onlyTheRetentionAlarm(ownerId)).toEqual([]);
 
     await closes(ownerId, await feedbackIdOf(ownerId));
+    const alarm = await runInDurableObject(
+      await agentOf(ownerId),
+      (_, { storage }) => storage.getAlarm()
+    );
+    expect(alarm).not.toBeNull();
     await runsRetention(ownerId);
     expect(await labRunsOf(ownerId)).toEqual([]);
   });
