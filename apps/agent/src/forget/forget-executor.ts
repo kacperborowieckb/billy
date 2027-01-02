@@ -9,7 +9,7 @@ import {
   transcriptChanged,
   transcriptSinks,
 } from "../display-transcript/transcript-sinks.ts";
-import { hasForgottenRun } from "../feedback/attached-to-feedback.ts";
+import { feedbackForget } from "../feedback/feedback-forget.ts";
 import { removeCaptionsOfForgottenTurns } from "../file/file-forget.ts";
 import { unlinkRoutinesFromGoalPlans } from "../goal-plan/goal-plan-forget.ts";
 import { Journal } from "../journal/journal.ts";
@@ -217,7 +217,6 @@ const makeForgetExecutor = Effect.gen(function* makeForgetExecutorEffect() {
         sql`note_id IN (SELECT value FROM json_each(${noteIds}))`
       ),
       yield* countedDeletion("forget_plans", stalePlans),
-      yield* countedDeletion("feedback", hasForgottenRun),
     ];
     yield* database.run(
       sql`INSERT INTO notes_fts(notes_fts) VALUES('optimize')`
@@ -287,6 +286,7 @@ const makeForgetExecutor = Effect.gen(function* makeForgetExecutorEffect() {
         ...(yield* forgetJobs(database, request.forgetId, scope.jobIds)),
       ]);
       const usesBefore = yield* countOfTraceUses();
+      const deleteFeedbackThatLostRuns = yield* feedbackForget;
       const treated = yield* applyTreatments(plan, {
         scope,
         jobRows,
@@ -308,6 +308,7 @@ const makeForgetExecutor = Effect.gen(function* makeForgetExecutorEffect() {
       yield* breakMainConversationPrefix(database, "stub_in_turn_before");
       const modelCalls = yield* removeModelCallContent(database);
       const leftovers = yield* removeLeftovers(request.forgetId, scope);
+      const feedback = yield* deleteFeedbackThatLostRuns;
       const traceUses = {
         store: "trace_request_part_uses",
         treatment: "delete",
@@ -318,6 +319,7 @@ const makeForgetExecutor = Effect.gen(function* makeForgetExecutorEffect() {
         ...checkTraces,
         ...modelCalls,
         ...leftovers,
+        ...feedback,
         ...(traceUses.rows > 0 ? [traceUses] : []),
       ];
       yield* writeTombstone({
