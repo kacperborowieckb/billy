@@ -29,12 +29,21 @@ import { sourceUrl } from "../source-url";
         What Billy makes for you, such as notes, goals, habits, reminders, and
         pages.
       </li>
+      <li>
+        Contact details that you give Billy for forms, such as your full name,
+        email, phone number, and postal address.
+      </li>
+      <li>
+        Pictures of web pages that Billy took for a task. The browser itself is
+        temporary, and its data is gone when the session ends.
+      </li>
       <li>The sign-ins of the services that you connect, encrypted.</li>
       <li>
-        Debug records of Billy’s work. They can hold text from your messages and
-        your connected services, and are deleted after 30 days.
+        Debug records of Billy’s work, which are deleted after 30 days. They can
+        hold text from your messages and your connected services.
       </li>
     </ul>
+    <p>Most other data stays until you delete it.</p>
 
     <h2>Your Google data</h2>
     <p>
@@ -45,23 +54,25 @@ import { sourceUrl } from "../source-url";
       <li>
         <strong>Google Calendar:</strong> Billy reads your calendars, events, and
         free times to answer you and plan your day. Billy adds, changes, or
-        deletes events for you.
+        deletes events for you, answers invitations, and changes guests. Google
+        can send mail to the guests about a change.
       </li>
       <li>
         <strong>Gmail:</strong> Billy reads and searches your mail to answer you,
         to tell you what needs an answer, and to watch for mail that you wait
-        for. Billy also writes drafts, sorts mail with labels, and moves mail to
-        the trash. Billy sends or trashes a mail only after you tap a button.
+        for. Billy also writes drafts, adds labels, archives mail, and marks it
+        as read or unread. Billy sends or trashes a mail only after you tap a
+        button.
       </li>
       <li>
-        <strong>Your Google address:</strong> Billy shows it, so that you know
-        which account is connected.
+        <strong>Your Google address:</strong> Billy uses it to show which account
+        is connected.
       </li>
     </ul>
     <p>
-      After you connect, Billy takes a first look and can keep a short report of
-      it. Billy can also keep facts from your calendar and mail in your notes and
-      in its work for you.
+      The first time that you connect a service, Billy can take a first look,
+      which changes nothing, and keep a short report of it. Billy can also keep
+      facts from your calendar and mail in your notes and in its work for you.
     </p>
     <p>
       Billy’s use of information received from Google APIs will adhere to the <a
@@ -75,19 +86,29 @@ import { sourceUrl } from "../source-url";
     <p>These companies process data so that Billy can work:</p>
     <ul>
       <li>
-        <strong>Cloudflare</strong> runs Billy, stores the data, and turns voice
-        messages into text.
+        <strong>Cloudflare</strong> runs Billy, stores the data, turns voice
+        messages into text, runs the browser, and passes requests on to the AI
+        model and the web search.
       </li>
       <li>
-        <strong>Anthropic</strong> runs the AI model. It gets the text and
-        pictures that Billy needs for an answer, which can include your calendar
-        and mail.
+        <strong>Anthropic</strong> runs the AI model. It gets the parts of your
+        chat that Billy needs for an answer, your photos and PDFs, and text from
+        your connected services, which includes your calendar and mail.
       </li>
-      <li><strong>Telegram</strong> carries your chat with Billy.</li>
-      <li><strong>Exa</strong> gets the words of a web search.</li>
       <li>
-        <strong>Websites and services that you use through Billy</strong> get
-        what is needed for the task, such as a form that you tell Billy to send.
+        <strong>Telegram</strong> carries your chat with Billy, also when a reply
+        holds something from your calendar or mail.
+      </li>
+      <li>
+        <strong>Exa</strong> gets the words of a web search, and can keep them.
+      </li>
+      <li>
+        <strong>Websites that Billy opens</strong> get a normal page visit, and
+        the details in a form that you tell Billy to send.
+      </li>
+      <li>
+        <strong>Services that you connect</strong> get the requests that Billy
+        makes for you.
       </li>
     </ul>
     <p>
@@ -103,15 +124,18 @@ import { sourceUrl } from "../source-url";
         what Billy shows you.
       </li>
       <li>
-        <strong>A connected service:</strong> tell Billy to disconnect it. Billy
-        deletes the sign-in and asks the service to end the access. You can also
-        remove Billy in your <a href="https://myaccount.google.com/connections"
-          >Google Account</a
-        >. What Billy already saved stays until you tell Billy to forget it.
+        <strong>A connected service:</strong> tell Billy to disconnect it, and
+        confirm. Billy deletes the sign-in and tries to end the access at the
+        service. What Billy already saved stays until you tell Billy to forget
+        it.
       </li>
       <li>
         <strong>Everything:</strong> ask the person who invited you to remove
-        you. Billy stops at once, and your data is deleted after 30 days.
+        you. Billy stops at once. They can undo this for 30 days, and then your
+        data is deleted. This does not end the access at Google, so also remove
+        Billy in your <a href="https://myaccount.google.com/connections"
+          >Google Account</a
+        >.
       </li>
     </ul>
     <p>
